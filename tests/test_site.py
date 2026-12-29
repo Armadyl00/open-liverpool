@@ -500,3 +500,14 @@ def test_compare_rounds_like_the_street_page(visit):
     here = page.locator(".sheet tr[data-key=nocar] .here").inner_text()
     page = visit("#/compare/E01006611/E01006522")
     expect(page.locator(".diff").get_by_role("row", name="Homes without a car")).to_contain_text(here)
+
+
+@pytest.mark.parametrize(
+    "route", ["#/", "#/?show=price&only=price-0", "#/area/E01006512?show=price", "#/ward/E05015279", "#/food"]
+)
+def test_text_can_be_twice_as_big_on_a_phone(visit, route):
+    page = visit(route, width=390)
+    before = page.locator("h1").evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
+    page.evaluate("document.documentElement.style.fontSize = '200%'")
+    assert page.locator("h1").evaluate("e => parseFloat(getComputedStyle(e).fontSize)") == pytest.approx(2 * before, rel=0.01)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
