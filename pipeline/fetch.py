@@ -171,9 +171,10 @@ def crime(path):
         for month in MONTHS:
             for x in csv.DictReader(io.TextIOWrapper(z.open(f"{month}/{month}-merseyside-street.csv"), "utf-8")):
                 if x["LSOA name"].startswith("Liverpool "):
-                    yield [x["Month"], x["LSOA code"], x["Crime type"], x["Last outcome category"]]
+                    street = x["Location"].removeprefix("On or near ")
+                    yield [x["Month"], x["LSOA code"], x["Crime type"], x["Last outcome category"], street]
 
-    save(path, ["month", "lsoa", "type", "outcome"], rows())
+    save(path, ["month", "lsoa", "type", "outcome", "street"], rows())
 
 
 def stops(path):

@@ -503,7 +503,7 @@ def test_compare_rounds_like_the_street_page(visit):
 
 
 @pytest.mark.parametrize(
-    "route", ["#/", "#/?show=price&only=price-0", "#/area/E01006512?show=price", "#/ward/E05015279", "#/food"]
+    "route", ["#/", "#/?show=price&only=price-0", "#/area/E01006512?show=price", "#/area/E01006611", "#/ward/E05015279", "#/food"]
 )
 def test_text_can_be_twice_as_big_on_a_phone(visit, route):
     page = visit(route, width=390)

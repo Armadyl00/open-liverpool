@@ -79,7 +79,7 @@ function area(code, params) {
     else if (k === "decile") context = "in England";
     else if (average) context = `${(cityGet(k) / average).toFixed(1)} per ${k === "bets" ? "ward" : "area"} across Liverpool`;
     else context = `${show(k, cityGet(k))} across Liverpool`;
-    return `<span>${label}</span>
+    return `<span class="scope">In the area around it</span><span>${label}</span>
       <span class="highlight"><b>${v}</b> <small>${context}</small></span>
       <small>${period}</small>`;
   }
@@ -98,8 +98,11 @@ function area(code, params) {
         <button class="unusual"></button></div>
       <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
       <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in Liverpool"></svg></div>
+    <section class="w onstreet" hidden></section>
+    <div class="w around"><h2>The area around it</h2>
+      <p class="cap">Records like the Census only come for whole areas, so these figures cover the outline on the map, not one street.</p></div>
     <details class="w parts" hidden></details>
-    <div class="w split"><div><h2 class="sheettitle">Key figures</h2><table class="sheet few">
+    <div class="w split"><div><h3 class="sheettitle">Key figures</h3><table class="sheet few">
         <thead><tr><th><span class="hide">Figure</span></th><th>Here</th><th class="meter"></th>
           <th><span class="mark">Liverpool</span></th></tr></thead>
         <tbody>${groups.map(group).join("")}</tbody></table>
@@ -112,6 +115,8 @@ function area(code, params) {
   locator($(".where"), a);
   copyButton($(".copy"));
   showStreets($(".streets"), a);
+  if (!postcode) onStreet($(".onstreet"), a, street);
+  areaSize($(".around .cap"), a);
 
   const phone = innerWidth <= 760;
   const view = { kind: "area", selected: [{ i, colour: BLUE }], names: [street] };
@@ -175,6 +180,55 @@ function area(code, params) {
   });
   fill();
   return `${heading}, Liverpool | Open Liverpool`;
+}
+
+// What is known about the street itself, along its whole length, rather than the areas it runs through.
+function onStreet(el, a, street) {
+  const mine = turn;
+  const fill = () => {
+    const i = core.areas.indexOf(a);
+    const at = index.streets.findIndex((s) => s.n === street && s.areas.includes(i));
+    if (mine !== turn || at < 0) return;
+    const [sales, price, crimes, kinds, food] = OL.store.onstreet[at];
+    const card = (name, value, text, when) =>
+      `<div><h3>${name}</h3><p class="value">${value}</p><p>${text}</p><p class="src">${when}</p></div>`;
+    const homes = card(
+      "Homes sold",
+      sales ? (price ? pounds(price) : number(sales)) : "None",
+      price
+        ? `Typical price, from ${number(sales)} sales`
+        : sales
+          ? "Too few for a typical price"
+          : "No standard sales in three years",
+      `HM Land Registry, ${periodOf("price")}`,
+    );
+    const top = kinds.map(([k, n]) => `${facts.city.crimeTypes[k][0]} ${number(n)}`).join(" · ");
+    const crime = card(
+      "Crimes on or near it",
+      crimes ? number(crimes) : "None",
+      crimes ? top || "Too few to list the kinds" : "Police may have mapped some to a street nearby",
+      `Merseyside Police, ${periodOf("crime")}`,
+    );
+    const link = `<a href="${esc(foodUrl(street))}">See their hygiene ratings</a>`;
+    const places = food ? card("Food businesses", number(food), link, `Food Standards Agency, ${day(facts.city.foodDate)}`) : "";
+    el.innerHTML = `<h2>On ${esc(street)}</h2><div class="cards">${homes}${crime}${places}</div>
+      <p class="cap">The whole street, not just the part on the map. Police move each crime to a nearby map point, and leave out the street when that point is somewhere like a supermarket or nightclub.</p>`;
+    el.hidden = false;
+  };
+  Promise.all([loadSearch(), OL.load("onstreet")]).then(fill, () => {});
+}
+// Says how much ground the area covers, as its name alone can suggest a single street.
+function areaSize(el, a) {
+  const mine = turn;
+  loadSearch().then(
+    () => {
+      const i = core.areas.indexOf(a);
+      const n = index.streets.filter((s) => s.areas.includes(i)).length;
+      if (mine !== turn || n < 2) return;
+      el.textContent = `Records like the Census only come for whole areas. These figures cover the outline on the map, which takes in all or part of ${n} streets.`;
+    },
+    () => {},
+  );
 }
 
 // On narrow screens the detail opens under its row. On wide ones it sits beside the table.

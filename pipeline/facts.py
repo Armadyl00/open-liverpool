@@ -48,6 +48,7 @@ class City:
     def __init__(self):
         core, search = built("core"), built("search")
         self.areas, self.wards, self.price = core["areas"], core["wards"], core["citySold"][0]
+        self.streets = search["streets"]
         self.index = {a["c"]: i for i, a in enumerate(self.areas)}
         self.patterns = {name: re.compile(rf"\b{re.escape(name.lower())}\b") for name, _ in search["streets"]}
         self.postcodes = {}
@@ -185,6 +186,49 @@ def crime(city):
     ]
     for i, x in enumerate(city.out["areas"]):
         x["kinds"] = [[j, by_area[i, k].total(), by_area[i, k]["none"]] for j, k in enumerate(order) if (i, k) in by_area]
+
+
+def street_key(name):
+    """A street name without case or punctuation, so the same street matches in every source."""
+    name = re.sub(r"['’.]", "", name.upper()).replace("&", " AND ")
+    return re.sub(r"[^A-Z0-9]+", " ", name).strip()
+
+
+def on_street(city):
+    """Figures for a street itself, in the order of the search list: [homes sold, middle price, crimes, [[kind, crimes]], food]"""
+    named = defaultdict(list)
+    for i, (name, areas) in enumerate(city.streets):
+        named[street_key(name)].append((i, areas))
+
+    def match(name, area):
+        """The street with this name. Where several share it, the one that runs through this area."""
+        found = named.get(street_key(name), [])
+        if len(found) > 1:
+            found = [s for s in found if area in s[1]]
+        return found[0][0] if len(found) == 1 else None
+
+    prices, crimes, food = defaultdict(list), defaultdict(Counter), Counter()
+    for r in rows("sales.csv"):
+        if r["category"] == "A" and r["type"] in HOMES and NOW[0] <= r["date"] < NOW[1]:
+            place = city.find(r["postcode"])
+            if place and (i := match(r["street"], place[0])) is not None:
+                prices[i].append(int(r["price"]))
+    kinds = {k[0]: j for j, k in enumerate(city.out["city"]["crimeTypes"])}
+    for r in rows("crime.csv"):
+        if r["type"] in kinds and r["lsoa"] in city.index and (i := match(r["street"], city.index[r["lsoa"]])) is not None:
+            crimes[i][kinds[r["type"]]] += 1
+    for row in city.directory["places"]:
+        # The food page looks streets up by name alone, so a shared name gets no count.
+        if row[7] and len(named[street_key(row[7])]) == 1:
+            food[named[street_key(row[7])][0][0]] += 1
+    city.on_street = []
+    for i, (name, _) in enumerate(city.streets):
+        shared = len(named[street_key(name)]) > 1
+        middle = round(statistics.median(prices[i])) if len(prices[i]) >= build.FEW else None
+        # On a quiet street, the kind of one crime could point at a single home.
+        many = crimes[i].total() >= build.FEW
+        top = [list(k) for k in sorted(crimes[i].items(), key=lambda k: (-k[1], k[0]))[:3]] if many else []
+        city.on_street.append([len(prices[i]), middle, crimes[i].total(), top, None if shared else food[i]])
 
 
 RESULTS = {
@@ -574,6 +618,7 @@ def main():
         stops,
         fires,
         food,
+        on_street,
         schools,
         gps,
         betting,
@@ -585,6 +630,7 @@ def main():
         step(city)
         print(step.__name__.replace("_", " "))
     print(f"food: {build.write('food', city.directory) / 1e6:.2f} MB")
+    print(f"on street: {build.write('onstreet', city.on_street) / 1e6:.2f} MB")
     print(f"facts: {build.write('facts', city.out) / 1e6:.2f} MB")
 
 
