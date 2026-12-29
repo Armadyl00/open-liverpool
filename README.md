@@ -57,6 +57,21 @@ python -m venv .venv
 
 To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.py --refresh-food` and then `.venv/bin/python pipeline/facts.py`. The download checks all the files before replacing the cached copies. Rebuild the pages or the single file if you use them.
 
+## Keep it up to date
+
+```sh
+.venv/bin/python pipeline/updates.py                  # lists the sources that have newer figures
+.venv/bin/python pipeline/updates.py --compare main   # after a rebuild: how the city's figures changed
+```
+
+Neither command changes anything. To take in a newer source:
+
+1. Move its dates or address: `NOW` in `build.py` for sold prices, `MONTHS`, `STOP_MONTHS`, `SOURCES` or the address constants in `fetch.py`, and `BILLS` in `facts.py` for council tax.
+2. Delete its file from `raw/`, then run `fetch.py`, `build.py` and `facts.py`.
+3. Change the dates written on the site. Search `site/js/` and this README for the old one, as most appear in several places.
+4. Run the tests. Those with fixed totals will fail when the figures change. Recount from the source before changing a total.
+5. Read the comparison. Anything marked `LOOK AT THIS` moved by a fifth or more and needs a reason.
+
 ## Tests
 
 ```sh
