@@ -21,8 +21,27 @@ NAMES = {
     "West Derby": ["West Derby Deysbrook", "West Derby Leyfield", "West Derby Muirhead"],
     "Woolton": ["Much Woolton & Hunts Cross", "Woolton Village"],
 }
+# Well-known quarters that match no ward, made from the small areas that mostly fall inside them. Overlaps were measured
+# on 29 December 2026 against the streets around each quarter, and the Canning Street conservation area (CA002).
+QUARTERS = {
+    "Baltic Triangle": (
+        ["Cornhill", "Newhall Street", "Upper Frederick Street"],
+        "No council ward matches the Baltic Triangle. These three small areas cover most of it and some streets around it.",
+    ),
+    "Georgian Quarter": (
+        ["Cathedral Gate", "Falkner Street", "Huskisson Street"],
+        "No council ward matches the Georgian Quarter. These three small areas cover most of the council’s "
+        "Canning Street conservation area and some streets around it.",
+    ),
+    "Ropewalks": (
+        ["Seel Street"],
+        "No council ward matches Ropewalks. This small area covers about half of it, around Seel Street. "
+        "We leave out the rest because its figures are mixed with those for Liverpool ONE and Rodney Street.",
+    ),
+}
 UNCLEAR = {"Arundel", "Church", "County"}  # names that need "ward" after them to make sense
 NOCAR, PRIVATE, SOCIAL, OWNED = 2, 3, 4, 5  # positions in each place's list of figures
+STEADY = 30  # a typical price from fewer sales than this comes with a warning
 BUSY = 1.5  # how far above the city's crime rate a place must be before we explain visitors
 
 
@@ -45,6 +64,8 @@ def month(date, back=0):
 def ask(name):
     if name in UNCLEAR:
         name += " ward"
+    if name.endswith(("Triangle", "Quarter")):
+        name = f"the {name}"
     return f"What is {name}{'' if 'Liverpool' in name else ', Liverpool'} like to live in?"
 
 
@@ -83,42 +104,59 @@ def about(ward, more, core, facts):
     return {"ask": ask(ward["n"]), "say": [*say, crime], "rate": here}
 
 
-def named(name, inside, wards, out, core, facts):
-    """The range across the wards that share a name. Their middle prices can't be added up, so they stay apart."""
-    group = [wards[i] for i in inside]
-    many = {2: "two", 3: "three"}[len(group)]
-    say = [f"The council splits this part of the city into {many} wards: {listed([w['n'] for w in group])}."]
-
+def named(name, start, group, rates, core, facts):
+    """The range across the parts that share a name. Their middle prices can't be added up, so they stay apart."""
     city, usual = core["city"], rate(facts["city"]["crimes"], core["city"][0])
 
-    def across(start, value, write, overall):
+    def across(what, values, write, overall):
         there = f"Across Liverpool it is {write(overall)}."
-        low, *_, high = sorted(range(len(group)), key=value)
-        if write(value(low)) == write(value(high)):
-            return f"{start.replace('run from', 'are')} {write(value(low))} in {'both' if len(group) == 2 else 'all three'}. {there}"
-        return f"{start} {write(value(low))} in {group[low]['n']} to {write(value(high))} in {group[high]['n']}. {there}"
+        low, high = min(values), max(values)
+        if write(low) == write(high):
+            return f"{what} are {write(low)} in {'both' if len(values) == 2 else 'all three'}. {there}"
+        at = lambda v: group[values.index(v)]["n"]
+        return f"{what} run from {write(low)} in {at(low)} to {write(high)} in {at(high)}. {there}"
 
-    say += [
-        across("Typical sold prices run from", lambda i: group[i]["sold"][0], pounds, core["citySold"][0]),
-        across("Homes without a car run from", lambda i: group[i]["v"][NOCAR], lambda v: f"{whole(v)}%", city[NOCAR]),
-        across("Recorded crimes for every 1,000 residents run from", lambda i: out[inside[i]]["rate"], str, usual),
-    ]
-    if max(out[i]["rate"] for i in inside) > BUSY * usual:
-        say[-1] += VISITORS
-    return {"n": name, "ask": ask(name), "say": say, "wards": inside}
+    prices = across("Typical sold prices", [x["sold"][0] for x in group], pounds, core["citySold"][0])
+    if min(x["sold"][1] for x in group) < STEADY:
+        prices += " Few homes sold in some parts, so treat the prices as a guide."
+    crime = across("Recorded crimes for every 1,000 residents", rates, lambda v: f"{v:,}", usual)
+    if max(rates) > BUSY * usual:
+        crime += VISITORS
+    cars = across("Homes without a car", [x["v"][NOCAR] for x in group], lambda v: f"{whole(v)}%", city[NOCAR])
+    return {"n": name, "ask": ask(name), "say": [start, prices, cars, crime], "rates": rates}
+
+
+def split_name(name, inside, core, facts, out):
+    at = {w["n"]: i for i, w in enumerate(core["wards"])}
+    ids = [at[w] for w in inside]
+    many = {2: "two", 3: "three"}[len(ids)]
+    start = f"The council splits this part of the city into {many} wards: {listed(inside)}."
+    group, rates = [core["wards"][i] for i in ids], [out[i]["rate"] for i in ids]
+    return named(name, start, group, rates, core, facts) | {"wards": ids}
+
+
+def quarter(name, inside, start, core, facts):
+    at = {a["n"]: i for i, a in enumerate(core["areas"])}
+    ids = [at[a] for a in inside]
+    if len(ids) == 1:
+        told = about(core["areas"][ids[0]], facts["areas"][ids[0]], core, facts)
+        return {"n": name, "ask": ask(name), "say": [start, *told["say"]], "rates": [told["rate"]], "areas": ids}
+    group = [core["areas"][i] | {"n": f"the {core['areas'][i]['n']} area"} for i in ids]
+    rates = [rate(facts["areas"][i]["crimes"], core["areas"][i]["v"][0]) for i in ids]
+    return named(name, start, group, rates, core, facts) | {"areas": ids}
 
 
 def main():
     core, facts = load("core"), load("facts")
     wards = core["wards"]
-    at = {w["n"]: i for i, w in enumerate(wards)}
     out = [about(w, more, core, facts) for w, more in zip(wards, facts["wards"])]
     data = {
         "city": rate(facts["city"]["crimes"], core["city"][0]),
         "dates": f"Sold prices {month(build.NOW[0])} to {month(build.NOW[1], 1)}. Crimes {month(fetch.MONTHS[0])} to {month(fetch.MONTHS[-1])}. "
         "Homes, cars and residents from the 2021 Census.",
         "wards": out,
-        "names": [named(name, [at[w] for w in inside], wards, out, core, facts) for name, inside in NAMES.items()],
+        "names": [split_name(name, inside, core, facts, out) for name, inside in NAMES.items()]
+        + [quarter(name, inside, start, core, facts) for name, (inside, start) in QUARTERS.items()],
     }
     print(f"about: {build.write('about', data) / 1e3:.0f} KB")
 

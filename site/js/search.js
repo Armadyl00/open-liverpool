@@ -85,7 +85,7 @@ function find(text) {
   const wardScore = (p) => (score(p) === 1 ? 0.6 : score(p) + 0.5);
   const places = (score, wardScore) =>
     [
-      ...about.names.map((name) => ({ title: name.n, sub: `${name.wards.length} wards`, name, s: wardScore(plain(name.n)) - 0.1 })),
+      ...about.names.map((name) => ({ title: name.n, sub: partsOf(name), name, s: wardScore(plain(name.n)) - 0.1 })),
       ...core.wards.map((w, i) => ({ title: w.n, sub: "Ward", ward: i, s: wardScore(plain(w.n)) })),
       ...index.streets.map((s) => ({
         title: s.n,

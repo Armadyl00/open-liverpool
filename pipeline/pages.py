@@ -116,7 +116,7 @@ for i, ward in enumerate(wards):
     rows = figures(ward, facts["wards"][i])
     rows.insert(1, ("Crimes in a year for every 1,000 residents", f"{told['rate']:,}"))
     inside = [link("area", a) for a in areas if a["w"] == i]
-    shared = [link("place", name) for name in about["names"] if i in name["wards"]]
+    shared = [link("place", name) for name in about["names"] if i in name.get("wards", [])]
     addresses.append(
         page(
             f"ward/{slug(ward['n'])}/",
@@ -126,13 +126,15 @@ for i, ward in enumerate(wards):
         )
     )
 for name in about["names"]:
-    inside = [link("ward", wards[i]) for i in name["wards"]]
+    split = "wards" in name
+    inside = [link("ward", wards[i]) for i in name["wards"]] if split else [link("area", areas[i]) for i in name["areas"]]
+    kind = ("council ward" if split else "small area") + ("s" if len(inside) > 1 else "")
     addresses.append(
         page(
             f"place/{slug(name['n'])}/",
             f"{name['ask']} | Open Liverpool",
             " ".join(name["say"][1:]),
-            body(name["n"], f"{len(inside)} council wards", [], [("Wards", inside)], name),
+            body(name["n"], f"{len(inside)} {kind}", [], [("Wards" if split else "Small areas", inside)], name),
         )
     )
 if URL:

@@ -10,7 +10,7 @@ function ward(code, params) {
   let part = partOf(params.get("show")) || partOf(key);
   if (partOf(key) !== part) key = PARTS[part][1].find((k) => keys.includes(k));
   const shared = about.names
-    .filter((name) => name.wards.includes(core.wards.indexOf(w)))
+    .filter((name) => name.wards?.includes(core.wards.indexOf(w)))
     .map((name) => `. Part of <a href="${nameUrl(name)}">${esc(name.n)}</a>`)
     .join("");
   const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;

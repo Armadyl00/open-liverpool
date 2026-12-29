@@ -24,7 +24,7 @@ def test_crime_rate_is_worked_out_from_residents():
 
 
 def test_every_ward_that_carries_a_split_name_is_included():
-    for name in about["names"]:
+    for name in (x for x in about["names"] if "wards" in x):
         carry = {i for i, w in enumerate(wards) if name["n"].removeprefix("Liverpool ").lower() in w["n"].lower()}
         assert carry == set(name["wards"]), name["n"]
 

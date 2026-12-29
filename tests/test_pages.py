@@ -41,11 +41,11 @@ def page(web, browser):
 
 def test_every_place_has_its_own_page(web):
     pages = [p.read_text() for kind in ("area", "ward", "place") for p in WEB.glob(f"{kind}/*/index.html")]
-    assert len(pages) == 376
+    assert len(pages) == 379
     for pattern in (r"<title>(.*?)</title>", r'name="description" content="(.*?)"', r'rel="canonical" href="(.*?)"'):
-        assert len({re.search(pattern, p)[1] for p in pages}) == 376
+        assert len({re.search(pattern, p)[1] for p in pages}) == 379
     assert not any(re.search(r"\b(None|nan|False)\b", p) for p in pages)
-    assert (WEB / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 377
+    assert (WEB / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 380
 
 
 def test_opens_on_the_right_place(web, page):
@@ -149,7 +149,7 @@ def test_back_returns_to_the_same_place(web, page):
 def test_front_page_reaches_every_place_without_scripts(web, browser):
     page = browser.new_context(java_script_enabled=False).new_page()
     page.goto(web)
-    expect(page.locator("main li a")).to_have_count(74)
+    expect(page.locator("main li a")).to_have_count(77)
     page.get_by_role("link", name="Everton", exact=True).click()
     expect(page.locator("main")).to_contain_text("What is Everton, Liverpool like to live in?")
     page.get_by_role("link", name="Everton West").click()
@@ -157,7 +157,7 @@ def test_front_page_reaches_every_place_without_scripts(web, browser):
     page.context.close()
 
 
-@pytest.mark.parametrize("path", ["ward/toxteth/", "place/west-derby/"])
+@pytest.mark.parametrize("path", ["ward/toxteth/", "place/west-derby/", "place/ropewalks/"])
 def test_plain_and_live_pages_say_the_same(web, page, path):
     plain = (WEB / path / "index.html").read_text()
     page.goto(web + path)

@@ -664,3 +664,14 @@ def test_compare_only_offers_streets(visit):
     page.get_by_role("combobox", name="First street").fill("Everton")
     expect(page.get_by_role("option").first).to_be_visible()
     assert not any(re.search(r"\bwards?$", o, re.I) for o in page.get_by_role("option").all_inner_texts())
+
+
+@pytest.mark.parametrize("name, parts", [("Baltic Triangle", 3), ("Georgian Quarter", 3), ("Ropewalks", 1)])
+def test_quarters_that_match_no_ward(visit, name, parts):
+    page = visit()
+    look_up(page, name)
+    expect(page.locator("h1")).to_have_text(name)
+    expect(page.locator(".like")).to_contain_text("No council ward matches")
+    expect(page.locator(".figures thead th")).to_have_count(parts + 2)
+    page.locator(".figures thead a").first.click()
+    page.wait_for_url(re.compile("#/area/E01"))

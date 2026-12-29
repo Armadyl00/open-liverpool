@@ -341,7 +341,9 @@ const slug = (name) =>
 const pageUrl = (kind, place) => (ROOT ? `${ROOT}${kind}/${slug(place.n)}/` : `#/${kind}/${place.c}`);
 const areaUrl = (a, street) => pageUrl("area", a) + (street && street !== a.n ? `?street=${encodeURIComponent(street)}` : "");
 const wardUrl = (w) => pageUrl("ward", w);
-const nameUrl = (name) => pageUrl("place", name); // an everyday name shared by several wards
+const nameUrl = (name) => pageUrl("place", name); // an everyday name made of several wards or small areas
+const partsOf = ({ wards, areas = [] }) =>
+  wards ? `${wards.length} wards` : `${areas.length} small area${areas.length === 1 ? "" : "s"}`;
 const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?show=${key}`;
 // An area lists the schools of its main ward, which isn’t always the ward the school is in.
 const schoolUrl = (s) =>
