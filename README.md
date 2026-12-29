@@ -86,7 +86,7 @@ Neither command changes anything. To take in a newer source:
 ## What to know about the figures
 
 - Most cover 302 small areas (Lower Layer Super Output Areas), not single streets. Each area is named after a street mostly inside it.
-- Homes sold, crimes and food businesses are also counted for each street, in `onstreet.js`. They are matched by street name, with the postcode or area deciding between streets that share one. A street needs 10 sales in three years for a typical price, and 229 of 5,802 have that many. About a quarter of crimes match no street, mostly because police place them at somewhere like a supermarket or nightclub.
+- Homes sold, crimes and food businesses are also counted for each street, in `onstreet.js`. Homes sold include those bought by landlords or companies and repossessions, but the typical price doesn’t. They are matched by street name, with the postcode or area deciding between streets that share one. A street needs 10 sales in three years for a typical price, and 229 of 5,802 have that many. About a quarter of crimes match no street, mostly because police place them at somewhere like a supermarket or nightclub.
 - Census figures are from March 2021, during the pandemic. Fuel poverty is a modelled estimate for 2024. Deprivation groups are from 2025.
 - Ward prices, repeat sales, landlord and company purchases, takeaways, betting shops, stop and searches and schools use the official ward boundary. Other ward figures are approximate: they add up the small areas that mostly fall inside each ward.
 - Shared or student homes are the Census group for people who aren't one family. It isn't a count of licensed HMOs. Religion is only shown as a breakdown: it isn't mapped, ranked, compared or used in filters.

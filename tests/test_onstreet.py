@@ -25,26 +25,41 @@ def raw(name):
 
 def test_every_street_has_a_row():
     assert len(STREETS) == len(search["streets"])
-    assert all((price is None) == (sales < 10) for sales, price, *_ in STREETS)
-    assert all(sum(n for _, n in top) <= crimes for _, _, crimes, top, _ in STREETS)
-    assert all(bool(top) == (crimes >= 10) for _, _, crimes, top, _ in STREETS)
+    assert all((price is None) == (sales - others < 10) for sales, price, *_, others in STREETS)
+    assert all(sum(n for _, n in top) <= crimes for _, _, crimes, top, *_ in STREETS)
+    assert all(bool(top) == (crimes >= 10) for _, _, crimes, top, *_ in STREETS)
 
 
 def test_bold_street_matches_a_plain_count_of_the_sources():
-    _, _, crimes, _, food = street("Bold Street")
+    _, _, crimes, _, food, _ = street("Bold Street")
     assert crimes == sum(r["street"] == "Bold Street" and r["type"] != "Anti-social behaviour" for r in raw("crime.csv"))
     assert food == sum(p[7] == "Bold Street" for p in data("food")["places"])
 
 
 def test_a_street_price_matches_the_source():
-    i, (sales, price, *_) = max(enumerate(STREETS), key=lambda x: x[1][0])
+    i, (sales, price, *_, others) = max(enumerate(STREETS), key=lambda x: x[1][0])
     name = search["streets"][i][0].upper()
     paid = [
         int(r["price"])
         for r in raw("sales.csv")
         if r["street"] == name and r["category"] == "A" and r["type"] in "DSTF" and "2023-10-01" <= r["date"] < "2026-10-01"
     ]
-    assert (sales, price) == (len(paid), round(statistics.median(paid)))
+    assert (sales - others, price) == (len(paid), round(statistics.median(paid)))
+
+
+def test_homes_sold_counts_every_sale(visit):
+    """Leaving out landlords and companies made 243 streets say that nothing had sold."""
+    sold = [
+        r["category"]
+        for r in raw("sales.csv")
+        if r["street"] == "PENNY LANE" and r["type"] in "DSTF" and "2023-10-01" <= r["date"] < "2026-10-01"
+    ]
+    assert (street("Penny Lane")[0], street("Penny Lane")[5]) == (len(sold), sold.count("B"))
+    page = visit()
+    look_up(page, "Penny Lane")
+    card = page.locator(".onstreet .cards > div").first
+    expect(card.locator(".value")).to_have_text(str(len(sold)))
+    expect(card).to_contain_text("1 bought by landlords or companies, or repossessed")
 
 
 def test_page_separates_the_street_from_its_area(visit):

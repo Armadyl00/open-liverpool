@@ -13,6 +13,7 @@ function sources() {
     </details>
     <details class="more"><summary>Home prices</summary>
     <p>Sold prices are the middle price of the homes that happened to sell. We leave out areas and types with fewer than 10 sales, and sales that weren’t of a single home at full price.</p>
+    <p>The number of homes sold on a street also counts those bought by landlords or companies and repossessions. It leaves out shops, offices and whole buildings, and homes sold only through a company changing hands. New sales can take months to reach the records, so the latest months are incomplete.</p>
     <p>Prices are not adjusted for inflation.</p>
     <p>Repeat sales match the postcode, number and street of homes sold in 2005 to 2007 and again from 2024 to September 2026. The price can also change because a home was improved or run down. A ward needs at least 10 matched homes. For inflation we use the Consumer Prices Index, comparing its average for 2024 to September 2026 with 2005 to 2007.</p>
     </details>

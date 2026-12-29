@@ -176,17 +176,15 @@ function onStreet(el, a, street) {
     const i = core.areas.indexOf(a);
     const at = index.streets.findIndex((s) => s.n === street && s.areas.includes(i));
     if (mine !== turn || at < 0) return;
-    const [sales, price, crimes, kinds, food] = OL.store.onstreet[at];
+    const [sales, price, crimes, kinds, food, others] = OL.store.onstreet[at];
     const card = (name, value, text, when) =>
       `<div><h3>${name}</h3><p class="value">${value}</p><p>${text}</p><p class="src">${when}</p></div>`;
     const homes = card(
       "Homes sold",
-      sales ? (price ? pounds(price) : number(sales)) : "None",
-      price
-        ? `Typical price, from ${number(sales)} sales`
-        : sales
-          ? "Too few for a typical price"
-          : "No standard sales in three years",
+      sales ? number(sales) : "None",
+      sales
+        ? `${price ? `Typical price ${pounds(price)}` : "Too few for a typical price"}${others ? `. Includes ${number(others)} bought by landlords or companies, or repossessed` : ""}`
+        : "None recorded in three years",
       `HM Land Registry, ${periodOf("price")}`,
     );
     const top = kinds.map(([k, n]) => `${facts.city.crimeTypes[k][0]} ${number(n)}`).join(" · ");

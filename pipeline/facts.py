@@ -240,7 +240,10 @@ def street_key(name):
 
 
 def on_street(city):
-    """Figures for a street itself, in the order of the search list: [homes sold, middle price, crimes, [[kind, crimes]], food]"""
+    """Figures for a street itself, in the order of the search list.
+
+    Each is [homes sold, middle price, crimes, [[kind, crimes]], food, homes sold outside the standard sales].
+    """
     named = defaultdict(list)
     for i, (name, areas) in enumerate(city.streets):
         named[street_key(name)].append((i, areas))
@@ -252,12 +255,16 @@ def on_street(city):
             found = [s for s in found if area in s[1]]
         return found[0][0] if len(found) == 1 else None
 
-    prices, crimes, food = defaultdict(list), defaultdict(Counter), Counter()
+    # Every home sold is counted, but as elsewhere only standard sales (category A) go into the price.
+    prices, others, crimes, food = defaultdict(list), Counter(), defaultdict(Counter), Counter()
     for r in rows("sales.csv"):
-        if r["category"] == "A" and r["type"] in HOMES and NOW[0] <= r["date"] < NOW[1]:
+        if r["type"] in HOMES and NOW[0] <= r["date"] < NOW[1]:
             place = city.find(r["postcode"])
             if place and (i := match(r["street"], place[0])) is not None:
-                prices[i].append(int(r["price"]))
+                if r["category"] == "A":
+                    prices[i].append(int(r["price"]))
+                else:
+                    others[i] += 1
     kinds = {k[0]: j for j, k in enumerate(city.out["city"]["crimeTypes"])}
     for r in rows("crime.csv"):
         if r["type"] in kinds and r["lsoa"] in city.index and (i := match(r["street"], city.index[r["lsoa"]])) is not None:
@@ -273,7 +280,8 @@ def on_street(city):
         # On a quiet street, the kind of one crime could point at a single home.
         many = crimes[i].total() >= build.FEW
         top = [list(k) for k in sorted(crimes[i].items(), key=lambda k: (-k[1], k[0]))[:3]] if many else []
-        city.on_street.append([len(prices[i]), middle, crimes[i].total(), top, None if shared else food[i]])
+        sold = len(prices[i]) + others[i]
+        city.on_street.append([sold, middle, crimes[i].total(), top, None if shared else food[i], others[i]])
 
 
 RESULTS = {
