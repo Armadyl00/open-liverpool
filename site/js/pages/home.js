@@ -48,6 +48,7 @@ function home(params) {
       ratingList($(".more"));
     }
     if (key === "gps") gpList($(".more"));
+    bindTrends($(".facts"));
     main.querySelectorAll(".facts .chart .grid").forEach(shorten);
   }
   const pick = (k) => {
@@ -81,12 +82,12 @@ const schoolDots = () =>
       }),
     ),
   );
-// Several overflows can share one outlet, so each dot adds up the hours of all of them.
+// Spill hours can overlap at a shared outlet. Colour the dot by its longest-running overflow.
 const overflowDots = () =>
   L.layerGroup(
     facts.overflows.map((place) => {
       const lines = place.pipes.map(([name, spills, hours]) => `${esc(name)} <b>${spills} spills, ${hoursOf(hours)}</b>`);
-      return dot("sewage", place, sum(place.pipes.map(([, , hours]) => hours)), 9, lines.join("<br>"));
+      return dot("sewage", place, Math.max(...place.pipes.map(([, , hours]) => hours)), 9, lines.join("<br>"));
     }),
   );
 // Surgeries can share a building, so its dot covers all those with a figure.
@@ -145,7 +146,7 @@ function shorten(table) {
 const percent = (part, all) => Math.round((100 * part) / all);
 const sum = (list) => list.reduce((x, y) => x + y);
 const HEADLINES = {
-  price: () => `Homes in Liverpool typically sell for ${pounds(cityGet("price"))}`,
+  price: () => `The typical Liverpool home sold for ${pounds(cityGet("price"))} in the three years to September 2026`,
   resale: () => `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in 2024–26. Inflation was ${PRICES_ROSE}%`,
   btl: () => `${cityGet("btl")}% of homes sold since October 2023 were bought by landlords or companies`,
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
@@ -185,17 +186,12 @@ const EXPLAINS = {
 // ---------- the chart under the map ----------
 const narrow = () => innerWidth < 760;
 const CHARTS = {
-  price: () =>
-    yearLine(facts.years, {
-      top: 220000,
-      marked: [0, 6, 9, facts.years.length - 1],
-      write: pounds,
-      say: "Typical sold price in Liverpool each year",
-    }),
+  price: () => priceHistory(),
   resale: () => resaleTable(facts.city.twice),
   btl() {
     const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
-    return columns(bars, whole, "Share of sales each year");
+    return `<h2>Share of sales each year</h2>${columns(bars, whole, "Share of sales each year")}
+      <p class="cap">2026 covers January to September. Includes repossessions.</p>`;
   },
   old: () => houseAges(core.cityAge),
   crime: () =>
@@ -255,19 +251,24 @@ const CHARTS = {
     );
   },
   schools() {
-    const bars = Array.from({ length: 8 }, (_, i) => [0, narrow() ? `${i * 10}+` : `${i * 10}–${i * 10 + 9}%`]);
+    const bars = Array.from({ length: 8 }, (_, i) => [0, i === 7 ? "70%+" : `${i * 10}–${i * 10 + 9}%`]);
     facts.schools.forEach((s) => bars[Math.min(7, Math.floor(s.fsm / 10))][0]++);
+    if (narrow())
+      return grid(
+        ["Pupils eligible", "Schools"],
+        bars.map(([n, label]) => [label, bar((65 * n) / Math.max(...bars.map(([v]) => v)), BLUE, n)]),
+      );
     return `${columns(bars, String, "Schools by share of pupils who can get free school meals")}
       <p class="axis">Schools, by share of pupils who can get free school meals</p>`;
   },
   stations() {
     const years = facts.city.stationYears;
-    const line = yearLine(years, {
-      top: 72e6,
-      marked: [0, 11, 12, 17],
-      write: millions,
-      say: "Entries and exits at Liverpool stations each year",
-      labels: [0, 5, 8, 11, 14, 17],
+    const line = trend(years, {
+      title: "Station entries and exits by year",
+      tick: (n) => (n ? `${n / 1e6}m` : "0"),
+      step: 5e6,
+      write: number,
+      note: "Estimates for each April to March. Counting methods changed in some years.",
     });
     const others = facts.stations.filter((s) => s.used !== null).sort((a, b) => b.used - a.used);
     return `${line}${grid(

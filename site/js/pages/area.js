@@ -21,8 +21,16 @@ function area(code, params) {
   const first = new Set([key, ...(keys.includes("price") ? ["price"] : [])]);
   for (const k of unusualFirst(a)) if (first.size < 6 && !(TENURE.includes(k) && TENURE.some((x) => first.has(x)))) first.add(k);
   const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
-  const said = note && isHere(note.url) ? note.text : "";
-  note = null;
+  const postcode = note && isHere(note.url) ? note : null;
+  note = postcode;
+  const reportedWard = postcode ? core.wards[postcode.w] : w;
+  const heading = postcode ? areaName(a) : street;
+  const wardLink = `<a href="${wardUrl(reportedWard)}">${esc(reportedWard.n)} ward</a>`;
+  const locationText = postcode
+    ? `Includes ${spaced(postcode.code)} · ${wardLink}`
+    : `${a.n === street ? "Local area" : esc(areaName(a))} · ${wardLink}`;
+  const requested = params.get("show");
+  const unavailable = requested && key !== requested && Object.hasOwn(MEASURES, requested);
 
   const NAMES = {
     decile: "Deprivation in England",
@@ -50,18 +58,30 @@ function area(code, params) {
         <s style="left:${at(0)}%"></s><u style="left:${at(city)}%"></u></div></td><td class="city">${show(k, city)}</td>`;
     }
     const top =
-      { price: Math.max(v, city) * 1.05, tax: 3, take: Math.max(10, v), fires: Math.max(30, v), bets: Math.max(10, v) }[k] || 100;
+      {
+        price: Math.max(v, city) * 1.05,
+        tax: Math.max(3, city * 1.05, v * 1.05),
+        take: Math.max(10, v),
+        fires: Math.max(30, v),
+        bets: Math.max(10, v),
+      }[k] || 100;
     const width = (Math.min(top, Math.max(0, v)) / top) * 100;
     return `<td class="meter"><div><i style="width:${width}%"></i><u style="left:${(city / top) * 100}%"></u></div></td>
       <td class="city">${average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
-  function unusualWords() {
-    const v = show(unusual, get(a, unusual));
-    if (unusual === "decile") return `<b>${v}</b> in England for deprivation`;
-    const city = ["take", "fires"].includes(unusual)
-      ? `${(cityGet(unusual) / core.areas.length).toFixed(1)} in an average area`
-      : `${show(unusual, cityGet(unusual))} across Liverpool`;
-    return `${MEASURES[unusual].name}: <b>${v}</b>, against ${city}`;
+  function highlight(k) {
+    const label = NAMES[k] || MEASURES[k].name;
+    const period = periodOf(k);
+    const v = lists[k] ? lists[k].length : show(k, get(place(k), k));
+    const average = { take: core.areas.length, fires: core.areas.length, bets: core.wards.length }[k];
+    let context;
+    if (lists[k]) context = "View the list";
+    else if (k === "decile") context = "in England";
+    else if (average) context = `${(cityGet(k) / average).toFixed(1)} per ${k === "bets" ? "ward" : "area"} across Liverpool`;
+    else context = `${show(k, cityGet(k))} across Liverpool`;
+    return `<span>${label}</span>
+      <span class="highlight"><b>${v}</b> <small>${context}</small></span>
+      <small>${period}</small>`;
   }
   const row = (
     k,
@@ -69,15 +89,18 @@ function area(code, params) {
     <td class="here">${lists[k] ? lists[k].length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
   const group = ([g, list]) => `<tr class="group"><th colspan="4" scope="colgroup">${g}</th></tr>${list.map(row).join("")}`;
 
-  header("area", street);
+  header("area", postcode ? spaced(postcode.code) : street);
   main.innerHTML = `<div class="hero">
       <div class="map" role="region" aria-label="Map of ${esc(street)} and nearby streets"></div>
-      <div class="title"><h1 tabindex="-1">${esc(street)}</h1><p class="mute"><a href="${wardUrl(w)}">${esc(w.n)}</a>, ${a.pc}</p>
-        ${said && `<p class="mute">${said}</p>`}<button class="unusual">${unusualWords()}</button><p class="parts" hidden></p></div>
+      <div class="title"><h1 tabindex="-1">${esc(heading)}</h1><p class="mute">${locationText}</p>
+        ${postcode && reportedWard !== w ? `<p class="postcode-note">Most of this area is in <a href="${wardUrl(w)}">${esc(w.n)} ward</a>.</p>` : ""}
+        ${unavailable ? `<p class="postcode-note">${MEASURES[requested].name} is unavailable for this area.</p>` : ""}
+        <button class="unusual"></button></div>
       <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
       <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in Liverpool"></svg></div>
+    <details class="w parts" hidden></details>
     <div class="w split"><div><h2 class="sheettitle">Key figures</h2><table class="sheet few">
-        <thead><tr><th><span class="hide">Figure</span></th><th>${esc(street)} area</th><th class="meter"></th>
+        <thead><tr><th><span class="hide">Figure</span></th><th>Here</th><th class="meter"></th>
           <th><span class="mark">Liverpool</span></th></tr></thead>
         <tbody>${groups.map(group).join("")}</tbody></table>
         <button class="btn plain every">Show all ${keys.length} figures</button></div>
@@ -90,10 +113,10 @@ function area(code, params) {
   copyButton($(".copy"));
   showStreets($(".streets"), a);
 
-  const phone = innerWidth < 760;
+  const phone = innerWidth <= 760;
   const view = { kind: "area", selected: [{ i, colour: BLUE }], names: [street] };
-  const pad = phone ? [24, 24] : [60, 60];
-  const m = addMap($(".hero .map"), view, { box: () => a.box, low: phone ? 78 : 0, pad, padLeft: 340, max: 16.25 });
+  const pad = phone ? [24, 18] : [45, 36];
+  const m = addMap($(".hero .map"), view, { box: () => a.box, low: phone ? 50 : 0, pad, padLeft: 350, max: 16.25 });
   addStreets(m);
   addHomes(m, a);
   pickable(
@@ -112,7 +135,9 @@ function area(code, params) {
     const then = THEN[key] !== undefined && facts.then[i] ? facts.then[i][THEN[key]] : null;
     $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ...lists })}
       <p class="src">${source(key)}${then === null ? "" : ", Census 2011"}</p>`;
-    showParts($(".parts"), a, street, (x) => `${areaUrl(x)}?${new URLSearchParams({ street, show: key })}`);
+    bindTrends($(".detail"));
+    $(".unusual").innerHTML = highlight(key);
+    roadAreas($(".parts"), a, street, key);
     $(".with").href = compareUrl([{ a, street }, null], COMPARED.includes(key) ? key : "nocar");
     $(".btn.shot").hidden = !PICTURED.includes(key);
     $(".shade").hidden = $(".nextdoor").hidden = Boolean(byWard());
@@ -140,15 +165,16 @@ function area(code, params) {
     const p = new URLSearchParams(street === a.n ? {} : { street });
     p.set("show", key);
     history.replaceState(null, "", `${areaUrl(a)}?${p}`);
+    if (postcode) postcode.url = window.location.href;
     fill();
   }
   main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
   $(".unusual").addEventListener("click", () => {
-    open(unusual);
+    $(".sheet tr.on button").focus({ preventScroll: true });
     $(".sheet tr.on").scrollIntoView({ block: "center" });
   });
   fill();
-  return `${street}, Liverpool ${a.pc} | Open Liverpool`;
+  return `${heading}, Liverpool | Open Liverpool`;
 }
 
 // On narrow screens the detail opens under its row. On wide ones it sits beside the table.
@@ -215,7 +241,7 @@ const DETAILS = {
       kinds.map(([k, name]) => [name, pounds(types[k][0]), pounds(core.citySold[4][k][0])]),
     );
     return `<h2>${pounds(now)} typical sold price</h2>${then ? line("2013 to 2016", then, thenSales) : ""}${line("2023 to 2026", now, sales)}
-      ${kinds.length ? table : ""}`;
+      ${kinds.length ? table : ""}${priceHistory(a)}`;
   },
   resale: (a) =>
     `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in 2024–26</h2>${WARD_TABLES.resale(wardOf(a))}${inflation()}`,

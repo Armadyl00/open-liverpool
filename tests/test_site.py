@@ -229,12 +229,15 @@ def test_every_map_key_says_what_it_counts(visit):
 
 def test_street_opens_on_what_is_most_unusual(visit):
     page = visit("#/area/E01006611", width=390)
-    expect(page.locator(".unusual")).to_have_text("Homes built before 1900: Over 95%, against 26% across Liverpool")
+    expect(page.locator(".unusual")).to_contain_text("Homes built before 1900")
+    expect(page.locator(".unusual")).to_contain_text("Over 95%")
+    expect(page.locator(".unusual")).to_contain_text("26% across Liverpool")
     expect(page.locator(".sheet tr.on")).to_contain_text("Homes built before 1900")
     page = visit("#/area/E01006611?show=take")  # a link to one figure still opens that figure
     expect(page.locator(".sheet tr.on")).to_contain_text("Takeaways")
+    expect(page.locator(".unusual")).to_contain_text("Takeaways")
     page.locator(".unusual").click()
-    expect(page.locator(".sheet tr.on")).to_contain_text("Homes built before 1900")
+    expect(page.locator(".sheet tr.on button")).to_be_focused()
 
 
 def test_every_house_drawing_exists(visit):
@@ -405,6 +408,7 @@ def test_other_parts_of_a_street_keep_the_figure(visit):
     look_up(page, "Smithdown Road")
     page.get_by_role("button", name=re.compile("^Show all")).click()
     page.get_by_role("button", name="Homes without a car").click()
+    page.locator(".parts summary").click()
     page.locator(".parts a").first.click()
     expect(page.locator(".sheet tr.on")).to_contain_text("Homes without a car")
     expect(page.locator("h1")).to_have_text("Smithdown Road")

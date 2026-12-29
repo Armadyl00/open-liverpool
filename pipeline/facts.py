@@ -544,11 +544,24 @@ def ranks_and_years(city):
     imd = {r["LSOA code (2021)"]: r for r in build.table(RAW / "imd.xlsx", "IoD2025 IMD", "LSOA code")}
     rank = next(k for k in next(iter(imd.values())) if "Rank" in k)
     city.out["rank"], city.out["ranked"] = [int(imd[a["c"]][rank]) for a in city.areas], len(imd)
-    years = defaultdict(list)
+    years, local = defaultdict(list), defaultdict(list)
     for r in rows("sales.csv"):
-        if r["category"] == "A" and r["type"] in HOMES and "2013" <= r["date"] < NOW[1]:
-            years[int(r["date"][:4])].append(int(r["price"]))
-    city.out["years"] = [[y, round(statistics.median(v))] for y, v in sorted(years.items())]
+        if r["category"] != "A" or r["type"] not in HOMES or not "2013" <= r["date"] < NOW[1]:
+            continue
+        year, price = int(r["date"][:4]), int(r["price"])
+        years[year].append(price)  # All Liverpool sales, including postcodes we cannot map.
+        place = city.find(r["postcode"])
+        if place:
+            local[place[0], year].append(price)
+
+    def summary(prices):
+        return [round(statistics.median(prices)) if len(prices) >= build.FEW else None, len(prices)]
+
+    # A missing year gets its own slot. The site leaves gaps instead of joining observations across years.
+    periods = range(2013, int(NOW[1][:4]) + 1)
+    city.out["years"] = [[year, *summary(years[year])] for year in periods]
+    for i, area in enumerate(city.out["areas"]):
+        area["years"] = [summary(local[i, year]) for year in periods]
 
 
 def main():

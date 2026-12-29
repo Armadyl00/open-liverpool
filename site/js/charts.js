@@ -58,7 +58,8 @@ function houseAges(age, perRow = 50) {
     <ul class="built">${age.map((n, i) => `<li>${house(i)}<b>${show("old", n)}</b> ${ERAS[i]}</li>`).join("")}</ul>`;
 }
 
-const bar = (width, fill, text) => `<div class="bar"><i style="width:${width}%;background:${fill}"></i><b>${text}</b></div>`;
+const bar = (width, fill, text) =>
+  `<div class="bar"><i style="width:${width}%;background:${fill}${width ? "" : ";min-width:0"}"></i><b>${text}</b></div>`;
 const labelledBar = (label, width, fill, text, note = "") =>
   `<div class="pricebar"><span>${label}</span>${bar(width, fill, text)}${note && `<small>${note}</small>`}</div>`;
 const grid = (head, rows) =>
@@ -70,7 +71,7 @@ function columns(bars, write, say, on = null) {
   const top = Math.max(...bars.map(([v]) => v));
   const draw = ([v, label], i) => {
     const pale = on === null || i === on ? "" : ";background:#cfd6d5";
-    return `<div><b>${write(v)}</b><i style="height:${(v / top) * 150}px${pale}"></i>${label ? `<span>${label}</span>` : ""}</div>`;
+    return `<div><b>${write(v)}</b><i style="height:${(v / (top || 1)) * 150}px${pale}${v ? "" : ";min-height:0"}"></i>${label ? `<span>${label}</span>` : ""}</div>`;
   };
   const words = bars.map(([v, label]) => `${label ? `${label} ` : ""}${write(v)}`).join(", ");
   return `<div class="columns" role="img" aria-label="${say}: ${words}">${bars.map(draw).join("")}</div>`;
@@ -86,27 +87,6 @@ function deprivationTenths(on) {
     ends("Most deprived 10% in England", "Least deprived 10%")
   );
 }
-// A line over the years, with the marked years' values written on it. Without a list of years to label,
-// it labels them all, or every third on phones.
-function yearLine(years, { top, marked, write, say, labels }) {
-  const [w, h] = [1000, 250];
-  const x = (i) => 46 + (i * (w - 130)) / (years.length - 1);
-  const y = (v) => h - 26 - (v / top) * (h - 50);
-  const isDip = (i) => i > 0 && years[i][1] < years[i - 1][1] / 2; // its value goes beside it, clear of the line
-  const label = ([year, v], i) =>
-    (!labels || labels.includes(i)
-      ? `<text x="${x(i)}" y="${h - 5}" text-anchor="middle"${!labels && i % 3 ? ' class="wide"' : ""}>${year}</text>`
-      : "") +
-    (marked.includes(i)
-      ? `<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="${BLUE}"/>
-         <text class="v" ${isDip(i) ? `x="${x(i) + 16}" y="${y(v) + 8}"` : `x="${x(i)}" y="${y(v) - 13}" text-anchor="middle"`}>${write(v)}</text>`
-      : "");
-  return `<svg class="line" viewBox="0 0 ${w} ${h}" role="img" aria-label="${say}: ${years.map(([year, v]) => `${year} ${write(v)}`).join(", ")}">
-    <path d="M46 ${h - 26}h${w - 130}" stroke="#cbd0cf"/>
-    <path d="M${years.map(([, v], i) => `${x(i)} ${y(v)}`).join("L")}" fill="none" stroke="${BLUE}" stroke-width="3.500" stroke-linejoin="round"/>
-    ${years.map(label).join("")}</svg>`;
-}
-
 // Tables used on more than one page.
 const business = ([name, , , id]) =>
   `<a href="https://ratings.food.gov.uk/business/${id}">${esc(name)}</a>${

@@ -301,7 +301,27 @@ const schoolUrl = (s) =>
 
 // The figure where an area is furthest from the middle of all areas, whether high or low. It decides what a street opens on.
 // Crime is left out, as its figure mostly follows the kinds of crime: one shop with a lot of shoplifting can double it.
-const mostUnusual = (area) => unusualFirst(area)[0];
+// So are fires and takeaways, as raw counts depend on the size and use of an area.
+const mostUnusual = (a) => unusualFirst(a).find((k) => !["fires", "take"].includes(k));
+function periodOf(k) {
+  if (CENSUS.includes(k)) return "Census 2021";
+  return {
+    price: "Oct 2023 to Sep 2026",
+    tax: "2026/27 bill · sales from Oct 2023 to Sep 2026",
+    resale: "2005–07 to 2024–26 · before inflation",
+    old: "Council tax records, 2026",
+    btl: "Oct 2023 to Sep 2026",
+    fires: "Apr 2023 to Mar 2026",
+    crime: "May 2025 to Apr 2026",
+    stops: "Nov 2025 to Oct 2026",
+    gps: "December 2026",
+    schools: "January 2026",
+    bets: "December 2026",
+    take: day(facts.city.foodDate),
+    fuel: "2024 estimate",
+    decile: "2025",
+  }[k];
+}
 function unusualFirst(area) {
   const keys = [...TOPICS, ...CENSUS].filter((k) => k !== "crime" && MEASURES[k].value && !MEASURES[k].ward && steady(area, k));
   const distance = (key) => {
