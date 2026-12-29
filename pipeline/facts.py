@@ -227,6 +227,51 @@ def stops(city):
     ]
 
 
+BURNED = {
+    "Small refuse/rubbish container or wheelie bin": "Bins and small containers",
+    "Loose refuse": "Loose rubbish",
+    "Grassland, woodland and crops": "Grass, woodland and crops",
+    "Park, playground or recreational area": "Parks and playgrounds",
+    "Wasteland": "Wasteland",
+    "Domestic garden, nurseries or market garden": "Gardens and nurseries",
+    "Outdoor structures": "Outdoor structures and equipment",
+    "Other outdoor structure": "Outdoor structures and equipment",
+    "Outdoor equipment and machinery": "Outdoor structures and equipment",
+    "Post box or Telephone box": "Outdoor structures and equipment",
+    "Other Outdoors": "Other outdoors",
+    "Other outdoors (including land)": "Other outdoors",
+    "Other Building": "Small building fires",
+    "Dwelling": "Small building fires",
+}
+MONTHS = "January February March April May June July August September October November December".split()
+
+
+def fires(city):
+    """Outdoor fires over three years, and how many the fire service recorded as deliberate."""
+    england, count, burned = Counter(), defaultdict(Counter), defaultdict(Counter)
+    months, dates = Counter(), Counter()
+    for r in rows("fires.csv"):
+        cause, n = r["cause"], int(r["fires"])
+        england[cause] += n
+        area = city.index.get(r["lsoa"])
+        if area is None:
+            continue
+        for key in ("city", ("area", area), ("ward", city.areas[area]["w"])):
+            count[key][cause] += n
+            burned[key][BURNED[r["place"]]] += n if cause == "Deliberate" else 0
+        if cause == "Deliberate":
+            months[r["month"]] += n
+            dates[f"{r['day']} {r['month']}"] += n
+    for key, x in city.everywhere():
+        x["fires"] = count[key]["Deliberate"]
+        x["burned"] = [[k, n] for k, n in sorted(burned[key].items(), key=lambda b: (-b[1], b[0])) if n]
+    share = lambda c: percent(c["Deliberate"], c.total())
+    city.out["city"].update(
+        allFires=count["city"].total(), fireShare=share(count["city"]), fireShareEngland=share(england),
+        fireMonths=[months[m] for m in MONTHS], fireDates=dates.most_common(5),
+    )  # fmt: skip
+
+
 def food(city):
     """Takeaways and their hygiene ratings, and the food businesses with the lowest and oldest ratings."""
     files = [ET.parse(RAW / f"food_{name}.xml") for name in ("Liverpool", "Sefton")]
@@ -489,6 +534,7 @@ def main():
         sold_twice,
         crime,
         stops,
+        fires,
         food,
         schools,
         gps,

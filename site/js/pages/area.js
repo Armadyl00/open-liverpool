@@ -33,9 +33,14 @@ function area(code, params) {
     if (k === "decile") return `<td colspan="2">${tenBoxes(get(a, k))}</td>`;
     if (lists[k]) return `<td class="meter"></td><td class="city"></td>`;
     const v = get(place(k), k);
-    const average = { take: [core.areas.length, "an area"], bets: [core.wards.length, "a ward"] }[k];
+    const average = {
+      take: [core.areas.length, "an area"],
+      fires: [core.areas.length, "an area"],
+      bets: [core.wards.length, "a ward"],
+    }[k];
     const city = cityGet(k) / (average ? average[0] : 1);
-    const top = { price: Math.max(v, city) * 1.05, tax: 3, take: Math.max(10, v), bets: Math.max(10, v) }[k] || 100;
+    const top =
+      { price: Math.max(v, city) * 1.05, tax: 3, take: Math.max(10, v), fires: Math.max(30, v), bets: Math.max(10, v) }[k] || 100;
     const width = (Math.min(top, Math.max(0, v)) / top) * 100;
     return `<td class="meter"><div><i style="width:${width}%"></i><u style="left:${(city / top) * 100}%"></u></div></td>
       <td class="city">${average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
@@ -43,10 +48,9 @@ function area(code, params) {
   function unusualWords() {
     const v = show(unusual, get(a, unusual));
     if (unusual === "decile") return `<b>${v}</b> in England for deprivation`;
-    const city =
-      unusual === "take"
-        ? `${(cityGet("take") / core.areas.length).toFixed(1)} in an average area`
-        : `${show(unusual, cityGet(unusual))} across Liverpool`;
+    const city = ["take", "fires"].includes(unusual)
+      ? `${(cityGet(unusual) / core.areas.length).toFixed(1)} in an average area`
+      : `${show(unusual, cityGet(unusual))} across Liverpool`;
     return `${MEASURES[unusual].name}: <b>${v}</b>, against ${city}`;
   }
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${NAMES[k] || MEASURES[k].name}</button></th>
@@ -144,7 +148,7 @@ function placeDetail() {
 function nextDoor(a, street, key) {
   const order = (x) => (key === "decile" ? -1 : 1) * get(x, key);
   const list = [a, ...neighbours(a)].filter((x) => get(x, key) !== null).sort((x, y) => order(y) - order(x));
-  const top = ["price", "tax", "take"].includes(key) ? Math.max(...list.map((x) => get(x, key))) || 1 : 100;
+  const top = COUNTED.includes(key) ? Math.max(...list.map((x) => get(x, key))) || 1 : 100;
   const row = (x) => {
     const v = get(x, key);
     const name = x === a ? `<b>${esc(street)} area</b>` : `<a href="${placeUrl(x, key)}">${esc(areaName(x))}</a>`;
@@ -205,6 +209,8 @@ const DETAILS = {
       ["", "Crimes", "No suspect found"],
       [...x.kinds].sort((p, q) => q[1] - p[1]).map(([kind, all, none]) => [facts.city.crimeTypes[kind][0], all, none]),
     )}`,
+  fires: ({ x }) =>
+    `<h2>${x.fires || "No"} outdoor fire${x.fires === 1 ? "" : "s"} recorded as deliberate in three years</h2>${x.fires ? burnedTable(x.burned) : ""}`,
   take({ x }) {
     if (!x.take) return "<h2>No takeaways</h2>";
     const rating = (r) => (r === "-" ? "Not rated yet" : `${r} out of 5`);

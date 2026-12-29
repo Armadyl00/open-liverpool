@@ -7,6 +7,7 @@ Facts about Liverpool from public records, for the whole city and for any street
 - where homes go to landlords and companies
 - what happened after each recorded crime
 - how stop and searches ended
+- outdoor fires recorded as deliberate, and what burned
 - takeaways and food hygiene ratings, sorted by lowest or oldest
 - betting shops on the gambling register
 - storm overflows into the Mersey, with spills and hours for each one
@@ -66,6 +67,7 @@ python -m venv .venv
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
 - Police move each crime to a nearby map point, so small areas are approximate.
 - Stop and search figures count searches, not people. The age, gender and ethnicity in the source are dropped while downloading. Searches with no location (2,409 across Merseyside) are left out.
+- "Deliberate" fires are the lead fire officer's judgement. Unknown causes count as accidental. The source stores identical neighbouring rows once with a repeat count, which `fetch.py` expands: ignoring it misses 100 Liverpool fires. Another 89 Merseyside fires have no known area.
 - An old food hygiene rating isn't a late one: lower-risk places are inspected less often, and the records have no due date. Ages count back from the date of the source file.
 - Patients per GP uses full-time-equivalent GPs without trainees. A surgery gets a figure only if NHS England marks its GP records "Fully provided" and they add up to at least one full-time post. The Liverpool and England totals include every practice that reported a GP. Official names that include a doctor's name are replaced in `facts.py`.
 - The gambling register includes applications and can list shops that have closed. Each address is counted once. Coverage differs between councils, so the site doesn't compare them.

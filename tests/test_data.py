@@ -184,3 +184,12 @@ def test_patients_per_gp():
         assert s["each"] is None or s["gps"] >= 1
         assert not re.search(r"\bdrs?\b", s["n"], re.I)
     assert len({s["n"] for s in gps}) == 85
+
+
+def test_deliberate_fires():
+    city = facts["city"]
+    assert (city["fires"], city["allFires"], city["fireShare"], city["fireShareEngland"]) == (2890, 4638, 62, 56)
+    assert sum(city["fireMonths"]) == city["fires"]
+    for places in (facts["areas"], facts["wards"]):
+        assert sum(x["fires"] for x in places) == city["fires"]
+        assert all(sum(n for _, n in x["burned"]) == x["fires"] for x in places)

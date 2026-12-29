@@ -14,6 +14,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **data.police.uk** (crimes and their results, and stop and searches, Merseyside Police), **Food Hygiene Rating Scheme** (Food Standards Agency) and **Get Information about Schools** (Department for Education). Open Government Licence v3.0.
 
+**Fire statistics incident level datasets, outdoor fires** (Ministry of Housing, Communities and Local Government). © Crown copyright 2026. Open Government Licence v3.0.
+
 **Patients Registered at a GP Practice, December 2026** and **General Practice Workforce, 30 November 2026**. Copyright © 2026 NHS England. Open Government Licence v3.0.
 
 **Event Duration Monitoring, storm overflows annual return 2025** (Environment Agency, from United Utilities' figures). © Environment Agency copyright and/or database right 2026. Open Government Licence v3.0.

@@ -22,7 +22,7 @@ function compare(codes, params) {
   const side = (s, k) =>
     `<section style="--c:${colours[k]}"><div class="slot"></div>${
       s
-        ? `<h2><a href="${areaUrl(s.a, s.street)}">${esc(s.street)}</a></h2><p class="mute">${esc(wardOf(s.a).n)}, ${s.a.pc}</p>
+        ? `<h2><a href="${areaUrl(s.a, s.street)}">${esc(s.street)} area</a></h2><p class="mute">${esc(wardOf(s.a).n)}, ${s.a.pc}</p>
          <div class="map" role="region" aria-label="Map of ${esc(s.street)}"></div><p class="parts" hidden></p>`
         : `<div class="empty"><p>${k ? "Search for a second street." : "Search for a street to start."}</p></div>`
     }</section>`;
@@ -75,7 +75,7 @@ function compare(codes, params) {
 
 // The table of figures for both streets, each with the gap in words.
 function differences(pair, colours) {
-  const name = (k) => `<b style="color:${colours[k]}">${esc(pair[k].street)}</b>`;
+  const name = (k) => `<b style="color:${colours[k]}">${esc(pair[k].street)} area</b>`;
   const points = (gap) => (Math.abs(gap) >= 2 ? `${Math.round(Math.abs(gap))} points higher in` : "");
   // The widest bar on each row, and how to describe a gap. A small gap gets no words.
   const ROWS = {

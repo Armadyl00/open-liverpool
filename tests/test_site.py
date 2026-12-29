@@ -73,7 +73,7 @@ def test_opens_every_way(visit, base):
     look_up(page, "lark ln")
     expect(page.locator("h1")).to_have_text("Lark Lane")
     expect(page.locator(".parts")).to_contain_text("Livingston Drive")
-    expect(page.locator(".sheet tr[data-key]")).to_have_count(17)
+    expect(page.locator(".sheet tr[data-key]")).to_have_count(18)
     page.wait_for_function("OL.store.streets && Object.keys(OL.store).some((k) => k.startsWith('E01'))")
 
 
@@ -123,7 +123,23 @@ def test_search_by_keyboard(visit):
     assert page.evaluate("document.activeElement.tagName") == "H1"
 
 
-TOPICS = ["tax", "resale", "btl", "crime", "stops", "take", "bets", "schools", "gps", "price", "old", "fuel", "decile", "sewage"]
+TOPICS = [
+    "tax",
+    "resale",
+    "btl",
+    "crime",
+    "stops",
+    "fires",
+    "take",
+    "bets",
+    "schools",
+    "gps",
+    "price",
+    "old",
+    "fuel",
+    "decile",
+    "sewage",
+]
 CENSUS = ["owned", "private", "social", "nocar", "crowded"]
 
 

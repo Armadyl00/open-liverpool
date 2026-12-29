@@ -6,7 +6,10 @@ import hashlib
 import io
 import json
 import re
+import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 import requests
@@ -88,6 +91,7 @@ STOP_MONTHS = [f"2025-{m:02}" for m in (11, 12)] + [f"2026-{m:02}" for m in rang
 SCHOOLS = "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata{}.csv"
 PATIENTS = "https://files.digital.nhs.uk/99/E328BB/gp-reg-pat-prac-all.zip"
 GPS = "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
+FIRES = "https://assets.publishing.service.gov.uk/media/6b15eb96aff8a57535c69824/Outdoor_fires_dataset_202324_to_present.ods"
 FOOD = "https://api.ratings.food.gov.uk/Authorities"
 FOOD_HERE = ["Liverpool", "Sefton"]
 FOOD_COMPARED = FOOD_HERE + [
@@ -233,6 +237,42 @@ def gps(path):
     )
 
 
+def sheet_rows(file, sheet):
+    """Rows of an OpenDocument sheet, read a little at a time. Identical neighbours are stored once with a count."""
+    table, text = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}", "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+    name = None
+    with zipfile.ZipFile(file).open("content.xml") as f:
+        for event, e in ET.iterparse(f, events=("start", "end")):
+            if event == "start" and e.tag == f"{table}table":
+                name = e.get(f"{table}name")
+            elif event == "end" and e.tag == f"{table}table-row":
+                cells = []
+                for c in e.iter(f"{table}table-cell"):
+                    value = "".join("".join(p.itertext()) for p in c.iter(f"{text}p"))
+                    cells += [value] * min(50, int(c.get(f"{table}number-columns-repeated", 1)))
+                if name == sheet and any(cells):
+                    for _ in range(int(e.get(f"{table}number-rows-repeated", 1))):
+                        yield cells
+                e.clear()
+
+
+def fires(path):
+    """Outdoor fires. Merseyside's are kept by area and date, and the rest of England's as two totals."""
+    tally = Counter()
+    with tempfile.TemporaryFile() as f:
+        f.write(get(FIRES).content)
+        found = sheet_rows(f, "Datasheet")
+        head = next(found)
+        for x in (dict(zip(head, r)) for r in found):
+            cause = x["ACCIDENTAL_OR_DELIBERATE"].removeprefix("Recorded as ")
+            if x["FRS_NAME_TERRITORY"] == "Merseyside":
+                key = ["LSOA_CODE", "FINANCIAL_YEAR", "MONTH", "DAY", "OUTDOOR_LOCATION_TYPE"]
+                tally["Merseyside", *(x[k] for k in key), cause] += 1
+            else:
+                tally["Elsewhere", "", "", "", "", "", cause] += 1
+    save(path, ["service", "lsoa", "year", "month", "day", "place", "cause", "fires"], ([*k, n] for k, n in tally.items()))
+
+
 def food(path):
     unrated = {}
     for a in get(FOOD, headers={"x-api-version": "2", "accept": "application/json"}).json()["authorities"]:
@@ -255,6 +295,7 @@ PARTS = {
     "stops.csv": (stops, STOPS),
     "schools.csv": (schools, SCHOOLS),
     "gps.csv": (gps, GPS),
+    "fires.csv": (fires, FIRES),
     "food_cities.json": (food, FOOD),
 }
 

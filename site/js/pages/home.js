@@ -122,6 +122,8 @@ const HEADLINES = {
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
   crime: () => `${facts.city.crime}% of crimes ended with no suspect found and ${facts.city.court}% reached court`,
   stops: () => `${facts.city.stops}% of police stop and searches in Liverpool ended with no further action`,
+  fires: () =>
+    `${facts.city.fireShare}% of Liverpool’s outdoor fires were recorded as deliberate, against ${facts.city.fireShareEngland}% across England`,
   take() {
     const [here, there] = ["Liverpool", "Sefton"].map((c) => facts.city.ages[c]).map((v) => percent(v[2] + v[3], sum(v)));
     return `${here}% of Liverpool’s rated takeaways were last rated over three years ago, against ${there}% of Sefton’s`;
@@ -173,6 +175,12 @@ const CHARTS = {
       none === null ? "Too few" : bar(none * 0.65, BLUE, whole(none)),
     ]);
     return `<div class="tables">${stopTable(facts.city)}${grid(["Police were looking for", "Searches", "No further action"], objects)}</div>`;
+  },
+  fires() {
+    const bars = facts.city.fireMonths.map((n, i) => [n, "JFMAMJJASOND"[i]]);
+    if (!narrow()) bars.forEach((b, i) => (b[1] = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[i]));
+    return `<div class="tables">${burnedTable(facts.city.burned)}
+      <div>${columns(bars, String, "Deliberate outdoor fires by month")}<p class="axis">By month, three years added together</p></div></div>`;
   },
   take() {
     const cell = (counts, i, fill) => bar(percent(counts[i], sum(counts)) * 0.8, fill, whole(percent(counts[i], sum(counts))));
@@ -283,6 +291,7 @@ const LISTS = {
   },
   stops: (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)),
   bets: (key) => list("Most in one ward", ranked(key, 1)) + list("Most on one street", facts.city.betStreets),
+  fires: (key) => list("Most in one area", ranked(key, 1)) + list("Most on one date, over three years", facts.city.fireDates),
   gps: () => "",
   sewage: () => "",
   decile(key) {

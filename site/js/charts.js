@@ -143,6 +143,11 @@ const WARD_TABLES = {
   stops: ({ x }) => stopTable(x),
   bets: ({ x }) => (x.bets ? bettingTable(x.betting) : ""),
 };
+const burnedTable = (burned) =>
+  grid(
+    ["What burned", "Deliberate fires"],
+    burned.map(([name, n]) => [name, bar((n / burned[0][1]) * 70, BLUE, number(n))]),
+  );
 const gpTable = (list) =>
   grid(
     ["GP surgery", "Patients", "Full-time GPs", "Patients per GP"],

@@ -36,6 +36,7 @@ function ward(code, params) {
       btl: `${v} of homes sold were buy-to-lets, company purchases or repossessions, compared with ${city} across Liverpool.`,
       crime: `${v} of crimes ended with no suspect found, compared with ${city} across Liverpool.`,
       stops: `${v} of stop and searches ended with no further action, compared with ${city} across Liverpool.`,
+      fires: `${v} of the ${city} outdoor fires recorded as deliberate in Liverpool from April 2023 to March 2026.`,
       take: `${v} of Liverpool’s ${city} takeaways.`,
       bets: `${v} of the ${city} betting shop addresses on Liverpool’s register.`,
       decile: `${inside.filter((a) => get(a, key) === 1).length} of its ${inside.length} small areas are in the most deprived tenth of England.`,
@@ -45,7 +46,7 @@ function ward(code, params) {
   }
   function list() {
     if (WARD_TABLES[key]) return `${WARD_TABLES[key](w)}<p class="src">${source(key)}</p>`;
-    const top = ["price", "tax", "take"].includes(key) ? Math.max(...inside.map((a) => get(a, key)), 0.1) : 100;
+    const top = COUNTED.includes(key) ? Math.max(...inside.map((a) => get(a, key)), 0.1) : 100;
     const order = (a) => (key === "decile" ? -1 : 1) * get(a, key);
     const figure = (v) =>
       key === "decile" ? `<span>${depth(v)}</span>` : bar((v / top) * 80, OL.COLOURS.bands[2], show(key, v));

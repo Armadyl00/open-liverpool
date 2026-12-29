@@ -99,6 +99,16 @@ const MEASURES = {
     split: [72, 77],
     ward: true,
   },
+  fires: {
+    name: "Deliberate outdoor fires",
+    long: "deliberate outdoor fires",
+    source: "MHCLG fire statistics, April 2023 to March 2026. “Deliberate” is the lead fire officer’s judgement",
+    value: (x) => x.x.fires,
+    city: () => facts.city.fires,
+    write: number,
+    split: [4, 12],
+    legend: ["Under 4", "4 to 12", "Over 12"],
+  },
   take: {
     name: "Takeaways",
     long: "takeaways",
@@ -196,7 +206,7 @@ const MEASURES = {
 };
 const GROUPS = [
   ["Homes", ["resale", "price", "tax", "btl", "old"]],
-  ["Crime and shops", ["crime", "stops", "take", "bets"]],
+  ["Crime, fires and shops", ["crime", "stops", "fires", "take", "bets"]],
   ["People", ["schools", "gps", "fuel", "decile"]],
   ["River", ["sewage"]],
 ];
@@ -204,6 +214,7 @@ const TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
 const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
 const PICTURED = ["nocar", "owned", "private", "decile", "social", "fuel", "crowded"]; // can be compared and shared
+const COUNTED = ["price", "tax", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 
