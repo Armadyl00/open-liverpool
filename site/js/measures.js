@@ -190,7 +190,7 @@ const MEASURES = {
     source: "Indices of Deprivation, 2025",
     value: (x) => x.v[1] ?? x.tenth, // a ward has no group of its own, only its share of areas in the first
     write: depth,
-    legend: ["Less deprived", "Most deprived 30%", "Most deprived 10%"],
+    legend: ["Less deprived", "Most deprived 10% to 30%", "Most deprived 10%"],
   },
   owned: ofHomes(5, {
     name: "Owned by the people living there",
@@ -257,17 +257,21 @@ const mostDeprived = () => core.areas.filter((a) => get(a, "decile") === 1).leng
 const steady = (place, key) => get(place, key) !== null && (!["price", "tax"].includes(key) || place.sold[1] >= 30);
 
 const NO_FIGURE = "#d3d7d6";
-function colour(key, split = MEASURES[key].split) {
-  const band = (v) => (key === "decile" ? (v >= 4 ? 0 : v >= 2 ? 1 : 2) : v < split[0] ? 0 : v <= split[1] ? 1 : 2);
+// Which of the three map colours a figure gets.
+const bandOf = (key, v, split = MEASURES[key].split) =>
+  key === "decile" ? (v >= 4 ? 0 : v >= 2 ? 1 : 2) : v < split[0] ? 0 : v <= split[1] ? 1 : 2;
+function colour(key, split) {
   return (place) => {
     const v = get(place, key);
-    return v === null ? NO_FIGURE : OL.COLOURS.bands[band(v)];
+    return v === null ? NO_FIGURE : OL.COLOURS.bands[bandOf(key, v, split)];
   };
 }
-function legend(key, split) {
+function bandWords(key, split) {
   const [low, high] = split || MEASURES[key].split || [];
-  const words = (!split && MEASURES[key].legend) || [`Under ${low}%`, `${low}% to ${high}%`, `Over ${high}%`];
-  const swatches = words.map((text, i) => [OL.COLOURS.bands[i], text]);
+  return (!split && MEASURES[key].legend) || [`Under ${low}%`, `${low}% to ${high}%`, `Over ${high}%`];
+}
+function legend(key, split) {
+  const swatches = bandWords(key, split).map((text, i) => [OL.COLOURS.bands[i], text]);
   const places = MEASURES[key].ward ? core.wards : core.areas;
   const gaps = MEASURES[key].value ? places.some((a) => get(a, key) === null) : MEASURES[key].none;
   if (gaps) swatches.push([NO_FIGURE, show(key, null)]);

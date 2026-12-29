@@ -247,6 +247,7 @@ const OL = (() => {
         });
       }
     } else if (!view.colour) chosen.forEach((s) => fill(s.area.path, mix(s.colour, 0.74)));
+    if (view.outlined) core.areas.filter(view.outlined).forEach((a) => line(a.path, COLOURS.ink, near ? 2.5 : 1.3));
     chosen.forEach((s) => {
       if (store[s.area.c] && m.zoom >= 14) fill(homePath(s.area.c, store[s.area.c]), view.colour ? COLOURS.ink : s.colour);
       line(s.area.path, "#fff", 7, 0.9);

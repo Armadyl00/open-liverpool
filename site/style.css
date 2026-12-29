@@ -544,3 +544,39 @@ details.parts summary:hover { color: var(--key); }
 @container (max-width: 345px) {
   .ticks span:nth-child(3) { display: none; }
 }
+
+/* ---------- find areas ---------- */
+.finder { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 0 26px 14px; font-size: 16px; }
+.finder[hidden] { display: none; }
+.finder > details > summary { display: inline-block; border: 1px solid var(--ink); padding: 7px 14px; font-weight: 600; }
+.finder > details > summary::after { content: "+"; margin-left: 10px; }
+.finder > details[open] > summary::after { content: "−"; }
+.finder > details[open] { flex-basis: 100%; }
+.finder details details { margin-top: 10px; }
+.finder details summary { width: fit-content; }
+.finder summary:hover { background: var(--tint); }
+.choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; margin-top: 12px; }
+.choices label { display: flex; flex-direction: column; justify-content: end; font-size: 14.5px; }
+.choices select { width: 100%; margin-top: 3px; padding: 7px 8px; border: 1px solid var(--field); border-radius: 0; background: #fff; font-size: 16px; }
+.chosen, .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.chips button { border: 1px solid var(--key); background: var(--tint); padding: 6px 11px; text-align: left; }
+.chips button:hover { text-decoration: underline; }
+.chips button span { margin-left: 8px; font-size: 20px; line-height: 1; vertical-align: -1px; }
+.maplegend .key button { border: 0; background: none; padding: 0; text-align: left; }
+.maplegend .key button:hover { text-decoration: underline; }
+.maplegend .key button[aria-pressed="true"] { font-weight: 700; }
+.maplegend .key button[aria-pressed="true"] i { outline: 2px solid var(--ink); outline-offset: 1px; }
+.matches { margin-bottom: 34px; }
+.matches .btn { margin-top: 14px; }
+@media (max-width: 1000px) {
+  .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .finder { padding: 0 16px 12px; }
+  .maplegend .key li { display: flex; align-items: center; min-height: 30px; margin-top: 3px; }
+  .maplegend .key button { min-height: 30px; }
+  .matches :is(th, td):nth-child(n + 3) { display: none; } /* the choices above already give these */
+}
+@media (max-width: 350px) {
+  .choices { grid-template-columns: minmax(0, 1fr); }
+}
