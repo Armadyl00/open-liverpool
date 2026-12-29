@@ -1,7 +1,7 @@
 /* Narrows the topic map to the small areas that fit every choice, such as cheaper homes and few cars. */
 const FILTERS = ["price", "old", "private", "nocar"];
-const MORE_FILTERS = ["btl", "take", "decile", "fuel"];
-const FILTER_KEYS = [...FILTERS, ...MORE_FILTERS, "crime", "fires"]; // the last two filter from their own map key only
+const MORE_FILTERS = ["fuel", "decile"];
+const FILTER_KEYS = [...FILTERS, ...MORE_FILTERS];
 const LEFT_OUT = "#eef0ee";
 
 // In an address, only=price-0,old-2 means the first colour on the price map and the third on the building age map.
@@ -20,7 +20,7 @@ function finderHtml() {
   return `<div class="finder"><details><summary>Find areas</summary>
       <div class="choices">${FILTERS.map(choice).join("")}</div>
       <details><summary>More</summary><div class="choices">${MORE_FILTERS.map(choice).join("")}</div></details></details>
-    <div class="chosen"><span class="chips"></span><span role="status"></span></div></div>`;
+    <div class="chosen"><span class="chips"></span><span role="status"></span><button class="clear">Clear</button></div></div>`;
 }
 
 function finder(box, only, changed) {
@@ -34,33 +34,27 @@ function finder(box, only, changed) {
       .join("");
     const found = core.areas.filter((a) => fits(only, a)).length;
     $("[role=status]", box).textContent = only.size ? `${found} of ${core.areas.length} areas` : "";
+    $(".clear", box).hidden = !only.size;
   }
-  function set(k, b) {
-    if (b === null) only.delete(k);
-    else only.set(k, b);
+  function update() {
     fill();
     changed();
   }
-  box.addEventListener("change", (e) => set(e.target.dataset.filter, e.target.value === "" ? null : Number(e.target.value)));
+  box.addEventListener("change", (e) => {
+    const { filter } = e.target.dataset;
+    if (e.target.value === "") only.delete(filter);
+    else only.set(filter, Number(e.target.value));
+    update();
+  });
   box.addEventListener("click", (e) => {
-    const k = e.target.closest("[data-remove]")?.dataset.remove;
-    if (!k) return;
-    set(k, null);
+    const b = e.target.closest(".chosen button");
+    if (!b) return;
+    if (b.dataset.remove) only.delete(b.dataset.remove);
+    else only.clear();
+    update();
     ($("[data-remove]", box) || $("summary", box)).focus();
   });
   fill();
-  return set;
-}
-
-// The map key, where each colour is a button that shows only its own areas.
-function filterKey(key, only) {
-  const buttons = bandWords(key).map(
-    (text, b) =>
-      `<li><button data-band="${b}" aria-pressed="${only.get(key) === b}"><i style="background:${OL.COLOURS.bands[b]}"></i>${text}</button></li>`,
-  );
-  const gaps = core.areas.some((a) => get(a, key) === null);
-  return `<p class="keytitle">${MEASURES[key].unit}</p><ul class="key" aria-label="Show only">${buttons.join("")}
-    ${gaps ? `<li><i style="background:${NO_FIGURE}"></i>${show(key, null)}</li>` : ""}</ul>`;
 }
 
 // The areas that fit, with their figures for the topic on the map and for each choice.

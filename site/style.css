@@ -562,10 +562,7 @@ details.parts summary:hover { color: var(--key); }
 .chips button { border: 1px solid var(--key); background: var(--tint); padding: 6px 11px; text-align: left; }
 .chips button:hover { text-decoration: underline; }
 .chips button span { margin-left: 8px; font-size: 20px; line-height: 1; vertical-align: -1px; }
-.maplegend .key button { border: 0; background: none; padding: 0; text-align: left; }
-.maplegend .key button:hover { text-decoration: underline; }
-.maplegend .key button[aria-pressed="true"] { font-weight: 700; }
-.maplegend .key button[aria-pressed="true"] i { outline: 2px solid var(--ink); outline-offset: 1px; }
+.clear { border: 0; background: none; padding: 6px 2px; text-decoration: underline; text-underline-offset: 3px; }
 .matches { margin-bottom: 34px; }
 .matches .btn { margin-top: 14px; }
 @media (max-width: 1000px) {
@@ -573,8 +570,6 @@ details.parts summary:hover { color: var(--key); }
 }
 @media (max-width: 760px) {
   .finder { padding: 0 16px 12px; }
-  .maplegend .key li { display: flex; align-items: center; min-height: 30px; margin-top: 3px; }
-  .maplegend .key button { min-height: 30px; }
   .matches :is(th, td):nth-child(n + 3) { display: none; } /* the choices above already give these */
 }
 @media (max-width: 350px) {

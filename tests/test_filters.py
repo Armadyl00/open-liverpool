@@ -17,7 +17,7 @@ def status(page):
 
 
 def choose(page, name, option):
-    page.locator(".finder").get_by_label(name).select_option(label=option)
+    page.locator(".choices").get_by_label(name).select_option(label=option)
 
 
 def test_choices_narrow_the_map_and_list(visit, base):
@@ -40,17 +40,36 @@ def test_choices_narrow_the_map_and_list(visit, base):
     expect(page).to_have_url(re.compile(r"show=price$"))
 
 
-def test_map_key_filters_by_keyboard(visit):
+def test_works_from_the_keyboard(visit):
     page = visit("#/?show=price")
-    key = page.locator(".maplegend").get_by_role("button", name="Under £140,000")
-    key.focus()
-    key.press("Enter")
-    expect(key).to_have_attribute("aria-pressed", "true")
-    expect(key).to_be_focused()
-    expect(status(page)).to_have_text(f"{len(CHEAP)} of 302 areas")
-    key.press("Space")
-    expect(key).to_have_attribute("aria-pressed", "false")
+    summary = page.get_by_text("Find areas")
+    summary.focus()
+    page.keyboard.press("Enter")
+    price = page.locator("[data-filter=price]")
+    page.keyboard.press("Tab")
+    expect(price).to_be_focused()
+    price.select_option(label="Under £140,000")
+    expect(price).to_be_focused()
+    choose(page, "Homes without a car", "30% to 50%")
+    expect(status(page)).to_have_text("40 of 302 areas")
+    first = page.locator("[data-remove]").first
+    first.press("Enter")
+    expect(page.locator("[data-remove]")).to_have_count(1)
+    expect(page.locator("[data-remove]")).to_be_focused()
+    page.get_by_role("button", name="Clear", exact=True).press("Enter")
     expect(status(page)).to_have_text("")
+    expect(page.get_by_role("button", name="Clear", exact=True)).to_be_hidden()
+    expect(page.locator(".finder summary").first).to_be_focused()
+
+
+def test_matches_replace_the_city_lists(visit):
+    page = visit("#/?show=price")
+    expect(page.locator(".facts .more")).to_have_count(1)
+    page = visit("#/?show=price&only=price-0")
+    expect(page.locator(".facts .more")).to_have_count(0)
+    pick(page, "take")
+    expect(page.locator(".facts .ratings")).to_have_count(1)
+    expect(page.locator(".facts .lists")).to_have_count(0)
 
 
 def test_filters_survive_reload_topic_and_back(visit):
@@ -78,7 +97,7 @@ def test_only_on_maps_of_small_areas(visit):
     expect(status(page)).to_have_text(f"{len(CHEAP)} of 302 areas")
 
 
-@pytest.mark.parametrize("only", ["", "price-3", "tax-0", "__proto__-1", "price", "%22-1,-,"])
+@pytest.mark.parametrize("only", ["", "price-3", "tax-0", "crime-1", "take-2", "__proto__-1", "price", "%22-1,-,"])
 def test_unknown_filters_are_ignored(visit, only):
     page = visit(f"#/?show=price&only={only}")
     expect(page.locator(".finder")).to_be_visible()
@@ -86,12 +105,12 @@ def test_unknown_filters_are_ignored(visit, only):
 
 
 def test_no_area_fits(visit):
-    page = visit("#/?show=price&only=price-2,nocar-2,old-0,btl-2,decile-0,take-2,fuel-2")
+    page = visit("#/?show=price&only=price-2,nocar-2,old-0,decile-0,fuel-2")
     expect(page.locator(".matches h2")).to_have_text("No areas fit all of these")
     expect(status(page)).to_have_text("0 of 302 areas")
 
 
-@pytest.mark.parametrize("width", [320, 390, 900])
+@pytest.mark.parametrize("width", [320, 390, 760, 900, 1000, 1280])
 def test_fits_the_screen(visit, width):
     page = visit("#/?show=price&only=price-0,nocar-2,decile-2", width=width)
     page.get_by_text("Find areas").click()

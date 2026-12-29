@@ -16,6 +16,8 @@ Facts about Liverpool from public records, for the whole city and for any street
 - registered patients for each full-time GP
 - sold prices, house ages, fuel poverty, deprivation and Census figures
 
+"Find areas" narrows the map to places that fit several of these at once, such as homes under £140,000 where over half have no car.
+
 It is a plain website with no server, database, accounts or tracking. Searches happen in the browser.
 
 ## Try it

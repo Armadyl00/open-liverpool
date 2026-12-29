@@ -31,18 +31,19 @@ function home(params) {
     (place) => `${esc(MEASURES[key].ward ? place.n : areaName(place))} <b>${show(key, get(place, key))}</b>`,
   );
 
+  const filterable = () => !dots[key] && !MEASURES[key].ward;
   function fill() {
     main.querySelectorAll("[data-key]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.key === key));
     $(".topic select").value = key;
     view.fine = !MEASURES[key].ward;
-    const filtered = only.size && FILTER_KEYS.includes(key);
+    const filtered = only.size && filterable();
     const shade = colour(key);
     view.colour = dots[key] ? plainMap : filtered ? (a) => (fits(only, a) ? shade(a) : LEFT_OUT) : shade;
     view.outlined = filtered ? (a) => fits(only, a) : null;
-    $(".finder").hidden = !FILTER_KEYS.includes(key);
+    $(".finder").hidden = !filterable();
     Object.values(dots).forEach((d) => d.remove());
     if (dots[key]) dots[key].addTo(m.map);
-    legendBox.innerHTML = FILTER_KEYS.includes(key) ? filterKey(key, only) : legend(key);
+    legendBox.innerHTML = legend(key);
     m.layer.redraw();
     $(".headline").textContent = HEADLINES[key]();
     $(".explain").textContent = EXPLAINS[key]?.() || MEASURES[key].explain || "";
@@ -54,7 +55,12 @@ function home(params) {
       ratingList($(".more"));
     }
     if (key === "gps") gpList($(".more"));
-    if (filtered) matchList($(".facts"), key, only);
+    if (filtered) {
+      $(".facts .lists")?.remove(); // these cover the whole city
+      if (key === "take") $(".facts .more > summary").textContent = "Every low or old hygiene rating";
+      else $(".facts .more")?.remove();
+      matchList($(".facts"), key, only);
+    }
     bindTrends($(".facts"));
     main.querySelectorAll(".facts .chart .grid").forEach(shorten);
   }
@@ -65,19 +71,12 @@ function home(params) {
     document.title = `${topicName(key)} | Open Liverpool`;
   };
   function remember() {
-    const filters = FILTER_KEYS.includes(key) && writeFilters(only);
+    const filters = filterable() && writeFilters(only);
     history.replaceState(history.state, "", topicUrl(key) + (filters ? `&only=${filters}` : ""));
   }
-  const filter = finder($(".finder"), only, () => {
+  finder($(".finder"), only, () => {
     fill();
     remember();
-  });
-  L.DomEvent.disableClickPropagation(legendBox);
-  legendBox.addEventListener("click", (e) => {
-    const band = e.target.closest("[data-band]")?.dataset.band;
-    if (!band) return;
-    filter(key, only.get(key) === Number(band) ? null : Number(band));
-    $(`[data-band="${band}"]`, legendBox).focus();
   });
   main.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => pick(b.dataset.key)));
   $(".topic select").addEventListener("change", (e) => pick(e.target.value));
