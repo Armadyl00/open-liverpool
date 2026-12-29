@@ -8,6 +8,8 @@ import zipfile
 from pathlib import Path
 
 import pytest
+import shapely
+from shapely.geometry import shape
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -152,13 +154,27 @@ def test_old_ratings_match_a_plain_count_of_the_source():
 def test_stop_and_search():
     city = facts["city"]
     results = dict(city["stopResults"])
-    assert city["stopCount"] == sum(results.values()) == sum(n for _, n, _ in city["stopObjects"]) == 26537
-    assert [results[k] for k in ("No further action", "Community resolution", "Arrest")] == [19427, 2936, 2641]
+    assert city["stopCount"] == sum(results.values()) == sum(n for _, n, _ in city["stopObjects"]) == 26542
+    assert [results[k] for k in ("No further action", "Community resolution", "Arrest")] == [19431, 2936, 2641]
     assert sum(w["stopCount"] for w in facts["wards"]) == city["stopCount"]
     assert all((w["stops"] is None) == (w["stopCount"] < 50) for w in facts["wards"])
     source = ROOT / "raw/stops.csv"
     if source.exists():
         assert source.read_text().splitlines()[0] == "month,longitude,latitude,object,outcome"  # nothing about the people
+
+
+def test_stop_and_search_uses_official_wards():
+    source, outlines = ROOT / "raw/stops.csv", ROOT / "raw/wards.json"
+    if not source.exists() or not outlines.exists():
+        pytest.skip("run pipeline/fetch.py first")
+    with source.open(encoding="utf-8") as f:
+        rows = [r for r in csv.DictReader(f) if r["longitude"]]
+    x, y = zip(*((float(r["longitude"]), float(r["latitude"])) for r in rows))
+    shapes = {f["properties"]["WD25CD"]: shape(f["geometry"]) for f in json.loads(outlines.read_text())["features"]}
+    for ward, built in zip(core["wards"], facts["wards"], strict=True):
+        inside = shapely.contains_xy(shapes[ward["c"]], x, y).nonzero()[0]
+        none = sum(rows[i]["outcome"] == "A no further action disposal" for i in inside)
+        assert [built["stopCount"], dict(built["stopResults"])["No further action"]] == [len(inside), none], ward["n"]
 
 
 def test_betting_shops():

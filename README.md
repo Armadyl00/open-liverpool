@@ -68,12 +68,12 @@ To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.
 
 - They cover 302 small areas (Lower Layer Super Output Areas), not single streets. Each area is named after a street mostly inside it.
 - Census figures are from March 2021, during the pandemic. Fuel poverty is a modelled estimate for 2024. Deprivation groups are from 2025.
-- Ward prices, repeat sales, landlord and company purchases, takeaways and schools use the official ward boundary. Other ward figures are approximate: they add up the small areas that mostly fall inside each ward.
+- Ward prices, repeat sales, landlord and company purchases, takeaways, betting shops, stop and searches and schools use the official ward boundary. Other ward figures are approximate: they add up the small areas that mostly fall inside each ward.
 - Repeat sales match postcode, number and street. House numbers stay in `raw/` and never reach the site.
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
 - The rise in general prices beside repeat sales is the Consumer Prices Index (D7BT). `PRICES_ROSE` in `measures.js` holds it, so update it when the sales are updated.
 - Police move each crime to a nearby map point, so small areas are approximate.
-- Stop and search figures count searches, not people. The age, gender and ethnicity in the source are dropped while downloading. Searches with no location (2,409 across Merseyside) are left out.
+- Stop and search figures count searches, not people. The age, gender and ethnicity in the source are dropped while downloading. Searches with no location (2,409 across Merseyside) are left out. Each police map point is matched to the official ward outlines. About 7% are within 10 metres of a ward boundary, so ward totals are approximate.
 - "Deliberate" fires are the lead fire officer's judgement. Unknown causes count as accidental. The source stores identical neighbouring rows once with a repeat count, which `fetch.py` expands: ignoring it misses 100 Liverpool fires. Another 89 Merseyside fires have no known area.
 - An old food hygiene rating isn't a late one: lower-risk places are inspected less often, and the records have no due date. Ages count back from the date of the source file.
 - Patients per GP uses full-time-equivalent GPs without trainees. A surgery gets a figure only if NHS England marks its GP records "Fully provided" and they add up to at least one full-time post. The Liverpool and England totals include every practice that reported a GP. Official names that include a doctor's name are replaced in `facts.py`.
