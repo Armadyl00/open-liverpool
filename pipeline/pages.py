@@ -1,0 +1,124 @@
+"""Give every area and ward its own address, so search engines and shared links can find them: dist/web/
+
+Set SITE_URL to the address the site will have, such as https://example.org/, to add preview pictures and a sitemap.
+"""
+
+import json
+import os
+import re
+import shutil
+from html import escape
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+OUT = ROOT / "dist" / "web"
+URL = os.environ.get("SITE_URL", "").strip()
+URL = URL and URL.rstrip("/") + "/"
+
+
+def load(name):
+    text = (SITE / "data" / f"{name}.js").read_text(encoding="utf-8")
+    return json.JSONDecoder().raw_decode(text, text.index(",") + 1)[0]
+
+
+def slug(name):  # the same as slug() in measures.js
+    return re.sub(r"[^a-z0-9]+", "-", re.sub(r"['’]", "", name.lower())).strip("-")
+
+
+core, facts, search = load("core"), load("facts"), load("search")
+areas, wards = core["areas"], core["wards"]
+for places in (areas, wards):
+    assert len({slug(p["n"]) for p in places}) == len(places), "two places would share an address"
+streets = [[] for _ in areas]
+for name, found in search["streets"]:
+    for i in found:
+        streets[i].append(name)
+
+pounds = lambda v: f"£{round(v, -3):,}"
+link = lambda kind, place: f'<a href="../../{kind}/{slug(place["n"])}/">{escape(place["n"])}</a>'
+items = lambda rows: "<ul>" + "".join(f"<li>{row}</li>" for row in rows) + "</ul>"
+
+
+def figures(place, extra):
+    rows = [
+        ("Typical sold price", place["sold"][0] and pounds(place["sold"][0])),
+        ("Buy-to-let and company sales", extra["btl"] is not None and f"{extra['btl']}%"),
+        ("Homes owned by the people living there", f"{round(place['v'][5])}%"),
+        ("Homes rented privately", f"{round(place['v'][3])}%"),
+        ("Takeaways", str(extra["take"])),
+    ]
+    return [(name, value) for name, value in rows if value]
+
+
+def body(title, under, rows, lists):
+    table = "".join(f'<tr><th scope="row">{name}</th><td>{value}</td></tr>' for name, value in rows)
+    more = "".join(f"<section><h2>{name}</h2>{items(found)}</section>" for name, found in lists if found)
+    return f'<div class="w pad"><h1>{escape(title)}</h1><p class="mute">{under}</p><table>{table}</table>{more}</div>'
+
+
+def page(path, title, description, content=None):
+    up = "../" * path.count("/") or "./"
+    head = {"og:type": "website", "og:site_name": "Open Liverpool", "og:title": title, "og:description": description}
+    if URL:
+        head |= {"og:url": URL + path, "og:image": f"{URL}preview.png", "og:image:width": "1200", "og:image:height": "630"}
+    tags = [f'<meta property="{name}" content="{escape(value)}">' for name, value in head.items()]
+    if URL:
+        tags += [f'<link rel="canonical" href="{URL}{path}">', '<meta name="twitter:card" content="summary_large_image">']
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    swaps = [
+        (r"<html ", f'<html data-root="{up}" '),
+        (r"<title>.*?</title>", f"<title>{escape(title)}</title>"),
+        (r'<meta name="description"[^>]*>', "\n".join([f'<meta name="description" content="{escape(description)}">', *tags])),
+        (r'href="#/', f'href="{up}#/'),
+    ]
+    if content:
+        swaps.append((r'<p class="w pad">Loading Liverpool.</p>', content))
+    for old, new in swaps:
+        html, count = re.subn(old, lambda _, new=new: new, html)
+        assert count == 1, old
+    html = re.sub(r'(src|href)="(js/|vendor/|style\.css|icon\.svg)', rf'\1="{up}\2', html)
+    (OUT / path).mkdir(parents=True, exist_ok=True)
+    (OUT / path / "index.html").write_text(html, encoding="utf-8")
+    return URL + path
+
+
+shutil.rmtree(OUT, ignore_errors=True)
+shutil.copytree(SITE, OUT)
+summary = re.search(r'name="description" content="([^"]+)"', (SITE / "index.html").read_text(encoding="utf-8"))[1]
+addresses = [page("", "Open Liverpool", summary)]
+sentence = lambda rows: ", ".join(f"{name[0].lower()}{name[1:]} {value}" for name, value in rows[:3])
+for i, area in enumerate(areas):
+    ward = wards[area["w"]]
+    rows = figures(area, facts["areas"][i])
+    beside = [link("area", a) for a in areas if a["w"] == area["w"] and a is not area]
+    addresses.append(
+        page(
+            f"area/{slug(area['n'])}/",
+            f"{area['n']}, Liverpool {area['pc']} | Open Liverpool",
+            f"Public records for the streets around {area['n']} in {ward['n']}: {sentence(rows)}.",
+            body(
+                area["n"],
+                f"{link('ward', ward)}, {area['pc']}",
+                rows,
+                [("Streets in this area", [escape(s) for s in streets[i]]), (f"More of {escape(ward['n'])}", beside)],
+            ),
+        )
+    )
+for i, ward in enumerate(wards):
+    rows = figures(ward, facts["wards"][i])
+    inside = [link("area", a) for a in areas if a["w"] == i]
+    addresses.append(
+        page(
+            f"ward/{slug(ward['n'])}/",
+            f"{ward['n']} ward, Liverpool | Open Liverpool",
+            f"Public records for {ward['n']} ward in Liverpool: {sentence(rows)}.",
+            body(ward["n"], "Ward in Liverpool", rows, [("Small areas", inside)]),
+        )
+    )
+if URL:
+    entries = "".join(f"<url><loc>{a}</loc></url>\n" for a in addresses)
+    sitemap = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{entries}</urlset>\n'
+    (OUT / "sitemap.xml").write_text(sitemap, encoding="utf-8")
+    (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {URL}sitemap.xml\n", encoding="utf-8")
+print(OUT, f"{len(addresses)} pages", "" if URL else "(no SITE_URL, so no preview pictures or sitemap)")

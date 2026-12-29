@@ -163,7 +163,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
 // A note for the page about to open, such as the postcode that led there.
 let note = null;
 function openResult(r) {
-  if (r.ward !== undefined) location.hash = wardUrl(core.wards[r.ward]);
+  if (r.ward !== undefined) go(wardUrl(core.wards[r.ward]));
   else {
     const url = areaUrl(core.areas[r.i], r.street);
     // The postcode stays out of the link, so sharing the page doesn't share it.
@@ -173,7 +173,6 @@ function openResult(r) {
           text: `Includes ${spaced(r.code)}${r.w === core.areas[r.i].w ? "" : `, which is in ${core.wards[r.w].n} ward`}.`,
         }
       : null;
-    if (location.hash === url) route();
-    else location.hash = url;
+    go(url);
   }
 }

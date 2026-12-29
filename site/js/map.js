@@ -2,7 +2,9 @@
 const OL = (() => {
   const store = {},
     waiting = {};
-  const base = "data/";
+  // Found from this script's own address, as pages sit in different folders. The single-file copy has no address.
+  const from = document.currentScript.src;
+  const base = from ? new URL("../data/", from).href : "data/";
 
   // Data files call OL.data(name, value). This also works when the page is opened straight from disk.
   function data(name, value) {
