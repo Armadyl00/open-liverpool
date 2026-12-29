@@ -3,7 +3,7 @@ function compareUrl(pair, key) {
   const q = new URLSearchParams();
   pair.forEach((s, k) => s && s.street !== s.a.n && q.set("ab"[k], s.street));
   if (key !== "nocar") q.set("show", key);
-  return `#/compare/${pair.map((s) => (s ? s.a.c : "-")).join("/")}${q.size ? `?${q}` : ""}`;
+  return `${HOME}compare/${pair.map((s) => (s ? s.a.c : "-")).join("/")}${q.size ? `?${q}` : ""}`;
 }
 function compare(codes, params) {
   let key = PICTURED.includes(params.get("show")) ? params.get("show") : "nocar";
@@ -35,7 +35,7 @@ function compare(codes, params) {
       wards: false,
       label: k ? "Second street or postcode" : "First street or postcode",
       value: s ? s.street : "",
-      pick: (r) => (location.hash = swap(k, { a: core.areas[r.i], street: r.street || core.areas[r.i].n })),
+      pick: (r) => go(swap(k, { a: core.areas[r.i], street: r.street || core.areas[r.i].n })),
     });
     if (!s) return;
     const view = { kind: "area", selected: [{ i: core.areas.indexOf(s.a), colour: colours[k] }], names: [s.street] };

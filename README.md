@@ -26,7 +26,9 @@ Open `site/index.html` in a browser. That's it.
 docker compose up -d
 ```
 
-Then open http://localhost:8080. The container only serves files, so there is nothing to configure or back up. To use another port, set `PORT`, for example `PORT=9000 docker compose up -d`. Any other web server or static host works too: point it at `site/`.
+Then open http://localhost:8080. The container only serves files, so there is nothing to configure or back up. To use another port, set `PORT`, for example `PORT=9000 docker compose up -d`. When the site has a public address, set it too, for example `SITE_URL=https://example.org/ docker compose up -d --build`. That adds a sitemap, and a picture and summary when someone shares a link.
+
+For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for each area and ward, so search engines can find them.
 
 To download the sources and rebuild the data without installing Python:
 
@@ -45,6 +47,7 @@ python -m venv .venv
 .venv/bin/python pipeline/fetch.py    # downloads the sources into raw/ (about 300 MB kept)
 .venv/bin/python pipeline/build.py    # writes site/data/
 .venv/bin/python pipeline/facts.py    # adds site/data/facts.js
+.venv/bin/python pipeline/pages.py    # writes dist/web/, the copy to put on a server
 .venv/bin/python pipeline/bundle.py   # optional: one HTML file in dist/
 ```
 
@@ -64,6 +67,7 @@ python -m venv .venv
 - Ward figures are approximate. They add up the small areas that mostly fall inside each ward.
 - Repeat sales match postcode, number and street. House numbers stay in `raw/` and never reach the site.
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
+- The rise in general prices beside repeat sales is the Consumer Prices Index (D7BT). `PRICES_ROSE` in `measures.js` holds it, so update it when the sales are updated.
 - Police move each crime to a nearby map point, so small areas are approximate.
 - Stop and search figures count searches, not people. The age, gender and ethnicity in the source are dropped while downloading. Searches with no location (2,409 across Merseyside) are left out.
 - An old food hygiene rating isn't a late one: lower-risk places are inspected less often, and the records have no due date. Ages count back from the date of the source file.

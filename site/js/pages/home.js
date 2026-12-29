@@ -1,7 +1,7 @@
 /* The front page: the whole city, one topic at a time. */
 function home(params) {
   let key = TOPICS.includes(params.get("show")) ? params.get("show") : "resale";
-  const label = (k) => (k === "decile" ? "Most deprived 10% in England" : MEASURES[k].name);
+  const label = (k) => (k === "decile" ? "Most deprived 10%" : MEASURES[k].name);
   const figure = (k) => {
     if (k === "decile") return `${mostDeprived()} of ${core.areas.length} areas`;
     return k === "sewage" ? `${sum(overflows().map(([, spills]) => spills))} spills` : show(k, cityGet(k));
@@ -31,7 +31,7 @@ function home(params) {
   pickable(
     m,
     () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
-    (place) => (location.hash = placeUrl(place, key)),
+    (place) => go(placeUrl(place, key)),
     (place) => `${esc(MEASURES[key].ward ? place.n : areaName(place))} <b>${show(key, get(place, key))}</b>`,
   );
 
@@ -53,7 +53,7 @@ function home(params) {
   const pick = (k) => {
     key = k;
     fill();
-    history.replaceState(null, "", `#/?show=${key}`);
+    history.replaceState(null, "", `${HOME}?show=${key}`);
   };
   main.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => pick(b.dataset.key)));
   $(".topic").addEventListener("change", (e) => pick(e.target.value));
@@ -76,7 +76,7 @@ const schoolDots = () =>
     facts.schools.map((s) =>
       dot("schools", s, s.fsm, s.k === "Primary" ? 6 : 9, `${esc(s.n)} <b>${s.fsm}%</b>`).on("click", (e) => {
         L.DomEvent.stopPropagation(e);
-        location.hash = schoolUrl(s);
+        go(schoolUrl(s));
       }),
     ),
   );
@@ -98,7 +98,7 @@ function gpDots() {
     const lines = inside.map((s) => `${esc(s.n)} <b>${show("gps", s.each)}</b>`);
     return dot("gps", inside[0], each, 8, lines.join("<br>")).on("click", (e) => {
       L.DomEvent.stopPropagation(e);
-      location.hash = placeUrl(core.areas[inside[0].i], "gps");
+      go(placeUrl(core.areas[inside[0].i], "gps"));
     });
   });
   return L.layerGroup(dots);
@@ -148,7 +148,7 @@ const CHARTS = {
       <p class="axis">Areas grouped by typical sold price</p>`;
   },
   price: priceLine,
-  resale: () => resaleTable(facts.city.twice),
+  resale: () => resaleTable(facts.city.twice) + inflation(),
   btl() {
     const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
     return columns(bars, whole, "Share of sales each year");

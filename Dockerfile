@@ -1,7 +1,14 @@
-# The website: plain files behind nginx, running as an ordinary user.
+# The website, with a page for every area and ward: plain files behind nginx, running as an ordinary user.
+FROM python:3.13-slim AS pages
+WORKDIR /app
+COPY pipeline/pages.py pipeline/
+COPY site site
+ARG SITE_URL=
+RUN SITE_URL="$SITE_URL" python pipeline/pages.py
+
 FROM nginxinc/nginx-unprivileged:stable-alpine AS web
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY site /usr/share/nginx/html
+COPY --from=pages /app/dist/web /usr/share/nginx/html
 
 # Only for rebuilding the data.
 FROM python:3.13-slim AS data
