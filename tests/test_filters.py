@@ -97,3 +97,17 @@ def test_fits_the_screen(visit, width):
     page.get_by_text("Find areas").click()
     page.get_by_text("More", exact=True).click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_back_returns_to_the_same_place(visit, base):
+    page = visit("#/?show=price&only=price-0", base, width=390)
+    link = page.locator(".matches a").nth(8)
+    link.scroll_into_view_if_needed()
+    page.wait_for_function("history.state && history.state.y === Math.round(scrollY) && scrollY > 200")
+    y = page.evaluate("scrollY")
+    link.click()
+    expect(page.locator(".sheet")).to_be_visible()
+    assert page.evaluate("scrollY") == 0
+    page.go_back()
+    expect(page.locator(".matches")).to_be_visible()
+    page.wait_for_function("y => Math.abs(scrollY - y) < 3", arg=y)

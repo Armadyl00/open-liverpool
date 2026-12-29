@@ -78,7 +78,7 @@ function ward(code, params) {
   $("#show").addEventListener("change", (e) => {
     key = e.target.value;
     fill();
-    history.replaceState(null, "", `${wardUrl(w)}?show=${key}`);
+    history.replaceState(history.state, "", `${wardUrl(w)}?show=${key}`);
   });
   fill();
   return `${w.n} ward, Liverpool | Open Liverpool`;

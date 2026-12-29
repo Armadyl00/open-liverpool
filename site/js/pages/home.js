@@ -66,7 +66,7 @@ function home(params) {
   };
   function remember() {
     const filters = FILTER_KEYS.includes(key) && writeFilters(only);
-    history.replaceState(null, "", topicUrl(key) + (filters ? `&only=${filters}` : ""));
+    history.replaceState(history.state, "", topicUrl(key) + (filters ? `&only=${filters}` : ""));
   }
   const filter = finder($(".finder"), only, () => {
     fill();

@@ -164,7 +164,7 @@ function area(code, params) {
     key = k;
     const p = new URLSearchParams(street === a.n ? {} : { street });
     p.set("show", key);
-    history.replaceState(null, "", `${areaUrl(a)}?${p}`);
+    history.replaceState(history.state, "", `${areaUrl(a)}?${p}`);
     if (postcode) postcode.url = window.location.href;
     fill();
   }

@@ -136,3 +136,15 @@ def test_picker_shows_whole_names_on_a_phone(web, page):
       const room = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 20;
       return [...s.options].map((o) => o.text).filter((t) => pen.measureText(t).width > room); }"""
     assert page.evaluate(cut) == []
+
+
+def test_back_returns_to_the_same_place(web, page):
+    page.goto(web + "#/?show=take")
+    page.locator(".more summary").click()
+    page.mouse.wheel(0, 900)
+    page.wait_for_function("history.state && history.state.y === Math.round(scrollY) && scrollY > 200")
+    page.locator("nav a").first.evaluate("a => a.click()")
+    expect(page.locator(".compare")).to_be_visible()
+    assert page.evaluate("scrollY") == 0
+    page.go_back()
+    page.wait_for_function("scrollY > 200")

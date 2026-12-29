@@ -119,7 +119,10 @@ function missing() {
 // ---------- start ----------
 const isHere = (url) => new URL(url, location.href).href === location.href;
 function go(url) {
-  if (isHere(url)) return route();
+  if (isHere(url)) {
+    history.replaceState(null, "", location.href);
+    return route();
+  }
   if (!ROOT) return (location.hash = url);
   history.pushState(null, "", url);
   route();
@@ -130,6 +133,14 @@ function address() {
   return location.pathname.slice(ROOT.length) + location.search;
 }
 const byCode = (list, name) => (list.find((x) => slug(x.n) === name) || { c: name }).c;
+
+// Each page in the history remembers how far down it was, so Back returns to the same place.
+history.scrollRestoration = "manual";
+let scrolled;
+addEventListener("scroll", () => {
+  clearTimeout(scrolled);
+  scrolled = setTimeout(() => history.replaceState({ y: Math.round(scrollY) }, "", location.href), 150);
+});
 
 let started = false;
 function route() {
@@ -149,7 +160,8 @@ function route() {
     sources,
   };
   document.title = (Object.hasOwn(pages, page) ? pages[page] : missing)();
-  scrollTo(0, 0);
+  clearTimeout(scrolled);
+  scrollTo(0, history.state?.y || 0);
   if (started) $("h1", main).focus({ preventScroll: true });
   started = true;
 }

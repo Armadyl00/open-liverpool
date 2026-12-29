@@ -86,7 +86,7 @@ function compare(codes, params) {
     $(".charts").innerHTML = pair
       .map((s, k) => `<div><h3 style="color:${colours[k]}">${esc(names[k])}</h3>${chart(s, k)}</div>`)
       .join("");
-    history.replaceState(null, "", compareUrl(pair, key));
+    history.replaceState(history.state, "", compareUrl(pair, key));
     pair.forEach((s, k) => showParts($(".parts", sides[k]), s.a, s.street, (x) => swap(k, { a: x, street: s.street })));
   }
   $("#show").addEventListener("change", (e) => {

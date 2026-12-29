@@ -578,5 +578,6 @@ details.parts summary:hover { color: var(--key); }
   .matches :is(th, td):nth-child(n + 3) { display: none; } /* the choices above already give these */
 }
 @media (max-width: 350px) {
+  .topic select { font-size: 16px; padding: 11px 6px; }
   .choices { grid-template-columns: minmax(0, 1fr); }
 }
