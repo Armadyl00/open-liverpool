@@ -11,6 +11,7 @@ Facts about Liverpool from public records, for the whole city and for any street
 - takeaways and food hygiene ratings, sorted by lowest or oldest
 - betting shops on the gambling register
 - storm overflows into the Mersey, with spills and hours for each one
+- how busy each train station is
 - free school meals and empty places in schools
 - registered patients for each full-time GP
 - sold prices, house ages, fuel poverty, deprivation and Census figures
@@ -72,6 +73,7 @@ python -m venv .venv
 - Patients per GP uses full-time-equivalent GPs without trainees. A surgery gets a figure only if NHS England marks its GP records "Fully provided" and they add up to at least one full-time post. The Liverpool and England totals include every practice that reported a GP. Official names that include a doctor's name are replaced in `facts.py`.
 - The gambling register includes applications and can list shops that have closed. Each address is counted once. Coverage differs between councils, so the site doesn't compare them.
 - Storm overflow hours are for each overflow and can overlap, so they aren't added up. "Counted spills" is the Environment Agency's measure, not a count of separate events.
+- Station figures are estimated entries plus exits. The source splits one city centre total between four stations in fixed proportions (38%, 37%, 17% and 8% every year since 2011/12), so the site shows them together. Counting changes, including 2019/20, 2024/25 and 2025/26 for Merseyside, make close comparisons between years unsafe.
 - A food hygiene rating can change after a new inspection. The site links to the official record.
 - Sold prices are the middle price of standard sales in the three years to September 2026. Fewer than 10 sales gives no price. They aren't adjusted for inflation.
 - Neither map source labels every home. Unnamed buildings shaped like houses, terraces or flats are drawn as homes, so some will be wrong.

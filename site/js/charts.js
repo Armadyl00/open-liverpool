@@ -86,21 +86,22 @@ function deprivationTenths(on) {
     ends("Most deprived 10% in England", "Least deprived 10%")
   );
 }
-function priceLine() {
-  const years = facts.years;
-  const [w, h, top] = [1000, 250, 220000];
+// A line over the years, with the marked years' values written on it. Without a list of years to label,
+// it labels them all, or every third on phones.
+function yearLine(years, { top, marked, write, say, labels }) {
+  const [w, h] = [1000, 250];
   const x = (i) => 46 + (i * (w - 130)) / (years.length - 1);
   const y = (v) => h - 26 - (v / top) * (h - 50);
-  const [first, last] = [years[0], years.at(-1)];
-  const marked = [0, 6, 9, years.length - 1];
-  const label = ([year, price], i) =>
-    `<text x="${x(i)}" y="${h - 5}" text-anchor="middle"${i % 3 ? ' class="wide"' : ""}>${year}</text>` +
+  const isDip = (i) => i > 0 && years[i][1] < years[i - 1][1] / 2; // its value goes beside it, clear of the line
+  const label = ([year, v], i) =>
+    (!labels || labels.includes(i)
+      ? `<text x="${x(i)}" y="${h - 5}" text-anchor="middle"${!labels && i % 3 ? ' class="wide"' : ""}>${year}</text>`
+      : "") +
     (marked.includes(i)
-      ? `<circle cx="${x(i)}" cy="${y(price)}" r="5" fill="${BLUE}"/>
-         <text class="v" x="${x(i)}" y="${y(price) - 13}" text-anchor="middle">${pounds(price)}</text>`
+      ? `<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="${BLUE}"/>
+         <text class="v" ${isDip(i) ? `x="${x(i) + 16}" y="${y(v) + 8}"` : `x="${x(i)}" y="${y(v) - 13}" text-anchor="middle"`}>${write(v)}</text>`
       : "");
-  return `<svg class="line" viewBox="0 0 ${w} ${h}" role="img"
-      aria-label="Typical sold price in Liverpool each year, from ${pounds(first[1])} in ${first[0]} to ${pounds(last[1])} in ${last[0]}">
+  return `<svg class="line" viewBox="0 0 ${w} ${h}" role="img" aria-label="${say}: ${years.map(([year, v]) => `${year} ${write(v)}`).join(", ")}">
     <path d="M46 ${h - 26}h${w - 130}" stroke="#cbd0cf"/>
     <path d="M${years.map(([, v], i) => `${x(i)} ${y(v)}`).join("L")}" fill="none" stroke="${BLUE}" stroke-width="3.500" stroke-linejoin="round"/>
     ${years.map(label).join("")}</svg>`;

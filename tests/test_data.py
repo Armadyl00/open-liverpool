@@ -193,3 +193,12 @@ def test_deliberate_fires():
     for places in (facts["areas"], facts["wards"]):
         assert sum(x["fires"] for x in places) == city["fires"]
         assert all(sum(n for _, n in x["burned"]) == x["fires"] for x in places)
+
+
+def test_train_stations():
+    city, stations = facts["city"], facts["stations"]
+    together = [s["n"] for s in stations if s["used"] is None]
+    assert len(stations) == 22 and len(together) == 4
+    assert (city["stations"], city["centre"]) == (57472906, 42735280)
+    assert sum(s["used"] or 0 for s in stations) + city["centre"] == city["stations"] == city["stationYears"][-1][1]
+    assert [y for y, _ in city["stationYears"]][::17] == ["2008/09", "2025/26"]

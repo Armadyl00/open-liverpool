@@ -17,6 +17,7 @@ const pounds = (v) => money(Math.round(v / 1000) * 1000);
 const whole = (v) => `${v}%`;
 const tenth = (v) => `${v.toFixed(1)}%`;
 const share = (v) => (v < 10 ? tenth(v) : `${Math.round(v)}%`);
+const millions = (v) => `${(v / 1e6).toFixed(1)}m`;
 const signed = (v) => `${v < 0 ? "−" : "+"}${Math.abs(v)}%`;
 const depth = (d) => (d <= 5 ? `Most deprived ${d * 10}%` : `Least deprived ${(11 - d) * 10}%`);
 const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} than 1 in 100` : `${Math.round(v)} in 100`);
@@ -152,6 +153,15 @@ const MEASURES = {
     split: [10, 100],
     legend: ["Under 10 hours", "10 to 100 hours", "Over 100 hours"],
   },
+  stations: {
+    name: "Train station entries and exits",
+    source:
+      "Office of Rail and Road, estimated mostly from ticket sales, April 2025 to March 2026. Changes to the counting affect some years, including 2019/20",
+    city: () => facts.city.stations,
+    write: millions,
+    split: [500000, 1000000],
+    legend: ["Under 500,000", "500,000 to 1 million", "Over 1 million"],
+  },
   fuel: ofHomes(6, {
     name: "Fuel poverty",
     long: "homes in fuel poverty",
@@ -208,7 +218,7 @@ const GROUPS = [
   ["Homes", ["resale", "price", "tax", "btl", "old"]],
   ["Crime, fires and shops", ["crime", "stops", "fires", "take", "bets"]],
   ["People", ["schools", "gps", "fuel", "decile"]],
-  ["River", ["sewage"]],
+  ["River and rail", ["sewage", "stations"]],
 ];
 const TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const CENSUS = ["owned", "private", "social", "nocar", "crowded"];

@@ -27,7 +27,7 @@ function home(params) {
   m.map.on("zoomend", () => {
     if (m.map.getZoom() >= OL.STREETS_FROM) addStreets(m);
   });
-  const dots = { schools: schoolDots(), sewage: overflowDots(), gps: gpDots() };
+  const dots = { schools: schoolDots(), sewage: overflowDots(), gps: gpDots(), stations: stationDots() };
   pickable(
     m,
     () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
@@ -103,6 +103,19 @@ function gpDots() {
   });
   return L.layerGroup(dots);
 }
+const CENTRE_STATIONS = "Central, Lime Street, Moorfields and James Street";
+const stationDots = () =>
+  L.layerGroup(
+    facts.stations.map(({ n, used, x, y }) =>
+      dot(
+        "stations",
+        { x, y },
+        used ?? facts.city.centre,
+        9,
+        used === null ? `${CENTRE_STATIONS} <b>${millions(facts.city.centre)} together</b>` : `${esc(n)} <b>${number(used)}</b>`,
+      ),
+    ),
+  );
 const hoursOf = (v) => (v < 1 ? "under 1 hour" : `${number(Math.round(v))} hour${Math.round(v) === 1 ? "" : "s"}`);
 
 // ---------- the finding above the map ----------
@@ -137,6 +150,8 @@ const HEADLINES = {
     const spills = sum(overflows().map(([, n]) => n));
     return `${overflows().length} storm overflows put rainwater mixed with sewage into the Mersey in 2025, with ${spills} counted spills`;
   },
+  stations: () =>
+    `Liverpool’s ${facts.stations.length} train stations had ${millions(facts.city.stations).replace("m", " million")} entries and exits in a year, ${percent(facts.city.centre, facts.city.stations)}% of them in the city centre`,
   fuel: () => `${show("fuel", cityGet("fuel"))} of Liverpool homes ${MEASURES.fuel.house}`,
   decile: () => `${mostDeprived()} of Liverpool’s ${core.areas.length} areas are in England’s most deprived 10%`,
 };
@@ -149,7 +164,13 @@ const CHARTS = {
     return `${columns(bars, tenth, "Council tax as a share of price, by typical price")}
       <p class="axis">Areas grouped by typical sold price</p>`;
   },
-  price: priceLine,
+  price: () =>
+    yearLine(facts.years, {
+      top: 220000,
+      marked: [0, 6, 9, facts.years.length - 1],
+      write: pounds,
+      say: "Typical sold price in Liverpool each year",
+    }),
   resale: () => resaleTable(facts.city.twice),
   btl() {
     const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
@@ -217,6 +238,24 @@ const CHARTS = {
     facts.schools.forEach((s) => bars[Math.min(7, Math.floor(s.fsm / 10))][0]++);
     return `${columns(bars, String, "Schools by share of pupils who can get free school meals")}
       <p class="axis">Schools, by share of pupils who can get free school meals</p>`;
+  },
+  stations() {
+    const years = facts.city.stationYears;
+    const line = yearLine(years, {
+      top: 72e6,
+      marked: [0, 11, 12, 17],
+      write: millions,
+      say: "Entries and exits at Liverpool stations each year",
+      labels: [0, 5, 8, 11, 14, 17],
+    });
+    const others = facts.stations.filter((s) => s.used !== null).sort((a, b) => b.used - a.used);
+    return `${line}${grid(
+      ["", "Entries and exits"],
+      [
+        [`City centre <small>${CENTRE_STATIONS}</small>`, `<b>${number(facts.city.centre)}</b>`],
+        ...others.map((s) => [esc(s.n), bar((s.used / others[0].used) * (narrow() ? 34 : 70), BLUE, number(s.used))]),
+      ],
+    )}`;
   },
   gps() {
     const { gps, gpsEngland } = facts.city;
@@ -294,6 +333,7 @@ const LISTS = {
   fires: (key) => list("Most in one area", ranked(key, 1)) + list("Most on one date, over three years", facts.city.fireDates),
   gps: () => "",
   sewage: () => "",
+  stations: () => "",
   decile(key) {
     const rank = (a) => facts.rank[core.areas.indexOf(a)];
     const rows = (direction) =>

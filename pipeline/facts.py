@@ -485,6 +485,27 @@ def sewage(city):
     ]
 
 
+CENTRE = ["Liverpool Central", "Liverpool Lime Street", "Moorfields", "Liverpool James Street"]
+
+
+def stations(city):
+    """Estimated entries and exits at each station. Local tickets are only included from 2008/09."""
+    table = list(rows("stations.csv"))
+    years = [y for y in table[0] if "/" in y and y >= "2008"]
+    latest = lambda some: sum(int(r[years[-1]]) for r in some)
+    # The source shares one city centre estimate between four stations in fixed proportions, so they stay together.
+    centre = latest(r for r in table if r["station"] in CENTRE)
+    points = city.to_map(np.array([[int(r["easting"]), int(r["northing"])] for r in table], float))
+    city.out["stations"] = [
+        {"n": r["station"].replace(" (Merseyside)", ""), "used": None if r["station"] in CENTRE else latest([r])}
+        | {"x": round(x), "y": round(y)}
+        for r, (x, y) in zip(table, points)
+    ]
+    city.out["city"].update(
+        stations=latest(table), centre=centre, stationYears=[[y, sum(int(r[y]) for r in table)] for y in years]
+    )
+
+
 def census_2011(city):
     """Cars and tenure in 2011, in the same order as the 2021 figures."""
     shares = [("No cars or vans in household", "All categories: Car or van availability")]
@@ -540,6 +561,7 @@ def main():
         gps,
         betting,
         sewage,
+        stations,
         census_2011,
         ranks_and_years,
     ):

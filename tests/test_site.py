@@ -139,6 +139,7 @@ TOPICS = [
     "fuel",
     "decile",
     "sewage",
+    "stations",
 ]
 CENSUS = ["owned", "private", "social", "nocar", "crowded"]
 
@@ -161,7 +162,7 @@ def test_every_topic_on_the_home_page(visit, topic):
     page = visit()
     page.locator(f"[data-key={topic}]").click()
     expect(page.locator(".headline")).to_contain_text(re.compile(r"\d"))
-    assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps")
+    assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps", "stations")
     assert f"show={topic}" in page.url
 
 
@@ -336,6 +337,7 @@ def test_link_text_cannot_add_markup(visit):
         "#/?show=schools",
         "#/?show=gps",
         "#/?show=sewage",
+        "#/?show=stations",
         "#/area/E01006512",
         "#/area/E01006611?show=price",
         "#/compare/E01006512/E01006514",
