@@ -97,7 +97,9 @@ def test_postcode_search_stays_out_of_the_link(visit, text):
     assert code not in page.url.upper().replace("%20", "").replace("+", "")
 
 
-@pytest.mark.parametrize("text,answer", [("CH41 1AA", "outside the council area"), ("zzzz street", "No Liverpool street called")])
+@pytest.mark.parametrize(
+    "text,answer", [("CH41 1AA", "outside the council area"), ("zzzz street", "in the Liverpool council area")]
+)
 def test_search_says_when_nothing_matches(visit, text, answer):
     page = visit()
     look_up(page, text)
@@ -353,7 +355,7 @@ def test_search_suggests_close_spellings_but_never_picks_one(visit):
     box.press("Enter")
     expect(page.locator("h1")).to_have_text("Smithdown Road")
     box.fill("Xyzzyplugh Road")
-    expect(page.locator(".find .none")).to_contain_text("No Liverpool street called")
+    expect(page.locator(".find .none")).to_contain_text("in the Liverpool council area")
 
 
 def test_compare_starts_with_neighbours(visit):
@@ -413,6 +415,13 @@ def test_falling_prices_still_draw_a_bar(visit):
     code = next(a["c"] for a in core["areas"] if a["w"] == ward)
     page = visit(f"#/area/{code}?show=resale")
     assert page.locator("tr[data-key=resale] .meter i").bounding_box()["width"] > 4
+
+
+def test_limits_open_by_topic(visit):
+    page = visit("#/sources", width=390)
+    assert page.locator(".limits details").count() == 15
+    page.locator(".limits summary", has_text="Crimes").click()
+    expect(page.locator(".limits")).to_contain_text("Police move each crime")
 
 
 def test_download(visit):

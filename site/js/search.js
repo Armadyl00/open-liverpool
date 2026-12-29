@@ -98,7 +98,7 @@ function find(text) {
   });
   return close.length
     ? { list: close.slice(0, 5), close: true }
-    : { none: `No Liverpool street called “${text.trim()}”. Check the spelling, or try a postcode.` };
+    : { none: `We can’t find “${text.trim()}” in the Liverpool council area. Try another spelling or a postcode.` };
 }
 
 let boxes = 0;
