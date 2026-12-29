@@ -32,7 +32,6 @@ const ofHomes = (at, more) => ({ value: (x) => x.v[at], city: () => core.city[at
 const MEASURES = {
   tax: {
     name: "Council tax compared with price",
-    long: "council tax compared with price",
     source: "Full 2026/27 bills without discounts, Council Tax records and HM Land Registry",
     value: (x) => x.x.tax,
     city: () => facts.city.tax,
@@ -41,7 +40,6 @@ const MEASURES = {
   },
   price: {
     name: "Typical sold price",
-    long: "typical sold prices",
     source: "HM Land Registry, to September 2026, not adjusted for inflation",
     value: (x) => x.sold[0],
     city: () => core.citySold[0],
@@ -51,7 +49,6 @@ const MEASURES = {
   },
   resale: {
     name: "Resold homes, before inflation",
-    long: "the same home, sold twice",
     source: "HM Land Registry, matched by address, not adjusted for inflation",
     value: (x) => x.x.resale,
     city: () => facts.city.resale,
@@ -62,7 +59,6 @@ const MEASURES = {
   },
   btl: {
     name: "Buy-to-let and company sales",
-    long: "buy-to-let and company sales",
     source: "HM Land Registry",
     value: (x) => x.x.btl,
     city: () => facts.city.btl,
@@ -71,7 +67,6 @@ const MEASURES = {
   },
   old: {
     name: "Built before 1900",
-    long: "homes built before 1900",
     house: "were built before 1900",
     source: "Council Tax records, 2026",
     value: (x) => x.age[0],
@@ -81,7 +76,6 @@ const MEASURES = {
   },
   crime: {
     name: "Crimes with no suspect found",
-    long: "crimes with no suspect found",
     source: "Merseyside Police, May 2025 to April 2026, without anti-social behaviour",
     value: (x) => x.x.crime,
     city: () => facts.city.crime,
@@ -91,7 +85,6 @@ const MEASURES = {
   },
   stops: {
     name: "Stop and search, no further action",
-    long: "stop and searches with no further action",
     source: "Merseyside Police, November 2025 to October 2026. One person can be searched more than once",
     value: (x) => x.x.stops,
     city: () => facts.city.stops,
@@ -102,7 +95,6 @@ const MEASURES = {
   },
   fires: {
     name: "Deliberate outdoor fires",
-    long: "deliberate outdoor fires",
     source: "MHCLG fire statistics, April 2023 to March 2026. “Deliberate” is the lead fire officer’s judgement",
     value: (x) => x.x.fires,
     city: () => facts.city.fires,
@@ -112,7 +104,6 @@ const MEASURES = {
   },
   take: {
     name: "Takeaways",
-    long: "takeaways",
     source: "Food Standards Agency, December 2026",
     value: (x) => x.x.take,
     city: () => facts.city.take,
@@ -122,7 +113,6 @@ const MEASURES = {
   },
   bets: {
     name: "Betting shops",
-    long: "betting shops",
     source: "Gambling Commission premises register, 29 December 2026. It can include shops that have closed or never opened",
     value: (x) => x.x.bets,
     city: () => facts.city.bets,
@@ -164,7 +154,6 @@ const MEASURES = {
   },
   fuel: ofHomes(6, {
     name: "Fuel poverty",
-    long: "homes in fuel poverty",
     house: "were in fuel poverty",
     year: 2024,
     source: "DESNZ, 2024",
@@ -172,7 +161,6 @@ const MEASURES = {
   }),
   decile: {
     name: "Deprivation",
-    long: "deprivation",
     source: "Indices of Deprivation, 2025",
     value: (x) => x.v[1] ?? x.tenth, // a ward has no group of its own, only its share of areas in the first
     write: depth,
@@ -180,35 +168,30 @@ const MEASURES = {
   },
   owned: ofHomes(5, {
     name: "Owned",
-    long: "homes owned by the people living there",
     house: "were owned by the people living there",
     year: 2021,
     split: [35, 60],
   }),
   private: ofHomes(3, {
     name: "Privately rented",
-    long: "privately rented homes",
     house: "were rented privately",
     year: 2021,
     split: [15, 30],
   }),
   social: ofHomes(4, {
     name: "Social rented",
-    long: "homes rented from the council or a housing association",
     house: "were rented from the council or a housing association",
     year: 2021,
     split: [15, 35],
   }),
   nocar: ofHomes(2, {
     name: "No car",
-    long: "homes without a car",
     house: "had no car or van",
     year: 2021,
     split: [30, 50],
   }),
   crowded: ofHomes(7, {
     name: "Overcrowded",
-    long: "overcrowded homes",
     house: "were short of a bedroom",
     year: 2021,
     split: [2, 5],

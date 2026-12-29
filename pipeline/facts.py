@@ -106,14 +106,6 @@ def council_tax(city):
 
     city.out["city"]["bills"] = BILLS
 
-    # Ten equal groups of areas, from the cheapest homes to the dearest.
-    price = lambda i: city.areas[i]["sold"][0]
-    order = sorted((i for i, a in enumerate(city.areas) if a["sold"][1] >= 30), key=price)
-    groups = [order[len(order) * k // 10 : len(order) * (k + 1) // 10] for k in range(10)]
-    city.out["city"]["taxTenths"] = [
-        [round(statistics.median(areas[i]["tax"] for i in g), 1), round(statistics.median(map(price, g)))] for g in groups
-    ]
-
 
 def buy_to_let(city):
     """Land Registry's category B: buy-to-lets with a mortgage, sales to companies, and repossessions."""

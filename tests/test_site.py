@@ -115,7 +115,6 @@ def test_search_by_keyboard(visit):
 
 
 TOPICS = [
-    "tax",
     "resale",
     "btl",
     "crime",
@@ -190,8 +189,10 @@ def test_low_hygiene_ratings(visit):
     assert rows.first.locator("a").first.get_attribute("href").startswith("https://ratings.food.gov.uk/business/")
 
 
-def test_home_opens_on_the_flats(visit):
-    expect(visit().locator(".headline")).to_have_text(re.compile(r"^74% of the \d+ flats bought new"))
+def test_home_opens_on_resold_homes(visit):
+    expect(visit().locator(".headline")).to_have_text(
+        re.compile(r"typically went for 44% more, while prices in general rose 72%$")
+    )
 
 
 def test_street_opens_on_what_is_most_unusual(visit):
@@ -238,7 +239,7 @@ def test_storm_overflows_stay_on_the_city_map(visit):
     page = visit("#/?show=sewage")
     assert page.locator(".home .map path.leaflet-interactive").count() == 17
     expect(page.locator(".facts tbody tr")).to_have_count(19)
-    page.locator("[data-key=tax]").click()
+    page.locator("[data-key=price]").click()
     assert page.locator(".home .map path.leaflet-interactive").count() == 0
     assert "overflow" not in visit("#/area/E01006611").inner_text("main").lower()
     assert "overflow" not in visit("#/ward/E05015280").inner_text("main").lower()
@@ -247,7 +248,7 @@ def test_storm_overflows_stay_on_the_city_map(visit):
 def test_schools_on_the_map(visit):
     page = visit("#/?show=schools")
     assert page.locator(".home .map path.leaflet-interactive").count() == 142
-    page.locator("[data-key=tax]").click()
+    page.locator("[data-key=price]").click()
     assert page.locator(".home .map path.leaflet-interactive").count() == 0
 
 
@@ -297,6 +298,42 @@ def test_ward_from_the_map(visit):
     page.wait_for_url(re.compile("#/ward/E05"))
     page.locator("#show").select_option("tax")
     page.locator(".rank a").first.click()
+    page.wait_for_url(re.compile("#/area/E01"))
+
+
+def test_old_council_tax_link_opens_sold_prices(visit):
+    page = visit("#/?show=tax")
+    expect(page.locator("[data-key=price]")).to_have_attribute("aria-pressed", "true")
+    assert page.locator("[data-key=tax]").count() == 0
+    expect(visit("#/area/E01006611").locator("tr[data-key=tax]")).to_be_visible()
+
+
+def test_search_suggests_close_spellings_but_never_picks_one(visit):
+    page = visit("#/")
+    box = page.get_by_role("combobox", name="Street or postcode")
+    box.fill("Smithdwon Road")
+    expect(page.get_by_role("option").first).to_contain_text("Smithdown Road")
+    page.get_by_role("button", name="Search", exact=True).click()
+    page.wait_for_timeout(400)
+    expect(page.get_by_role("option").first).to_be_visible()
+    assert "/area/" not in page.url
+    box.press("ArrowDown")
+    box.press("Enter")
+    expect(page.locator("h1")).to_have_text("Smithdown Road")
+    box.fill("Xyzzyplugh Road")
+    expect(page.locator(".find .none")).to_contain_text("No Liverpool street called")
+
+
+def test_compare_starts_with_neighbours(visit):
+    page = visit("#/compare")
+    expect(page.locator(".start li")).to_have_count(5)
+    page.locator(".start a").first.click()
+    expect(page.locator(".diff")).to_be_visible()
+
+
+def test_ward_always_lists_its_areas(visit):
+    page = visit("#/ward/E05015280?show=resale")
+    page.locator(".names a").first.click()
     page.wait_for_url(re.compile("#/area/E01"))
 
 

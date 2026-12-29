@@ -43,6 +43,19 @@ async function loadSearch() {
   return index;
 }
 
+// How many letters are wrong, missing, extra or swapped with the next one.
+function slips(a, b) {
+  let [before, last] = [[], [...Array(b.length + 1).keys()]];
+  for (let i = 1; i <= a.length; i++) {
+    const now = [i];
+    for (let j = 1; j <= b.length; j++) {
+      now[j] = Math.min(last[j] + 1, now[j - 1] + 1, last[j - 1] + (a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) now[j] = Math.min(now[j], before[j - 2] + 1);
+    }
+    [before, last] = [last, now];
+  }
+  return last[b.length];
+}
 const spaced = (c) => `${c.slice(0, -3)} ${c.slice(-3)}`;
 function find(text) {
   const code = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -52,7 +65,7 @@ function find(text) {
       if (c === code) hits.unshift([c, i, w]);
       else if (c.startsWith(code) && hits.length < 8) hits.push([c, i, w]);
     if (hits.length)
-      return hits.slice(0, 8).map(([c, i, w]) => ({ title: spaced(c), sub: `${core.wards[w].n} ward`, code: c, i, w }));
+      return { list: hits.slice(0, 8).map(([c, i, w]) => ({ title: spaced(c), sub: `${core.wards[w].n} ward`, code: c, i, w })) };
     return {
       none: /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(code)
         ? `${spaced(code)} isn’t in our Liverpool postcodes. It may be outside the council area or very new.`
@@ -62,20 +75,29 @@ function find(text) {
   const q = plain(text);
   if (q.length < 2) return { none: "" };
   const score = (p) => (p === q ? 0 : p.startsWith(q) ? 1 : p.includes(` ${q}`) ? 2 : q.length > 3 && p.includes(q) ? 3 : 9);
-  const list = [
-    ...core.wards.map((w, i) => ({ title: w.n, sub: "Ward", ward: i, s: score(plain(w.n)) + 0.5 })),
-    ...index.streets.map((s) => ({
-      title: s.n,
-      sub: wardOf(core.areas[s.areas[0]]).n + (s.areas.length > 1 ? `, ${s.areas.length} parts` : ""),
-      i: s.areas[0],
-      street: s.n,
-      s: score(s.p),
-    })),
-  ]
-    .filter((r) => r.s < 9)
-    .sort((a, b) => a.s - b.s || a.title.length - b.title.length || a.title.localeCompare(b.title));
-  return list.length
-    ? list.slice(0, 8)
+  const places = (score) =>
+    [
+      ...core.wards.map((w, i) => ({ title: w.n, sub: "Ward", ward: i, s: score(plain(w.n)) + 0.5 })),
+      ...index.streets.map((s) => ({
+        title: s.n,
+        sub: wardOf(core.areas[s.areas[0]]).n + (s.areas.length > 1 ? `, ${s.areas.length} parts` : ""),
+        i: s.areas[0],
+        street: s.n,
+        s: score(s.p),
+      })),
+    ]
+      .filter((r) => r.s < 9)
+      .sort((a, b) => a.s - b.s || a.title.length - b.title.length || a.title.localeCompare(b.title));
+  const exact = places(score);
+  if (exact.length) return { list: exact.slice(0, 8) };
+  // Nothing matches, so look for names spelled nearly the same, whole or as far as has been typed.
+  const allowed = q.length < 4 ? 0 : q.length < 8 ? 1 : 2;
+  const close = places((p) => {
+    const wrong = allowed ? Math.min(slips(q, p), slips(q, p.slice(0, q.length)) + 0.5) : 9;
+    return wrong <= allowed + 0.5 ? wrong : 9;
+  });
+  return close.length
+    ? { list: close.slice(0, 5), close: true }
     : { none: `No Liverpool street called “${text.trim()}”. Check the spelling, or try a postcode.` };
 }
 
@@ -89,6 +111,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
   const [form, input, list, none] = ["form", "input", "ul", ".none"].map((s) => $(s, el));
   let results = [];
   let at = -1;
+  let guess = false;
   const close = () => {
     list.hidden = none.hidden = true;
     input.setAttribute("aria-expanded", "false");
@@ -116,7 +139,9 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     }
     if (text !== input.value) return;
     const found = find(text);
-    results = Array.isArray(found) ? found.filter((r) => wards || r.ward === undefined) : [];
+    results = (found.list || []).filter((r) => wards || r.ward === undefined);
+    guess = !!found.close;
+    list.classList.toggle("guess", guess);
     at = -1;
     list.innerHTML = results
       .map(
@@ -142,7 +167,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
       mark();
     }
   });
-  input.addEventListener("blur", () => setTimeout(close, 150));
+  input.addEventListener("blur", () => setTimeout(() => document.activeElement !== input && close(), 150));
   list.addEventListener("pointerdown", (e) => {
     const li = e.target.closest("li");
     if (li) {
@@ -154,6 +179,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     e.preventDefault();
     const chosen = at;
     if (list.hidden || !results.length) await suggest();
+    if (guess && chosen < 0) return input.focus(); // a near spelling is only a suggestion, so wait for a choice
     const r = results[Math.max(0, chosen)];
     if (r) choose(r);
     else input.focus();

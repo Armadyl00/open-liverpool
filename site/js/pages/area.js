@@ -71,7 +71,7 @@ function area(code, params) {
       <section class="detail" aria-live="polite"></section></div>
     <div class="w"><p class="actions"><a class="btn with">Compare with another street</a>
         <button class="btn plain shot">Make a picture</button><button class="btn plain copy">Copy link</button></p>
-      <section class="nextdoor"></section><section class="streets" hidden></section></div>`;
+      <section class="nextdoor"></section><section class="streets names" hidden></section></div>`;
   locator($(".where"), a);
   copyButton($(".copy"));
   showParts($(".parts"), a, street, (x) => areaUrl(x, street));

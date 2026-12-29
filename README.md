@@ -2,9 +2,9 @@
 
 Facts about Liverpool from public records, for the whole city and for any street:
 
-- council tax compared with what homes sell for
 - what the same homes sold for in 2005–07 and again in 2024–26
 - where homes go to landlords and companies
+- council tax compared with what homes sell for
 - what happened after each recorded crime
 - how stop and searches ended
 - outdoor fires recorded as deliberate, and what burned

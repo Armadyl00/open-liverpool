@@ -24,7 +24,9 @@ function compare(codes, params) {
       s
         ? `<h2><a href="${areaUrl(s.a, s.street)}">${esc(s.street)} area</a></h2><p class="mute">${esc(wardOf(s.a).n)}, ${s.a.pc}</p>
          <div class="map" role="region" aria-label="Map of ${esc(s.street)}"></div><p class="parts" hidden></p>`
-        : `<div class="empty"><p>${k ? "Search for a second street." : "Search for a street to start."}</p></div>`
+        : pair[1 - k]
+          ? `<div class="empty"><p>Search for ${k ? "a second" : "the first"} street.</p></div>`
+          : ""
     }</section>`;
   header("compare");
   main.innerHTML = `<div class="w compare"><h1 tabindex="-1" class="${both ? "hide" : ""}">Compare two Liverpool streets</h1>
@@ -43,9 +45,20 @@ function compare(codes, params) {
     addStreets(m);
     addHomes(m, s.a);
   });
+  if (!pair[0] && !pair[1]) {
+    const row = (areas) =>
+      `<li><a href="${esc(
+        compareUrl(
+          areas.map((a) => ({ a, street: a.n })),
+          key,
+        ),
+      )}">${areas.map((a) => esc(areaName(a))).join(" and ")}</a><b>${areas.map((a) => show(key, get(a, key))).join(" and ")}</b></li>`;
+    $(".result").innerHTML = `<section class="lists start"><div><h2>Neighbouring areas that differ most: homes without a car</h2>
+      <ol>${divides(key).map(row).join("")}</ol></div></section>`;
+  }
   if (!both) return "Compare | Open Liverpool";
 
-  const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].long}</option>`;
+  const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   $(".result").innerHTML = `${
     pair[0].a === pair[1].a
       ? `<p class="lead">These two streets are in the same small area, so their figures are the same.</p>`

@@ -1,6 +1,9 @@
 /* The front page: the whole city, one topic at a time. */
 function home(params) {
-  let key = TOPICS.includes(params.get("show")) ? params.get("show") : "resale";
+  // Council tax compared with price has no map of its own, so links to it open on sold prices.
+  const groups = GROUPS.map(([name, keys]) => [name, keys.filter((k) => k !== "tax")]);
+  const asked = params.get("show") === "tax" ? "price" : params.get("show");
+  let key = groups.some(([, keys]) => keys.includes(asked)) ? asked : "resale";
   const label = (k) => (k === "decile" ? "Most deprived 10%" : MEASURES[k].name);
   const figure = (k) => {
     if (k === "decile") return `${mostDeprived()} of ${core.areas.length} areas`;
@@ -10,9 +13,9 @@ function home(params) {
   const option = (k) => `<option value="${k}">${label(k)}: ${figure(k)}</option>`;
   header("home");
   main.innerHTML = `<div class="home"><div class="side"><h1 tabindex="-1" class="hide">Liverpool in figures</h1><div class="slot"></div>
-      <div class="topics">${GROUPS.map(([g, keys]) => `<h2>${g}</h2>${keys.map(button).join("")}`).join("")}</div>
+      <div class="topics">${groups.map(([g, keys]) => `<h2>${g}</h2>${keys.map(button).join("")}`).join("")}</div>
       <select class="topic" aria-label="Topic">
-        ${GROUPS.map(([g, keys]) => `<optgroup label="${g}">${keys.map(option).join("")}</optgroup>`).join("")}</select></div>
+        ${groups.map(([g, keys]) => `<optgroup label="${g}">${keys.map(option).join("")}</optgroup>`).join("")}</select></div>
     <div class="stage"><h2 class="headline" aria-live="polite"></h2>
       <div class="map" role="region" aria-label="Map of Liverpool. The lists below give the highest and lowest areas."></div></div></div>
     <div class="w facts"></div>`;
@@ -122,15 +125,9 @@ const hoursOf = (v) => (v < 1 ? "under 1 hour" : `${number(Math.round(v))} hour$
 const percent = (part, all) => Math.round((100 * part) / all);
 const sum = (list) => list.reduce((x, y) => x + y);
 const HEADLINES = {
-  tax() {
-    const [cheapest, dearest] = [facts.city.taxTenths[0], facts.city.taxTenths.at(-1)];
-    return `A year’s council tax is ${cheapest[0]}% of a home’s price in the cheapest areas and ${dearest[0]}% in the dearest`;
-  },
   price: () => `${pounds(cityGet("price"))} typical sold price in Liverpool, 2023 to 2026`,
-  resale() {
-    const [, homes, less] = facts.city.twice.new;
-    return `${percent(less, homes)}% of the ${homes} flats bought new in 2005–07 and sold again in 2024–26 went for less`;
-  },
+  resale: () =>
+    `Homes sold in 2005–07 and again in 2024–26 typically went for ${cityGet("resale")}% more, while prices in general rose ${PRICES_ROSE}%`,
   btl: () => `${cityGet("btl")}% of homes sold since October 2023 were buy-to-lets, company purchases or repossessions`,
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
   crime: () => `${facts.city.crime}% of crimes ended with no suspect found and ${facts.city.court}% reached court`,
@@ -138,8 +135,10 @@ const HEADLINES = {
   fires: () =>
     `${facts.city.fireShare}% of Liverpool’s outdoor fires were recorded as deliberate, against ${facts.city.fireShareEngland}% across England`,
   take() {
-    const [here, there] = ["Liverpool", "Sefton"].map((c) => facts.city.ages[c]).map((v) => percent(v[2] + v[3], sum(v)));
-    return `${here}% of Liverpool’s rated takeaways were last rated over three years ago, against ${there}% of Sefton’s`;
+    const counts = core.areas.map((a) => get(a, "take")).sort((a, b) => b - a);
+    let [half, areas] = [0, 0];
+    while (half < cityGet("take") / 2) half += counts[areas++];
+    return `Half of Liverpool’s ${cityGet("take")} takeaways are in ${areas} of its ${core.areas.length} small areas`;
   },
   bets: () =>
     `${facts.city.bets} betting shop addresses are on the register in Liverpool, and three companies hold ${facts.city.betMain} of them`,
@@ -159,11 +158,6 @@ const HEADLINES = {
 // ---------- the chart under the map ----------
 const narrow = () => innerWidth < 760;
 const CHARTS = {
-  tax() {
-    const bars = facts.city.taxTenths.map(([v, price]) => [v, `${narrow() ? "" : "£"}${Math.round(price / 1000)}k`]);
-    return `${columns(bars, tenth, "Council tax as a share of price, by typical price")}
-      <p class="axis">Areas grouped by typical sold price</p>`;
-  },
   price: () =>
     yearLine(facts.years, {
       top: 220000,

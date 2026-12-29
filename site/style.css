@@ -90,6 +90,7 @@ footer .w { padding: 16px 0 22px; }
 .find .none { padding: 10px 12px; }
 .find li { padding: 9px 12px; cursor: pointer; border-top: 1px solid #e6e9e8; }
 .find li:first-child { border: 0; }
+.find .guess::before { content: "Did you mean"; display: block; padding: 9px 12px 2px; color: var(--mute); font-size: 14.5px; }
 .find li b { font-weight: 600; }
 .find li span { color: var(--mute); font-size: 14.5px; margin-left: 4px; }
 .find li[aria-selected="true"], .find li:hover { background: var(--tint); }
@@ -250,8 +251,9 @@ main .detail { padding-top: 0; }
 .detail h2 { margin-bottom: 14px; font-size: 24px; }
 .detail .grid { margin-top: 12px; }
 .detail .built { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
-.streets ul { list-style: none; padding: 0; margin-top: 10px; columns: 220px; column-gap: 32px; font-size: 16px; }
-.streets li { padding: 3px 0; break-inside: avoid; }
+.names h2 { margin-top: 34px; }
+.names ul { list-style: none; padding: 0; margin-top: 10px; columns: 220px; column-gap: 32px; font-size: 16px; }
+.names li { padding: 3px 0; break-inside: avoid; }
 .nextdoor .rank li { padding-left: 10px; }
 .nextdoor .me { background: var(--tint); }
 
@@ -270,6 +272,8 @@ dialog .actions { margin-top: 16px; }
 .pair h2 a:hover { text-decoration: underline; }
 .pair .map { height: 380px; margin-top: 12px; }
 .pair .parts { margin-top: 8px; }
+.start { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
+.start h2 { margin-bottom: 10px; }
 .empty { display: grid; place-items: center; height: 300px; background: #eceeec; color: var(--mute); margin-top: 18px; }
 .charts { padding-top: 24px; }
 .charts figcaption b { font-size: 19px; }
