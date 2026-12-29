@@ -83,6 +83,8 @@ HEADERS = {"User-Agent": "open-liverpool-build/1.0"}
 
 POLICE = "https://data.police.uk/data/archive/latest.zip"
 MONTHS = [f"2025-{m:02}" for m in range(5, 13)] + [f"2026-{m:02}" for m in range(1, 5)]
+STOPS = "https://data.police.uk/api/stops-force"
+STOP_MONTHS = [f"2025-{m:02}" for m in (11, 12)] + [f"2026-{m:02}" for m in range(1, 11)]
 SCHOOLS = "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata{}.csv"
 FOOD = "https://api.ratings.food.gov.uk/Authorities"
 FOOD_HERE = ["Liverpool", "Sefton"]
@@ -165,6 +167,18 @@ def crime(path):
     save(path, ["month", "lsoa", "type", "outcome"], rows())
 
 
+def stops(path):
+    """Stop and searches by Merseyside Police, without the details of the people searched."""
+
+    def rows():
+        for month in STOP_MONTHS:
+            for x in get(STOPS, params={"force": "merseyside", "date": month}).json():
+                place = x["location"] or {}
+                yield [month, place.get("longitude", ""), place.get("latitude", ""), x["object_of_search"], x["outcome"]]
+
+    save(path, ["month", "longitude", "latitude", "object", "outcome"], rows())
+
+
 def schools(path):
     today = datetime.date.today()
     for back in range(10):  # a new file appears most days
@@ -216,6 +230,7 @@ def food(path):
 PARTS = {
     "sales.csv": (sales, PRICES),
     "crime.csv": (crime, POLICE),
+    "stops.csv": (stops, STOPS),
     "schools.csv": (schools, SCHOOLS),
     "food_cities.json": (food, FOOD),
 }

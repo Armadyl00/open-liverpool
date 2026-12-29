@@ -35,6 +35,7 @@ function ward(code, params) {
       resale: `Homes sold in 2005–07 and again in 2024–26 typically changed in price by ${v}, compared with ${city} across Liverpool.`,
       btl: `${v} of homes sold were buy-to-lets, company purchases or repossessions, compared with ${city} across Liverpool.`,
       crime: `${v} of crimes ended with no suspect found, compared with ${city} across Liverpool.`,
+      stops: `${v} of stop and searches ended with no further action, compared with ${city} across Liverpool.`,
       take: `${v} of Liverpool’s ${city} takeaways.`,
       bets: `${v} of the ${city} betting shop addresses on Liverpool’s register.`,
       decile: `${inside.filter((a) => get(a, key) === 1).length} of its ${inside.length} small areas are in the most deprived tenth of England.`,
@@ -43,8 +44,7 @@ function ward(code, params) {
     return `${inHundred(get(w, key), true)} homes ${MEASURES[key].house}, compared with ${Math.round(cityGet(key))} in 100 across Liverpool.`;
   }
   function list() {
-    if (key === "resale") return resaleTable(w.x.twice);
-    if (key === "bets") return `${w.x.bets ? bettingTable(w.x.betting) : ""}<p class="src">${source(key)}</p>`;
+    if (WARD_TABLES[key]) return `${WARD_TABLES[key](w)}<p class="src">${source(key)}</p>`;
     const top = ["price", "tax", "take"].includes(key) ? Math.max(...inside.map((a) => get(a, key)), 0.1) : 100;
     const order = (a) => (key === "decile" ? -1 : 1) * get(a, key);
     const figure = (v) =>
@@ -61,7 +61,11 @@ function ward(code, params) {
     m.layer.redraw();
     $(".legend").innerHTML = legend(key);
     $(".lead").textContent = sentence();
-    const titles = { resale: "Homes sold in 2005–07 and again in 2024–26", bets: "On the register" };
+    const titles = {
+      resale: "Homes sold in 2005–07 and again in 2024–26",
+      bets: "On the register",
+      stops: `${number(w.x.stopCount)} stop and searches`,
+    };
     $(".sub").textContent = titles[key] || `Small areas in ${w.n}`;
     $(".inside").innerHTML = list();
   }

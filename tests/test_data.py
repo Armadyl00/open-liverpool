@@ -132,6 +132,18 @@ def test_old_ratings_match_a_plain_count_of_the_source():
     assert len(dates) == sum(ages) and sum(d < "2023-12-29" for d in dates) == ages[2] + ages[3]
 
 
+def test_stop_and_search():
+    city = facts["city"]
+    results = dict(city["stopResults"])
+    assert city["stopCount"] == sum(results.values()) == sum(n for _, n, _ in city["stopObjects"]) == 26537
+    assert [results[k] for k in ("No further action", "Community resolution", "Arrest")] == [19427, 2936, 2641]
+    assert sum(w["stopCount"] for w in facts["wards"]) == city["stopCount"]
+    assert all((w["stops"] is None) == (w["stopCount"] < 50) for w in facts["wards"])
+    source = ROOT / "raw/stops.csv"
+    if source.exists():
+        assert source.read_text().splitlines()[0] == "month,longitude,latitude,object,outcome"  # nothing about the people
+
+
 def test_betting_shops():
     city = facts["city"]
     assert city["bets"] == sum(w["bets"] for w in facts["wards"]) == 117

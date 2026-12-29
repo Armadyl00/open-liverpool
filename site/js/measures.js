@@ -88,6 +88,17 @@ const MEASURES = {
     none: "Too few crimes",
     split: [26, 34],
   },
+  stops: {
+    name: "Stop and search, no further action",
+    long: "stop and searches with no further action",
+    source: "Merseyside Police, November 2025 to October 2026. One person can be searched more than once",
+    value: (x) => x.x.stops,
+    city: () => facts.city.stops,
+    write: whole,
+    none: "Too few searches",
+    split: [72, 77],
+    ward: true,
+  },
   take: {
     name: "Takeaways",
     long: "takeaways",
@@ -175,8 +186,8 @@ const MEASURES = {
   }),
 };
 const GROUPS = [
-  ["Homes", ["tax", "price", "resale", "btl", "old"]],
-  ["Crime and shops", ["crime", "take", "bets"]],
+  ["Homes", ["resale", "price", "tax", "btl", "old"]],
+  ["Crime and shops", ["crime", "stops", "take", "bets"]],
   ["People", ["schools", "fuel", "decile"]],
   ["River", ["sewage"]],
 ];
@@ -196,24 +207,41 @@ const mostDeprived = () => core.areas.filter((a) => get(a, "decile") === 1).leng
 // A typical price from fewer than 30 sales is shown, but not ranked.
 const steady = (place, key) => get(place, key) !== null && (!["price", "tax"].includes(key) || place.sold[1] >= 30);
 
+const NO_FIGURE = "#d3d7d6";
 function colour(key, split = MEASURES[key].split) {
   const band = (v) => (key === "decile" ? (v >= 4 ? 0 : v >= 2 ? 1 : 2) : v < split[0] ? 0 : v <= split[1] ? 1 : 2);
   return (place) => {
     const v = get(place, key);
-    return v === null ? "#d3d7d6" : OL.COLOURS.bands[band(v)];
+    return v === null ? NO_FIGURE : OL.COLOURS.bands[band(v)];
   };
 }
 function legend(key, split) {
   const [low, high] = split || MEASURES[key].split || [];
   const words = (!split && MEASURES[key].legend) || [`Under ${low}%`, `${low}% to ${high}%`, `Over ${high}%`];
-  return `<ul class="key">${words.map((t, i) => `<li><i style="background:${OL.COLOURS.bands[i]}"></i>${t}</li>`).join("")}</ul>`;
+  const swatches = words.map((text, i) => [OL.COLOURS.bands[i], text]);
+  const places = MEASURES[key].ward ? core.wards : core.areas;
+  if (MEASURES[key].value && places.some((a) => get(a, key) === null)) swatches.push([NO_FIGURE, show(key, null)]);
+  return `<ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>`;
 }
 
 const wardOf = (area) => core.wards[area.w];
+const areaName = (a) => `${a.n} area`; // named after one street, but covers several
 const areaUrl = (a, street) => `#/area/${a.c}${street && street !== a.n ? `?street=${encodeURIComponent(street)}` : ""}`;
 const wardUrl = (w) => `#/ward/${w.c}`;
 const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?show=${key}`;
 const schoolUrl = (s) => (s.i === null ? wardUrl(core.wards[s.w]) : placeUrl(core.areas[s.i], "schools"));
+
+// The figure where an area is furthest from the middle of all areas, whether high or low. It decides what a street opens on.
+function mostUnusual(area) {
+  const keys = [...TOPICS, ...CENSUS].filter((k) => MEASURES[k].value && !MEASURES[k].ward && steady(area, k));
+  const distance = (key) => {
+    const all = core.areas.map((a) => get(a, key)).filter((v) => v !== null);
+    const v = get(area, key);
+    const below = all.filter((x) => x < v).length + all.filter((x) => x === v).length / 2; // ties share the middle place
+    return Math.abs(below / all.length - 0.5);
+  };
+  return keys.map((k) => [distance(k), k]).reduce((best, next) => (next[0] > best[0] ? next : best))[1];
+}
 
 // Areas that share an edge, as pairs. A shared corner doesn't count.
 let pairs = null;

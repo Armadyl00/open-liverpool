@@ -1,6 +1,6 @@
 /* The front page: the whole city, one topic at a time. */
 function home(params) {
-  let key = TOPICS.includes(params.get("show")) ? params.get("show") : "tax";
+  let key = TOPICS.includes(params.get("show")) ? params.get("show") : "resale";
   const label = (k) => (k === "decile" ? "Most deprived 10% in England" : MEASURES[k].name);
   const figure = (k) => {
     if (k === "decile") return `${mostDeprived()} of ${core.areas.length} areas`;
@@ -32,7 +32,7 @@ function home(params) {
     m,
     () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
     (place) => (location.hash = placeUrl(place, key)),
-    (place) => `${esc(place.n)} <b>${show(key, get(place, key))}</b>`,
+    (place) => `${esc(MEASURES[key].ward ? place.n : areaName(place))} <b>${show(key, get(place, key))}</b>`,
   );
 
   function fill() {
@@ -101,11 +101,12 @@ const HEADLINES = {
   price: () => `${pounds(cityGet("price"))} typical sold price in Liverpool, 2023 to 2026`,
   resale() {
     const [, homes, less] = facts.city.twice.new;
-    return `${percent(less, homes)}% of flats bought new in 2005–07 sold for less in 2024–26`;
+    return `${percent(less, homes)}% of the ${homes} flats bought new in 2005–07 and sold again in 2024–26 went for less`;
   },
   btl: () => `${cityGet("btl")}% of homes sold since October 2023 were buy-to-lets, company purchases or repossessions`,
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
   crime: () => `${facts.city.crime}% of crimes ended with no suspect found and ${facts.city.court}% reached court`,
+  stops: () => `${facts.city.stops}% of police stop and searches in Liverpool ended with no further action`,
   take() {
     const [here, there] = ["Liverpool", "Sefton"].map((c) => facts.city.ages[c]).map((v) => percent(v[2] + v[3], sum(v)));
     return `${here}% of Liverpool’s rated takeaways were last rated over three years ago, against ${there}% of Sefton’s`;
@@ -148,6 +149,14 @@ const CHARTS = {
           bar(court * 0.7, GREY, whole(court)),
         ]),
     ),
+  stops() {
+    const objects = facts.city.stopObjects.map(([name, all, none]) => [
+      name,
+      number(all),
+      none === null ? "Too few" : bar(none * 0.65, BLUE, whole(none)),
+    ]);
+    return `<div class="tables">${stopTable(facts.city)}${grid(["Police were looking for", "Searches", "No further action"], objects)}</div>`;
+  },
   take() {
     const cell = (counts, i, fill) => bar(percent(counts[i], sum(counts)) * 0.8, fill, whole(percent(counts[i], sum(counts))));
     const table = (title, names, { Liverpool, Sefton }) =>
@@ -192,7 +201,9 @@ const CHARTS = {
 const list = (title, rows) =>
   `<section><h3>${title}</h3><ol>${rows.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join("")}</ol></section>`;
 const placeLink = (place, key) =>
-  `<a href="${placeUrl(place, key)}">${esc(place.n)}</a>${place.w === undefined ? "" : ` <small>${esc(wardOf(place).n)}</small>`}`;
+  place.w === undefined
+    ? `<a href="${placeUrl(place, key)}">${esc(place.n)}</a>`
+    : `<a href="${placeUrl(place, key)}">${esc(areaName(place))}</a> <small>${esc(wardOf(place).n)}</small>`;
 const top5 = (items, value) => [...items].sort((a, b) => value(b) - value(a)).slice(0, 5);
 const placesIn = (key) => (MEASURES[key].ward ? core.wards : core.areas).filter((x) => steady(x, key));
 const ranked = (key, direction) =>
@@ -248,6 +259,7 @@ const LISTS = {
       )
     );
   },
+  stops: (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)),
   bets: (key) => list("Most in one ward", ranked(key, 1)) + list("Most on one street", facts.city.betStreets),
   sewage: () => "",
   decile(key) {

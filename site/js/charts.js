@@ -24,12 +24,11 @@ const LATER = {
 const SYMBOLS =
   houseSymbol("h", false) +
   BRICKS.map((b, i) => DOORS.map((d, j) => houseSymbol(`h${i}${j}`, true, b, d)).join("")).join("") +
-  Object.entries(LATER);
-Object.entries(LATER)
-  .map(
-    ([id, art]) => `<symbol id="${id}" viewBox="0 0 24 44">${art}<path d="M0 9v33" stroke="#0002" stroke-width=".7"/></symbol>`,
-  )
-  .join("");
+  Object.entries(LATER)
+    .map(
+      ([id, art]) => `<symbol id="${id}" viewBox="0 0 24 44">${art}<path d="M0 9v33" stroke="#0002" stroke-width=".7"/></symbol>`,
+    )
+    .join("");
 document.body.insertAdjacentHTML(
   "beforeend",
   `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${SYMBOLS}</svg>`,
@@ -133,6 +132,17 @@ const bettingTable = (shops) =>
     ["", "Address"],
     shops.map(([name, address]) => [esc(name), esc(address)]),
   );
+const stopTable = ({ stopResults, stopCount }) =>
+  grid(
+    ["How searches ended", "Searches", "Share"],
+    stopResults.map(([name, n]) => [name, number(n), bar((n / stopCount) * 65, BLUE, whole(Math.round((100 * n) / stopCount)))]),
+  );
+// Figures that are only counted by ward, shown on ward and street pages.
+const WARD_TABLES = {
+  resale: ({ x }) => resaleTable(x.twice),
+  stops: ({ x }) => stopTable(x),
+  bets: ({ x }) => (x.bets ? bettingTable(x.betting) : ""),
+};
 const schoolTable = (list) =>
   grid(
     ["School", "Free school meals", "Pupils", "Places"],

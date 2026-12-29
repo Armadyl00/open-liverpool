@@ -12,7 +12,8 @@ function area(code, params) {
     .map(([g, keys]) => [g, keys.filter(known)])
     .filter(([, keys]) => keys.length);
   const keys = groups.flatMap(([, list]) => list);
-  let key = keys.includes(params.get("show")) ? params.get("show") : keys[0];
+  const unusual = mostUnusual(a);
+  let key = keys.includes(params.get("show")) ? params.get("show") : unusual;
   let shaded = false;
   const byWard = () => key === "schools" || MEASURES[key].ward; // so there is nothing to show for the areas around it
   const said = note?.url === location.hash ? note.text : "";
@@ -23,6 +24,7 @@ function area(code, params) {
     schools: `Schools in ${esc(w.n)}`,
     resale: `Same home, sold twice, in ${esc(w.n)}`,
     bets: `Betting shops in ${esc(w.n)}`,
+    stops: `Stop and search, no further action, in ${esc(w.n)}`,
   };
   // The bar in the table, with a line for Liverpool.
   function meter(k) {
@@ -36,6 +38,15 @@ function area(code, params) {
     return `<td class="meter"><div><i style="width:${width}%"></i><u style="left:${(city / top) * 100}%"></u></div></td>
       <td class="city">${average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
+  function unusualWords() {
+    const v = show(unusual, get(a, unusual));
+    if (unusual === "decile") return `<b>${v}</b> in England for deprivation`;
+    const city =
+      unusual === "take"
+        ? `${(cityGet("take") / core.areas.length).toFixed(1)} in an average area`
+        : `${show(unusual, cityGet(unusual))} across Liverpool`;
+    return `${MEASURES[unusual].name}: <b>${v}</b>, against ${city}`;
+  }
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${NAMES[k] || MEASURES[k].name}</button></th>
     <td class="here">${k === "schools" ? schools.length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
   const group = ([g, list]) => `<tr class="group"><th colspan="4" scope="colgroup">${g}</th></tr>${list.map(row).join("")}`;
@@ -44,7 +55,7 @@ function area(code, params) {
   main.innerHTML = `<div class="hero">
       <div class="map" role="region" aria-label="Map of ${esc(street)} and nearby streets"></div>
       <div class="title"><h1 tabindex="-1">${esc(street)}</h1><p class="mute"><a href="${wardUrl(w)}">${esc(w.n)}</a>, ${a.pc}</p>
-        ${said && `<p class="mute">${said}</p>`}<p class="parts" hidden></p></div>
+        ${said && `<p class="mute">${said}</p>`}<button class="unusual">${unusualWords()}</button><p class="parts" hidden></p></div>
       <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
       <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in Liverpool"></svg></div>
     <div class="w split"><table class="sheet">
@@ -69,7 +80,7 @@ function area(code, params) {
     m,
     () => core.areas.filter((x) => x !== a),
     (x) => (location.hash = placeUrl(x, key)),
-    (x) => (byWard() ? esc(x.n) : `${esc(x.n)} <b>${show(key, get(x, key))}</b>`),
+    (x) => (byWard() ? esc(areaName(x)) : `${esc(areaName(x))} <b>${show(key, get(x, key))}</b>`),
   );
 
   function fill() {
@@ -98,15 +109,18 @@ function area(code, params) {
     shaded = !shaded;
     fill();
   });
-  main.querySelectorAll(".sheet tr[data-key]").forEach((r) =>
-    r.addEventListener("click", () => {
-      key = r.dataset.key;
-      const p = new URLSearchParams(street === a.n ? {} : { street });
-      p.set("show", key);
-      history.replaceState(null, "", `#/area/${a.c}?${p}`);
-      fill();
-    }),
-  );
+  function open(k) {
+    key = k;
+    const p = new URLSearchParams(street === a.n ? {} : { street });
+    p.set("show", key);
+    history.replaceState(null, "", `#/area/${a.c}?${p}`);
+    fill();
+  }
+  main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
+  $(".unusual").addEventListener("click", () => {
+    open(unusual);
+    $(".sheet tr.on").scrollIntoView({ block: "center" });
+  });
   fill();
   return `${street} | Open Liverpool`;
 }
@@ -131,7 +145,7 @@ function nextDoor(a, street, key) {
   const top = ["price", "tax", "take"].includes(key) ? Math.max(...list.map((x) => get(x, key))) || 1 : 100;
   const row = (x) => {
     const v = get(x, key);
-    const name = x === a ? `<b>${esc(street)}</b>` : `<a href="${placeUrl(x, key)}">${esc(x.n)}</a>`;
+    const name = x === a ? `<b>${esc(street)} area</b>` : `<a href="${placeUrl(x, key)}">${esc(areaName(x))}</a>`;
     const width = (Math.max(0, v) / top) * 80;
     return `<li${x === a ? ' class="me"' : ""}>${name}${
       key === "decile" ? `<span>${depth(v)}</span>` : bar(width, x === a ? BLUE : GREY, show(key, v))
@@ -174,7 +188,9 @@ const DETAILS = {
     return `<h2>${pounds(now)} typical sold price</h2>${then ? line("2013 to 2016", then, thenSales) : ""}${line("2023 to 2026", now, sales)}
       ${kinds.length ? table : ""}`;
   },
-  resale: (a) => `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in 2024–26</h2>${resaleTable(wardOf(a).x.twice)}`,
+  resale: (a) => `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in 2024–26</h2>${WARD_TABLES.resale(wardOf(a))}`,
+  stops: (a) =>
+    `<h2>${number(wardOf(a).x.stopCount)} stop and searches in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.stops(wardOf(a))}`,
   btl: ({ x }) => `<h2>${x.btlSales} of ${x.sales} homes sold were buy-to-lets, company purchases or repossessions</h2>
     ${terrace(x.btl, 25)}${hereAndCity("btl", x.btl)}`,
   old({ age }) {
@@ -196,7 +212,7 @@ const DETAILS = {
     )}`;
   },
   bets: (a) =>
-    `<h2>${wardOf(a).x.bets || "No"} betting shop${wardOf(a).x.bets === 1 ? "" : "s"} on the register in ${esc(wardOf(a).n)}</h2>${wardOf(a).x.bets ? bettingTable(wardOf(a).x.betting) : ""}`,
+    `<h2>${wardOf(a).x.bets || "No"} betting shop${wardOf(a).x.bets === 1 ? "" : "s"} on the register in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.bets(wardOf(a))}`,
   schools: (a, { schools }) => `<h2>Schools in ${esc(wardOf(a).n)}</h2>${schoolTable(schools)}`,
   decile: (a, { i }) => `<h2>${number(facts.rank[i])} of ${number(facts.ranked)} in England, 1 being most deprived</h2>
     ${deprivationTenths(get(a, "decile"))}`,

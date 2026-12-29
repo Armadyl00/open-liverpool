@@ -195,6 +195,38 @@ def crime(city):
         x["kinds"] = [[j, by_area[i, k].total(), by_area[i, k]["none"]] for j, k in enumerate(order) if (i, k) in by_area]
 
 
+RESULTS = {
+    "A no further action disposal": "No further action",
+    "Community resolution": "Community resolution",
+    "Arrest": "Arrest",
+    "Summons / charged by post": "Charged or summonsed by post",
+}
+
+
+def stops(city):
+    """How stop and searches ended. Only totals are kept, by ward and by what police were looking for."""
+    features = json.loads((RAW / "lsoa_wgs84.json").read_text())["features"]
+    shapes = [build.shape(f["geometry"]).buffer(0) for f in features]
+    wards = [city.areas[city.index[f["properties"]["LSOA21CD"]]]["w"] for f in features]
+    located = [r for r in rows("stops.csv") if r["longitude"]]
+    points = shapely.points([(float(r["longitude"]), float(r["latitude"])) for r in located])
+    results, objects = defaultdict(Counter), defaultdict(Counter)
+    for i, k in zip(*shapely.STRtree(shapes).query(points, predicate="intersects")):
+        r = located[i]
+        result = RESULTS.get(r["outcome"], "Other or not recorded")
+        for tally in (results["city"], results["ward", wards[k]], objects[r["object"] or "Not recorded"]):
+            tally[result] += 1
+    none, order = "No further action", [*RESULTS.values(), "Other or not recorded"]
+    for key, x in city.everywhere():
+        if key[0] != "area":
+            n = results[key]
+            x["stops"], x["stopCount"] = percent(n[none], n.total(), 50), n.total()
+            x["stopResults"] = [[k, n[k]] for k in order]
+    city.out["city"]["stopObjects"] = [
+        [k, n.total(), percent(n[none], n.total(), 50)] for k, n in sorted(objects.items(), key=lambda o: -o[1].total())
+    ]
+
+
 def food(city):
     """Takeaways and their hygiene ratings, and the food businesses with the lowest and oldest ratings."""
     files = [ET.parse(RAW / f"food_{name}.xml") for name in ("Liverpool", "Sefton")]
@@ -404,7 +436,7 @@ def ranks_and_years(city):
 
 def main():
     city = City()
-    for step in (council_tax, buy_to_let, sold_twice, crime, food, schools, betting, sewage, census_2011, ranks_and_years):
+    for step in (council_tax, buy_to_let, sold_twice, crime, stops, food, schools, betting, sewage, census_2011, ranks_and_years):
         step(city)
         print(step.__name__.replace("_", " "))
     print(f"facts: {build.write('facts', city.out) / 1e6:.2f} MB")

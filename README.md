@@ -6,6 +6,7 @@ Facts about Liverpool from public records, for the whole city and for any street
 - what the same homes sold for in 2005–07 and again in 2024–26
 - where homes go to landlords and companies
 - what happened after each recorded crime
+- how stop and searches ended
 - takeaways and food hygiene ratings, sorted by lowest or oldest
 - betting shops on the gambling register
 - storm overflows into the Mersey, with spills and hours for each one
@@ -63,6 +64,7 @@ python -m venv .venv
 - Repeat sales match postcode, number and street. House numbers stay in `raw/` and never reach the site.
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
 - Police move each crime to a nearby map point, so small areas are approximate.
+- Stop and search figures count searches, not people. The age, gender and ethnicity in the source are dropped while downloading. Searches with no location (2,409 across Merseyside) are left out.
 - An old food hygiene rating isn't a late one: lower-risk places are inspected less often, and the records have no due date. Ages count back from the date of the source file.
 - The gambling register includes applications and can list shops that have closed. Each address is counted once. Coverage differs between councils, so the site doesn't compare them.
 - Storm overflow hours are for each overflow and can overlap, so they aren't added up. "Counted spills" is the Environment Agency's measure, not a count of separate events.

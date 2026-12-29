@@ -63,7 +63,7 @@ def visit(browser, server):
 
 def look_up(page, text):
     page.get_by_role("combobox", name="Street or postcode").fill(text)
-    page.get_by_role("button", name="Search").click()
+    page.get_by_role("button", name="Search", exact=True).click()
 
 
 def test_opens_every_way(visit, base):
@@ -71,7 +71,7 @@ def test_opens_every_way(visit, base):
     look_up(page, "lark ln")
     expect(page.locator("h1")).to_have_text("Lark Lane")
     expect(page.locator(".parts")).to_contain_text("Livingston Drive")
-    expect(page.locator(".sheet tr[data-key]")).to_have_count(16)
+    expect(page.locator(".sheet tr[data-key]")).to_have_count(17)
     page.wait_for_function("OL.store.streets && Object.keys(OL.store).some((k) => k.startsWith('E01'))")
 
 
@@ -121,7 +121,7 @@ def test_search_by_keyboard(visit):
     assert page.evaluate("document.activeElement.tagName") == "H1"
 
 
-TOPICS = ["tax", "resale", "btl", "crime", "take", "bets", "schools", "price", "old", "fuel", "decile", "sewage"]
+TOPICS = ["tax", "resale", "btl", "crime", "stops", "take", "bets", "schools", "price", "old", "fuel", "decile", "sewage"]
 CENSUS = ["owned", "private", "social", "nocar", "crowded"]
 
 
@@ -178,6 +178,42 @@ def test_low_hygiene_ratings(visit):
     page.get_by_role("button", name="Takeaway", exact=True).click()
     assert set(page.locator(".ratings tbody td:nth-child(3)").all_inner_texts()) == {"Takeaway"}
     assert rows.first.locator("a").first.get_attribute("href").startswith("https://ratings.food.gov.uk/business/")
+
+
+def test_home_opens_on_the_flats(visit):
+    expect(visit().locator(".headline")).to_have_text(re.compile(r"^74% of the \d+ flats bought new"))
+
+
+def test_street_opens_on_what_is_most_unusual(visit):
+    page = visit("#/area/E01006611", width=390)
+    expect(page.locator(".unusual")).to_have_text("Built before 1900: Over 95%, against 26% across Liverpool")
+    expect(page.locator(".sheet tr.on")).to_contain_text("Built before 1900")
+    page = visit("#/area/E01006611?show=take")  # a link to one figure still opens that figure
+    expect(page.locator(".sheet tr.on")).to_contain_text("Takeaways")
+    page.locator(".unusual").click()
+    expect(page.locator(".sheet tr.on")).to_contain_text("Built before 1900")
+
+
+def test_every_house_drawing_exists(visit):
+    page = visit("#/area/E01006611?show=old")
+    missing = (
+        """[...document.querySelectorAll("use")].map((u) => u.getAttribute("href")).filter((id) => !document.querySelector(id))"""
+    )
+    assert page.locator(".built use").count() == 5
+    assert page.evaluate(missing) == []
+
+
+def test_map_key_explains_grey(visit):
+    page = visit()
+    keys = {"Stop and search, no further action": "Too few searches", "Crimes with no suspect found": "Too few crimes"}
+    for topic, words in keys.items():
+        page.get_by_role("button", name=topic).click()
+        expect(page.locator(".maplegend")).to_contain_text(words)
+
+
+def test_unusual_covers_high_and_low(visit):
+    picks = visit().evaluate("core.areas.map(mostUnusual)")
+    assert len(set(picks)) > 8 and max(map(picks.count, set(picks))) < 60
 
 
 def test_oldest_hygiene_ratings(visit):

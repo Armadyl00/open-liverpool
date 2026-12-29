@@ -12,7 +12,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Council Tax: stock of properties 2026** (Valuation Office Agency, council tax bands and when homes were built). Open Government Licence v3.0.
 
-**data.police.uk** (crimes and their results, Merseyside Police), **Food Hygiene Rating Scheme** (Food Standards Agency) and **Get Information about Schools** (Department for Education). Open Government Licence v3.0.
+**data.police.uk** (crimes and their results, and stop and searches, Merseyside Police), **Food Hygiene Rating Scheme** (Food Standards Agency) and **Get Information about Schools** (Department for Education). Open Government Licence v3.0.
 
 **Event Duration Monitoring, storm overflows annual return 2025** (Environment Agency, from United Utilities' figures). © Environment Agency copyright and/or database right 2026. Open Government Licence v3.0.
 

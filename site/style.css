@@ -147,6 +147,7 @@ th { font-weight: 600; }
 .grid th, .grid td { padding: 7px 14px 7px 0; }
 .grid thead th { font-size: 14.5px; border: 0; }
 .grid tbody th { font-weight: 400; }
+.grid td:has(.bar) { width: 34%; }
 
 .rank { list-style: none; padding: 0; margin-top: 12px; }
 .rank li {
@@ -205,6 +206,11 @@ th { font-weight: 600; }
 .title, .where, .shade, .shadekey { position: absolute; z-index: 500; background: #fff; }
 .title { left: 24px; top: 24px; width: 312px; padding: 20px 22px 22px; }
 .title .mute { margin-top: 3px; }
+.unusual {
+  border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left;
+  margin-top: 11px; padding: 10px 0 0; line-height: 1.35;
+}
+.unusual:hover { text-decoration: underline; text-underline-offset: 3px; }
 .parts { font-size: 15px; line-height: 1.5; margin-top: 12px; }
 .title .parts { padding-top: 11px; border-top: 1px solid var(--line); }
 .where { right: 20px; bottom: 20px; height: 150px; padding: 8px; }
