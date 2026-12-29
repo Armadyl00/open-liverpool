@@ -141,7 +141,7 @@ function route() {
   const [page = "", ...codes] = path.split("/").filter(Boolean);
   const params = new URLSearchParams(query || "");
   const pages = {
-    "": () => home(params),
+    "": () => (params.has("show") ? home(params) : front()),
     area: () => area(byCode(core.areas, codes[0]), params),
     ward: () => ward(byCode(core.wards, codes[0]), params),
     compare: () => compare(codes, params),
