@@ -25,7 +25,7 @@ function home(params) {
   m.map.on("zoomend", () => {
     if (m.map.getZoom() >= OL.STREETS_FROM) addStreets(m);
   });
-  const dots = { schools: schoolDots(), sewage: overflowDots(), gps: gpDots() };
+  const dots = { schools: schoolDots(), sewage: overflowDots(), gps: gpDots(), stations: stationDots() };
   pickable(
     m,
     () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
@@ -104,6 +104,19 @@ function gpDots() {
   });
   return L.layerGroup(dots);
 }
+const CENTRE_STATIONS = "Central, Lime Street, Moorfields and James Street";
+const stationDots = () =>
+  L.layerGroup(
+    facts.stations.map(({ n, used, x, y }) =>
+      dot(
+        "stations",
+        { x, y },
+        used ?? facts.city.centre,
+        9,
+        used === null ? `${CENTRE_STATIONS} <b>${millions(facts.city.centre)} together</b>` : `${esc(n)} <b>${number(used)}</b>`,
+      ),
+    ),
+  );
 const hoursOf = (v) => (v < 1 ? "under 1 hour" : `${number(Math.round(v))} hour${Math.round(v) === 1 ? "" : "s"}`);
 
 const MORE = {
@@ -150,12 +163,16 @@ const HEADLINES = {
   gps: () => `Liverpool has ${number(facts.city.gps)} patients for each full-time GP. England has ${number(facts.city.gpsEngland)}`,
   sewage: () =>
     `Sewage spilled into the Mersey ${sum(overflows().map(([, n]) => n))} times in 2025, from ${overflows().length} storm overflows`,
+  stations: () =>
+    `People went in or out of Liverpool’s ${facts.stations.length} train stations ${millions(facts.city.stations).replace("m", " million")} times in a year`,
   fuel: () => `${show("fuel", cityGet("fuel"))} of Liverpool homes ${MEASURES.fuel.house}`,
   decile: () => `${mostDeprived()} of Liverpool’s ${core.areas.length} areas are among the most deprived 10% in England`,
 };
 
 // A second line, for topics where one more figure or a plain meaning helps.
 const EXPLAINS = {
+  stations: () =>
+    `${percent(facts.city.centre, facts.city.stations)}% of that was in the city centre. Going in and coming out count separately.`,
   resale() {
     const [, homes, less] = facts.city.twice.new;
     return `Of ${homes} flats bought new, ${percent(less, homes)}% sold for less than they cost.`;
@@ -175,7 +192,13 @@ const CHARTS = {
     return `${columns(bars, tenth, "Council tax as a share of price, by typical price")}
       <p class="axis">Areas grouped by typical sold price</p>`;
   },
-  price: priceLine,
+  price: () =>
+    yearLine(facts.years, {
+      top: 220000,
+      marked: [0, 6, 9, facts.years.length - 1],
+      write: pounds,
+      say: "Typical sold price in Liverpool each year",
+    }),
   resale: () => resaleTable(facts.city.twice),
   btl() {
     const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
@@ -243,6 +266,24 @@ const CHARTS = {
     facts.schools.forEach((s) => bars[Math.min(7, Math.floor(s.fsm / 10))][0]++);
     return `${columns(bars, String, "Schools by share of pupils who can get free school meals")}
       <p class="axis">Schools, by share of pupils who can get free school meals</p>`;
+  },
+  stations() {
+    const years = facts.city.stationYears;
+    const line = yearLine(years, {
+      top: 72e6,
+      marked: [0, 11, 12, 17],
+      write: millions,
+      say: "Entries and exits at Liverpool stations each year",
+      labels: [0, 5, 8, 11, 14, 17],
+    });
+    const others = facts.stations.filter((s) => s.used !== null).sort((a, b) => b.used - a.used);
+    return `${line}${grid(
+      ["", "Entries and exits"],
+      [
+        [`City centre <small>${CENTRE_STATIONS}</small>`, `<b>${number(facts.city.centre)}</b>`],
+        ...others.map((s) => [esc(s.n), bar((s.used / others[0].used) * (narrow() ? 34 : 70), BLUE, number(s.used))]),
+      ],
+    )}`;
   },
   gps() {
     const { gps, gpsEngland } = facts.city;
@@ -320,6 +361,7 @@ const LISTS = {
   fires: (key) => list("Most in one area", ranked(key, 1)) + list("Most on one date, over three years", facts.city.fireDates),
   gps: () => "",
   sewage: () => "",
+  stations: () => "",
   decile(key) {
     const rank = (a) => facts.rank[core.areas.indexOf(a)];
     const rows = (direction) =>

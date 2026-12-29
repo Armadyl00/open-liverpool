@@ -24,6 +24,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Register of gambling premises** (Gambling Commission, downloaded 29 December 2026). The Commission [lists it on data.gov.uk](https://www.data.gov.uk/dataset/8dc9bef0-ad46-497b-9a74-30a6ce9d2f98/licensed-gambling-premises) under the Open Government Licence v3.0. It gives no assurance that the register is complete or accurate.
 
+**Estimates of station usage 2025/26** and **station attributes** (Office of Rail and Road). © Crown copyright 2026. Open Government Licence v3.0.
+
 **Council tax bills 2026/27** are the charges published by Liverpool City Council.
 
 **OS OpenMap Local** (homes missing from OpenStreetMap, in `homes/`). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.

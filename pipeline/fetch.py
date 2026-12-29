@@ -92,6 +92,7 @@ SCHOOLS = "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/publi
 PATIENTS = "https://files.digital.nhs.uk/99/E328BB/gp-reg-pat-prac-all.zip"
 GPS = "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
 FIRES = "https://assets.publishing.service.gov.uk/media/6b15eb96aff8a57535c69824/Outdoor_fires_dataset_202324_to_present.ods"
+STATIONS = "https://dataportal.orr.gov.uk/media/{}.ods"
 FOOD = "https://api.ratings.food.gov.uk/Authorities"
 FOOD_HERE = ["Liverpool", "Sefton"]
 FOOD_COMPARED = FOOD_HERE + [
@@ -273,6 +274,27 @@ def fires(path):
     save(path, ["service", "lsoa", "year", "month", "day", "place", "cause", "fires"], ([*k, n] for k, n in tally.items()))
 
 
+def stations(path):
+    """Entries and exits at each of Liverpool's stations since 1997, with where the station is."""
+
+    def table(name, sheet):
+        found = sheet_rows(io.BytesIO(get(STATIONS.format(name)).content), sheet)
+        head = next(r for r in found if "Station name" in r)
+        yield from (dict(zip(head, r)) for r in found)
+
+    usage = "1908/table-1415-time-series-of-passenger-entries-and-exits-and-interchanges-by-station"
+    where = "ootlf0cn/table-6329-station-attributes-for-all-mainline-stations"
+    here = lambda rows: [x for x in rows if x.get("Local authority: district or unitary") == "Liverpool"]
+    grid = {x["Station name"]: [v for k, v in x.items() if "grid" in k] for x in here(table(where, "6329_station_attributes"))}
+    found = here(table(usage, "1415a_Entries_and_Exits"))
+    years = [k for k in found[0] if k.startswith("Apr ")]
+    save(
+        path,
+        ["station", "easting", "northing", *(f"{a}/{b[2:]}" for a, b in (re.findall(r"\d{4}", y) for y in years))],
+        ([x["Station name"], *grid[x["Station name"]], *(x[y].replace(",", "") for y in years)] for x in found),
+    )
+
+
 def food(path):
     unrated = {}
     for a in get(FOOD, headers={"x-api-version": "2", "accept": "application/json"}).json()["authorities"]:
@@ -296,6 +318,7 @@ PARTS = {
     "schools.csv": (schools, SCHOOLS),
     "gps.csv": (gps, GPS),
     "fires.csv": (fires, FIRES),
+    "stations.csv": (stations, STATIONS),
     "food_cities.json": (food, FOOD),
 }
 
