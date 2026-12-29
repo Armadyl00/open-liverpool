@@ -194,7 +194,7 @@ def people(city):
     for name, (table, groups) in PEOPLE.items():
         small, whole = build.census(table), build.census(table, "ltla")[CITY]
         columns = [[build.column(whole, words) for words in group] for group in groups]
-        counts = lambda row: np.array([sum(int(row[c]) for c in group) for group in columns])
+        counts = lambda row, columns=columns: np.array([sum(int(row[c]) for c in group) for group in columns])
         wards = [0] * len(city.wards)
         for a, x in zip(city.areas, city.out["areas"]):
             n = counts(small[a["c"]])

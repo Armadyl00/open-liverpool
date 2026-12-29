@@ -199,7 +199,7 @@ function onStreet(el, a, street) {
     const link = `<a href="${esc(foodUrl(street))}">See their hygiene ratings</a>`;
     const places = food ? card("Food businesses", number(food), link, `Food Standards Agency, ${day(facts.city.foodDate)}`) : "";
     el.innerHTML = `<h2>On ${esc(street)}</h2><div class="cards">${homes}${crime}${places}</div>
-      <p class="cap">Covers the whole street. Crime locations are approximate.</p>`;
+      <p class="cap">Covers the whole street. Crime locations are approximate, and some crimes aren’t matched to a street.</p>`;
     el.hidden = false;
   };
   Promise.all([loadSearch(), OL.load("onstreet")]).then(fill, () => {});
