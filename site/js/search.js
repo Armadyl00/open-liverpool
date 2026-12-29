@@ -186,19 +186,17 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
   });
 }
 
-// A note for the page about to open, such as the postcode that led there.
+// The postcode stays in this tab. Copying the link only shares the surrounding area.
 let note = null;
 function openResult(r) {
-  if (r.ward !== undefined) go(wardUrl(core.wards[r.ward]));
-  else {
-    const url = areaUrl(core.areas[r.i], r.street);
-    // The postcode stays out of the link, so sharing the page doesn't share it.
-    note = r.code
-      ? {
-          url,
-          text: `Includes ${spaced(r.code)}${r.w === core.areas[r.i].w ? "" : `, which is in ${core.wards[r.w].n} ward`}.`,
-        }
-      : null;
-    go(url);
+  const requested = new URLSearchParams(address().split("?")[1]).get("show");
+  const key = TOPICS.includes(requested) || CENSUS.includes(requested) ? requested : null;
+  if (r.ward !== undefined) {
+    const w = core.wards[r.ward];
+    return go(key && MEASURES[key].value ? placeUrl(w, key) : wardUrl(w));
   }
+  let url = areaUrl(core.areas[r.i], r.street);
+  if (key) url += (url.includes("?") ? "&" : "?") + "show=" + key;
+  note = r.code ? { url, code: r.code, w: r.w } : null;
+  go(url);
 }
