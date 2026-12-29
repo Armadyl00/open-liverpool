@@ -15,8 +15,16 @@ function ward(code, params) {
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
     <div class="w"><section><h2 class="sub"></h2><div class="inside"></div>
         <p class="actions"><a href="${foodUrl(w)}">Food hygiene ratings in ${esc(w.n)}</a></p></section>
+      <section class="figures"><h2>Key figures</h2>${wardFigures(w, keys, inside)}</section>
       ${schools.length ? `<section><h2>Schools</h2>${schoolTable(schools)}</section>` : ""}
       <section><p class="cap">Health and more: the council’s <a href="https://liverpool.gov.uk/council/key-statistics-and-data/ward-information/ward-profiles/">ward profiles</a>.</p></section></div>`;
+
+  shorten($(".figures table"));
+  // On phones the key goes under the map, as on the city map.
+  if (innerWidth <= 760) {
+    $(".legend").classList.add("maplegend");
+    $(".ward").append($(".legend"));
+  }
 
   const view = { kind: "area", ring: w };
   const m = addMap($(".ward .map"), view, { box: () => w.box, pad: [30, 30], max: 16 });
@@ -82,4 +90,24 @@ function ward(code, params) {
   });
   fill();
   return `${w.n} ward, Liverpool | Open Liverpool`;
+}
+
+// Every figure for the ward beside the one for Liverpool. The first rows cover homes, crime and shops.
+function wardFigures(w, keys, inside) {
+  const FIRST = ["price", "btl", "stops", "crime", "bets"];
+  const each = (key) => `${(cityGet(key) / core.wards.length).toFixed(1)} a ward`;
+  const row = (key) => {
+    if (key === "decile") {
+      const worst = inside.filter((a) => get(a, key) === 1).length;
+      return [
+        "Areas in the most deprived 10% in England",
+        `<b>${worst} of ${inside.length}</b>`,
+        `${mostDeprived()} of ${core.areas.length}`,
+      ];
+    }
+    const counted = ["take", "fires", "bets"].includes(key);
+    return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
+  };
+  const order = [...FIRST.filter((k) => keys.includes(k)), ...keys.filter((k) => !FIRST.includes(k))];
+  return grid(["", esc(w.n), "Liverpool"], order.map(row));
 }

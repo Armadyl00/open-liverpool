@@ -476,3 +476,27 @@ def test_only_talks_to_its_own_server(visit, server):
     look_up(page, "Lark Lane")
     page.wait_for_timeout(500)
     assert asked and all(u.startswith(server.rsplit("/", 1)[0]) or u.startswith("data:") for u in asked)
+
+
+def test_ward_shows_every_figure_beside_the_city(visit):
+    page = visit("#/ward/E05015279")
+    i = next(i for i, w in enumerate(core["wards"]) if w["c"] == "E05015279")
+    table = page.locator(".figures")
+    expect(table.get_by_role("row", name="Stop and searches")).to_contain_text(f"{facts['wards'][i]['stops']}%")
+    table.get_by_role("button", name="Show all").click()
+    expect(table.locator("tbody tr")).to_have_count(page.locator("#show option").count())
+    inside = [a for a in core["areas"] if a["w"] == i]
+    worst = sum(a["v"][1] == 1 for a in inside)
+    expect(table.get_by_role("row", name="most deprived")).to_contain_text(f"{worst} of {len(inside)}")
+
+
+def test_ward_key_is_under_the_map_on_a_phone(visit):
+    page = visit("#/ward/E05015279", width=390)
+    assert page.locator(".legend").bounding_box()["y"] > page.locator(".ward .map").bounding_box()["y"]
+
+
+def test_compare_rounds_like_the_street_page(visit):
+    page = visit("#/area/E01006611?show=nocar")
+    here = page.locator(".sheet tr[data-key=nocar] .here").inner_text()
+    page = visit("#/compare/E01006611/E01006522")
+    expect(page.locator(".diff").get_by_role("row", name="Homes without a car")).to_contain_text(here)

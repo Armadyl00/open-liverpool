@@ -119,7 +119,9 @@ function differences(pair, colours) {
   const row = ([key, [widest, words]]) => {
     let v = pair.map(({ a }) => get(a, key));
     if (v.includes(null)) return "";
-    if (key === "price") v = v.map((x) => Math.round(x / 1000) * 1000); // so the gap matches the prices shown
+    // Rounded first, so the gap matches the figures shown.
+    if (key === "price") v = v.map((x) => Math.round(x / 1000) * 1000);
+    if (HOMES.includes(key)) v = v.map((x) => (x < 10 ? x : Math.round(x)));
     const heading = `<th scope="row">${MEASURES[key].name}</th>`;
     if (key === "decile") {
       const groups = v.map((d, k) => `${name(k)} ${depth(d).toLowerCase()}`).join(", ");
@@ -127,10 +129,9 @@ function differences(pair, colours) {
       return `<tr>${heading}<td>${groups} in England</td><td>${answer}</td></tr>`;
     }
     const top = widest || Math.max(...v, 0.1);
-    const write = HOMES.includes(key) ? tenth : (x) => show(key, x);
     const gap = Math.round((v[0] - v[1]) * 10) / 10;
     const said = words(gap);
-    return `<tr>${heading}<td>${v.map((x, k) => bar((x / top) * 84, colours[k], write(x))).join("")}</td>
+    return `<tr>${heading}<td>${v.map((x, k) => bar((x / top) * 84, colours[k], show(key, x))).join("")}</td>
       <td>${said ? `${said} ${name(gap > 0 ? 0 : 1)}` : "About the same"}</td></tr>`;
   };
   // Gaps are in different units, so each is measured against how much that figure varies across the city.
