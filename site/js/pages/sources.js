@@ -25,7 +25,7 @@ function sources() {
     </details>
     <details class="more"><summary>Crimes</summary>
     <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Areas with fewer than 50 crimes get no share. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at Liverpool’s average for each kind. “Sent to court” includes cases still waiting for a result and ones where the result isn’t published. It doesn’t mean anyone was convicted.</p>
-    <p>Crimes on a street are those police mapped “on or near” it. They cover its whole length and leave out about a quarter of crimes, which police place at somewhere like a supermarket, nightclub or car park, or which don’t match one street in our search.</p>
+    <p>Crimes on a street are those police mapped “on or near” it. They cover its whole length and leave out about a quarter of crimes, which police place at somewhere like a supermarket, nightclub or car park, or which don’t match one street in our search. Police use a fixed set of map points, and many main roads, such as Seel Street and Kensington, have none in their name. We show no figure for a street with no listed crimes, as it doesn’t mean there were none. A few streets show too few sales, crimes or food businesses because the records spell their name differently.</p>
     <p>Crimes for every 1,000 residents use the 2021 Census. Crimes against visitors and workers count too, so places with many shops, bars or offices look high.</p>
     </details>
     <details class="more"><summary>Stop and search</summary>
@@ -41,7 +41,7 @@ function sources() {
     <p>Betting shops come from a register the Gambling Commission keeps from council notices. It includes applications as well as granted licences, and the Commission can’t promise it is complete or up to date, so some shops may have closed or never opened. We count each address once, which turns 120 entries into 117. Records vary too much between councils to compare them fairly.</p>
     </details>
     <details class="more"><summary>Schools</summary>
-    <p>School figures cover state primary, secondary and all-through schools. Four schools with no published pupil numbers are missing. A school’s official number of places can be out of date, so some have more pupils than places.</p>
+    <p>School figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. Four schools with no published pupil numbers are missing. A school’s official number of places can be out of date, so some have more pupils than places.</p>
     </details>
     <details class="more"><summary>Patients per GP</summary>
     <p>Patients per GP divides registered patients by full-time GP posts of 37.5 hours a week. It leaves out GPs in training and most short-term locums, and doesn’t count nurses, pharmacists or other staff. Some people registered here live outside the city or have moved away. A surgery gets its own figure only if it reported hours for all its GPs and they add up to at least one full-time post. The Liverpool and England figures include every surgery that reported a GP. Surgeries are shown at their main address. Where an official name includes a doctor’s name, we use the building’s name. The figures say nothing about waiting times or the quality of care.</p>
@@ -112,9 +112,9 @@ const COLUMNS = {
   fuel_poverty_pct_2024: (a) => get(a, "fuel"),
   overcrowded_pct_2021: (a) => get(a, "crowded"),
   typical_sold_price_2023_26: (a) => a.sold[0],
-  sales_2023_26: (a) => a.sold[1],
+  standard_sales_2023_26: (a) => a.sold[1],
   typical_sold_price_2013_16: (a) => a.sold[2],
-  sales_2013_16: (a) => a.sold[3],
+  standard_sales_2013_16: (a) => a.sold[3],
   built_before_1900_pct: (a) => a.age[0],
   built_1900_1929_pct: (a) => a.age[1],
   built_1930_1964_pct: (a) => a.age[2],

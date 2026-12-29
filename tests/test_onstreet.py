@@ -62,6 +62,29 @@ def test_homes_sold_counts_every_sale(visit):
     expect(card).to_contain_text("1 bought by landlords or companies, or repossessed")
 
 
+def test_streets_spelt_differently_in_the_records_still_match():
+    """The map says Saint Mary's Road, and the records say ST MARYS ROAD."""
+    sold = sum(
+        r["street"] == "ST MARYS ROAD" and r["type"] in "DSTF" and "2023-10-01" <= r["date"] < "2026-10-01"
+        for r in raw("sales.csv")
+    )
+    sales, _, _, _, food, _ = street("Saint Mary's Road")
+    assert sales == sold > 0 and food > 30
+    assert street("Van Dyke Street")[0] > 0  # VANDYKE STREET
+    both = [x for (n, _), x in zip(search["streets"], STREETS) if n in ("St Oswalds Street", "Saint Oswalds Street")]
+    assert len(both) == 3 and both[0] == both[1] == both[2]
+
+
+def test_no_listed_crimes_is_not_shown_as_none(visit):
+    """Police have no map point named after Seel Street, though it is full of bars."""
+    assert street("Seel Street")[2] == 0
+    page = visit()
+    look_up(page, "Seel Street")
+    card = page.locator(".onstreet .cards > div").nth(1)
+    expect(card.locator(".value")).to_have_text("No figure")
+    expect(card).to_contain_text("Police list none under this street’s name")
+
+
 def test_page_separates_the_street_from_its_area(visit):
     page = visit()
     look_up(page, "Bold Street")

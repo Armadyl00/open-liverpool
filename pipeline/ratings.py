@@ -31,7 +31,7 @@ def records(content, council):
 
 def words(name):
     name = unicodedata.normalize("NFKD", name.casefold()).replace("’", "").replace("'", "")
-    return re.findall("[a-z0-9]+", name)
+    return ["st" if word == "saint" else word for word in re.findall("[a-z0-9]+", name)]
 
 
 def street_matcher(names):

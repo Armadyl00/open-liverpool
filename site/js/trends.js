@@ -48,7 +48,7 @@ function trend(rows, { title, write, tick, step, compare = false, note = "" }) {
   const item = ([year, value, sales, city], i) =>
     `<p class="reading" ${i === start ? "" : "hidden"}>
       <span>${compare ? '<i aria-hidden="true"></i>Here ' : ""}<b>${value === null ? "Too few sales" : write(value)}</b>
-        ${price ? `<small> · ${number(sales)} ${sales === 1 ? "sale" : "sales"}</small>` : ""}</span>
+        ${price ? `<small> · ${number(sales)} standard ${sales === 1 ? "sale" : "sales"}</small>` : ""}</span>
       ${compare ? `<span><i aria-hidden="true"></i>Liverpool <b>${write(city)}</b></span>` : ""}</p>`;
   const tableRow = ([year, value, sales, city]) =>
     `<tr><th scope="row">${year}</th><td>${value === null ? "Too few sales" : write(value)}</td>${

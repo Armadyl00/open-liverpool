@@ -55,7 +55,7 @@ const MEASURES = {
     name: "Typical home price",
     unit: "Typical sold price, 2023 to 2026",
     explain: "“Typical” is the middle price: half sold for more and half for less.",
-    source: "HM Land Registry, to September 2026, not adjusted for inflation",
+    source: "HM Land Registry, to September 2026, not adjusted for inflation. Standard sales only, without landlord or company purchases and repossessions",
     value: (x) => x.sold[0],
     city: () => core.citySold[0],
     write: pounds,
@@ -161,7 +161,7 @@ const MEASURES = {
   schools: {
     name: "Free school meals",
     unit: "Pupils who can get free school meals",
-    explain: "Based on low family income. It doesn’t count the free lunches all infants get.",
+    explain: "Based on low family income. It doesn’t count the free lunches all infants get. Special schools, nurseries and colleges aren’t included.",
     source: "Department for Education, January 2026",
     city: () => facts.city.fsm,
     write: whole,

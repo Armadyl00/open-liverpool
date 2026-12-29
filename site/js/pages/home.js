@@ -200,11 +200,11 @@ const HEADLINES = {
   shared: () => `${cityGet("shared")}% of homes in Liverpool are shared or student homes`,
   crimes: () => `Police recorded ${number(facts.city.crimes)} crimes in Liverpool in a year`,
   crime: () => `Police closed ${facts.city.crime}% of crimes without identifying a suspect`,
-  stops: () => `Police carried out ${number(facts.city.stopCount)} stop and searches in Liverpool in a year`,
+  stops: () => `Police carried out at least ${number(facts.city.stopCount)} stop and searches in Liverpool in a year`,
   fires: () => `${number(facts.city.fires)} outdoor fires in Liverpool were started on purpose in three years, the fire service says`,
   take: () => `Liverpool has ${facts.city.take} takeaways`,
   bets: () => `Liverpool has ${facts.city.bets} registered betting shops. Three companies run ${facts.city.betMain} of them`,
-  schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state schools can get free school meals`,
+  schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state primary and secondary schools can get free school meals`,
   gps: () =>
     `Liverpool has ${number(facts.city.gps)} patients for each full-time GP. England has ${number(facts.city.gpsEngland)}`,
   sewage: () =>
@@ -224,7 +224,7 @@ const EXPLAINS = {
     return `Of ${homes} flats bought new, ${percent(less, homes)}% sold for less than they cost.`;
   },
   stops: () =>
-    `About ${Math.round(facts.city.stops / 10)} in 10 ended with no further action. Busy places have more searches partly because so many people pass through.`,
+    `About ${Math.round(facts.city.stops / 10)} in 10 ended with no further action. Busy places have more searches partly because so many people pass through. Searches with no recorded location aren’t counted.`,
   crime: () => "This depends mostly on the kinds of crime in an area, as some are much harder to solve than others.",
   fires: () => `That is ${facts.city.fireShare}% of all outdoor fires, compared with ${facts.city.fireShareEngland}% across England.`,
   take() {

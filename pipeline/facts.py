@@ -50,7 +50,7 @@ class City:
         self.areas, self.wards, self.price = core["areas"], core["wards"], core["citySold"][0]
         self.streets = search["streets"]
         self.index = {a["c"]: i for i, a in enumerate(self.areas)}
-        self.patterns = {name: re.compile(rf"\b{re.escape(name.lower())}\b") for name, _ in search["streets"]}
+        self.patterns = {name: re.compile(rf"\b{' '.join(ratings.words(name))}\b") for name, _ in search["streets"]}
         self.postcodes = {}
         for entry in search["postcodes"].split():
             code, area, *ward = entry.split(":")
@@ -72,7 +72,8 @@ class City:
 
     def street(self, address):
         """The longest Liverpool street name found in an address, or None."""
-        found = [name for name, pattern in self.patterns.items() if pattern.search(address.lower())]
+        address = " , ".join(" ".join(ratings.words(part)) for part in address.split(","))  # St Marys is Saint Mary's
+        found = [name for name, pattern in self.patterns.items() if pattern.search(address)]
         return max(found, key=len, default=None)
 
     def everywhere(self):
@@ -239,18 +240,24 @@ def street_key(name):
     return re.sub(r"[^A-Z0-9]+", " ", name).strip()
 
 
+def loose_key(name):
+    """For names the map spells differently: Saint Mary's Road is ST MARYS ROAD elsewhere, and Van Dyke Street VANDYKE."""
+    return re.sub(r"\bSAINT\b", "ST", street_key(name)).replace(" ", "")
+
+
 def on_street(city):
     """Figures for a street itself, in the order of the search list.
 
     Each is [homes sold, middle price, crimes, [[kind, crimes]], food, homes sold outside the standard sales].
     """
-    named = defaultdict(list)
+    named, loose = defaultdict(list), defaultdict(list)
     for i, (name, areas) in enumerate(city.streets):
         named[street_key(name)].append((i, areas))
+        loose[loose_key(name)].append((i, areas))
 
     def match(name, area):
         """The street with this name. Where several share it, the one that runs through this area."""
-        found = named.get(street_key(name), [])
+        found = named.get(street_key(name)) or loose.get(loose_key(name), [])
         if len(found) > 1:
             found = [s for s in found if area in s[1]]
         return found[0][0] if len(found) == 1 else None
@@ -273,7 +280,7 @@ def on_street(city):
         # The food page looks streets up by name alone, so a shared name gets no count.
         if row[7] and len(named[street_key(row[7])]) == 1:
             food[named[street_key(row[7])][0][0]] += 1
-    city.on_street = []
+    city.on_street, blank = [], [0, None, 0, []]
     for i, (name, _) in enumerate(city.streets):
         shared = len(named[street_key(name)]) > 1
         middle = round(statistics.median(prices[i])) if len(prices[i]) >= build.FEW else None
@@ -282,6 +289,11 @@ def on_street(city):
         top = [list(k) for k in sorted(crimes[i].items(), key=lambda k: (-k[1], k[0]))[:3]] if many else []
         sold = len(prices[i]) + others[i]
         city.on_street.append([sold, middle, crimes[i].total(), top, None if shared else food[i], others[i]])
+    # The map can spell one street two ways. The spelling with no records takes the figures of the other.
+    for i, (name, areas) in enumerate(city.streets):
+        for j, others_areas in loose[loose_key(name)]:
+            if city.on_street[i][:4] == blank and set(areas) & set(others_areas) and city.on_street[j][:4] != blank:
+                city.on_street[i] = city.on_street[j]
 
 
 RESULTS = {

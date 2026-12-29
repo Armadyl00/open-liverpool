@@ -66,7 +66,7 @@ def test_yearly_prices_from_the_city_into_a_street(visit, width):
     select.select_option(label="2014")
     value, count = facts["areas"][i]["years"][1]
     expect(page.locator(".reading:visible")).to_contain_text(f"£{value:,}")
-    expect(page.locator(".reading:visible")).to_contain_text(f"{count} sales")
+    expect(page.locator(".reading:visible")).to_contain_text(f"{count} standard sales")
     expect(page.locator(".reading:visible")).to_contain_text(f"Liverpool £{facts['years'][1][1]:,}")
     page.locator(".trend summary").click()
     expect(page.locator(".trend tbody tr")).to_have_count(14)

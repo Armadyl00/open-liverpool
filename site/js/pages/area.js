@@ -190,8 +190,8 @@ function onStreet(el, a, street) {
     const top = kinds.map(([k, n]) => `${facts.city.crimeTypes[k][0]} ${number(n)}`).join(" · ");
     const crime = card(
       "Crimes on or near it",
-      crimes ? number(crimes) : "None",
-      crimes ? top || "Too few to list the kinds" : "Police may have mapped some to a street nearby",
+      crimes ? number(crimes) : "No figure",
+      crimes ? top || "Too few to list the kinds" : `Police list none under this street’s name, which happens even on busy roads. The area below had ${number(a.x.crimes)}`,
       `Merseyside Police, ${periodOf("crime")}`,
     );
     const link = `<a href="${esc(foodUrl(street))}">See their hygiene ratings</a>`;
@@ -274,7 +274,7 @@ const DETAILS = {
   },
   price(a) {
     const [now, sales, then, thenSales, types] = a.sold;
-    const line = (label, v, n) => labelledBar(label, (v / Math.max(now, then || 0)) * 66, BLUE, pounds(v), `${n} sales`);
+    const line = (label, v, n) => labelledBar(label, (v / Math.max(now, then || 0)) * 66, BLUE, pounds(v), `${n} standard sales`);
     const kinds = Object.entries({ T: "Terraced", S: "Semi-detached", D: "Detached", F: "Flat" }).filter(
       ([k]) => types[k][0] !== null,
     );
