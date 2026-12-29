@@ -197,16 +197,19 @@ RESULTS = {
 
 def stops(city):
     """How stop and searches ended. Only totals are kept, by ward and by what police were looking for."""
-    features = json.loads((RAW / "lsoa_wgs84.json").read_text())["features"]
-    shapes = [build.shape(f["geometry"]).buffer(0) for f in features]
-    wards = [city.areas[city.index[f["properties"]["LSOA21CD"]]]["w"] for f in features]
+    # Police move each search to a nearby map point, which is matched to the official ward outlines.
+    features = json.loads((RAW / "wards.json").read_text())["features"]
+    outlines = {f["properties"]["WD25CD"]: build.shape(f["geometry"]).buffer(0) for f in features}
+    wards = shapely.STRtree([outlines[w["c"]] for w in city.wards])
     located = [r for r in rows("stops.csv") if r["longitude"]]
     points = shapely.points([(float(r["longitude"]), float(r["latitude"])) for r in located])
+    found, ward = wards.query(points, predicate="intersects")
+    assert len(set(found)) == len(found), "a search on a shared boundary would count twice"
     results, objects = defaultdict(Counter), defaultdict(Counter)
-    for i, k in zip(*shapely.STRtree(shapes).query(points, predicate="intersects")):
+    for i, w in zip(found, ward):
         r = located[i]
         result = RESULTS.get(r["outcome"], "Other or not recorded")
-        for tally in (results["city"], results["ward", wards[k]], objects[r["object"] or "Not recorded"]):
+        for tally in (results["city"], results["ward", w], objects[r["object"] or "Not recorded"]):
             tally[result] += 1
     none, order = "No further action", [*RESULTS.values(), "Other or not recorded"]
     for key, x in city.everywhere():
