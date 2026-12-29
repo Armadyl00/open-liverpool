@@ -43,6 +43,7 @@ def test_changes_mark_large_moves_and_missing_figures():
 def test_the_site_states_each_date_the_check_reads():
     for pattern in (
         r"patients on 1 (\w+ \d{4})",
+        r"Ofcom, (\w+ \d{4})",
         r"Department for Education, (\w+ \d{4})",
         r"ticket sales, April 20\d\d to March (20\d\d)",
         r"Full (20\d\d)/\d\d bills",
@@ -106,7 +107,8 @@ def test_no_page_types_in_a_date_that_moves():
     words = periods.for_site()
     moving = [v for k, v in words.items() if k not in ("pricesRose", "salesYear", "bettingMonth") and v]
     for path in (ROOT / "site/js").rglob("*.js"):
-        text = path.read_text(encoding="utf-8")
+        # The flood file is refreshed by hand, so its date can match one of these by chance.
+        text = re.sub("const FLOOD_DATE = .*", "", path.read_text(encoding="utf-8"))
         found = [] if path.name == "dates.js" else [v for v in moving if str(v) in text]
         assert found == [], path.name
 

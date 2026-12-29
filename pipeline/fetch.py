@@ -97,6 +97,19 @@ PATIENTS = "https://files.digital.nhs.uk/99/E328BB/gp-reg-pat-prac-all.zip"
 GPS = "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
 FIRES = "https://assets.publishing.service.gov.uk/media/6b15eb96aff8a57535c69824/Outdoor_fires_dataset_202324_to_present.ods"
 STATIONS = "https://dataportal.orr.gov.uk/media/{}.ods"
+INSPECTIONS = (
+    "https://www.gov.uk/api/content/government/statistical-data-sets/"
+    "monthly-management-information-ofsteds-school-inspections-outcomes"
+)
+BROADBAND = (
+    "https://www.ofcom.org.uk/siteassets/resources/documents/research-and-data/multi-sector/infrastructure-research/"
+    "connected-nations-2026/202607-fixed-broadband-coverage.zip"
+)
+FLOOD = (
+    "https://environment.data.gov.uk/api/file/download"
+    "?fileDataSetId=fb921496-1788-4fc2-b469-7b51e2a45553&fileName=Postcodes_Risk_Assessment_All.csv"
+)
+OUTPUT_AREAS = f"{ARC}/OA_LSOA_MSOA_EW_DEC_2021_LU_v3/FeatureServer/0/query"
 FOOD = "https://api.ratings.food.gov.uk/Authorities"
 FOOD_HERE = ["Liverpool", "Sefton"]
 FOOD_COMPARED = FOOD_HERE + [
@@ -230,6 +243,78 @@ def schools(path):
     )
 
 
+def latest_inspections():
+    """The newest monthly file of each school's latest inspections, as (date, address)."""
+    found = {}
+    for a in get(INSPECTIONS).json()["details"]["attachments"]:
+        if m := re.search(r"latest inspections as at (\d+) (\w{3})\w* (\d{4})", a["title"]):
+            if a["url"].endswith(".csv"):
+                found[f"{datetime.datetime.strptime(' '.join(m.groups()), '%d %b %Y'):%Y-%m-%d}"] = a["url"]
+    return max(found.items())
+
+
+def ofsted(path):
+    """The latest inspection of every state school in Liverpool, under whichever rules applied at the time."""
+    as_at, url = latest_inspections()
+    drop = ("Region", "Ofsted region", "Parliamentary constituency", "Web Link (opens in new window)")
+    here = [x for x in csv.DictReader(io.StringIO(get(url).content.decode("utf-8-sig"))) if x["Local authority"] == "Liverpool"]
+    keep = [k for k in here[0] if k not in drop]
+    save(path, ["As at", *keep], ([as_at, *("" if x[k] == "NULL" else x[k] for k in keep)] for x in here))
+
+
+def flood(path):
+    """Addresses at risk of flooding in each L postcode. facts.py keeps the ones in Liverpool."""
+    keep = ["Postcode", "HIGH_CNT", "MED_CNT", "LOW_CNT", "GWTR_RISK"]
+    found = csv.DictReader(io.StringIO(get(FLOOD).content.decode("utf-8-sig")))
+    save(path, keep, ([x[k] for k in keep] for x in found if re.match(r"L\d", x["Postcode"])))
+
+
+def output_areas():
+    """The small area each of Liverpool's Census output areas is in. The service sends 1,000 at a time."""
+    found, more = {}, True
+    while more:
+        r = get(
+            OUTPUT_AREAS,
+            params={
+                "where": "LSOA21NM LIKE 'Liverpool %'",
+                "outFields": "OA21CD,LSOA21CD",
+                "orderByFields": "OA21CD",
+                "resultOffset": len(found),
+                "returnGeometry": "false",
+                "f": "json",
+            },
+        ).json()
+        found.update((x["attributes"]["OA21CD"], x["attributes"]["LSOA21CD"]) for x in r["features"])
+        more = r.get("exceededTransferLimit") and r["features"]
+    return found
+
+
+def broadband(path):
+    """Homes that could order each speed, in each Census output area, with a first row for England."""
+    speeds = {
+        "gigabit": "Number of premises with Gigabit availability",
+        "under_30": "Number of premises unable to receive 30Mbit/s",
+        "under_10": "Number of premises unable to receive 10Mbit/s",
+    }
+    areas = output_areas()
+    z = zipfile.ZipFile(io.BytesIO(get(BROADBAND).content))
+
+    def table(end):
+        name = next(n for n in z.namelist() if n.endswith(end))
+        return csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig"))
+
+    nations = {
+        x["Speed"]: x["Premises"]
+        for x in table("fixed_coverage_UK_and_nations_r1.csv")
+        if (x["Location"], x["Premise type"], x["Rurality"]) == ("England", "Residential", "Total")
+    }
+    rows = [["England", "", nations["Premise Base"], nations["Gigabit capable"], "", ""]]
+    for x in table("fixed_oa_res_coverage_r1.csv"):
+        if code := areas.get(x["output_area"]):
+            rows.append([x["output_area"], code, x["All Premises"], *(x[k] for k in speeds.values())])
+    save(path, ["output_area", "lsoa", "homes", *speeds], rows)
+
+
 def gps(path):
     """Patients and full-time-equivalent GPs, without trainees, at every practice in England."""
 
@@ -355,6 +440,9 @@ PARTS = {
     "crime.csv": (crime, POLICE),
     "stops.csv": (stops, STOPS),
     "schools.csv": (schools, SCHOOLS),
+    "ofsted.csv": (ofsted, INSPECTIONS),
+    "flood.csv": (flood, FLOOD),
+    "broadband.csv": (broadband, BROADBAND),
     "gps.csv": (gps, GPS),
     "fires.csv": (fires, FIRES),
     "stations.csv": (stations, STATIONS),

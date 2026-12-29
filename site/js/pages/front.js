@@ -7,6 +7,8 @@ const ANSWERS = {
   stops: () => `${number(facts.city.stopCount)} <small>a year</small>`,
   fires: () => `${number(facts.city.fires)} <small>in 3 years</small>`,
   stations: () => facts.stations.length,
+  ofsted: () => `${cityGet("ofsted")} <small>schools</small>`,
+  flood: () => `${number(cityGet("flood"))} <small>addresses</small>`,
   sewage: () => `${sum(overflows().map(([, n]) => n))} <small>in 2025</small>`,
 };
 // What each percentage is a share of.
@@ -17,6 +19,7 @@ const OF = {
   shared: "of homes",
   fuel: "of homes",
   old: "of homes",
+  giga: "of homes",
   btl: "of sales",
   crime: "of crimes",
   schools: "of pupils",

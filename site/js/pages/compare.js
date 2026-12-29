@@ -68,7 +68,7 @@ function compare(codes, params) {
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${COMPARED.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
-      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), crime (${WHEN.crimes}), council tax, takeaways and building dates (2026).</p>
+      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), crime (${WHEN.crimes}), council tax, takeaways, building dates, broadband and flood risk (2026).</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
@@ -117,6 +117,8 @@ function differences(pair, colours) {
     decile: [],
     price: [null, (gap) => (Math.abs(gap) >= 5000 ? `${pounds(Math.abs(gap))} higher in` : "")],
     old: [100, points],
+    giga: [100, points],
+    flood: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
   };
   const row = ([key, [widest, words]]) => {
     let v = pair.map(({ a }) => get(a, key));

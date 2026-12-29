@@ -37,6 +37,7 @@ function area(code, params) {
     const average = {
       take: [core.areas.length, "an area"],
       fires: [core.areas.length, "an area"],
+      flood: [core.areas.length, "an area"],
       bets: [core.wards.length, "a ward"],
     }[k];
     // The city centre has a third of all searches, so an average would make every other ward look low.
@@ -53,6 +54,7 @@ function area(code, params) {
         tax: Math.max(v, city) * 1.05,
         take: Math.max(10, v),
         fires: Math.max(30, v),
+        flood: Math.max(100, v),
         bets: Math.max(10, v),
         stops: Math.max(v, city) * 1.05,
       }[k] || 100;
@@ -131,7 +133,7 @@ function area(code, params) {
     const then = THEN[key] !== undefined && facts.then[i] ? facts.then[i][THEN[key]] : null;
     if (!CHARTED.includes(key))
       $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ...lists })}
-      <p class="src">${source(key)}${then === null ? "" : ", Census 2011"}</p>`;
+      <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
     bindTrends($(".detail"));
     roadAreas($(".parts"), a, street, key);
     $(".with").href = compareUrl([{ a, street }, null], COMPARED.includes(key) ? key : "nocar");
@@ -296,6 +298,11 @@ const DETAILS = {
     const era = ["before 1900", "1900–1929", "1930–1964", "1965–1999", "since 2000"][age.indexOf(most)];
     return `<h2>${most > 50 ? `Mostly built ${era}` : "Homes of mixed ages"}</h2>${houseAges(age, 25)}`;
   },
+  giga: ({ x }) => `<h2>${show("giga", x.giga)} of homes ${MEASURES.giga.house}</h2>${terrace(x.giga, 25)}
+    <p class="cap">${MEASURES.giga.explain}</p>${slowHomes(x)}`,
+  flood: ({ x }) =>
+    `<h2>${x.flood ? number(x.flood) : "No"} address${x.flood === 1 ? "" : "es"} at medium or high risk of flooding</h2>
+    <p class="cap">${MEASURES.flood.explain} ${FLOOD_LINK}.</p>${floodTable(x)}`,
   crime: ({ x }) =>
     `<h2>${x.crimes} crimes in a year, ${x.crime}% closed with no suspect identified</h2>
     <p class="cap">The same mix of crimes across Liverpool would give ${usualCrime(x)}%.</p>${grid(
@@ -314,7 +321,8 @@ const DETAILS = {
   },
   bets: (a) =>
     `<h2>${wardOf(a).x.bets || "No"} betting shop${wardOf(a).x.bets === 1 ? "" : "s"} on the register in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.bets(wardOf(a))}`,
-  schools: (a, { schools }) => `<h2>Schools in ${esc(wardOf(a).n)}</h2>${schoolTable(schools)}`,
+  schools: (a, { schools }) =>
+    `<h2>Schools in ${esc(wardOf(a).n)}</h2>${schoolTable(schools)}<p class="src">${source("schools")}</p>${ofsted(schools)}`,
   gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}`,
   decile: (a, { i }) => `<h2>${number(facts.rank[i])} of ${number(facts.ranked)} in England, 1 being most deprived</h2>
     ${deprivationTenths(get(a, "decile"))}`,

@@ -22,7 +22,7 @@ function home(params) {
   m.map.on("zoomend", () => {
     if (m.map.getZoom() >= OL.STREETS_FROM) addStreets(m);
   });
-  const dots = { schools: schoolDots(), sewage: overflowDots(), gps: gpDots(), stations: stationDots() };
+  const dots = { schools: schoolDots(), sewage: overflowDots(), gps: gpDots(), stations: stationDots(), ofsted: ofstedDots() };
   pickable(
     m,
     () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
@@ -56,6 +56,8 @@ function home(params) {
       $(".explain").insertAdjacentHTML("beforeend", ` <a href="${foodUrl()}">Search food hygiene ratings</a>`);
       ratingList($(".facts"));
     }
+    if (key === "flood") $(".explain").insertAdjacentHTML("beforeend", ` ${FLOOD_LINK}`);
+    if (key === "ofsted") shortenList($(".ofsted"));
     if (key === "gps") gpList($(".facts"));
     if (filtered) matchList($(".facts"), key, only); // in place of the lists for the whole city
     bindTrends($(".facts"));
@@ -104,6 +106,24 @@ const schoolDots = () =>
         L.DomEvent.stopPropagation(e);
         go(schoolUrl(s));
       }),
+    ),
+  );
+// All one colour, as the kinds of result can't be compared.
+const ofstedDots = () =>
+  L.layerGroup(
+    facts.schools.map((s) =>
+      L.circleMarker(OL.toLatLng(s.x, s.y), {
+        radius: s.k === "Primary" ? 6 : 9,
+        weight: 1.5,
+        color: "#fff",
+        fillOpacity: 1,
+        fillColor: BLUE,
+      })
+        .bindTooltip(esc(s.n), { direction: "top", className: "tip", opacity: 1 })
+        .on("click", (e) => {
+          L.DomEvent.stopPropagation(e);
+          go(schoolUrl(s));
+        }),
     ),
   );
 // Spill hours can overlap at a shared outlet. Colour the dot by its longest-running overflow.
@@ -186,6 +206,21 @@ function shorten(table) {
   table.after(b);
 }
 
+function shortenList(list) {
+  const FEW = 12;
+  const rest = [...list.children].slice(FEW);
+  rest.forEach((x) => (x.hidden = true));
+  const b = document.createElement("button");
+  b.className = "btn plain";
+  b.textContent = `Show all ${list.children.length}`;
+  b.addEventListener("click", () => {
+    rest.forEach((x) => (x.hidden = false));
+    b.remove();
+    $("a", rest[0]).focus();
+  });
+  list.after(b);
+}
+
 // ---------- the finding above the map ----------
 const percent = (part, all) => Math.round((100 * part) / all);
 const sum = (list) => list.reduce((x, y) => x + y);
@@ -194,6 +229,8 @@ const HEADLINES = {
   resale: () => `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in ${WHEN.resold}. Inflation was ${PRICES_ROSE}%`,
   btl: () => `${cityGet("btl")}% of homes sold since ${WHEN.salesFrom} were bought by landlords or companies`,
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
+  giga: () => `${show("giga", cityGet("giga"))} of Liverpool homes ${MEASURES.giga.house}`,
+  flood: () => `${number(cityGet("flood"))} Liverpool addresses are at medium or high risk of flooding`,
   older: () => `${cityGet("older")}% of people in Liverpool are aged 65 or over`,
   young: () => `${cityGet("young")}% of people in Liverpool are aged 15 to 24`,
   alone: () => `${cityGet("alone")}% of homes in Liverpool have one person living alone`,
@@ -204,6 +241,8 @@ const HEADLINES = {
   fires: () => `${number(facts.city.fires)} outdoor fires in Liverpool were started on purpose in three years, the fire service says`,
   take: () => `Liverpool has ${facts.city.take} takeaways`,
   bets: () => `Liverpool has ${facts.city.bets} registered betting shops. Three companies run ${facts.city.betMain} of them`,
+  ofsted: () =>
+    `${cityGet("ofsted")} of ${facts.schools.length} state primary and secondary schools in Liverpool have an Ofsted result`,
   schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state primary and secondary schools can get free school meals`,
   gps: () =>
     `Liverpool has ${number(facts.city.gps)} patients for each full-time GP. England has ${number(facts.city.gpsEngland)}`,
@@ -251,6 +290,13 @@ const CHARTS = {
       <p class="cap">${WHEN.salesYearNote}Includes repossessions.</p>`;
   },
   old: () => houseAges(core.cityAge),
+  giga() {
+    const { giga, gigaEngland } = facts.city;
+    return `${labelledBar("Liverpool", giga * 0.7, BLUE, show("giga", giga))}${labelledBar("England", gigaEngland * 0.7, GREY, show("giga", gigaEngland))}
+      ${slowHomes(facts.city)}`;
+  },
+  flood: () => floodTable(facts.city),
+  ofsted: () => ofstedList(facts.schools),
   older: () => shareBars("Ages in Liverpool", AGES, facts.city.aged),
   young: () => shareBars("Ages in Liverpool", AGES, facts.city.aged),
   alone: () => shareBars("Who shares a home", LIVING, facts.city.living),
@@ -393,6 +439,19 @@ const LISTS = {
       top5(core.areas, (a) => a.age[4]).map((a) => [placeLink(a, key), whole(a.age[4])]),
     ) +
     divideList(key, writeFor(key)),
+  giga: (key) =>
+    list("Lowest", ranked(key, -1)) +
+    list(
+      "Most homes that couldn’t get 30 megabits a second",
+      top5(core.areas, (a) => a.x.online[1]).map((a) => [placeLink(a, key), number(a.x.online[1])]),
+    ) +
+    divideList(key, writeFor(key)),
+  flood: (key) =>
+    list("Most in one area", ranked(key, 1)) +
+    list(
+      "Most in one ward",
+      top5(core.wards, (w) => get(w, key)).map((w) => [placeLink(w, key), show(key, get(w, key))]),
+    ),
   take: (key) =>
     list("Most in one area", ranked(key, 1)) +
     list("Most on one street", facts.city.takeStreets) +
@@ -420,6 +479,7 @@ const LISTS = {
   bets: (key) => list("Most in one ward", ranked(key, 1)) + list("Most on one street", facts.city.betStreets),
   fires: (key) => list("Most in one area", ranked(key, 1)) + list("Most on one date, over three years", facts.city.fireDates),
   gps: () => "",
+  ofsted: () => "",
   sewage: () => "",
   stations: () => "",
   decile(key) {

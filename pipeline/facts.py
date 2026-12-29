@@ -445,9 +445,81 @@ def food(city):
     )
 
 
+GRADES = {"1": "Outstanding", "2": "Good", "3": "Requires improvement", "4": "Inadequate"}
+CARD = {
+    "Inclusion": "inclusion",
+    "Curriculum and teaching": "curriculum and teaching",
+    "Achievement": "achievement",
+    "Attendance and behaviour": "attendance and behaviour",
+    "Personal development and wellbeing": "personal development and wellbeing",
+    "Early years (where applicable)": "early years",
+    "Post-16 provision (where applicable)": "post-16",
+    "Leadership and governance": "leadership and governance",
+}
+CARD_GRADES = ["Exceptional", "Strong standard", "Expected standard", "Needs attention", "Urgent improvement"]
+GRADED = {
+    "Latest OEIF quality of education": "quality of education",
+    "Latest OEIF behaviour and attitudes": "behaviour and attitudes",
+    "Latest OEIF personal development": "personal development",
+    "Latest OEIF effectiveness of leadership and management": "leadership and management",
+    "Latest OEIF early years provision (where applicable)": "early years",
+    "Latest OEIF sixth form provision (where applicable)": "sixth form",
+}
+VISITS = {
+    "School remains Good": "Remains good",
+    "School remains Outstanding": "Remains outstanding",
+    "School remains Good (Concerns) - S5 Next": "Remains good, with concerns",
+    "Standards maintained": "Standards maintained",
+    "Some aspects not as strong": "Some aspects not as strong",
+}
+CONCERNS = {"": None, "SM": "In special measures", "RSI": "Requires significant improvement", "SWK": "Serious weaknesses"}
+
+
+def by_grade(r, areas, grades):
+    """[grade, the areas given it] from best to worst, in Ofsted's words."""
+    found = [(grades[r[k]] if isinstance(grades, dict) else r[k], name) for k, name in areas.items() if r[k] in grades]
+    order = list(grades.values()) if isinstance(grades, dict) else grades
+    return [[g, ", ".join(names)] for g in order if (names := [name for grade, name in found if grade == g])]
+
+
+def inspections(city):
+    """Each school's latest result, by number. The three kinds of result can't be compared, so nothing is ranked."""
+    kinds = (
+        ("Inspection start date", "Does the latest full inspection relate to the URN of the current school?"),
+        (
+            "Inspection start date of latest OEIF graded inspection",
+            "Does the latest OEIF graded inspection relate to the URN of the current school?",
+        ),
+        ("Date of latest ungraded inspection", "Does the ungraded inspection relate to the URN of the current school?"),
+    )
+    found = {}
+    for r in rows("ofsted.csv"):
+        city.out["city"]["ofstedDate"] = r["As at"]
+        dated = []
+        for i, (when, same) in enumerate(kinds):
+            if r[when] and (i < 2 or r["Ungraded inspection overall outcome"]):
+                dated.append(("-".join(reversed(r[when].split("/"))), i, r[same] == "Yes"))
+        if not dated:
+            found[r["URN"]] = None
+            continue
+        date, kind, same = max(dated)
+        if kind == 0:
+            result, concern = by_grade(r, CARD, CARD_GRADES), r["Category of concern"]
+        elif kind == 1:
+            overall = GRADES.get(r["Latest OEIF overall effectiveness"])
+            result = [[overall, "overall"]] if overall else by_grade(r, GRADED, GRADES)
+            concern = r["Latest OEIF category of concern"]
+        else:
+            result, concern = [[VISITS[r["Ungraded inspection overall outcome"]], ""]], ""
+        assert result, r["School name"]
+        found[r["URN"]] = {"d": date, "k": kind, "r": result, "c": CONCERNS[concern], "same": same}
+    return found
+
+
 def schools(city):
     """State primary, secondary and all-through schools with published pupil numbers."""
     out, meals, pupils = [], 0, 0
+    inspected = inspections(city)
     for r in rows("schools.csv"):
         kind = r["PhaseOfEducation (name)"]
         if kind not in ("Primary", "Secondary", "All-through") or r["EstablishmentTypeGroup (name)"] == "Independent schools":
@@ -461,8 +533,39 @@ def schools(city):
         out.append({
             "n": r["EstablishmentName"], "k": kind, "fsm": round(share), "pupils": n, "places": int(r["SchoolCapacity"] or 0),
             "i": area, "w": place[1] if place else city.areas[area]["w"], "x": round(x), "y": round(y),
+            "urn": r["URN"], "ofsted": inspected[r["URN"]],
         })  # fmt: skip
     city.out["schools"], city.out["city"]["fsm"] = out, round(meals / pupils)
+
+
+def flood(city):
+    """Addresses where the land around has a high, medium or low chance of flooding, from rivers, the sea or rain."""
+    risk = defaultdict(lambda: [0, 0, 0])
+    for r in rows("flood.csv"):
+        if place := city.find(r["Postcode"]):
+            for key in ("city", ("area", place[0]), ("ward", place[1])):
+                for i, k in enumerate(("HIGH_CNT", "MED_CNT", "LOW_CNT")):
+                    risk[key][i] += int(r[k])
+    for key, x in city.everywhere():
+        x["risk"], x["flood"] = risk[key], sum(risk[key][:2])
+
+
+def broadband(city):
+    """Homes that could order gigabit broadband, and how many couldn't get 30 or 10 megabits a second."""
+    counts = defaultdict(lambda: [0, 0, 0, 0])
+    for r in rows("broadband.csv"):
+        if r["output_area"] == "England":
+            city.out["city"]["gigaEngland"] = round(100 * int(r["gigabit"]) / int(r["homes"]), 1)
+            continue
+        area = city.index[r["lsoa"]]
+        for key in ("city", ("area", area), ("ward", city.areas[area]["w"])):
+            for i, k in enumerate(("homes", "gigabit", "under_30", "under_10")):
+                counts[key][i] += int(r[k])
+    for key, x in city.everywhere():
+        homes, gigabit, *slow = counts[key]
+        # Rounded down near the top, so that 100% always means every home.
+        x["giga"] = min(99.9, round(100 * gigabit / homes, 1)) if gigabit < homes else 100
+        x["online"] = [homes, *slow]
 
 
 # Official names that include a doctor's name are replaced with the building's.
@@ -691,6 +794,8 @@ def main():
         food,
         on_street,
         schools,
+        flood,
+        broadband,
         gps,
         betting,
         sewage,

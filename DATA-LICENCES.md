@@ -16,6 +16,12 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **data.police.uk** (crimes and their results, and stop and searches, Merseyside Police) and **Get Information about Schools** (Department for Education). Open Government Licence v3.0.
 
+**Ofsted, management information on state-funded schools** (latest inspections). © Crown copyright 2026. Open Government Licence v3.0.
+
+**Connected Nations 2026** (Ofcom, fixed broadband coverage, July 2026). Published under the Open Government Licence. Ofcom's figures are based on Ordnance Survey AddressBase Premium; only totals for small areas are used here.
+
+**Flood risk: Postcode search tool data** (Environment Agency). © Environment Agency copyright and/or database right 2025. All rights reserved. Open Government Licence v3.0.
+
 **Food Hygiene Rating Scheme** (Food Standards Agency). [Open data](https://ratings.food.gov.uk/open-data), under the Open Government Licence v3.0. The [terms of use](https://ratings.food.gov.uk/terms-and-conditions) require current ratings or a clear update date. Preserve the extract date with each copy. No rating images or agency logos are used. The street names in the lookup use the OpenStreetMap names credited above.
 
 **Fire statistics incident level datasets, outdoor fires** (Ministry of Housing, Communities and Local Government). © Crown copyright 2026. Open Government Licence v3.0.

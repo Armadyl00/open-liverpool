@@ -157,6 +157,8 @@ TOPICS = [
     "shared",
     "crimes",
     "resale",
+    "giga",
+    "flood",
     "btl",
     "crime",
     "stops",
@@ -164,6 +166,7 @@ TOPICS = [
     "take",
     "bets",
     "schools",
+    "ofsted",
     "gps",
     "price",
     "old",
@@ -197,7 +200,7 @@ def test_every_topic_opens_from_the_front_page(visit, topic):
     page.locator(f".index a[href$='show={topic}']").click()
     expect(page.locator(f"[data-key={topic}]")).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".headline")).to_contain_text(re.compile(r"\d"))
-    assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps", "stations")
+    assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps", "stations", "ofsted")
     assert f"show={topic}" in page.url
 
 
@@ -242,7 +245,7 @@ def test_front_page_has_one_figure_beside_each_topic(visit):
     for topic in CITY_TOPICS:
         assert re.search(r"\d", page.locator(f".index a[href$='show={topic}'] b").inner_text()), topic
     shares = [b for b in page.locator(".index b").all_inner_texts() if "%" in b]
-    assert len(shares) == 10 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
+    assert len(shares) == 11 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
     expect(page.locator(".index a[href$='show=stops']")).to_contain_text(f"{facts['city']['stopCount']:,} a year")
 
 
@@ -516,7 +519,7 @@ def test_falling_prices_still_draw_a_bar(visit):
 
 def test_limits_open_by_topic(visit):
     page = visit("#/sources", width=390)
-    assert page.locator(".limits details").count() == 16
+    assert page.locator(".limits details").count() == 19
     page.locator(".limits summary", has_text="Crimes").click()
     expect(page.locator(".limits")).to_contain_text("Police move each crime")
 

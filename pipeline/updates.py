@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GOV_UK = "https://www.gov.uk/api/content/government/statistics/"
 NHS = "https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/"
 RAIL = "https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage"
+COVERAGE = "https://www.ofcom.org.uk/phones-and-broadband/coverage-and-speeds/infrastructure-research"
 SPILLS = "https://www.data.gov.uk/api/action/package_show?id=19f6064d-7356-466f-844e-d20ea10ae9fd"
 LATEST_SALES = fetch.PRICES.format("monthly-update-new-version")
 CPI = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data"
@@ -115,6 +116,29 @@ def schools():
     return stated(r"Department for Education, (\w+ \d{4})"), f"{newest:%B %Y}"
 
 
+def inspections():
+    return load("facts")["city"]["ofstedDate"], fetch.latest_inspections()[0]
+
+
+def broadband():
+    """Ofcom's yearly report has figures for July, and its spring update has them for January."""
+    page = fetch.get(COVERAGE).text
+    found = [f"{y}-07" for y in re.findall(r"/connected-nations-(20\d\d)\b", page)]
+    found += [f"{y}-01" for y in re.findall(r"/connected-nations-update-spring-(20\d\d)\b", page)]
+    return stated(r"Ofcom, (\w+ \d{4})"), month_name(max(found))
+
+
+def flood():
+    """The file has no date, so its Liverpool totals are compared with the site's."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "flood.csv"
+        fetch.flood(path)
+        here = {p.split(":")[0] for p in load("search")["postcodes"].split()}
+        found = [r for r in build.csv.DictReader(path.open(encoding="utf-8")) if r["Postcode"].replace(" ", "") in here]
+    totals = [sum(int(r[k]) for r in found) for k in ("HIGH_CNT", "MED_CNT", "LOW_CNT")]
+    return load("facts")["city"]["risk"], totals
+
+
 def spills():
     years = re.findall(r"EDM_(20\d\d)_Storm_Overflow_Annual_Return", fetch.get(SPILLS).text)
     return re.search(r"EDM_(20\d\d)", str(fetch.SOURCES["overflows.zip"]))[1], max(years)
@@ -159,6 +183,9 @@ CHECKS = {
     "Betting shops": betting,
     "Patients per GP": patients,
     "Schools": schools,
+    "Ofsted": inspections,
+    "Broadband": broadband,
+    "Flood risk": flood,
     "Storm overflows": spills,
     "Train stations": trains,
     "Outdoor fires": fires,

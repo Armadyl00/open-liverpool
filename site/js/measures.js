@@ -26,6 +26,7 @@ const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} 
 const day = (d) =>
   d ? new Date(`${d}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 
+const FLOOD_DATE = "29 December 2026"; // the file has no date of its own
 const CENSUS_SOURCE = "Census 2021";
 // A share of homes, stored at a position in each place's list of figures.
 const ofHomes = (at, more) => ({ value: (x) => x.v[at], city: () => core.city[at], write: share, homes: true, ...more });
@@ -92,6 +93,30 @@ const MEASURES = {
     city: () => core.cityAge[0],
     write: (v) => (v > 95 ? "Over 95%" : v < 5 ? "Under 5%" : whole(v)),
     split: [10, 50],
+  },
+  giga: {
+    name: "Gigabit broadband",
+    unit: "Homes that could get gigabit broadband",
+    explain: "This is the fastest broadband most homes can buy. It shows what is available, not what people have or pay for.",
+    house: "could get gigabit broadband",
+    source: "Ofcom, July 2026",
+    value: (x) => x.x.giga,
+    city: () => facts.city.giga,
+    write: (v) => (v > 99 && v < 100 ? "Over 99%" : share(v)),
+    split: [90, 99],
+  },
+  flood: {
+    name: "Addresses at risk of flooding",
+    unit: "Addresses at medium or high risk of flooding",
+    explain: "The risk is to the land around an address, not the building itself.",
+    get source() {
+      return `Environment Agency, risk from rivers, the sea and heavy rain, downloaded ${FLOOD_DATE}`;
+    },
+    value: (x) => x.x.flood,
+    city: () => facts.city.flood,
+    write: number,
+    split: [10, 40],
+    legend: ["Under 10", "10 to 40", "Over 40"],
   },
   crimes: {
     name: "Crimes recorded",
@@ -166,6 +191,17 @@ const MEASURES = {
     city: () => facts.city.fsm,
     write: whole,
     split: [25, 45],
+  },
+  ofsted: {
+    name: "Ofsted results",
+    unit: "State primary and secondary schools",
+    explain: "We don’t rank schools or give them a score, as the kinds of result can’t be compared.",
+    get source() {
+      return `Ofsted, ${day(facts.city.ofstedDate)}`;
+    },
+    city: () => facts.schools.filter((s) => s.ofsted).length,
+    write: number,
+    legend: ["One dot for each school"],
   },
   gps: {
     name: "Patients per GP",
@@ -275,9 +311,9 @@ const MEASURES = {
 };
 const GROUPS = [
   ["People", ["older", "young", "alone", "shared", "fuel", "decile"]],
-  ["Homes", ["price", "resale", "btl", "old"]],
+  ["Homes", ["price", "resale", "btl", "old", "giga", "flood"]],
   ["Crime", ["crimes", "crime", "stops", "fires"]],
-  ["Local", ["take", "bets", "schools", "gps", "stations", "sewage"]],
+  ["Local", ["take", "bets", "schools", "ofsted", "gps", "stations", "sewage"]],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const TOPICS = [...CITY_TOPICS, "tax"]; // council tax is only on the street and ward pages
@@ -285,8 +321,8 @@ const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
 const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
 const PICTURED = ["nocar", "owned", "private", "decile", "social", "fuel", "crowded"]; // can be compared and shared
 const OUT_OF_100 = ["older", "young", "alone", "shared"];
-const COMPARED = ["price", "tax", "btl", "old", "crimes", "crime", "take", "fires", ...OUT_OF_100, ...PICTURED]; // known for areas as well as wards
-const COUNTED = ["price", "tax", "crimes", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
+const COMPARED = ["price", "tax", "btl", "old", "giga", "flood", "crimes", "crime", "take", "fires", ...OUT_OF_100, ...PICTURED]; // known for areas as well as wards
+const COUNTED = ["price", "tax", "flood", "crimes", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 
@@ -314,7 +350,7 @@ function bandWords(key, split) {
   return (!split && MEASURES[key].legend) || [`Under ${low}%`, `${low}% to ${high}%`, `Over ${high}%`];
 }
 function legend(key, split) {
-  const swatches = bandWords(key, split).map((text, i) => [OL.COLOURS.bands[i], text]);
+  const swatches = key === "ofsted" ? [[BLUE, MEASURES.ofsted.legend[0]]] : bandWords(key, split).map((text, i) => [OL.COLOURS.bands[i], text]);
   const places = MEASURES[key].ward ? core.wards : core.areas;
   const gaps = MEASURES[key].value ? places.some((a) => get(a, key) === null) : MEASURES[key].none;
   if (gaps) swatches.push([NO_FIGURE, show(key, null)]);
@@ -331,7 +367,7 @@ const areaName = (a) => `${a.n} area`; // named after one street, but covers sev
 const ROOT = document.documentElement.dataset.root && new URL(document.documentElement.dataset.root, location.href).pathname;
 const HOME = `${ROOT || ""}#/`;
 const topicUrl = (key) => `${HOME}?show=${key}`;
-const topicName = (key) => ({ decile: "Most deprived areas", stops: "Stop and search" })[key] || MEASURES[key].name;
+const topicName = (key) => ({ decile: "Most deprived areas", stops: "Stop and search", flood: "Flood risk" })[key] || MEASURES[key].name;
 const slug = (name) =>
   name
     .toLowerCase()

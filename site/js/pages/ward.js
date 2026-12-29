@@ -33,7 +33,7 @@ function ward(code, params) {
     $(".figures").innerHTML = wardFigures(w, rows, inside);
     $(".extra").innerHTML =
       part === "local"
-        ? `${schools.length ? `<section><h2>Schools</h2>${schoolTable(schools)}</section>` : ""}
+        ? `${schools.length ? `<section><h2>Schools</h2>${schoolTable(schools)}</section>${ofsted(schools)}` : ""}
           <p class="actions"><a href="${foodUrl(w)}">Food hygiene ratings in ${esc(w.n)}</a></p>`
         : "";
   }
@@ -63,6 +63,8 @@ function ward(code, params) {
       price: `A typical home sold for ${v}, compared with ${city} across Liverpool, from ${WHEN.sales}.`,
       resale: `Homes sold in 2005–07 and again in ${WHEN.resold} typically sold for ${riseWords(w.x.resale)}. Across Liverpool it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across Liverpool.`,
+      giga: `${v} of homes could get gigabit broadband, compared with ${city} across Liverpool.`,
+      flood: `${v} of the ${city} Liverpool addresses at medium or high risk of flooding. ${MEASURES.flood.explain}`,
       crime: `Police closed ${v} of crimes without identifying a suspect, compared with ${city} across Liverpool.`,
       stops: `${v} of the ${city} stop and searches in Liverpool in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across Liverpool.`}`,
       fires: `${v} of the ${city} outdoor fires recorded as deliberate in Liverpool from April 2023 to March 2026.`,
@@ -139,7 +141,7 @@ function wardFigures(w, keys, inside) {
       ];
     }
     if (key === "stops") return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalStops())} in a typical ward`];
-    const counted = ["take", "fires", "bets"].includes(key);
+    const counted = ["take", "fires", "bets", "flood"].includes(key);
     return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };
   const rows = keys.map(row);
