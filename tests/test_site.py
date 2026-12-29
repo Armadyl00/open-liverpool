@@ -633,6 +633,7 @@ def test_text_can_be_twice_as_big_on_a_phone(visit, route):
         "#/?show=crime",
         "#/area/E01006512",
         "#/ward/E05015280",
+        "#/place/everton",
         "#/compare/E01006512/E01006514",
         "#/food",
     ],
@@ -652,7 +653,7 @@ def test_everyday_name_opens_its_wards_side_by_side(visit):
     page = visit()
     look_up(page, "Everton")
     expect(page.locator("h1")).to_have_text("Everton")
-    expect(page.locator(".figures thead th")).to_have_text(["", "Everton East", "Everton North", "Everton West", "Liverpool"])
+    expect(page.locator(".figures thead th")).to_have_text(["Name", "Everton East", "Everton North", "Everton West", "Liverpool"])
     page.locator(".figures thead a").first.click()
     expect(page.locator("h1")).to_have_text("Everton East")
     page.locator(".side").get_by_role("link", name="Everton").click()

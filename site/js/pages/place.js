@@ -18,7 +18,7 @@ function place(code) {
       <p class="mute">${partsOf(name)}, about ${number(people)} people</p>
       <ul class="everywhere">${parts.map((p) => `<li>${link(p)}</li>`).join("")}</ul></div>
       <div class="map" role="region" aria-label="Map of ${esc(name.n)}. The table below gives the figures."></div></div>
-    <div class="w">${likeToLive(name, `${edges} People may put the edges of ${esc(name.n)} somewhere else.`)}
+    <div class="w">${likeToLive(name, `${edges} People may put its edges somewhere else.`)}
       <section class="figures"><h2>${parts.length > 1 ? "Side by side" : "Key figures"}</h2>
         <div class="wide">${grid(["", ...parts.map(link), "Liverpool"], rows)}</div></section></div>`;
 

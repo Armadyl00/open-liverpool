@@ -20,7 +20,7 @@ function ward(code, params) {
       <div class="show"><label for="show">Colour the map by</label> <select id="show">${keys.map(option).join("")}</select>
         <div class="legend"></div></div></div>
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
-    <div class="w">${likeToLive(w.about, `The figures cover the ward drawn on the map. People may put the edges of ${esc(w.n)} somewhere else.`)}</div>
+    <div class="w">${likeToLive(w.about, `The figures cover the ward drawn on the map. People may put its edges somewhere else.`)}</div>
     ${partTabs()}
     <div id="part" role="tabpanel" tabindex="-1" class="w"><div class="charted"></div><div class="figures"></div><div class="extra"></div></div>
     <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><div class="inside"></div></section>
