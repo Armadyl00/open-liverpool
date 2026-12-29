@@ -1,0 +1,162 @@
+"""Checks on the built data in site/data."""
+
+import csv
+import io
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def data(name):
+    text = (ROOT / "site/data" / f"{name}.js").read_text(encoding="utf-8")
+    return json.loads(text[text.index(",") + 1 : text.rindex(")")])
+
+
+core, search, facts = data("core"), data("search"), data("facts")
+postcodes = {p.split(":")[0]: [int(x) for x in p.split(":")[1:]] for p in search["postcodes"].split()}
+
+
+def test_every_area_and_ward_is_there():
+    assert len({a["c"] for a in core["areas"]}) == len({a["n"] for a in core["areas"]}) == 302
+    assert len({w["c"] for w in core["wards"]}) == 64
+    assert {a["w"] for a in core["areas"]} == set(range(64))
+
+
+def test_figures_are_sensible():
+    for a in core["areas"]:
+        people, decile, *shares = a["v"]
+        assert 900 < people < 5000 and decile in range(1, 11)
+        assert all(0 <= s <= 100 for s in shares)
+        assert 90 < a["v"][3] + a["v"][4] + a["v"][5] <= 100.2  # the rest is shared ownership or rent free
+
+
+def test_city_figures_match_the_published_ones():
+    assert core["city"] == [486088, None, 40.1, 26.1, 26.4, 46.8, 11.9, 3.5]
+    assert abs(sum(a["v"][0] for a in core["areas"]) - 486088) < 50
+
+
+def test_ward_share_is_kept_apart_from_area_group():
+    for i, w in enumerate(core["wards"]):
+        mine = [a["v"][1] == 1 for a in core["areas"] if a["w"] == i]
+        assert w["v"][1] is None and w["tenth"] == round(100 * sum(mine) / len(mine))
+
+
+def test_house_ages_and_prices():
+    assert sum(core["cityAge"]) == 100 and core["cityAge"][0] == 26  # 62,510 of about 243,000 homes
+    for item in core["areas"] + core["wards"]:
+        assert len(item["age"]) == 5 and sum(item["age"]) == 100
+        now, sales, then, before, types = item["sold"]
+        assert (now is None) == (sales < 10) and (then is None) == (before < 10)
+        assert now is None or 40_000 < now < 1_500_000
+        assert sum(n for _, n in types.values()) == sales
+    assert sum(a["sold"][1] for a in core["areas"]) == core["citySold"][1] > 10_000
+
+
+def test_every_area_has_homes_on_the_map():
+    for a in core["areas"]:
+        assert len(data(f"homes/{a['c']}").split(" ")) >= 15, a["n"]
+
+
+@pytest.mark.parametrize("name", ["Bold Street", "Lark Lane", "Goodison Road", "Penny Lane", "Hildebrand Road", "Smithdown Road"])
+def test_known_streets(name):
+    assert any(n == name and areas for n, areas in search["streets"])
+
+
+def test_postcodes_use_their_official_ward():
+    source = ROOT / "raw/codepo.zip"
+    if not source.exists():
+        pytest.skip("run pipeline/fetch.py first")
+    with zipfile.ZipFile(source) as z:
+        rows = {r[0].replace(" ", ""): r[9] for r in csv.reader(io.TextIOWrapper(z.open("Data/CSV/l.csv"), "utf-8"))}
+    for code, (area, *ward) in postcodes.items():
+        assert core["wards"][ward[0] if ward else core["areas"][area]["w"]]["c"] == rows[code]
+
+
+def test_facts_line_up_with_the_areas():
+    assert len(facts["areas"]) == len(facts["then"]) == len(facts["rank"]) == 302 and len(facts["wards"]) == 64
+    for a, x in zip(core["areas"], facts["areas"]):
+        assert sum(x["bands"]) == 100 and 1782 <= x["bill"] <= 5347
+        assert x["btlSales"] <= x["sales"] and (x["btl"] is None) == (x["sales"] < 30)
+        assert (x["crime"] is None) == (x["crimes"] < 50) and sum(k[1] for k in x["kinds"]) == x["crimes"]
+        assert len(x["shops"]) == x["take"]
+        if a["sold"][0]:
+            assert x["tax"] == pytest.approx(100 * x["bill"] / a["sold"][0], abs=0.02)
+
+
+def test_parts_add_up_to_the_city():
+    city = facts["city"]
+    for key in ("crimes", "take"):
+        whole = sum(x[key] for x in facts["areas"])
+        assert whole == sum(x[key] for x in facts["wards"]) and 0 <= city[key] - whole < 10
+    assert sum(t[1] for t in city["crimeTypes"]) == city["crimes"]
+    assert sum(city["ratings"]["Liverpool"]) == city["take"]
+    pairs = city["twice"]
+    assert pairs["house"][1] + pairs["flat"][1] == pairs["all"][1] > 1500 and pairs["new"][1] <= pairs["flat"][1]
+    assert sum(w["twice"].get("all", [0, 0])[1] for w in facts["wards"]) <= pairs["all"][1]
+
+
+def test_headline_findings_still_hold():
+    """The site states these in words, so a rebuild that changes them needs a person to look."""
+    city = facts["city"]
+    assert 65 < 100 * city["twice"]["new"][2] / city["twice"]["new"][1] < 85
+    assert city["taxTenths"][0][0] > 2 * city["taxTenths"][9][0]
+    assert city["btlYears"][0][1] < 20 < city["btlYears"][-2][1]
+
+
+def test_low_ratings_are_sorted_and_public():
+    low = facts["city"]["low"]
+    assert [x[1] for x in low] == sorted(x[1] for x in low) and {x[1] for x in low} <= {"0", "1", "2"}
+    assert all(x[0] and x[2] and x[3] for x in low)
+
+
+def test_ages_of_food_ratings():
+    city = facts["city"]
+    for name in ("Liverpool", "Sefton"):
+        assert sum(city["ages"][name]) == sum(city["ratings"][name][:6])  # unrated places have no age
+    dates = [x[2] for x in city["old"]]
+    assert dates == sorted(dates) and dates[-1] < "2021-12-29" and all(x[1] in "012345" for x in city["old"])
+
+
+def test_old_ratings_match_a_plain_count_of_the_source():
+    source = ROOT / "raw/food_Liverpool.xml"
+    if not source.exists():
+        pytest.skip("run pipeline/fetch.py first")
+    places = source.read_text(encoding="utf-8").split("<EstablishmentDetail>")[1:]
+    field = lambda place, name: place.split(f"<{name}>")[1].split("<")[0] if f"<{name}>" in place else ""
+    dates = [field(p, "RatingDate") for p in places if "<BusinessType>Takeaway/" in p and field(p, "RatingValue").isdigit()]
+    ages = facts["city"]["ages"]["Liverpool"]
+    assert len(dates) == sum(ages) and sum(d < "2023-12-29" for d in dates) == ages[2] + ages[3]
+
+
+def test_betting_shops():
+    city = facts["city"]
+    assert city["bets"] == sum(w["bets"] for w in facts["wards"]) == 117
+    assert all(w["bets"] == len(w["betting"]) and all(name and address for name, address in w["betting"]) for w in facts["wards"])
+    assert city["betMain"] <= city["bets"] <= sum(n for _, n in city["betCompanies"])  # two addresses are listed by two companies
+    source = ROOT / "raw/gambling.csv"
+    if not source.exists():
+        pytest.skip("run pipeline/fetch.py first")
+    with source.open(encoding="utf-8-sig") as f:
+        rows = [r for r in csv.DictReader(f) if r["Local Authority"] == "Liverpool City Council"]
+    assert sum(r["Premises Activity"] == "Betting Shop" for r in rows) == 120  # three addresses are listed twice
+
+
+def test_storm_overflows():
+    pipes = [p for place in facts["overflows"] for p in place["pipes"]]
+    assert (len(facts["overflows"]), len(pipes), sum(p[1] for p in pipes)) == (17, 19, 390)
+    assert sum(p[2] for p in pipes) == pytest.approx(1432, abs=1)
+    assert max(pipes, key=lambda p: p[2]) == ["Liverpool sewage works, inlet", 118, 563.0]
+
+
+def test_no_home_addresses_are_published():
+    text = (ROOT / "site/data/facts.js").read_text(encoding="utf-8")
+    source = ROOT / "raw/sales.csv"
+    if not source.exists():
+        pytest.skip("run pipeline/fetch.py first")
+    with source.open(encoding="utf-8") as f:
+        codes = {r["postcode"] for r in csv.DictReader(f) if r["postcode"]}
+    assert not any(c in text for c in codes)

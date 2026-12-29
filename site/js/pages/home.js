@@ -1,0 +1,305 @@
+/* The front page: the whole city, one topic at a time. */
+function home(params) {
+  let key = TOPICS.includes(params.get("show")) ? params.get("show") : "tax";
+  const label = (k) => (k === "decile" ? "Most deprived 10% in England" : MEASURES[k].name);
+  const figure = (k) => {
+    if (k === "decile") return `${mostDeprived()} of ${core.areas.length} areas`;
+    return k === "sewage" ? `${sum(overflows().map(([, spills]) => spills))} spills` : show(k, cityGet(k));
+  };
+  const button = (k) => `<button data-key="${k}"><span>${label(k)}</span><b>${figure(k)}</b></button>`;
+  const option = (k) => `<option value="${k}">${label(k)}: ${figure(k)}</option>`;
+  header("home");
+  main.innerHTML = `<div class="home"><div class="side"><h1 tabindex="-1" class="hide">Liverpool in figures</h1><div class="slot"></div>
+      <div class="topics">${GROUPS.map(([g, keys]) => `<h2>${g}</h2>${keys.map(button).join("")}`).join("")}</div>
+      <select class="topic" aria-label="Topic">
+        ${GROUPS.map(([g, keys]) => `<optgroup label="${g}">${keys.map(option).join("")}</optgroup>`).join("")}</select></div>
+    <div class="stage"><h2 class="headline" aria-live="polite"></h2>
+      <div class="map" role="region" aria-label="Map of Liverpool. The lists below give the highest and lowest areas."></div></div></div>
+    <div class="w facts"></div>`;
+  addSearch($(".home .slot"), { pick: openResult });
+
+  const plainMap = () => "#e3e7e4";
+  const view = { kind: "city", fine: true, colour: plainMap };
+  const m = addMap($(".home .map"), view, { box: () => core.box, pad: [14, 14] });
+  const legendBox = document.createElement("div");
+  legendBox.className = "maplegend";
+  $(".home .map").append(legendBox);
+  m.map.on("zoomend", () => {
+    if (m.map.getZoom() >= OL.STREETS_FROM) addStreets(m);
+  });
+  const dots = { schools: schoolDots(), sewage: overflowDots() };
+  pickable(
+    m,
+    () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
+    (place) => (location.hash = placeUrl(place, key)),
+    (place) => `${esc(place.n)} <b>${show(key, get(place, key))}</b>`,
+  );
+
+  function fill() {
+    main.querySelectorAll("[data-key]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.key === key));
+    $(".topic").value = key;
+    view.fine = !MEASURES[key].ward;
+    view.colour = dots[key] ? plainMap : colour(key);
+    Object.values(dots).forEach((d) => d.remove());
+    if (dots[key]) dots[key].addTo(m.map);
+    legendBox.innerHTML = legend(key);
+    legendBox.classList.toggle("right", key === "sewage"); // on phones the other corner hides the river
+    m.layer.redraw();
+    $(".headline").textContent = HEADLINES[key]();
+    $(".facts").innerHTML = `<section>${CHARTS[key]()}<p class="src">${source(key)}</p></section>
+      <div class="lists">${(LISTS[key] || highAndLow)(key)}</div>`;
+    if (key === "take") ratingList();
+  }
+  const pick = (k) => {
+    key = k;
+    fill();
+    history.replaceState(null, "", `#/?show=${key}`);
+  };
+  main.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => pick(b.dataset.key)));
+  $(".topic").addEventListener("change", (e) => pick(e.target.value));
+  fill();
+  return "Open Liverpool";
+}
+
+function dot(key, place, v, radius, words) {
+  const [low, high] = MEASURES[key].split;
+  return L.circleMarker(OL.toLatLng(place.x, place.y), {
+    radius,
+    weight: 1.5,
+    color: v < low ? "#6d7c74" : "#fff",
+    fillOpacity: 1,
+    fillColor: OL.COLOURS.bands[v < low ? 0 : v <= high ? 1 : 2],
+  }).bindTooltip(words, { direction: "top", className: "tip", opacity: 1 });
+}
+const schoolDots = () =>
+  L.layerGroup(
+    facts.schools.map((s) =>
+      dot("schools", s, s.fsm, s.k === "Primary" ? 6 : 9, `${esc(s.n)} <b>${s.fsm}%</b>`).on("click", (e) => {
+        L.DomEvent.stopPropagation(e);
+        location.hash = schoolUrl(s);
+      }),
+    ),
+  );
+// Several overflows can share one outlet, so each dot adds up the hours of all of them.
+const overflowDots = () =>
+  L.layerGroup(
+    facts.overflows.map((place) => {
+      const lines = place.pipes.map(([name, spills, hours]) => `${esc(name)} <b>${spills} spills, ${hoursOf(hours)}</b>`);
+      return dot("sewage", place, sum(place.pipes.map(([, , hours]) => hours)), 9, lines.join("<br>"));
+    }),
+  );
+const hoursOf = (v) => (v < 1 ? "under 1 hour" : `${number(Math.round(v))} hour${Math.round(v) === 1 ? "" : "s"}`);
+
+// ---------- the finding above the map ----------
+const percent = (part, all) => Math.round((100 * part) / all);
+const sum = (list) => list.reduce((x, y) => x + y);
+const HEADLINES = {
+  tax() {
+    const [cheapest, dearest] = [facts.city.taxTenths[0], facts.city.taxTenths.at(-1)];
+    return `A year’s council tax is ${cheapest[0]}% of a home’s price in the cheapest areas and ${dearest[0]}% in the dearest`;
+  },
+  price: () => `${pounds(cityGet("price"))} typical sold price in Liverpool, 2023 to 2026`,
+  resale() {
+    const [, homes, less] = facts.city.twice.new;
+    return `${percent(less, homes)}% of flats bought new in 2005–07 sold for less in 2024–26`;
+  },
+  btl: () => `${cityGet("btl")}% of homes sold since October 2023 were buy-to-lets, company purchases or repossessions`,
+  old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
+  crime: () => `${facts.city.crime}% of crimes ended with no suspect found and ${facts.city.court}% reached court`,
+  take() {
+    const [here, there] = ["Liverpool", "Sefton"].map((c) => facts.city.ages[c]).map((v) => percent(v[2] + v[3], sum(v)));
+    return `${here}% of Liverpool’s rated takeaways were last rated over three years ago, against ${there}% of Sefton’s`;
+  },
+  bets: () =>
+    `${facts.city.bets} betting shop addresses are on the register in Liverpool, and three companies hold ${facts.city.betMain} of them`,
+  schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state schools can get free school meals`,
+  sewage() {
+    const spills = sum(overflows().map(([, n]) => n));
+    return `${overflows().length} storm overflows put rainwater mixed with sewage into the Mersey in 2025, with ${spills} counted spills`;
+  },
+  fuel: () => `${show("fuel", cityGet("fuel"))} of Liverpool homes ${MEASURES.fuel.house}`,
+  decile: () => `${mostDeprived()} of Liverpool’s ${core.areas.length} areas are in England’s most deprived 10%`,
+};
+
+// ---------- the chart under the map ----------
+const narrow = () => innerWidth < 760;
+const CHARTS = {
+  tax() {
+    const bars = facts.city.taxTenths.map(([v, price]) => [v, `${narrow() ? "" : "£"}${Math.round(price / 1000)}k`]);
+    return `${columns(bars, tenth, "Council tax as a share of price, by typical price")}
+      <p class="axis">Areas grouped by typical sold price</p>`;
+  },
+  price: priceLine,
+  resale: () => resaleTable(facts.city.twice),
+  btl() {
+    const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
+    return columns(bars, whole, "Share of sales each year");
+  },
+  old: () => houseAges(core.cityAge),
+  crime: () =>
+    grid(
+      ["", "Crimes", "No suspect found", "Reached court"],
+      [...facts.city.crimeTypes]
+        .sort((a, b) => b[2] - a[2])
+        .map(([name, all, none, court]) => [
+          name,
+          number(all),
+          bar(none * 0.7, BLUE, whole(none)),
+          bar(court * 0.7, GREY, whole(court)),
+        ]),
+    ),
+  take() {
+    const cell = (counts, i, fill) => bar(percent(counts[i], sum(counts)) * 0.8, fill, whole(percent(counts[i], sum(counts))));
+    const table = (title, names, { Liverpool, Sefton }) =>
+      grid(
+        [title, "Liverpool", "Sefton"],
+        names.map((name, i) => [name, cell(Liverpool, i, BLUE), cell(Sefton, i, GREY)]),
+      );
+    return `<div class="tables">${table("Hygiene rating", [5, 4, 3, 2, 1, 0, "Not rated yet"], facts.city.ratings)}
+      ${table("Last rated", ["Under 1 year ago", "1 to 3 years", "3 to 5 years", "Over 5 years"], facts.city.ages)}</div>`;
+  },
+  bets() {
+    const companies = facts.city.betCompanies;
+    return grid(
+      ["", "Addresses"],
+      companies.map(([name, n]) => [name, bar((n / companies[0][1]) * 80, BLUE, n)]),
+    );
+  },
+  sewage() {
+    const most = Math.max(...overflows().map(([, , hours]) => hours));
+    return grid(
+      ["", "Counted spills", "Hours"],
+      overflows()
+        .sort((a, b) => b[2] - a[2])
+        .map(([name, spills, hours]) => [
+          esc(name),
+          spills,
+          bar((hours / most) * 60, BLUE, hours < 1 ? "Under 1" : number(Math.round(hours))),
+        ]),
+    );
+  },
+  schools() {
+    const bars = Array.from({ length: 8 }, (_, i) => [0, narrow() ? `${i * 10}+` : `${i * 10}–${i * 10 + 9}%`]);
+    facts.schools.forEach((s) => bars[Math.min(7, Math.floor(s.fsm / 10))][0]++);
+    return `${columns(bars, String, "Schools by share of pupils who can get free school meals")}
+      <p class="axis">Schools, by share of pupils who can get free school meals</p>`;
+  },
+  fuel: () => terrace(cityGet("fuel"), 50),
+  decile: () => deprivationTenths(),
+};
+
+// ---------- the highest and lowest places ----------
+const list = (title, rows) =>
+  `<section><h3>${title}</h3><ol>${rows.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join("")}</ol></section>`;
+const placeLink = (place, key) =>
+  `<a href="${placeUrl(place, key)}">${esc(place.n)}</a>${place.w === undefined ? "" : ` <small>${esc(wardOf(place).n)}</small>`}`;
+const top5 = (items, value) => [...items].sort((a, b) => value(b) - value(a)).slice(0, 5);
+const placesIn = (key) => (MEASURES[key].ward ? core.wards : core.areas).filter((x) => steady(x, key));
+const ranked = (key, direction) =>
+  top5(placesIn(key), (x) => direction * get(x, key)).map((x) => [placeLink(x, key), show(key, get(x, key))]);
+function divideList(key, write, title = "Sharpest divides between neighbours") {
+  const row = ([a, b]) =>
+    `<li><span>${placeLink(a, key)}</span><b>${write(a)}</b><span>${placeLink(b, key)}</span><b>${write(b)}</b></li>`;
+  return `<section class="divides"><h3>${title}</h3><ol>${divides(key).map(row).join("")}</ol></section>`;
+}
+const writeFor = (key) => (place) => show(key, get(place, key));
+const highAndLow = (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)) + divideList(key, writeFor(key));
+
+const LISTS = {
+  resale(key) {
+    const lost = ({ x }) => x.twice.all[2] / x.twice.all[1];
+    const wards = core.wards.filter((w) => w.x.twice.all);
+    return (
+      list("Biggest rise", ranked(key, 1)) +
+      list("Smallest rise", ranked(key, -1)) +
+      list(
+        "Most sold for less",
+        top5(wards, lost).map((w) => [placeLink(w, key), `${w.x.twice.all[2]} of ${w.x.twice.all[1]}`]),
+      )
+    );
+  },
+  old: (key) =>
+    list("Built before 1900", ranked(key, 1)) +
+    list(
+      "Built since 2000",
+      top5(core.areas, (a) => a.age[4]).map((a) => [placeLink(a, key), whole(a.age[4])]),
+    ) +
+    divideList(key, writeFor(key)),
+  take: (key) =>
+    list("Most in one area", ranked(key, 1)) +
+    list("Most on one street", facts.city.takeStreets) +
+    list(
+      "Food businesses not rated yet",
+      facts.city.unrated.slice(0, 5).map(([council, v]) => [council.replace(" City", ""), whole(v)]),
+    ),
+  schools() {
+    const link = (s) => `<a href="${schoolUrl(s)}">${esc(s.n)}</a> <small>${s.k}, ${esc(core.wards[s.w].n)}</small>`;
+    const empty = (s) => s.places - s.pupils;
+    const meals = (direction) => top5(facts.schools, (s) => direction * s.fsm).map((s) => [link(s), whole(s.fsm)]);
+    return (
+      list("Most on free school meals", meals(1)) +
+      list("Fewest", meals(-1)) +
+      list(
+        "Most empty places",
+        top5(
+          facts.schools.filter((s) => s.places),
+          empty,
+        ).map((s) => [link(s), `${number(empty(s))} of ${number(s.places)}`]),
+      )
+    );
+  },
+  bets: (key) => list("Most in one ward", ranked(key, 1)) + list("Most on one street", facts.city.betStreets),
+  sewage: () => "",
+  decile(key) {
+    const rank = (a) => facts.rank[core.areas.indexOf(a)];
+    const rows = (direction) =>
+      top5(core.areas, (a) => direction * rank(a)).map((a) => [
+        placeLink(a, key),
+        `${number(rank(a))} of ${number(facts.ranked)}`,
+      ]);
+    return (
+      list("Most deprived, rank in England", rows(-1)) +
+      list("Least deprived, rank in England", rows(1)) +
+      divideList(key, (a) => number(rank(a)), "Sharpest divides between neighbours, rank in England")
+    );
+  },
+};
+
+// Food businesses rated 0, 1 or 2, and those last rated over five years ago.
+function ratingList() {
+  const LISTS = { "Lowest rating": facts.city.low, "Oldest rating": facts.city.old };
+  const KINDS = ["All", "Takeaway", "Restaurant or café", "Pub or bar", "Shop", "Other"];
+  const FEW = 15;
+  let [order, kind, all] = ["Lowest rating", "All", false];
+  const box = document.createElement("section");
+  box.className = "ratings";
+  const buttons = (names) => names.map((k) => `<button>${k}</button>`).join("");
+  box.innerHTML = `<h2>Food hygiene ratings</h2><p class="pick order">${buttons(Object.keys(LISTS))}</p>
+    <p class="pick kind">${buttons(KINDS)}</p><div></div>`;
+  $(".facts").append(box);
+  const areaLink = (i) => (i === null ? "" : `<a href="${placeUrl(core.areas[i], "take")}">${esc(core.areas[i].n)}</a>`);
+  function fill() {
+    const found = LISTS[order].filter((s) => kind === "All" || s[4] === kind);
+    const rows = (all ? found : found.slice(0, FEW)).map((s) => [business(s), `<b>${s[1]}</b>`, s[4], areaLink(s[5]), day(s[2])]);
+    box.querySelectorAll(".pick button").forEach((b) => b.setAttribute("aria-pressed", [order, kind].includes(b.textContent)));
+    box.classList.toggle("oldest", order === "Oldest rating");
+    const more = !all && found.length > FEW;
+    $("div", box).innerHTML =
+      grid(["", "Rating", "Type", "Area", "Rated"], rows) +
+      (more ? `<button class="btn plain">Show all ${found.length}</button>` : "");
+    if (more)
+      $(".btn", box).addEventListener("click", () => {
+        all = true;
+        fill();
+      });
+  }
+  box.querySelectorAll(".pick button").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (b.textContent in LISTS) order = b.textContent;
+      else kind = b.textContent;
+      all = false;
+      fill();
+    }),
+  );
+  fill();
+}

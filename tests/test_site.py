@@ -1,0 +1,292 @@
+"""Uses the site the way a person would. Runs over http, straight from disk, and as the single file."""
+
+import functools
+import http.server
+import os
+import re
+import threading
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+BUNDLE = ROOT / "dist/Open-Liverpool.html"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+@pytest.fixture(scope="session")
+def server():
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT / "site"))
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{s.server_port}/index.html"
+    s.shutdown()
+
+
+@pytest.fixture(scope="session")
+def browser():
+    with sync_playwright() as p:
+        b = getattr(p, os.environ.get("BROWSER", "chromium")).launch(executable_path=os.environ.get("BROWSER_PATH"))
+        yield b
+        b.close()
+
+
+@pytest.fixture(params=["http", "disk", "single file"])
+def base(request, server):
+    if request.param == "single file" and not BUNDLE.exists():
+        pytest.skip("run pipeline/bundle.py first")
+    return {"http": server, "disk": (ROOT / "site/index.html").as_uri(), "single file": BUNDLE.as_uri()}[request.param]
+
+
+@pytest.fixture
+def visit(browser, server):
+    pages, errors = [], []
+
+    def go(hash="#/", base=None, width=1280, **options):
+        page = browser.new_context(viewport={"width": width, "height": 800}, accept_downloads=True, **options).new_page()
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+        page.goto((base or server) + hash)
+        page.wait_for_selector("h1", state="attached")
+        pages.append(page)
+        return page
+
+    yield go
+    for page in pages:
+        page.context.close()
+    assert not errors
+
+
+def look_up(page, text):
+    page.get_by_role("combobox", name="Street or postcode").fill(text)
+    page.get_by_role("button", name="Search").click()
+
+
+def test_opens_every_way(visit, base):
+    page = visit(base=base)
+    look_up(page, "lark ln")
+    expect(page.locator("h1")).to_have_text("Lark Lane")
+    expect(page.locator(".parts")).to_contain_text("Livingston Drive")
+    expect(page.locator(".sheet tr[data-key]")).to_have_count(16)
+    page.wait_for_function("OL.store.streets && Object.keys(OL.store).some((k) => k.startsWith('E01'))")
+
+
+@pytest.mark.parametrize(
+    "text,title",
+    [
+        ("Bold Street", "Bold Street"),
+        ("goodison rd", "Goodison Road"),
+        ("Hildebrand Road", "Hildebrand Road"),
+        ("PENNY LANE", "Penny Lane"),
+    ],
+)
+def test_street_search(visit, text, title):
+    page = visit()
+    look_up(page, text)
+    expect(page.locator("h1")).to_have_text(title)
+
+
+@pytest.mark.parametrize("text", ["L4 0TH", "l40th", "L1 1JQ"])
+def test_postcode_search_stays_out_of_the_link(visit, text):
+    page = visit()
+    look_up(page, text)
+    expect(page.locator(".title")).to_contain_text("Includes L")
+    code = text.replace(" ", "").upper()
+    assert code not in page.url.upper().replace("%20", "").replace("+", "")
+
+
+@pytest.mark.parametrize("text,answer", [("CH41 1AA", "outside the council area"), ("zzzz street", "No Liverpool street called")])
+def test_search_says_when_nothing_matches(visit, text, answer):
+    page = visit()
+    look_up(page, text)
+    expect(page.locator(".none")).to_contain_text(answer)
+
+
+def test_search_by_keyboard(visit):
+    page = visit()
+    box = page.get_by_role("combobox", name="Street or postcode")
+    box.press_sequentially("smithdown")
+    expect(page.get_by_role("option").first).to_be_visible()
+    box.press("ArrowDown")
+    box.press("ArrowDown")
+    second = page.get_by_role("option").nth(1)
+    expect(second).to_have_attribute("aria-selected", "true")
+    name = second.locator("b").inner_text()
+    box.press("Enter")
+    expect(page.locator("h1")).to_contain_text(name)
+    assert page.evaluate("document.activeElement.tagName") == "H1"
+
+
+TOPICS = ["tax", "resale", "btl", "crime", "take", "bets", "schools", "price", "old", "fuel", "decile", "sewage"]
+CENSUS = ["owned", "private", "social", "nocar", "crowded"]
+
+
+def test_figures_and_shared_link(visit):
+    page = visit("#/area/E01006611")
+    page.get_by_role("button", name="Privately rented", exact=True).click()
+    expect(page.locator(".detail h2")).to_contain_text("rented privately")
+    expect(page.locator(".detail")).to_contain_text("2011")
+    page.get_by_role("button", name="Fuel poverty").click()
+    expect(page.locator(".detail h2")).to_contain_text("in fuel poverty")
+    again = visit(page.url[page.url.index("#") :])
+    expect(again.locator(".sheet tr.on")).to_contain_text("Fuel poverty")
+    again.get_by_role("button", name="Colour nearby areas").click()
+    expect(again.locator(".shadekey")).to_be_visible()
+
+
+@pytest.mark.parametrize("topic", TOPICS)
+def test_every_topic_on_the_home_page(visit, topic):
+    page = visit()
+    page.locator(f"[data-key={topic}]").click()
+    expect(page.locator(".headline")).to_contain_text(re.compile(r"\d"))
+    assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets")
+    assert f"show={topic}" in page.url
+
+
+@pytest.mark.parametrize("page_hash", ["#/area/E01006611", "#/area/E01006512", "#/ward/E05015280", "#/"])
+def test_no_page_shows_a_broken_value(visit, page_hash):
+    page = visit(page_hash)
+    for key in TOPICS + CENSUS:
+        page.evaluate("h => { location.hash = h }", f"{page_hash}?show={key}")
+        page.wait_for_timeout(40)
+        assert not re.search(r"undefined|NaN|null|\[object", page.inner_text("body")), key
+
+
+def test_phone_picker_and_detail_under_the_row(visit):
+    page = visit(width=390)
+    page.get_by_label("Topic").select_option("crime")
+    expect(page.locator(".headline")).to_contain_text("no suspect")
+    page = visit("#/area/E01006611", width=390)
+    page.locator("tr[data-key=take] button").click()
+    assert page.evaluate(
+        "document.querySelector('tr[data-key=take]').nextElementSibling.querySelector('.detail h2').textContent"
+    ).endswith("takeaways")
+    assert page.locator(".sheet .open").count() == 1
+
+
+def test_low_hygiene_ratings(visit):
+    page = visit("#/?show=take")
+    rows = page.locator(".ratings tbody tr")
+    expect(rows).to_have_count(15)
+    page.get_by_role("button", name=re.compile("^Show all")).click()
+    ratings = [int(x) for x in page.locator(".ratings tbody td:nth-child(2)").all_inner_texts()]
+    assert len(ratings) > 100 and ratings == sorted(ratings) and ratings[0] == 0
+    page.get_by_role("button", name="Takeaway", exact=True).click()
+    assert set(page.locator(".ratings tbody td:nth-child(3)").all_inner_texts()) == {"Takeaway"}
+    assert rows.first.locator("a").first.get_attribute("href").startswith("https://ratings.food.gov.uk/business/")
+
+
+def test_oldest_hygiene_ratings(visit):
+    page = visit("#/?show=take", width=390)
+    page.get_by_role("button", name="Oldest rating").click()
+    page.get_by_role("button", name="Pub or bar", exact=True).click()
+    years = [int(x[-4:]) for x in page.locator(".ratings tbody td:nth-child(5)").all_inner_texts()]
+    assert len(years) == 15 and years == sorted(years) and years[-1] < 2022
+
+
+def test_storm_overflows_stay_on_the_city_map(visit):
+    page = visit("#/?show=sewage")
+    assert page.locator(".home .map path.leaflet-interactive").count() == 17
+    expect(page.locator(".facts tbody tr")).to_have_count(19)
+    page.locator("[data-key=tax]").click()
+    assert page.locator(".home .map path.leaflet-interactive").count() == 0
+    assert "overflow" not in visit("#/area/E01006611").inner_text("main").lower()
+    assert "overflow" not in visit("#/ward/E05015280").inner_text("main").lower()
+
+
+def test_schools_on_the_map(visit):
+    page = visit("#/?show=schools")
+    assert page.locator(".home .map path.leaflet-interactive").count() == 142
+    page.locator("[data-key=tax]").click()
+    assert page.locator(".home .map path.leaflet-interactive").count() == 0
+
+
+@pytest.mark.parametrize("measure", ["private", "decile"])
+def test_share_picture(visit, base, measure):
+    page = visit(f"#/area/E01006611?show={measure}", base=base)
+    page.get_by_role("button", name="Make a picture").click()
+    image = page.locator("dialog img")
+    expect(image).to_be_visible(timeout=15000)
+    page.wait_for_function("document.querySelector('dialog img').naturalWidth === 1080")
+    with page.expect_download() as d:
+        page.get_by_role("button", name="Save picture").click()
+    assert d.value.suggested_filename.endswith(".png") and Path(d.value.path()).stat().st_size > 50_000
+    page.get_by_role("button", name="Close").click()
+    expect(page.locator("dialog")).to_have_count(0)
+
+
+def test_compare_keeps_the_measure(visit):
+    page = visit("#/area/E01006512?show=private")
+    page.get_by_role("link", name="Compare with another street").click()
+    page.get_by_role("combobox", name="Second street").fill("Lark Lane")
+    page.get_by_role("option").first.click()
+    expect(page.locator(".diff")).to_be_visible()
+    assert "show=private" in page.url
+    expect(page.locator(".charts .terrace")).to_have_count(2)
+    expect(page.locator(".charts")).to_contain_text("rented privately in 2021")
+    page.locator("#show").select_option("decile")
+    expect(page.locator(".charts")).to_contain_text("deprived")
+    page.locator(".pair .parts a").first.click()
+    expect(page.locator(".diff")).to_be_visible()
+    assert "show=decile" in page.url
+
+
+def test_ward_from_the_map(visit):
+    page = visit("#/?show=resale")
+    page.locator(".home .map").click(position={"x": 400, "y": 300})
+    page.wait_for_url(re.compile("#/ward/E05"))
+    page.locator("#show").select_option("tax")
+    page.locator(".rank a").first.click()
+    page.wait_for_url(re.compile("#/area/E01"))
+
+
+def test_download(visit):
+    page = visit("#/sources")
+    with page.expect_download() as d:
+        page.get_by_role("button", name="Download all 302 areas").click()
+    lines = Path(d.value.path()).read_text().splitlines()
+    assert len(lines) == 303 and lines[1].startswith("E01")
+
+
+@pytest.mark.parametrize("hash", ["#/area/E01999999", "#/ward/nope", "#/constructor", "#/nonsense"])
+def test_broken_links(visit, hash):
+    expect(visit(hash).locator("h1")).to_have_text("We can’t find that page")
+
+
+def test_link_text_cannot_add_markup(visit):
+    page = visit("#/area/E01006512?street=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E")
+    assert page.locator("#main img").count() == 0
+
+
+@pytest.mark.parametrize("width", [320, 390, 800, 1280])
+@pytest.mark.parametrize(
+    "hash",
+    [
+        "#/",
+        "#/?show=btl",
+        "#/?show=take",
+        "#/?show=schools",
+        "#/?show=sewage",
+        "#/area/E01006512",
+        "#/area/E01006611?show=price",
+        "#/compare/E01006512/E01006514",
+        "#/ward/E05015280",
+        "#/sources",
+    ],
+)
+def test_nothing_runs_off_the_side(visit, width, hash):
+    page = visit(hash, width=width)
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+def test_only_talks_to_its_own_server(visit, server):
+    page = visit()
+    asked = []
+    page.on("request", lambda r: asked.append(r.url))
+    look_up(page, "Lark Lane")
+    page.wait_for_timeout(500)
+    assert asked and all(u.startswith(server.rsplit("/", 1)[0]) or u.startswith("data:") for u in asked)

@@ -1,0 +1,653 @@
+"""Turn the files in raw/ into the small data files the site loads.
+
+Geometry is stored as whole web-map pixels at zoom 18 (about 36 cm), measured from ORIGIN.
+"""
+
+import csv
+import io
+import json
+import math
+import re
+import statistics
+import struct
+import xml.etree.ElementTree as ET
+import zipfile
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import numpy as np
+import osmium
+import shapely
+from shapely import STRtree
+from shapely.geometry import LineString, Point, Polygon, box, shape
+from shapely.ops import linemerge, unary_union
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW, OUT = ROOT / "raw", ROOT / "site" / "data"
+CITY = "E08000012"
+SIZE = 256 * 2**18
+METRE = 1 / (2 * math.pi * 6378137 * math.cos(math.radians(53.4)) / SIZE)  # pixels in one metre
+MEASURES = ["people", "decile", "nocar", "private", "social", "owned", "fuel", "crowded"]
+
+
+def project(lon, lat):
+    s = math.sin(math.radians(lat))
+    return (lon + 180) / 360 * SIZE, (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * SIZE
+
+
+ORIGIN = tuple(int(v) for v in project(-3.03, 53.49))
+
+
+def local(lon, lat):
+    x, y = project(lon, lat)
+    return x - ORIGIN[0], y - ORIGIN[1]
+
+
+def to_local(geometry):
+    return shapely.transform(geometry, lambda a: [local(x, y) for x, y in a])
+
+
+# ---------- compact geometry ----------
+B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+
+def vlq(n):
+    n = -n * 2 + 1 if n < 0 else n * 2
+    out = ""
+    while True:
+        digit, n = n & 31, n >> 5
+        out += B64[digit | 32 if n else digit]
+        if not n:
+            return out
+
+
+def encode(lines):
+    """Lines are separated by a space. Each starts from the last point of the one before."""
+    parts, px, py = [], 0, 0
+    for line in lines:
+        s, last = "", None
+        for x, y in line:
+            x, y = round(x), round(y)
+            if (x, y) == last:
+                continue
+            s += vlq(x - px) + vlq(y - py)
+            px, py = last = x, y
+        parts.append(s)
+    return " ".join(parts)
+
+
+def rings(g):
+    if g.is_empty:
+        return []
+    if g.geom_type == "Polygon":
+        return [r.coords[:-1] for r in (g.exterior, *g.interiors)]
+    return [r for part in getattr(g, "geoms", []) if "Polygon" in part.geom_type for r in rings(part)]
+
+
+def paths(g):
+    if g.is_empty:
+        return []
+    if g.geom_type == "LineString":
+        return [g.coords]
+    return [r for part in getattr(g, "geoms", []) if "Line" in part.geom_type for r in paths(part)]
+
+
+# ---------- tables ----------
+def sheet(path, title):
+    with zipfile.ZipFile(path) as z:
+        text = [
+            "".join(t.text or "" for t in s.iter() if t.tag.endswith("}t")) for s in ET.fromstring(z.read("xl/sharedStrings.xml"))
+        ]
+        names = [e.get("name") for e in ET.fromstring(z.read("xl/workbook.xml")).findall(".//{*}sheet")]
+        root = ET.fromstring(z.read(f"xl/worksheets/sheet{names.index(title) + 1 if title in names else 2}.xml"))
+    for row in root.findall(".//{*}row"):
+        cells = {}
+        for c in row:
+            v = c.findtext("{*}v")
+            if v is not None:
+                cells[re.sub(r"\d", "", c.get("r"))] = text[int(v)] if c.get("t") == "s" else v
+        yield cells
+
+
+def table(path, title, key):
+    """Rows as dictionaries, using whichever row contains the key as the header."""
+    header = None
+    for cells in sheet(path, title):
+        if header is None:
+            if any(str(v).startswith(key) for v in cells.values()):
+                header = cells
+        else:
+            yield {header[c]: v for c, v in cells.items() if c in header}
+
+
+def census(name, level="lsoa"):
+    with zipfile.ZipFile(RAW / f"{name}.zip") as z, z.open(f"census2021-{name}-{level}.csv") as f:
+        return {r["geography code"]: r for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))}
+
+
+def column(row, *words):
+    """Find one column by its exact ending, so a changed file stops the build."""
+    found = [k for k in row if k.split(";")[0].strip().endswith(words)]
+    assert len(found) == 1, (words, found)
+    return found[0]
+
+
+def counts():
+    ts = {n: (census(n), census(n, "ltla")[CITY]) for n in ("ts001", "ts045", "ts052", "ts054")}
+    c = {
+        "people": ("ts001", [column(ts["ts001"][1], "Residence type: Total")]),
+        "homes": ("ts045", [column(ts["ts045"][1], "Total: All households")]),
+        "nocar": ("ts045", [column(ts["ts045"][1], "No cars or vans in household")]),
+        "bed_homes": ("ts052", [column(ts["ts052"][1], "Total: All households")]),
+        "crowded": (
+            "ts052",
+            [
+                column(ts["ts052"][1], "Occupancy rating of bedrooms: -1"),
+                column(ts["ts052"][1], "Occupancy rating of bedrooms: -2 or less"),
+            ],
+        ),
+        "ten_homes": ("ts054", [column(ts["ts054"][1], "Total: All households")]),
+        "owned": ("ts054", [column(ts["ts054"][1], "Tenure of household: Owned")]),
+        "social": ("ts054", [column(ts["ts054"][1], "Tenure of household: Social rented")]),
+        "private": ("ts054", [column(ts["ts054"][1], "Tenure of household: Private rented")]),
+    }
+
+    def read(code=None):
+        return {k: sum(int((ts[t][0][code] if code else ts[t][1])[col]) for col in cols) for k, (t, cols) in c.items()}
+
+    return read
+
+
+def shares(n):
+    pct = lambda a, b: round(100 * n[a] / n[b], 1)
+    return [
+        n["people"],
+        n.get("decile"),
+        pct("nocar", "homes"),
+        pct("private", "ten_homes"),
+        pct("social", "ten_homes"),
+        pct("owned", "ten_homes"),
+        pct("fuel_poor", "fuel_homes"),
+        pct("crowded", "bed_homes"),
+    ]
+
+
+# ---------- house ages and sold prices ----------
+ERAS = [
+    ("bp_pre_1900",),
+    ("bp_1900_1918", "bp_1919_1929"),
+    ("bp_1930_1939", "bp_1945_1954", "bp_1955_1964"),
+    ("bp_1965_1972", "bp_1973_1982", "bp_1983_1992", "bp_1993_1999"),
+]  # everything later is the fifth group
+NOW, THEN = ("2023-10-01", "2026-10-01"), ("2013-10-01", "2016-10-01")
+FEW = 10  # no typical price is given for fewer sales than this
+
+
+def house_ages(codes):
+    """Homes in each of five building periods. The source rounds to the nearest 10 and hides counts under 5."""
+    number = lambda v: int(v) if v.isdigit() else 0
+    out = {}
+    with zipfile.ZipFile(RAW / "built.zip") as z:
+        name = next(n for n in z.namelist() if n.endswith(".csv"))
+        for r in csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig")):
+            if r["band"] == "All" and (r["ecode"] == CITY or r["ecode"] in codes):
+                known = [k for k in r if k.startswith("bp_") and k != "bp_unkw"]
+                old = [sum(number(r[k]) for k in era) for era in ERAS]
+                out[r["ecode"]] = old + [sum(number(r[k]) for k in known) - sum(old)]
+    assert len(out) == len(codes) + 1
+    return out
+
+
+def in_hundred(counts):
+    """Whole numbers that add up to 100."""
+    exact = [100 * c / sum(counts) for c in counts]
+    out = [math.floor(e) for e in exact]
+    for i in sorted(range(len(out)), key=lambda i: out[i] - exact[i])[: 100 - sum(out)]:
+        out[i] += 1
+    return out
+
+
+def sold(pcs):
+    """Standard sales of single homes, as (area, latest three years?, type, price)."""
+    out = []
+    with (RAW / "sales.csv").open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            place = pcs.get(r["postcode"].replace(" ", ""))
+            now = NOW[0] <= r["date"] < NOW[1]
+            if place and r["category"] == "A" and r["type"] in "DSTF" and (now or THEN[0] <= r["date"] < THEN[1]):
+                out.append((place[0], now, r["type"], int(r["price"])))
+    return out
+
+
+def typical(sales):
+    """[middle price now, sales now, middle price ten years before, sales then, {type: [price, sales]}]"""
+    middle = lambda v: round(statistics.median(v)) if len(v) >= FEW else None
+    now, then = [s for s in sales if s[1]], [s for s in sales if not s[1]]
+    kinds = {k: [s[3] for s in now if s[2] == k] for k in "TSDF"}
+    return [
+        middle([s[3] for s in now]),
+        len(now),
+        middle([s[3] for s in then]),
+        len(then),
+        {k: [middle(v), len(v)] for k, v in kinds.items()},
+    ]
+
+
+# ---------- OpenStreetMap ----------
+MAIN = {"motorway", "trunk", "primary", "secondary", "motorway_link", "trunk_link", "primary_link", "secondary_link"}
+MID = {"tertiary", "tertiary_link"}
+MINOR = {"residential", "unclassified", "living_street", "pedestrian"}
+HOMES = {"house", "residential", "semidetached_house", "detached", "terrace", "apartments", "bungalow"}
+NOT_HOMES = ("shop", "amenity", "office", "industrial", "tourism", "leisure", "craft", "healthcare", "name")
+
+
+def long_and_narrow(g):
+    """An unlabelled building shaped like a house or terrace. This is a guess, and the README says so."""
+    c = list(g.minimum_rotated_rectangle.exterior.coords)
+    a, b = sorted(math.dist(c[i], c[i + 1]) / METRE for i in (0, 1))
+    area = g.area / METRE**2
+    return area > 28 and a < 17 and area / (a * b) > 0.6
+
+
+def shapefile(name, x0, y0, x1, y1):
+    """Outlines from an Ordnance Survey shapefile, in British National Grid metres."""
+    with zipfile.ZipFile(RAW / "buildings.zip") as z:
+        d = z.read(next(n for n in z.namelist() if n.endswith(f"/SJ_{name}.shp")))
+    at, out = 100, []
+    while at < len(d):
+        r = at + 8
+        at = r + 2 * struct.unpack(">i", d[at + 4 : r])[0]
+        if struct.unpack("<i", d[r : r + 4])[0] % 10 != 5:
+            continue
+        a, b, c, e = struct.unpack("<4d", d[r + 4 : r + 36])
+        if c < x0 or a > x1 or e < y0 or b > y1:
+            continue
+        parts, points = struct.unpack("<2i", d[r + 36 : r + 44])
+        first = [*struct.unpack(f"<{parts}i", d[r + 44 : r + 44 + 4 * parts]), points]
+        xy = np.frombuffer(d, "<f8", 2 * points, r + 44 + 4 * parts).reshape(-1, 2)
+        out.append(shapely.make_valid(Polygon(xy[: first[1]])))
+    return out
+
+
+def grid_to_local(wgs84, bng):
+    """Learn the change from National Grid to map pixels from the area outlines, which come in both. Good to 10 cm."""
+    pairs = [(shapely.get_coordinates(a), shapely.get_coordinates(b)) for a, b in zip(wgs84, bng)]
+    pairs = [(a, b) for a, b in pairs if len(a) == len(b)]
+    there, here = np.vstack([a for a, _ in pairs]), np.vstack([b for _, b in pairs])
+    middle = here.mean(0)
+    terms = lambda p: (lambda x, y: np.column_stack([np.ones_like(x), x, y, x * x, x * y, y * y]))(*((p - middle) / 1e4).T)
+    fit = np.linalg.lstsq(terms(here), there, rcond=None)[0]
+    assert np.abs(terms(here) @ fit - there).max() < 0.5 * METRE
+    return lambda p: terms(p) @ fit
+
+
+def missing_homes(bounds, convert, buildings, workplaces):
+    """OpenStreetMap lacks many homes here. Fill the gaps with Ordnance Survey buildings about as deep as a house."""
+    skip = STRtree(shapefile("ImportantBuilding", *bounds) + shapefile("FunctionalSite", *bounds))
+    known, work, found = STRtree(buildings), STRtree(workplaces), []
+    for g in shapefile("Building", *bounds):
+        if g.geom_type != "Polygon" or not (35 < g.area < 2500 and 2.2 < 2 * g.area / g.length < 6.5):
+            continue
+        if len(skip.query(g.representative_point(), predicate="intersects")):
+            continue
+        g = shapely.transform(g, convert).buffer(0)
+        if len(work.query(g.representative_point(), predicate="intersects")):
+            continue
+        if sum(g.intersection(buildings[i]).area for i in known.query(g)) < 0.15 * g.area:
+            found.append(g)
+    return found
+
+
+def read_osm(view):
+    roads, green, water, homes, places, marks, buildings, workplaces = ([] for _ in range(8))
+    wkb = osmium.geom.WKBFactory()
+    x0, y0, x1, y1 = view.bounds
+    inside = lambda p: x0 <= p[0] <= x1 and y0 <= p[1] <= y1
+    for o in osmium.FileProcessor(str(RAW / "merseyside.osm.pbf")).with_locations().with_areas():
+        t = o.tags
+        name = t.get("name")
+        if o.is_node():
+            if name and (t.get("place") in ("suburb", "quarter") or t.get("railway") == "station"):
+                p = local(o.lon, o.lat)
+                if inside(p):
+                    (places if t.get("place") else marks).append((name, t.get("place") or "station", *p))
+        elif o.is_way() and "highway" in t:
+            h = t["highway"]
+            kind = 0 if h in MAIN else 1 if h in MID else 2 if h in MINOR else None
+            if kind is None or t.get("area") == "yes" or len(o.nodes) < 2:
+                continue
+            pts = [local(n.lon, n.lat) for n in o.nodes if n.location.valid()]
+            if len(pts) > 1 and any(map(inside, pts)):
+                roads.append((name, kind, LineString(pts)))
+        elif o.is_area():
+            b, le, lu = t.get("building"), t.get("leisure"), t.get("landuse")
+            is_green = le in ("park", "golf_course", "nature_reserve", "recreation_ground") or lu in (
+                "cemetery",
+                "recreation_ground",
+                "allotments",
+            )
+            is_water = t.get("natural") == "water"
+            is_home = b in HOMES or (b == "yes" and not any(k in t for k in NOT_HOMES))
+            mark = (
+                "stadium"
+                if le == "stadium" and name and "Stand" not in name
+                else "hospital"
+                if t.get("amenity") == "hospital" and "Hospital" in (name or "")
+                else "cathedral"
+                if name and "Cathedral" in name and t.get("amenity") == "place_of_worship"
+                else None
+            )
+            is_work = (
+                lu in ("industrial", "retail", "commercial", "railway")
+                or le == "stadium"
+                or t.get("amenity") in ("school", "college", "university", "hospital")
+            )
+            if not (is_green or is_water or b or is_work or mark):
+                continue
+            try:
+                g = to_local(shapely.from_wkb(wkb.create_multipolygon(o)))
+            except RuntimeError:
+                continue
+            if not g.intersects(view):
+                continue
+            g = g.buffer(0)
+            if is_green:
+                green.append((name, g))
+            if is_water:
+                water.append(g)
+            if b:
+                buildings.append(g)
+            if is_work:
+                workplaces.append(g)
+            if is_home:
+                homes += [p for p in getattr(g, "geoms", [g]) if b != "yes" or long_and_narrow(p)]
+            if mark and name:
+                c = g.representative_point()
+                marks.append((name, mark, c.x, c.y))
+    return roads, green, water, homes, places, marks, buildings, workplaces
+
+
+# ---------- streets ----------
+def build_streets(roads, city, areas):
+    """Group road pieces into streets. The same name in two parts of the city gives two streets."""
+    named = defaultdict(list)
+    for name, kind, line in roads:
+        if name and line.intersects(city):
+            named[name].append((kind, line))
+    tree, near = STRtree(areas), [a.buffer(10 * METRE) for a in areas]
+    streets = []
+    for name, parts in named.items():
+        blob = unary_union([p.buffer(75 * METRE) for _, p in parts])
+        for group in getattr(blob, "geoms", [blob]):
+            mine = [(k, p) for k, p in parts if group.contains(p)]
+            line = unary_union([p for _, p in mine])
+            inside = line.intersection(city)
+            if inside.length < 15 * METRE:
+                continue
+            touch = {}
+            for i in tree.query(line.buffer(10 * METRE)):
+                length = line.intersection(near[i]).length
+                if length > max(25 * METRE, 0.08 * inside.length):
+                    touch[int(i)] = (length, line.intersection(areas[i]).length)
+            if not touch:
+                i = int(tree.nearest(inside.representative_point()))
+                touch = {i: (1, 1)}
+            order = sorted(touch, key=lambda i: -(touch[i][0] + touch[i][1]))
+            streets.append(
+                {
+                    "name": name,
+                    "kind": min(k for k, _ in mine),
+                    "line": line,
+                    "length": inside.length,
+                    "areas": order,
+                    "touch": touch,
+                }
+            )
+    return sorted(streets, key=lambda s: (s["name"], -s["length"]))
+
+
+def name_areas(streets, total):
+    """Give each area the street that belongs to it most, using every street name once."""
+    options = []
+    for s in streets:
+        for i, (_, own) in s["touch"].items():
+            if own > 40 * METRE:
+                weight = {0: 0.25, 1: 0.6, 2: 1}[s["kind"]]
+                options.append((weight * own * (own / s["length"]) ** 0.7, i, s["name"]))
+    names, used = {}, set()
+    for _, i, name in sorted(options, reverse=True):
+        if i not in names and name not in used:
+            names[i] = name
+            used.add(name)
+    assert len(names) == total, f"{total - len(names)} areas have no street name"
+    return names
+
+
+def street_labels(streets, names):
+    """Places along each street that are straight enough to hold its name."""
+    out = []
+    for s in streets:
+        line = s["line"]
+        line = linemerge(line) if line.geom_type == "MultiLineString" else line
+        for part in sorted(getattr(line, "geoms", [line]), key=lambda p: -p.length):
+            if part.length < 45 * METRE:
+                continue
+            n = max(1, round(part.length / (260 * METRE)))
+            for k in range(n):
+                at = part.length * (k + 0.5) / n
+                reach = min(at, part.length - at, 110 * METRE)
+                while reach > 20 * METRE:
+                    a, b = part.interpolate(at - reach), part.interpolate(at + reach)
+                    if a.distance(b) > 0.985 * 2 * reach:
+                        break
+                    reach *= 0.8
+                else:
+                    continue
+                angle = math.degrees(math.atan2(b.y - a.y, b.x - a.x))
+                angle = angle - 180 if angle > 90 else angle + 180 if angle < -90 else angle
+                mid = part.interpolate(at)
+                out.append([names[s["name"]], s["kind"], round(mid.x), round(mid.y), round(angle), round(2 * reach)])
+    return sorted(out, key=lambda l: (l[1], -l[5]))
+
+
+def postcodes(shapes_bng, codes):
+    tree = STRtree(shapes_bng)
+    found = {}
+    with zipfile.ZipFile(RAW / "codepo.zip") as z:
+        for r in csv.reader(io.TextIOWrapper(z.open("Data/CSV/l.csv"), "utf-8")):
+            if r[8] != CITY or r[1] == "90":  # 90 means the source has no location
+                continue
+            hit = tree.query(Point(int(r[2]), int(r[3])), predicate="intersects")
+            i = int(hit[0]) if len(hit) else int(tree.nearest(Point(int(r[2]), int(r[3]))))
+            found[r[0].replace(" ", "")] = (i, r[9])  # r[9] is the official ward code
+    return found
+
+
+def write(name, value, folder=OUT):
+    folder.mkdir(parents=True, exist_ok=True)
+    body = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    (folder / f"{name}.js").write_text(f'OL.data("{name}",{body});\n', encoding="utf-8")
+    return len(body)
+
+
+def main():
+    load = lambda f: json.loads((RAW / f).read_text())["features"]
+    wards = {f["properties"]["WD25NM"]: to_local(shape(f["geometry"])).buffer(0) for f in load("wards.json")}
+    ward_code = {f["properties"]["WD25NM"]: f["properties"]["WD25CD"] for f in load("wards.json")}
+    land = unary_union(list(wards.values()))
+    raw = {f["properties"]["LSOA21CD"]: to_local(shape(f["geometry"])) for f in load("lsoa_wgs84.json")}
+    codes = sorted(raw)
+    assert len(codes) == 302 and len(wards) == 64
+    full = [raw[c].intersection(land.buffer(1)).buffer(0) for c in codes]
+    bng = {f["properties"]["LSOA21CD"]: shape(f["geometry"]).buffer(0) for f in load("lsoa_bng.json")}
+
+    # figures
+    read = counts()
+    imd = {r["LSOA code (2021)"]: r for r in table(RAW / "imd.xlsx", "IoD2025 IMD", "LSOA code")}
+    decile_col = next(k for k in next(iter(imd.values())) if "Decile" in k)
+    fuel = {r["LSOA Code"]: r for r in table(RAW / "fuel.xlsx", "Table 4", "LSOA Code") if r.get("LSOA Code") in raw}
+    assert set(codes) <= set(imd) and set(codes) == set(fuel)
+    n = {}
+    for c in codes:
+        n[c] = read(c) | {
+            "decile": int(imd[c][decile_col]),
+            "fuel_homes": int(fuel[c]["Number of households"]),
+            "fuel_poor": int(fuel[c]["Number of households in fuel poverty"]),
+        }
+    add = lambda cs: {k: sum(n[c][k] for c in cs) for k in n[codes[0]] if k != "decile"}
+    everyone = add(codes)
+    city_figures = shares(read() | {k: everyone[k] for k in ("fuel_homes", "fuel_poor")})
+
+    # map
+    city = unary_union(full)
+    view = box(*city.buffer(900 * METRE).bounds)
+    roads, green, water, homes, places, marks, buildings, workplaces = read_osm(view)
+    from_osm = len(homes)
+    outlines = [bng[c] for c in codes]
+    homes += missing_homes(
+        shapely.total_bounds(outlines), grid_to_local([raw[c] for c in codes], outlines), buildings, workplaces
+    )
+    print(from_osm, "homes from OpenStreetMap,", len(homes) - from_osm, "from Ordnance Survey")
+    streets = build_streets(roads, city, full)
+    area_name = name_areas(streets, len(codes))
+    names = {name: i for i, name in enumerate(sorted({s["name"] for s in streets}))}
+    in_city = [
+        (p[0], p[2], p[3]) for p in places if city.contains(Point(p[2], p[3])) and (p[1] == "suburb" or p[0] == "City Centre")
+    ]
+    pcs = postcodes([bng[c] for c in codes], codes)
+    ages, sales = house_ages(codes), sold(pcs)
+    outcode = defaultdict(Counter)
+    for p, (i, _) in pcs.items():
+        outcode[i][p[:-3]] += 1
+
+    simple = shapely.coverage_simplify(full, 7)
+    ward_of = [max(wards, key=lambda w: g.intersection(wards[w]).area) for g in full]
+    ward_names = sorted(wards)
+    ward_shape = shapely.coverage_simplify([wards[w] for w in ward_names], 12)  # the official outline; figures use whole areas
+
+    ward_index = {ward_code[w]: k for k, w in enumerate(ward_names)}
+    area_rows = []
+    for i, c in enumerate(codes):
+        area_rows.append(
+            {
+                "c": c,
+                "n": area_name[i],
+                "w": ward_names.index(ward_of[i]),
+                "pc": outcode[i].most_common(1)[0][0],
+                "v": shares(n[c]),
+                "age": in_hundred(ages[c]),
+                "sold": typical([s for s in sales if s[0] == i]),
+                "g": encode(rings(simple[i])),
+            }
+        )
+    ward_rows = []
+    for k, w in enumerate(ward_names):
+        members = [c for i, c in enumerate(codes) if ward_of[i] == w]
+        assert members, w
+        v = shares(add(members))
+        tenth = round(
+            100 * sum(n[c]["decile"] == 1 for c in members) / len(members)
+        )  # % of areas in England's most deprived tenth
+        ward_rows.append(
+            {
+                "c": ward_code[w],
+                "n": w,
+                "v": v,
+                "tenth": tenth,
+                "age": in_hundred([sum(x) for x in zip(*(ages[c] for c in members))]),
+                "sold": typical([s for s in sales if ward_of[s[0]] == w]),
+                "g": encode(rings(ward_shape[k])),
+            }
+        )
+
+    other = unary_union([to_local(shape(f["geometry"])).buffer(2) for p in RAW.glob("land_*.json") for f in load(p.name)])
+    wide = box(*city.buffer(9000 * METRE).bounds)
+    all_land = unary_union([other, land.buffer(3)]).buffer(12 * METRE).buffer(-12 * METRE).intersection(wide).simplify(12)
+    parks = unary_union([g for _, g in green]).intersection(view)
+    parks = unary_union([g for g in getattr(parks, "geoms", [parks]) if g.area > 1500 * METRE**2]).simplify(5)
+    lakes = unary_union([g for g in water if g.area > 1500 * METRE**2]).intersection(land).simplify(4)
+    by_kind = lambda k, tol: encode(
+        paths(linemerge(unary_union([l for _, kind, l in roads if kind == k])).intersection(view).simplify(tol))
+    )
+
+    big_parks = defaultdict(list)
+    for name, g in green:
+        if name:
+            big_parks[name].append(g)
+    for name, gs in big_parks.items():
+        g = unary_union(gs)
+        if g.area > 40000 * METRE**2 and g.intersects(city):
+            c = shapely.maximum_inscribed_circle(g if g.geom_type == "Polygon" else max(g.geoms, key=lambda x: x.area)).coords[0]
+            marks.append((name, "park", *c))
+    seen, landmark = set(), []
+    for name, kind, x, y in sorted(marks, key=lambda m: ("stadium", "cathedral", "park", "station", "hospital").index(m[1])):
+        if name not in seen and city.buffer(300 * METRE).contains(Point(x, y)):
+            seen.add(name)
+            landmark.append([name, kind, round(x), round(y)])
+
+    home_tree, by_area, skipped = STRtree(full), defaultdict(list), 0
+    for g in homes:
+        hit = home_tree.query(g.representative_point(), predicate="intersects")
+        if len(hit):
+            by_area[int(hit[0])].append(g)
+        else:
+            skipped += 1
+
+    sizes = {
+        "core": write(
+            "core",
+            {
+                "origin": ORIGIN,
+                "city": city_figures,
+                "cityAge": in_hundred(ages[CITY]),
+                "citySold": typical(sales),
+                "areas": area_rows,
+                "wards": ward_rows,
+                "places": [[a.replace("City Centre", "City centre"), round(x), round(y)] for a, x, y in in_city],
+                "land": encode(rings(all_land)),
+            },
+        ),
+        "streets": write(
+            "streets",
+            {
+                "parks": encode(rings(parks)),
+                "water": encode(rings(lakes)),
+                "main": by_kind(0, 3),
+                "mid": by_kind(1, 3),
+                "minor": by_kind(2, 2),
+                "names": sorted(names),
+                "labels": street_labels(streets, names),
+                "marks": landmark,
+            },
+        ),
+        "search": write(
+            "search",
+            {
+                "streets": [[s["name"], s["areas"]] for s in streets],
+                "postcodes": " ".join(
+                    f"{p}:{i}" + ("" if w == ward_code[ward_of[i]] else f":{ward_index[w]}") for p, (i, w) in sorted(pcs.items())
+                ),
+            },
+        ),
+    }
+    for i, c in enumerate(codes):
+        sizes["homes"] = sizes.get("homes", 0) + write(c, encode([r for g in by_area[i] for r in rings(g)[:1]]), OUT / "homes")
+    print({k: f"{v / 1e6:.2f} MB" for k, v in sizes.items()})
+    print(
+        len(streets),
+        "streets,",
+        len(pcs),
+        "postcodes,",
+        sum(map(len, by_area.values())),
+        "homes in the city,",
+        skipped,
+        "outside,",
+        len(landmark),
+        "landmarks",
+    )
+    print("fewest homes drawn:", sorted((len(by_area[i]), area_name[i]) for i in range(302))[:5])
+    print("city", dict(zip(MEASURES, city_figures)), "sum of areas", everyone["people"])
+
+
+if __name__ == "__main__":
+    main()

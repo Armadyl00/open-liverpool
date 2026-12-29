@@ -1,0 +1,86 @@
+# Open Liverpool
+
+Facts about Liverpool from public records, for the whole city and for any street:
+
+- council tax compared with what homes sell for
+- what the same homes sold for in 2005–07 and again in 2024–26
+- where homes go to landlords and companies
+- what happened after each recorded crime
+- takeaways and food hygiene ratings, sorted by lowest or oldest
+- betting shops on the gambling register
+- storm overflows into the Mersey, with spills and hours for each one
+- free school meals and empty places in schools
+- sold prices, house ages, fuel poverty, deprivation and Census figures
+
+It is a plain website with no server, database, accounts or tracking. Searches happen in the browser.
+
+## Try it
+
+Open `site/index.html` in a browser. That's it.
+
+## Host it yourself
+
+```sh
+docker compose up -d
+```
+
+Then open http://localhost:8080. The container only serves files, so there is nothing to configure or back up. To use another port, set `PORT`, for example `PORT=9000 docker compose up -d`. Any other web server or static host works too: point it at `site/`.
+
+To download the sources and rebuild the data without installing Python:
+
+```sh
+docker compose run --rm data
+docker compose up -d --build
+```
+
+## Rebuild the data with Python
+
+You need Python 3.12 or newer.
+
+```sh
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python pipeline/fetch.py    # downloads the sources into raw/ (about 300 MB kept)
+.venv/bin/python pipeline/build.py    # writes site/data/
+.venv/bin/python pipeline/facts.py    # adds site/data/facts.js
+.venv/bin/python pipeline/bundle.py   # optional: one HTML file in dist/
+```
+
+`fetch.py` records the address, date and checksum of every download in `raw/manifest.json`.
+
+## Tests
+
+```sh
+.venv/bin/playwright install chromium
+.venv/bin/pytest   # BROWSER=firefox or webkit tests another browser
+```
+
+## What to know about the figures
+
+- They cover 302 small areas (Lower Layer Super Output Areas), not single streets. Each area is named after a street mostly inside it.
+- Census figures are from March 2021, during the pandemic. Fuel poverty is a modelled estimate for 2024. Deprivation groups are from 2025.
+- Ward figures are approximate. They add up the small areas that mostly fall inside each ward.
+- Repeat sales match postcode, number and street. House numbers stay in `raw/` and never reach the site.
+- Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
+- Police move each crime to a nearby map point, so small areas are approximate.
+- An old food hygiene rating isn't a late one: lower-risk places are inspected less often, and the records have no due date. Ages count back from the date of the source file.
+- The gambling register includes applications and can list shops that have closed. Each address is counted once. Coverage differs between councils, so the site doesn't compare them.
+- Storm overflow hours are for each overflow and can overlap, so they aren't added up. "Counted spills" is the Environment Agency's measure, not a count of separate events.
+- A food hygiene rating can change after a new inspection. The site links to the official record.
+- Sold prices are the middle price of standard sales in the three years to September 2026. Fewer than 10 sales gives no price. They aren't adjusted for inflation.
+- Neither map source labels every home. Unnamed buildings shaped like houses, terraces or flats are drawn as homes, so some will be wrong.
+
+## Files
+
+| Folder | What it holds |
+| --- | --- |
+| `site/js/` | The website's code. `measures.js` defines every figure, `map.js` draws the maps, `pages/` has one file per page |
+| `site/data/` | Built data, ready to serve |
+| `pipeline/` | Scripts that download and build the data |
+| `tests/` | Checks on the data and the website |
+
+## Licences
+
+The code is under the [MIT licence](LICENSE). The data has its own licences and credits, listed in [DATA-LICENCES.md](DATA-LICENCES.md).
+
+This is an independent project. It isn't run by Liverpool City Council.

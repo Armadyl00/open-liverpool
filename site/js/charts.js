@@ -1,0 +1,147 @@
+/* The drawings: brick houses, the logo and the small charts. */
+
+// A terraced house doorway with the door standing open.
+const LOGO = `<svg viewBox="0 0 36 44" aria-hidden="true"><path d="M1 44V18a17 17 0 0 1 34 0v26z" fill="#a3452f"/><path d="M7 44V18.500a11 11 0 0 1 22 0V44z" fill="#f3e3c8"/><path d="M7 18.500a11 11 0 0 1 22 0z" fill="#fff"/><path d="M18 18.500v-11M18 18.500 10.200 10.700M18 18.500l7.800-7.800M7 18.500h22" stroke="#a3452f" stroke-width="1.600"/><path d="M7 19.300 18.500 23v21H7z" fill="#23303a"/><circle cx="15.700" cy="33.500" r="1.200" fill="#f3e3c8"/></svg>`;
+
+const DOORS = ["#27483f", "#1f2d3d", "#7b2027", "#2b2b2b", "#c08a2c", "#3f6480", "#5c3b52"],
+  BRICKS = ["#a3452f", "#96402c", "#ad4d35"];
+function houseSymbol(id, on, brick, door) {
+  const frame = on ? "#fff" : "#c3c9c9",
+    glass = on ? "#cfdde2" : "#fff",
+    stone = on ? "#e8d9c8" : "#dfe3e3",
+    side = on ? "#7f3422" : "#c8cdcd";
+  return `<symbol id="${id}" viewBox="0 0 24 44"><path d="M18 2h5v9h-5z" fill="${on ? "#83351f" : "#d3d8d8"}"/><path d="M18.600 0h1.400v2h-1.400zM21 0h1.400v2H21z" fill="${on ? "#c98a5c" : "#d3d8d8"}"/><path d="M0 7h24v8H0z" fill="${on ? "#46545d" : "#dfe3e3"}"/><path d="M0 15h24v27H0z" fill="${on ? brick : "#f3f4f3"}"/><path d="M0 14.600h24" stroke="${on ? "#2f3a41" : "#c8cdcd"}" stroke-width=".9"/><path d="M0 7v35" stroke="${side}" stroke-width=".7"/><g fill="${glass}" stroke="${frame}" stroke-width=".9"><path d="M3 18h6v7H3zM14 18h6v7h-6zM3 30h8v8H3z"/></g><path d="M3 21.500h6M14 21.500h6M7 30v8M3 33h8" stroke="${frame}" stroke-width=".8"/><path d="M2.300 25.500h7.400M13.300 25.500h7.400M2.300 38.600h9.400M13.500 28.600h7" stroke="${stone}" stroke-width="1.300"/><path d="M14.300 29.300h5.400V42h-5.400z" fill="${on ? door : "#e3e7e6"}"/><path d="M15.300 30.300h3.400v2h-3.400z" fill="${glass}"/></symbol>`;
+}
+const pane = (x, y, w, h, glass = "#cfdde2", frame = "#fff") =>
+  `<path d="M${x} ${y}h${w}v${h}h-${w}z" fill="${glass}" stroke="${frame}" stroke-width=".9"/>`;
+// One house for each building period after 1900. The first period uses the brick terrace above.
+const LATER = {
+  e1: `<path d="M3 1h5v9H3z" fill="#8d4a2e"/><path d="M0 9h24v7H0z" fill="#7b4a3c"/><path d="M0 16h24v26H0z" fill="#c4714c"/><path d="M11 16 18 5l6 9.500V16z" fill="#efe6d8" stroke="#7b4a3c" stroke-width=".8"/><path d="M12 16h11v26H12z" fill="#cf8059"/>${pane(13.5, 18.5, 8, 6)}${pane(13.5, 30, 8, 8)}<path d="M17.500 18.500v6M17.500 30v8M12 27h11" stroke="#fff" stroke-width=".9"/>${pane(3, 19, 5, 6)}<path d="M3 29h5.500v13H3z" fill="#27483f"/>`,
+  e2: `<path d="M19 0h3v7h-3z" fill="#9a6a50"/><path d="M0 16 5 5h19v11z" fill="#94543c"/><path d="M0 16h24v13H0z" fill="#ece3d3"/><path d="M0 29h24v13H0z" fill="#a9603f"/><path d="M2 17.500h11v23H2z" fill="#f6f0e6"/>${pane(3, 19, 9, 7)}${pane(3, 31, 9, 7)}<path d="M6 19v7M9 19v7M6 31v7M9 31v7" stroke="#fff" stroke-width=".8"/>${pane(16, 19, 5, 6)}<path d="M15.500 30h5.500v12h-5.500z" fill="#3f6480"/>`,
+  e3: `<path d="M0 10h24v6H0z" fill="#5f554d"/><path d="M0 16h24v26H0z" fill="#b99f80"/><path d="M0 26.500h24v2.500H0z" fill="#e9e4da"/>${pane(2.5, 18.5, 11, 6)}${pane(16.5, 18.5, 5, 6)}${pane(2.5, 31, 11, 7)}<path d="M8 18.500v6M8 31v7" stroke="#fff" stroke-width=".9"/><path d="M16 30.500h5.500V42H16z" fill="#5c3b52"/>`,
+  e4: `<path d="M0 6h24v3H0z" fill="#39474e"/><path d="M0 9h24v33H0z" fill="#71878f"/><path d="M14 9h10v33H14z" fill="#d9dddb"/>${pane(2.5, 12, 8, 9, "#33434c", "#e9eceb")}${pane(16, 12, 6, 6, "#33434c", "#fff")}${pane(2.5, 26, 8, 12, "#33434c", "#e9eceb")}${pane(16, 21.5, 6, 6, "#33434c", "#fff")}<path d="M16 31h6v11h-6z" fill="#2b3338"/>`,
+};
+const SYMBOLS =
+  houseSymbol("h", false) +
+  BRICKS.map((b, i) => DOORS.map((d, j) => houseSymbol(`h${i}${j}`, true, b, d)).join("")).join("") +
+  Object.entries(LATER);
+Object.entries(LATER)
+  .map(
+    ([id, art]) => `<symbol id="${id}" viewBox="0 0 24 44">${art}<path d="M0 9v33" stroke="#0002" stroke-width=".7"/></symbol>`,
+  )
+  .join("");
+document.body.insertAdjacentHTML(
+  "beforeend",
+  `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${SYMBOLS}</svg>`,
+);
+const brick = (k) => `h${k % 7 === 3 ? 1 : k % 5 === 1 ? 2 : 0}${(k * 5 + (k >> 2)) % 7}`;
+const houseRow = (count, start, id) =>
+  Array.from({ length: count }, (_, i) => `<use href="#${id(start + i)}" x="${i * 24}" width="24" height="44"/>`).join("") +
+  `<path d="M0 42.700h${count * 24}" stroke="#9aa3a6" stroke-width="1.300"/>`;
+function hundredHouses(perRow, id) {
+  const count = innerWidth < 760 ? 20 : perRow;
+  const row = (_, r) => `<svg viewBox="0 0 ${count * 24} 44">${houseRow(count, r * count, id)}</svg>`;
+  return Array.from({ length: 100 / count }, row).join("");
+}
+// 100 houses with v of them coloured in.
+function terrace(v, perRow, caption = "") {
+  const n = Math.round(v);
+  return `<figure class="terrace">${caption && `<figcaption>${caption}</figcaption>`}
+    <div role="img" aria-label="${n} of 100 houses coloured">${hundredHouses(perRow, (k) => (k < n ? brick(k) : "h"))}</div></figure>`;
+}
+// 100 houses in the style of each building period.
+function houseAges(age, perRow = 50) {
+  const ends = age.map((_, i) => age.slice(0, i + 1).reduce((x, y) => x + y));
+  const era = (k) => ends.findIndex((end) => k < end);
+  const house = (i) => `<svg viewBox="0 0 24 44" aria-hidden="true"><use href="#${i ? `e${i}` : "h00"}"/></svg>`;
+  return `<div class="terrace" role="img" aria-label="${age.map((n, i) => `${n}% ${ERAS[i].toLowerCase()}`).join(", ")}">
+      ${hundredHouses(perRow, (k) => (era(k) ? `e${era(k)}` : brick(k)))}</div>
+    <ul class="built">${age.map((n, i) => `<li>${house(i)}<b>${show("old", n)}</b> ${ERAS[i]}</li>`).join("")}</ul>`;
+}
+
+const bar = (width, fill, text) => `<div class="bar"><i style="width:${width}%;background:${fill}"></i><b>${text}</b></div>`;
+const labelledBar = (label, width, fill, text, note = "") =>
+  `<div class="pricebar"><span>${label}</span>${bar(width, fill, text)}${note && `<small>${note}</small>`}</div>`;
+const grid = (head, rows) =>
+  `<table class="grid"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows
+    .map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((c) => `<td>${c}</td>`).join("")}</tr>`)
+    .join("")}</tbody></table>`;
+// Upright bars. Each one is [value, label underneath].
+function columns(bars, write, say, on = null) {
+  const top = Math.max(...bars.map(([v]) => v));
+  const draw = ([v, label], i) => {
+    const pale = on === null || i === on ? "" : ";background:#cfd6d5";
+    return `<div><b>${write(v)}</b><i style="height:${(v / top) * 150}px${pale}"></i>${label ? `<span>${label}</span>` : ""}</div>`;
+  };
+  const words = bars.map(([v, label]) => `${label ? `${label} ` : ""}${write(v)}`).join(", ");
+  return `<div class="columns" role="img" aria-label="${say}: ${words}">${bars.map(draw).join("")}</div>`;
+}
+const tenBoxes = (on) =>
+  `<div class="ten" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i${i + 1 === on ? ' class="on"' : ""}>${i + 1}</i>`).join("")}</div>`;
+const ends = (left, right) => `<div class="ends"><span>${left}</span><span>${right}</span></div>`;
+// How many Liverpool areas are in each tenth of England.
+function deprivationTenths(on) {
+  const bars = Array.from({ length: 10 }, (_, i) => [core.areas.filter((a) => get(a, "decile") === i + 1).length]);
+  return (
+    columns(bars, String, "Liverpool areas in each tenth of England, most deprived first", on ? on - 1 : null) +
+    ends("Most deprived 10% in England", "Least deprived 10%")
+  );
+}
+function priceLine() {
+  const years = facts.years;
+  const [w, h, top] = [1000, 250, 220000];
+  const x = (i) => 46 + (i * (w - 130)) / (years.length - 1);
+  const y = (v) => h - 26 - (v / top) * (h - 50);
+  const [first, last] = [years[0], years.at(-1)];
+  const marked = [0, 6, 9, years.length - 1];
+  const label = ([year, price], i) =>
+    `<text x="${x(i)}" y="${h - 5}" text-anchor="middle"${i % 3 ? ' class="wide"' : ""}>${year}</text>` +
+    (marked.includes(i)
+      ? `<circle cx="${x(i)}" cy="${y(price)}" r="5" fill="${BLUE}"/>
+         <text class="v" x="${x(i)}" y="${y(price) - 13}" text-anchor="middle">${pounds(price)}</text>`
+      : "");
+  return `<svg class="line" viewBox="0 0 ${w} ${h}" role="img"
+      aria-label="Typical sold price in Liverpool each year, from ${pounds(first[1])} in ${first[0]} to ${pounds(last[1])} in ${last[0]}">
+    <path d="M46 ${h - 26}h${w - 130}" stroke="#cbd0cf"/>
+    <path d="M${years.map(([, v], i) => `${x(i)} ${y(v)}`).join("L")}" fill="none" stroke="${BLUE}" stroke-width="3.500" stroke-linejoin="round"/>
+    ${years.map(label).join("")}</svg>`;
+}
+
+// Tables used on more than one page.
+const business = ([name, , , id]) => `<a href="https://ratings.food.gov.uk/business/${id}">${esc(name)}</a>`;
+function resaleTable(twice) {
+  const kinds = [
+    ["house", "Houses"],
+    ["flat", "Flats"],
+    ["new", "Flats bought new"],
+  ].filter(([k]) => twice[k]);
+  return grid(
+    ["", "Typical change", "Homes", "Sold for less"],
+    kinds.map(([k, label]) => {
+      const [change, homes, less] = twice[k];
+      return [
+        label,
+        `<b>${signed(change)}</b>`,
+        number(homes),
+        bar((less / homes) * 65, BLUE, `${Math.round((100 * less) / homes)}%`),
+      ];
+    }),
+  );
+}
+const bettingTable = (shops) =>
+  grid(
+    ["", "Address"],
+    shops.map(([name, address]) => [esc(name), esc(address)]),
+  );
+const schoolTable = (list) =>
+  grid(
+    ["School", "Free school meals", "Pupils", "Places"],
+    [...list]
+      .sort((a, b) => b.fsm - a.fsm)
+      .map((s) => [
+        `${esc(s.n)} <small>${s.k}</small>`,
+        `${s.fsm}%`,
+        number(s.pupils),
+        s.places ? number(s.places) : "Not known",
+      ]),
+  );

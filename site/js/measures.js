@@ -1,0 +1,260 @@
+/* Every figure the site can show: how to read it, write it and colour it. */
+const $ = (selector, el = document) => el.querySelector(selector);
+const main = $("#main");
+const BLUE = "#2b7393";
+const ORANGE = "#b5531f";
+const GREY = "#a9b2b5";
+
+// The two data files, set in app.js once they load.
+let core;
+let facts;
+
+const esc = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const number = (v) => v.toLocaleString("en-GB");
+const money = (v) => `£${number(v)}`;
+const pounds = (v) => money(Math.round(v / 1000) * 1000);
+const whole = (v) => `${v}%`;
+const tenth = (v) => `${v.toFixed(1)}%`;
+const share = (v) => (v < 10 ? tenth(v) : `${Math.round(v)}%`);
+const signed = (v) => `${v < 0 ? "−" : "+"}${Math.abs(v)}%`;
+const depth = (d) => (d <= 5 ? `Most deprived ${d * 10}%` : `Least deprived ${(11 - d) * 10}%`);
+const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} than 1 in 100` : `${Math.round(v)} in 100`);
+const day = (d) =>
+  d ? new Date(`${d}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+
+const CENSUS_SOURCE = "Census 2021";
+// A share of homes, stored at a position in each place's list of figures.
+const ofHomes = (at, more) => ({ value: (x) => x.v[at], city: () => core.city[at], write: share, homes: true, ...more });
+
+// split: where the three map colours change. house: finishes "12% of homes ...". ward: too few cases for small areas.
+const MEASURES = {
+  tax: {
+    name: "Council tax compared with price",
+    long: "council tax compared with price",
+    source: "Full 2026/27 bills without discounts, Council Tax records and HM Land Registry",
+    value: (x) => x.x.tax,
+    city: () => facts.city.tax,
+    write: tenth,
+    split: [1, 1.3],
+  },
+  price: {
+    name: "Typical sold price",
+    long: "typical sold prices",
+    source: "HM Land Registry, to September 2026, not adjusted for inflation",
+    value: (x) => x.sold[0],
+    city: () => core.citySold[0],
+    write: pounds,
+    split: [140000, 200000],
+    legend: ["Under £140,000", "£140,000 to £200,000", "Over £200,000"],
+  },
+  resale: {
+    name: "Same home, sold twice",
+    long: "the same home, sold twice",
+    source: "HM Land Registry, matched by address, not adjusted for inflation",
+    value: (x) => x.x.resale,
+    city: () => facts.city.resale,
+    write: signed,
+    split: [40, 55],
+    legend: ["Under +40%", "+40% to +55%", "Over +55%"],
+    ward: true,
+  },
+  btl: {
+    name: "Buy-to-let and company sales",
+    long: "buy-to-let and company sales",
+    source: "HM Land Registry",
+    value: (x) => x.x.btl,
+    city: () => facts.city.btl,
+    write: whole,
+    split: [15, 30],
+  },
+  old: {
+    name: "Built before 1900",
+    long: "homes built before 1900",
+    house: "were built before 1900",
+    source: "Council Tax records, 2026",
+    value: (x) => x.age[0],
+    city: () => core.cityAge[0],
+    write: (v) => (v > 95 ? "Over 95%" : v < 5 ? "Under 5%" : whole(v)),
+    split: [10, 50],
+  },
+  crime: {
+    name: "Crimes with no suspect found",
+    long: "crimes with no suspect found",
+    source: "Merseyside Police, May 2025 to April 2026, without anti-social behaviour",
+    value: (x) => x.x.crime,
+    city: () => facts.city.crime,
+    write: whole,
+    none: "Too few crimes",
+    split: [26, 34],
+  },
+  take: {
+    name: "Takeaways",
+    long: "takeaways",
+    source: "Food Standards Agency, December 2026",
+    value: (x) => x.x.take,
+    city: () => facts.city.take,
+    write: String,
+    split: [1, 4],
+    legend: ["None", "1 to 4", "5 or more"],
+  },
+  bets: {
+    name: "Betting shops",
+    long: "betting shops",
+    source: "Gambling Commission premises register, 29 December 2026. It can include shops that have closed or never opened",
+    value: (x) => x.x.bets,
+    city: () => facts.city.bets,
+    write: String,
+    split: [1, 3],
+    legend: ["None", "1 to 3", "4 or more"],
+    ward: true,
+  },
+  schools: {
+    name: "Pupils on free school meals",
+    source: "Department for Education, January 2026",
+    city: () => facts.city.fsm,
+    write: whole,
+    split: [25, 45],
+  },
+  sewage: {
+    name: "Mersey storm overflows",
+    source: "Environment Agency, 2025. Spills are the Agency’s counted spills. Hours are for each overflow and can overlap",
+    split: [10, 100],
+    legend: ["Under 10 hours", "10 to 100 hours", "Over 100 hours"],
+  },
+  fuel: ofHomes(6, {
+    name: "Fuel poverty",
+    long: "homes in fuel poverty",
+    house: "were in fuel poverty",
+    year: 2024,
+    source: "DESNZ, 2024",
+    split: [9, 14],
+  }),
+  decile: {
+    name: "Deprivation",
+    long: "deprivation",
+    source: "Indices of Deprivation, 2025",
+    value: (x) => x.v[1] ?? x.tenth, // a ward has no group of its own, only its share of areas in the first
+    write: depth,
+    legend: ["Less deprived", "Most deprived 30%", "Most deprived 10%"],
+  },
+  owned: ofHomes(5, {
+    name: "Owned",
+    long: "homes owned by the people living there",
+    house: "were owned by the people living there",
+    year: 2021,
+    split: [35, 60],
+  }),
+  private: ofHomes(3, {
+    name: "Privately rented",
+    long: "privately rented homes",
+    house: "were rented privately",
+    year: 2021,
+    split: [15, 30],
+  }),
+  social: ofHomes(4, {
+    name: "Social rented",
+    long: "homes rented from the council or a housing association",
+    house: "were rented from the council or a housing association",
+    year: 2021,
+    split: [15, 35],
+  }),
+  nocar: ofHomes(2, {
+    name: "No car",
+    long: "homes without a car",
+    house: "had no car or van",
+    year: 2021,
+    split: [30, 50],
+  }),
+  crowded: ofHomes(7, {
+    name: "Overcrowded",
+    long: "overcrowded homes",
+    house: "were short of a bedroom",
+    year: 2021,
+    split: [2, 5],
+  }),
+};
+const GROUPS = [
+  ["Homes", ["tax", "price", "resale", "btl", "old"]],
+  ["Crime and shops", ["crime", "take", "bets"]],
+  ["People", ["schools", "fuel", "decile"]],
+  ["River", ["sewage"]],
+];
+const TOPICS = GROUPS.flatMap(([, keys]) => keys);
+const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
+const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
+const PICTURED = ["nocar", "owned", "private", "decile", "social", "fuel", "crowded"]; // can be compared and shared
+const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
+const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
+
+const get = (place, key) => MEASURES[key].value(place);
+const cityGet = (key) => MEASURES[key].city();
+const show = (key, v) => (v === null ? MEASURES[key].none || "Too few sales" : MEASURES[key].write(v));
+const source = (key) => MEASURES[key].source || CENSUS_SOURCE;
+const overflows = () => facts.overflows.flatMap((place) => place.pipes);
+const mostDeprived = () => core.areas.filter((a) => get(a, "decile") === 1).length;
+// A typical price from fewer than 30 sales is shown, but not ranked.
+const steady = (place, key) => get(place, key) !== null && (!["price", "tax"].includes(key) || place.sold[1] >= 30);
+
+function colour(key, split = MEASURES[key].split) {
+  const band = (v) => (key === "decile" ? (v >= 4 ? 0 : v >= 2 ? 1 : 2) : v < split[0] ? 0 : v <= split[1] ? 1 : 2);
+  return (place) => {
+    const v = get(place, key);
+    return v === null ? "#d3d7d6" : OL.COLOURS.bands[band(v)];
+  };
+}
+function legend(key, split) {
+  const [low, high] = split || MEASURES[key].split || [];
+  const words = (!split && MEASURES[key].legend) || [`Under ${low}%`, `${low}% to ${high}%`, `Over ${high}%`];
+  return `<ul class="key">${words.map((t, i) => `<li><i style="background:${OL.COLOURS.bands[i]}"></i>${t}</li>`).join("")}</ul>`;
+}
+
+const wardOf = (area) => core.wards[area.w];
+const areaUrl = (a, street) => `#/area/${a.c}${street && street !== a.n ? `?street=${encodeURIComponent(street)}` : ""}`;
+const wardUrl = (w) => `#/ward/${w.c}`;
+const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?show=${key}`;
+const schoolUrl = (s) => (s.i === null ? wardUrl(core.wards[s.w]) : placeUrl(core.areas[s.i], "schools"));
+
+// Areas that share an edge, as pairs. A shared corner doesn't count.
+let pairs = null;
+function borders() {
+  if (pairs) return pairs;
+  const at = new Map();
+  core.areas.forEach((a, i) => new Set(a.rings.flat().map(String)).forEach((p) => at.set(p, [...(at.get(p) || []), i])));
+  const shared = new Map();
+  at.forEach((l) => l.forEach((i) => l.forEach((j) => i < j && shared.set(`${i},${j}`, (shared.get(`${i},${j}`) || 0) + 1))));
+  pairs = [...shared].filter(([, points]) => points > 2).map(([pair]) => pair.split(",").map((i) => core.areas[i]));
+  return pairs;
+}
+function neighbours(area) {
+  const corners = new Set(area.rings.flat().map(String));
+  return core.areas.filter((a) => a !== area && a.rings.flat().some((p) => corners.has(String(p))));
+}
+// The five biggest differences between areas that share an edge, using each area once.
+function divides(key) {
+  const gap = ([a, b]) => Math.abs(get(a, key) - get(b, key));
+  const used = new Set();
+  const found = [];
+  for (const pair of borders()
+    .filter((p) => p.every((a) => steady(a, key)))
+    .sort((p, q) => gap(q) - gap(p))) {
+    if (pair.some((a) => used.has(a))) continue;
+    pair.forEach((a) => used.add(a));
+    found.push([...pair].sort((a, b) => get(b, key) - get(a, key)));
+    if (found.length === 5) break;
+  }
+  return found;
+}
+// Where to change colour so the differences between an area and the 14 nearest show up.
+function nearbySplit(area, key) {
+  const middle = ({ box }) => [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  const [x, y] = middle(area);
+  const values = core.areas
+    .map((a) => [Math.hypot(middle(a)[0] - x, middle(a)[1] - y), get(a, key)])
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, 15)
+    .map(([, v]) => v)
+    .sort((a, b) => a - b);
+  const split = [Math.round(values[5]), Math.round(values[10])];
+  return split[0] > 0 && split[1] > split[0] ? split : undefined;
+}

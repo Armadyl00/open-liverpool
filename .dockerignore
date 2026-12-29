@@ -1,0 +1,7 @@
+.venv
+raw
+dist
+tests
+.git
+**/__pycache__
+.pytest_cache

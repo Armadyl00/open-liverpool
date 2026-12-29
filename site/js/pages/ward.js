@@ -1,0 +1,75 @@
+/* A council ward and the small areas inside it. */
+function ward(code, params) {
+  const w = core.wards.find((x) => x.c === code);
+  if (!w) return missing();
+  const keys = [...TOPICS, ...CENSUS].filter((k) => MEASURES[k].value && get(w, k) !== null);
+  let key = keys.includes(params.get("show")) ? params.get("show") : keys[0];
+  const inside = core.areas.filter((a) => wardOf(a) === w);
+  const schools = facts.schools.filter((s) => core.wards[s.w] === w);
+  const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].long}</option>`;
+  header("ward", w.n);
+  main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(w.n)}</h1>
+      <p class="mute">Ward, about ${number(Math.round(w.v[0] / 100) * 100)} people</p><p class="lead"></p>
+      <div class="show"><label for="show" class="hide">Map</label> <select id="show">${keys.map(option).join("")}</select>
+        <div class="legend"></div></div></div>
+      <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
+    <div class="w"><section><h2 class="sub"></h2><div class="inside"></div></section>
+      ${schools.length ? `<section><h2>Schools</h2>${schoolTable(schools)}</section>` : ""}
+      <section><p class="cap">Health and more: the council’s <a href="https://liverpool.gov.uk/council/key-statistics-and-data/ward-information/ward-profiles/">ward profiles</a>.</p></section></div>`;
+
+  const view = { kind: "area", ring: w };
+  const m = addMap($(".ward .map"), view, { box: () => w.box, pad: [30, 30], max: 16 });
+  addStreets(m);
+  pickable(
+    m,
+    () => core.areas,
+    (a) => (location.hash = placeUrl(a, key)),
+  );
+
+  function sentence() {
+    const v = show(key, get(w, key));
+    const city = key === "decile" ? "" : show(key, cityGet(key));
+    const SENTENCES = {
+      tax: `A full bill averages ${money(w.x.bill)} a year, ${v} of the typical sold price. Across Liverpool it is ${city}.`,
+      price: `A typical home sold for ${v}, compared with ${city} across Liverpool, from October 2023 to September 2026.`,
+      resale: `Homes sold in 2005–07 and again in 2024–26 typically changed in price by ${v}, compared with ${city} across Liverpool.`,
+      btl: `${v} of homes sold were buy-to-lets, company purchases or repossessions, compared with ${city} across Liverpool.`,
+      crime: `${v} of crimes ended with no suspect found, compared with ${city} across Liverpool.`,
+      take: `${v} of Liverpool’s ${city} takeaways.`,
+      bets: `${v} of the ${city} betting shop addresses on Liverpool’s register.`,
+      decile: `${inside.filter((a) => get(a, key) === 1).length} of its ${inside.length} small areas are in the most deprived tenth of England.`,
+    };
+    if (SENTENCES[key]) return SENTENCES[key];
+    return `${inHundred(get(w, key), true)} homes ${MEASURES[key].house}, compared with ${Math.round(cityGet(key))} in 100 across Liverpool.`;
+  }
+  function list() {
+    if (key === "resale") return resaleTable(w.x.twice);
+    if (key === "bets") return `${w.x.bets ? bettingTable(w.x.betting) : ""}<p class="src">${source(key)}</p>`;
+    const top = ["price", "tax", "take"].includes(key) ? Math.max(...inside.map((a) => get(a, key)), 0.1) : 100;
+    const order = (a) => (key === "decile" ? -1 : 1) * get(a, key);
+    const figure = (v) =>
+      key === "decile" ? `<span>${depth(v)}</span>` : bar((v / top) * 80, OL.COLOURS.bands[2], show(key, v));
+    const row = (a) => `<li><a href="${placeUrl(a, key)}">${esc(a.n)}</a>${figure(get(a, key))}</li>`;
+    return `<ol class="rank">${[...inside]
+      .sort((a, b) => order(b) - order(a))
+      .map(row)
+      .join("")}</ol>`;
+  }
+  function fill() {
+    view.fine = !MEASURES[key].ward;
+    view.colour = colour(key);
+    m.layer.redraw();
+    $(".legend").innerHTML = legend(key);
+    $(".lead").textContent = sentence();
+    const titles = { resale: "Homes sold in 2005–07 and again in 2024–26", bets: "On the register" };
+    $(".sub").textContent = titles[key] || `Small areas in ${w.n}`;
+    $(".inside").innerHTML = list();
+  }
+  $("#show").addEventListener("change", (e) => {
+    key = e.target.value;
+    fill();
+    history.replaceState(null, "", `${wardUrl(w)}?show=${key}`);
+  });
+  fill();
+  return `${w.n} | Open Liverpool`;
+}

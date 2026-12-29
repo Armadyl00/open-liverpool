@@ -1,0 +1,4 @@
+[tool.ruff]
+line-length = 130
+lint.select = ["E", "F", "B", "I", "UP"]
+lint.ignore = ["B905", "E731", "E741"]

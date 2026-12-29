@@ -1,0 +1,27 @@
+# Data licences
+
+The MIT licence covers the code only. If you reuse the data in `site/data/`, keep these credits.
+
+**OpenStreetMap** (streets, buildings, parks, water, place names: `streets.js`, `homes/`, the street names and places in `core.js`, and the streets in `search.js`). © OpenStreetMap contributors, under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/). If you publish a changed version of this data, it must stay under the same licence.
+
+**Office for National Statistics** (Census 2021, Census 2011 and boundaries). Source: Office for National Statistics, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2026.
+
+**English indices of deprivation 2025** (Ministry of Housing, Communities and Local Government) and **sub-regional fuel poverty statistics, 2024 data** (Department for Energy Security and Net Zero). Open Government Licence v3.0.
+
+**HM Land Registry Price Paid Data** (sold prices). Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. The build uses addresses to match homes that sold twice, keeps them in `raw/`, and publishes only middle prices, counts and shares. Royal Mail and Ordnance Survey limit how the address data in the original files can be used, so read [the terms](https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads) before using it for something else.
+
+**Council Tax: stock of properties 2026** (Valuation Office Agency, council tax bands and when homes were built). Open Government Licence v3.0.
+
+**data.police.uk** (crimes and their results, Merseyside Police), **Food Hygiene Rating Scheme** (Food Standards Agency) and **Get Information about Schools** (Department for Education). Open Government Licence v3.0.
+
+**Event Duration Monitoring, storm overflows annual return 2025** (Environment Agency, from United Utilities' figures). © Environment Agency copyright and/or database right 2026. Open Government Licence v3.0.
+
+**Register of gambling premises** (Gambling Commission, downloaded 29 December 2026). The Commission [lists it on data.gov.uk](https://www.data.gov.uk/dataset/8dc9bef0-ad46-497b-9a74-30a6ce9d2f98/licensed-gambling-premises) under the Open Government Licence v3.0. It gives no assurance that the register is complete or accurate.
+
+**Council tax bills 2026/27** are the charges published by Liverpool City Council.
+
+**OS OpenMap Local** (homes missing from OpenStreetMap, in `homes/`). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.
+
+**OS Code-Point Open** (postcodes). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.
+
+Bundled software: [Leaflet](site/vendor/leaflet-LICENSE.txt) (BSD 2-Clause) and the [Cabin](site/vendor/cabin-OFL.txt) typeface (SIL Open Font Licence).

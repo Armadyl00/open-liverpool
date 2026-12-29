@@ -1,0 +1,254 @@
+"""Download every source file into raw/. Existing files are kept; delete one to refresh it."""
+
+import csv
+import datetime
+import hashlib
+import io
+import json
+import re
+import zipfile
+from pathlib import Path
+
+import requests
+
+RAW = Path(__file__).resolve().parent.parent / "raw"
+ARC = "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services"
+LSOA = f"{ARC}/LSOA_2021_EW_BFE_V10_RUC/FeatureServer/3/query"
+WARD = f"{ARC}/WD_MAY_2025_UK_BFC_V2/FeatureServer/0/query"
+GOV = "https://assets.publishing.service.gov.uk/media"
+# Sefton, Knowsley, St Helens, Wirral, Halton, Cheshire West and Chester
+NEIGHBOURS = "E08000014 E08000011 E08000013 E08000015 E06000006 E06000050".split()
+
+
+def lsoa(sr):
+    return LSOA, {"where": "LSOA21NM LIKE 'Liverpool %'", "outFields": "LSOA21CD,LSOA21NM", "outSR": sr, "f": "geojson"}
+
+
+def wards(code, **extra):
+    return WARD, {"where": f"LAD25CD='{code}'", "outFields": "WD25CD,WD25NM", "outSR": 4326, "f": "geojson", **extra}
+
+
+def census2011(table):
+    return f"https://www.nomisweb.co.uk/api/v01/dataset/{table}.data.csv", {
+        "date": "latest",
+        "geography": "E08000012,E08000012TYPE298",
+        "measures": 20100,
+        "rural_urban": 0,
+        "select": "GEOGRAPHY_CODE,CELL_NAME,OBS_VALUE",
+    }
+
+
+SOURCES = {
+    "lsoa_wgs84.json": lsoa(4326),
+    "lsoa_bng.json": lsoa(27700),
+    "wards.json": wards("E08000012"),
+    **{f"land_{c}.json": wards(c, maxAllowableOffset=0.0002) for c in NEIGHBOURS},
+    **{
+        f"{t}.zip": (f"https://www.nomisweb.co.uk/output/census/2021/census2021-{t}.zip", {})
+        for t in ("ts001", "ts045", "ts052", "ts054")
+    },
+    "imd.xlsx": (f"{GOV}/691dece32c6b98ecdbc500d5/File_1_IoD2025_Index_of_Multiple_Deprivation.xlsx", {}),
+    "fuel.xlsx": (f"{GOV}/6a02febf81a251700a20b42a/fuel-poverty-sub-regional-2026-2024-data-tables.xlsx", {}),
+    "bands.zip": (f"{GOV}/6ab25147a9c3d267bcccecc1/CTSOP_1_1.zip", {}),
+    "lsoa_changes.json": (
+        f"{ARC}/LSOA11_LSOA21_LAD22_EW_LU_v5/FeatureServer/0/query",
+        {"where": "LAD22CD='E08000012'", "outFields": "LSOA11CD,LSOA21CD", "f": "json"},
+    ),
+    "census2011_tenure.csv": census2011("NM_619_1"),
+    "census2011_cars.csv": census2011("NM_621_1"),
+    "built.zip": (f"{GOV}/6aa93b422f29b388848184b8/CTSOP_4_1.zip", {}),
+    "buildings.zip": (
+        "https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads",
+        {"area": "SJ", "format": "ESRI® Shapefile", "redirect": ""},
+    ),
+    "codepo.zip": (
+        "https://api.os.uk/downloads/v1/products/CodePointOpen/downloads",
+        {"area": "GB", "format": "CSV", "redirect": ""},
+    ),
+    "overflows.zip": (
+        "https://environment.data.gov.uk/api/file/download",
+        {
+            "fileDataSetId": "c55e170e-3c75-49a5-8026-a961ff94c8e0",
+            "fileName": "EDM_2025_Storm_Overflow_Annual_Return.zip",
+        },
+    ),
+    "gambling.csv": ("https://www.gamblingcommission.gov.uk/downloads/premises-licence-register.csv", {}),
+    "merseyside.osm.pbf": ("https://download.geofabrik.de/europe/united-kingdom/england/merseyside-latest.osm.pbf", {}),
+}
+
+PRICES = "http://prod.publicdata.landregistry.gov.uk.s3-website-eu-west-1.amazonaws.com/pp-{}.csv"
+PRICE_YEARS = [2005, 2006, 2007, *range(2013, 2027)]
+HEADERS = {"User-Agent": "open-liverpool-build/1.0"}
+
+
+POLICE = "https://data.police.uk/data/archive/latest.zip"
+MONTHS = [f"2025-{m:02}" for m in range(5, 13)] + [f"2026-{m:02}" for m in range(1, 5)]
+SCHOOLS = "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata{}.csv"
+FOOD = "https://api.ratings.food.gov.uk/Authorities"
+FOOD_HERE = ["Liverpool", "Sefton"]
+FOOD_COMPARED = FOOD_HERE + [
+    "Birmingham",
+    "Bristol",
+    "Knowsley",
+    "Leeds",
+    "Manchester",
+    "Newcastle Upon Tyne",
+    "Nottingham City",
+    "Sheffield",
+    "Wirral",
+]
+
+
+class Remote(io.RawIOBase):
+    """Reads parts of a file over HTTP, so a few months can be taken from a very large archive."""
+
+    def __init__(self, url):
+        r = requests.get(url, headers={"Range": "bytes=0-0"}, timeout=60)
+        self.url, self.at, self.size = r.url, 0, int(r.headers["Content-Range"].split("/")[1])
+
+    seekable = readable = lambda self: True
+
+    def tell(self):
+        return self.at
+
+    def seek(self, n, how=0):
+        self.at = n + (0, self.at, self.size)[how]
+        return self.at
+
+    def readinto(self, b):
+        if self.at >= self.size:
+            return 0
+        end = min(self.size, self.at + len(b)) - 1
+        r = requests.get(self.url, headers={"Range": f"bytes={self.at}-{end}"}, timeout=120)
+        assert r.status_code == 206
+        b[: len(r.content)] = r.content
+        self.at += len(r.content)
+        return len(r.content)
+
+
+def get(url, **options):
+    r = requests.get(url, timeout=180, headers=HEADERS | options.pop("headers", {}), **options)
+    r.raise_for_status()
+    return r
+
+
+def save(path, head, rows):
+    with path.open("w", newline="", encoding="utf-8") as f:
+        out = csv.writer(f)
+        out.writerow(head)
+        out.writerows(rows)
+
+
+def sales(path):
+    """Liverpool's sales. House numbers are only used to find homes that sold twice, and never reach the site."""
+
+    def rows():
+        for year in PRICE_YEARS:
+            with get(PRICES.format(year), stream=True) as r:
+                r.encoding = "utf-8"
+                for x in csv.reader(r.iter_lines(chunk_size=1 << 20, decode_unicode=True)):
+                    if x[12] == "LIVERPOOL":
+                        yield [x[1], x[2][:10], x[3], x[4], x[14], x[5], x[7], x[8], x[9]]
+            print("sold prices", year)
+
+    save(path, ["price", "date", "postcode", "type", "category", "new", "number", "flat", "street"], rows())
+
+
+def crime(path):
+    def rows():
+        z = zipfile.ZipFile(io.BufferedReader(Remote(POLICE), 1 << 20))
+        for month in MONTHS:
+            for x in csv.DictReader(io.TextIOWrapper(z.open(f"{month}/{month}-merseyside-street.csv"), "utf-8")):
+                if x["LSOA name"].startswith("Liverpool "):
+                    yield [x["Month"], x["LSOA code"], x["Crime type"], x["Last outcome category"]]
+
+    save(path, ["month", "lsoa", "type", "outcome"], rows())
+
+
+def schools(path):
+    today = datetime.date.today()
+    for back in range(10):  # a new file appears most days
+        r = requests.get(SCHOOLS.format(f"{today - datetime.timedelta(back):%Y%m%d}"), timeout=180, headers=HEADERS)
+        if r.ok:
+            break
+    r.raise_for_status()
+    keep = [
+        "URN",
+        "EstablishmentName",
+        "PhaseOfEducation (name)",
+        "EstablishmentTypeGroup (name)",
+        "SchoolCapacity",
+        "NumberOfPupils",
+        "PercentageFSM",
+        "CensusDate",
+        "Postcode",
+        "LSOA (code)",
+        "Easting",
+        "Northing",
+    ]
+    save(
+        path,
+        keep,
+        (
+            [x[k] for k in keep]
+            for x in csv.DictReader(io.StringIO(r.content.decode("cp1252")))
+            if x["LA (name)"] == "Liverpool" and x["EstablishmentStatus (name)"].startswith("Open")
+        ),
+    )
+
+
+def food(path):
+    unrated = {}
+    for a in get(FOOD, headers={"x-api-version": "2", "accept": "application/json"}).json()["authorities"]:
+        if a["Name"] in FOOD_COMPARED:
+            body = get(a["FileName"].replace("http:", "https:")).content
+            unrated[a["Name"]] = [
+                len(re.findall(rb"<RatingValue>Awaiting ?Inspection", body)),
+                body.count(b"<EstablishmentDetail>"),
+            ]
+            if a["Name"] in FOOD_HERE:
+                (RAW / f"food_{a['Name']}.xml").write_bytes(body)
+    assert len(unrated) == len(FOOD_COMPARED)
+    path.write_text(json.dumps(unrated, indent=1))
+
+
+# Files made from part of a much larger source.
+PARTS = {
+    "sales.csv": (sales, PRICES),
+    "crime.csv": (crime, POLICE),
+    "schools.csv": (schools, SCHOOLS),
+    "food_cities.json": (food, FOOD),
+}
+
+
+def main():
+    RAW.mkdir(exist_ok=True)
+    log_path = RAW / "manifest.json"
+    log = json.loads(log_path.read_text()) if log_path.exists() else {}
+    for name, (url, params) in SOURCES.items():
+        path = RAW / name
+        if not path.exists():
+            r = requests.get(url, params=params, timeout=180, headers=HEADERS)
+            r.raise_for_status()
+            if name.endswith(".json") and not r.json().get("features"):
+                raise SystemExit(f"{name}: the service answered but sent no areas")
+            path.write_bytes(r.content)
+        if name not in log:
+            log[name] = {"url": url, "fetched": str(datetime.date.today())}
+        data = path.read_bytes()
+        log[name].update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        print(f"{name:22} {len(data):>11,}")
+    for name, (make, url) in PARTS.items():
+        path = RAW / name
+        if not path.exists():
+            make(path)
+            log[name] = {"url": url, "fetched": str(datetime.date.today())}
+        log.setdefault(name, {"url": url, "fetched": str(datetime.date.today())}).update(
+            bytes=path.stat().st_size, sha256=hashlib.sha256(path.read_bytes()).hexdigest()
+        )
+        print(f"{name:22} {path.stat().st_size:>11,}")
+    log_path.write_text(json.dumps(log, indent=1))
+
+
+if __name__ == "__main__":
+    main()

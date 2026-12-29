@@ -1,0 +1,203 @@
+/* A street and the small area around it. */
+function area(code, params) {
+  const a = core.areas.find((x) => x.c === code);
+  if (!a) return missing();
+  const i = core.areas.indexOf(a);
+  const w = wardOf(a);
+  const street = (params.get("street") || a.n).slice(0, 60);
+  const schools = facts.schools.filter((s) => core.wards[s.w] === w);
+  const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
+  const known = (k) => (k === "schools" ? schools.length : MEASURES[k].value && get(place(k), k) !== null);
+  const groups = [...GROUPS, ["Census 2021", CENSUS]]
+    .map(([g, keys]) => [g, keys.filter(known)])
+    .filter(([, keys]) => keys.length);
+  const keys = groups.flatMap(([, list]) => list);
+  let key = keys.includes(params.get("show")) ? params.get("show") : keys[0];
+  let shaded = false;
+  const byWard = () => key === "schools" || MEASURES[key].ward; // so there is nothing to show for the areas around it
+  const said = note?.url === location.hash ? note.text : "";
+  note = null;
+
+  const NAMES = {
+    decile: "Deprivation in England",
+    schools: `Schools in ${esc(w.n)}`,
+    resale: `Same home, sold twice, in ${esc(w.n)}`,
+    bets: `Betting shops in ${esc(w.n)}`,
+  };
+  // The bar in the table, with a line for Liverpool.
+  function meter(k) {
+    if (k === "decile") return `<td colspan="2">${tenBoxes(get(a, k))}</td>`;
+    if (k === "schools") return `<td class="meter"></td><td class="city"></td>`;
+    const v = get(place(k), k);
+    const average = { take: [core.areas.length, "an area"], bets: [core.wards.length, "a ward"] }[k];
+    const city = cityGet(k) / (average ? average[0] : 1);
+    const top = { price: Math.max(v, city) * 1.05, tax: 3, take: Math.max(10, v), bets: Math.max(10, v) }[k] || 100;
+    const width = (Math.min(top, Math.max(0, v)) / top) * 100;
+    return `<td class="meter"><div><i style="width:${width}%"></i><u style="left:${(city / top) * 100}%"></u></div></td>
+      <td class="city">${average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
+  }
+  const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${NAMES[k] || MEASURES[k].name}</button></th>
+    <td class="here">${k === "schools" ? schools.length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
+  const group = ([g, list]) => `<tr class="group"><th colspan="4" scope="colgroup">${g}</th></tr>${list.map(row).join("")}`;
+
+  header("area", street);
+  main.innerHTML = `<div class="hero">
+      <div class="map" role="region" aria-label="Map of ${esc(street)} and nearby streets"></div>
+      <div class="title"><h1 tabindex="-1">${esc(street)}</h1><p class="mute"><a href="${wardUrl(w)}">${esc(w.n)}</a>, ${a.pc}</p>
+        ${said && `<p class="mute">${said}</p>`}<p class="parts" hidden></p></div>
+      <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
+      <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in Liverpool"></svg></div>
+    <div class="w split"><table class="sheet">
+        <thead><tr><th><span class="hide">Figure</span></th><th>${esc(street)} area</th><th class="meter"></th>
+          <th><span class="mark">Liverpool</span></th></tr></thead>
+        <tbody>${groups.map(group).join("")}</tbody></table>
+      <section class="detail" aria-live="polite"></section></div>
+    <div class="w"><p class="actions"><a class="btn with">Compare with another street</a>
+        <button class="btn plain shot">Make a picture</button><button class="btn plain copy">Copy link</button></p>
+      <section class="nextdoor"></section></div>`;
+  locator($(".where"), a);
+  copyButton($(".copy"));
+  showParts($(".parts"), a, street, (x) => areaUrl(x, street));
+
+  const phone = innerWidth < 760;
+  const view = { kind: "area", selected: [{ i, colour: BLUE }], names: [street] };
+  const pad = phone ? [24, 24] : [60, 60];
+  const m = addMap($(".hero .map"), view, { box: () => a.box, low: phone ? 78 : 0, pad, padLeft: 340, max: 16.25 });
+  addStreets(m);
+  addHomes(m, a);
+  pickable(
+    m,
+    () => core.areas.filter((x) => x !== a),
+    (x) => (location.hash = placeUrl(x, key)),
+    (x) => (byWard() ? esc(x.n) : `${esc(x.n)} <b>${show(key, get(x, key))}</b>`),
+  );
+
+  function fill() {
+    main.querySelectorAll(".sheet tr[data-key]").forEach((r) => {
+      r.classList.toggle("on", r.dataset.key === key);
+      $("button", r).setAttribute("aria-pressed", r.dataset.key === key);
+    });
+    placeDetail();
+    const then = THEN[key] !== undefined && facts.then[i] ? facts.then[i][THEN[key]] : null;
+    $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, schools })}
+      <p class="src">${source(key)}${then === null ? "" : ", Census 2011"}</p>`;
+    $(".with").href = compareUrl([{ a, street }, null], PICTURED.includes(key) ? key : "nocar");
+    $(".btn.shot").hidden = !PICTURED.includes(key);
+    $(".shade").hidden = $(".nextdoor").hidden = byWard();
+    if (byWard()) shaded = false;
+    else $(".nextdoor").innerHTML = nextDoor(a, street, key);
+    const split = HOMES.includes(key) || key === "old" ? nearbySplit(a, key) : undefined;
+    view.colour = shaded ? colour(key, split) : null;
+    $(".shade").setAttribute("aria-pressed", shaded);
+    $(".shadekey").hidden = !shaded;
+    $(".shadekey").innerHTML = legend(key, split);
+    m.layer.redraw();
+  }
+  $(".btn.shot").addEventListener("click", () => openPicture(a, street, key));
+  $(".shade").addEventListener("click", () => {
+    shaded = !shaded;
+    fill();
+  });
+  main.querySelectorAll(".sheet tr[data-key]").forEach((r) =>
+    r.addEventListener("click", () => {
+      key = r.dataset.key;
+      const p = new URLSearchParams(street === a.n ? {} : { street });
+      p.set("show", key);
+      history.replaceState(null, "", `#/area/${a.c}?${p}`);
+      fill();
+    }),
+  );
+  fill();
+  return `${street} | Open Liverpool`;
+}
+
+// On narrow screens the detail opens under its row. On wide ones it sits beside the table.
+function placeDetail() {
+  const detail = $(".detail");
+  const old = $(".sheet .open");
+  if (innerWidth <= 1000) {
+    const under = document.createElement("tr");
+    under.className = "open";
+    under.innerHTML = '<td colspan="4"></td>';
+    under.firstChild.append(detail);
+    $(".sheet tr.on").after(under);
+  } else $(".split").append(detail);
+  if (old) old.remove();
+}
+
+function nextDoor(a, street, key) {
+  const order = (x) => (key === "decile" ? -1 : 1) * get(x, key);
+  const list = [a, ...neighbours(a)].filter((x) => get(x, key) !== null).sort((x, y) => order(y) - order(x));
+  const top = ["price", "tax", "take"].includes(key) ? Math.max(...list.map((x) => get(x, key))) || 1 : 100;
+  const row = (x) => {
+    const v = get(x, key);
+    const name = x === a ? `<b>${esc(street)}</b>` : `<a href="${placeUrl(x, key)}">${esc(x.n)}</a>`;
+    const width = (Math.max(0, v) / top) * 80;
+    return `<li${x === a ? ' class="me"' : ""}>${name}${
+      key === "decile" ? `<span>${depth(v)}</span>` : bar(width, x === a ? BLUE : GREY, show(key, v))
+    }</li>`;
+  };
+  return `<h2>${MEASURES[key].name}, next door</h2><ol class="rank">${list.map(row).join("")}</ol>`;
+}
+
+// ---------- the detail beside each row ----------
+function hereAndCity(key, here) {
+  const city = cityGet(key);
+  const width = (v) => (v / Math.max(here, city)) * 70;
+  return labelledBar("Here", width(here), BLUE, show(key, here)) + labelledBar("Liverpool", width(city), GREY, show(key, city));
+}
+function shareOfHomes(a, { key, then }) {
+  const v = get(a, key);
+  return `<h2>${show(key, v)} of homes ${MEASURES[key].house}</h2>${terrace(v, 25, then === null ? "" : "2021")}${
+    then === null ? "" : terrace(then, 25, `2011 <b>${show(key, then)}</b>`)
+  }`;
+}
+const DETAILS = {
+  tax(a) {
+    const { bands, bills } = facts.city;
+    const rows = bills.map((bill, i) => ["ABCDEFGH"[i], money(Math.round(bill)), whole(a.x.bands[i]), whole(bands[i])]);
+    return `<h2>${money(a.x.bill)} average bill, ${pounds(get(a, "price"))} typical home</h2>${hereAndCity("tax", a.x.tax)}${grid(
+      ["Band", "2026/27 bill", "Homes here", "Liverpool"],
+      rows.filter((_, i) => a.x.bands[i] || bands[i]),
+    )}`;
+  },
+  price(a) {
+    const [now, sales, then, thenSales, types] = a.sold;
+    const line = (label, v, n) => labelledBar(label, (v / Math.max(now, then || 0)) * 66, BLUE, pounds(v), `${n} sales`);
+    const kinds = Object.entries({ T: "Terraced", S: "Semi-detached", D: "Detached", F: "Flat" }).filter(
+      ([k]) => types[k][0] !== null,
+    );
+    const table = grid(
+      ["2023 to 2026", "Here", "Liverpool"],
+      kinds.map(([k, name]) => [name, pounds(types[k][0]), pounds(core.citySold[4][k][0])]),
+    );
+    return `<h2>${pounds(now)} typical sold price</h2>${then ? line("2013 to 2016", then, thenSales) : ""}${line("2023 to 2026", now, sales)}
+      ${kinds.length ? table : ""}`;
+  },
+  resale: (a) => `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in 2024–26</h2>${resaleTable(wardOf(a).x.twice)}`,
+  btl: ({ x }) => `<h2>${x.btlSales} of ${x.sales} homes sold were buy-to-lets, company purchases or repossessions</h2>
+    ${terrace(x.btl, 25)}${hereAndCity("btl", x.btl)}`,
+  old({ age }) {
+    const most = Math.max(...age);
+    const era = ["before 1900", "1900–1929", "1930–1964", "1965–1999", "since 2000"][age.indexOf(most)];
+    return `<h2>${most > 50 ? `Mostly built ${era}` : "Homes of mixed ages"}</h2>${houseAges(age, 25)}`;
+  },
+  crime: ({ x }) =>
+    `<h2>${x.crimes} crimes in a year, ${x.crime}% with no suspect found</h2>${grid(
+      ["", "Crimes", "No suspect found"],
+      [...x.kinds].sort((p, q) => q[1] - p[1]).map(([kind, all, none]) => [facts.city.crimeTypes[kind][0], all, none]),
+    )}`,
+  take({ x }) {
+    if (!x.take) return "<h2>No takeaways</h2>";
+    const rating = (r) => (r === "-" ? "Not rated yet" : `${r} out of 5`);
+    return `<h2>${x.take} takeaway${x.take > 1 ? "s" : ""}</h2>${grid(
+      ["", "Hygiene rating", "Rated"],
+      x.shops.map((s) => [business(s), rating(s[1]), day(s[2])]),
+    )}`;
+  },
+  bets: (a) =>
+    `<h2>${wardOf(a).x.bets || "No"} betting shop${wardOf(a).x.bets === 1 ? "" : "s"} on the register in ${esc(wardOf(a).n)}</h2>${wardOf(a).x.bets ? bettingTable(wardOf(a).x.betting) : ""}`,
+  schools: (a, { schools }) => `<h2>Schools in ${esc(wardOf(a).n)}</h2>${schoolTable(schools)}`,
+  decile: (a, { i }) => `<h2>${number(facts.rank[i])} of ${number(facts.ranked)} in England, 1 being most deprived</h2>
+    ${deprivationTenths(get(a, "decile"))}`,
+};

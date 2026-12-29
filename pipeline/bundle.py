@@ -1,0 +1,35 @@
+"""Pack the whole site into one HTML file that opens without a server: dist/Open-Liverpool.html"""
+
+import base64
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+read = lambda name: (SITE / name).read_text(encoding="utf-8")
+uri = lambda name, kind: f"data:{kind};base64," + base64.b64encode((SITE / name).read_bytes()).decode()
+script = lambda text: "<script>" + text.replace("</script", "<\\/script") + "</script>"
+
+page = read("index.html")
+css = read("style.css").replace("vendor/cabin.woff2", uri("vendor/cabin.woff2", "font/woff2"))
+leaflet_css = re.sub(r"url\(images/[^)]+\)", "none", read("vendor/leaflet.css"))
+data = "\n".join(
+    p.read_text(encoding="utf-8") for p in [*sorted((SITE / "data").glob("*.js")), *sorted((SITE / "data/homes").glob("*.js"))]
+)
+swaps = {
+    '<link rel="icon" href="icon.svg" type="image/svg+xml">': f'<link rel="icon" href="{uri("icon.svg", "image/svg+xml")}">',
+    '<link rel="stylesheet" href="vendor/leaflet.css">': f"<style>{leaflet_css}</style>",
+    '<link rel="stylesheet" href="style.css">': f"<style>{css}</style>",
+    '<script src="vendor/leaflet.js"></script>': script(
+        read("vendor/leaflet.js").replace("//# sourceMappingURL=leaflet.js.map", "")
+    ),
+}
+for name in re.findall(r'<script src="(js/[^"]+)">', page):
+    swaps[f'<script src="{name}"></script>'] = script(read(name)) + (script(data) if name == "js/map.js" else "")
+for old, new in swaps.items():
+    assert page.count(old) == 1, old
+    page = page.replace(old, new)
+out = ROOT / "dist" / "Open-Liverpool.html"
+out.parent.mkdir(exist_ok=True)
+out.write_text(page, encoding="utf-8")
+print(out, f"{out.stat().st_size / 1e6:.1f} MB")

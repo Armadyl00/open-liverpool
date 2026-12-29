@@ -1,0 +1,156 @@
+/* Loads the data and shows the page named after the # in the address. */
+let maps = [];
+let turn = 0; // counts page changes, so late answers for an old page can be dropped
+
+// ---------- parts used by several pages ----------
+function header(on, value) {
+  const link = (name, text) => `<a href="#/${name}"${on === name ? ' aria-current="page"' : ""}>${text}</a>`;
+  $("#top").innerHTML = `<a class="logo" href="#/" aria-label="Open Liverpool">${LOGO}<span>Open<br>Liverpool</span></a>
+    <div class="slot"></div><nav>${link("compare", "Compare")}${link("sources", "Sources")}</nav>`;
+  if (value !== undefined) addSearch($("#top .slot"), { pick: openResult, value });
+}
+function addMap(el, view, options) {
+  const m = OL.create(el, view, options);
+  maps.push(m);
+  return m;
+}
+const redrawAfter = (m, loading) =>
+  loading.then(
+    () => m.layer.redraw(),
+    () => {}, // the map still works without this layer
+  );
+const addStreets = (m) => redrawAfter(m, OL.load("streets"));
+const addHomes = (m, a) => redrawAfter(m, OL.load(a.c, "homes/"));
+// Lets people click a shape on the map, and names the one under the mouse.
+function pickable(m, choices, open, label = (c) => esc(c.n)) {
+  let outline = null,
+    last = null;
+  const hit = (e) => {
+    const [x, y] = OL.toLocal(e.latlng);
+    return choices().find((c) => OL.contains(c, x, y));
+  };
+  m.map.on("click", (e) => {
+    const c = hit(e);
+    if (c) open(c);
+  });
+  if (L.Browser.mobile) return;
+  m.map.on("mousemove", (e) => {
+    const c = hit(e);
+    if (c === last) return;
+    last = c;
+    if (outline) outline.remove();
+    outline = null;
+    m.map.getContainer().style.cursor = c ? "pointer" : "";
+    if (c)
+      outline = L.polygon(
+        c.rings.map((r) => r.map(([x, y]) => OL.toLatLng(x, y))),
+        { color: "#22282c", weight: 2, fill: false, interactive: false, renderer: (m.svg = m.svg || L.svg()) },
+      )
+        .addTo(m.map)
+        .bindTooltip(label(c), { permanent: true, direction: "top", className: "tip", opacity: 1 })
+        .openTooltip(e.latlng);
+  });
+  m.map.on("mouseout", () => {
+    if (outline) outline.remove();
+    outline = last = null;
+  });
+}
+// Links to the other areas a long street runs through.
+function showParts(el, a, street, url) {
+  const mine = turn;
+  const fill = () => {
+    const i = core.areas.indexOf(a);
+    const found = index.streets.find((s) => s.n === street && s.areas.includes(i));
+    if (mine !== turn || !found || found.areas.length < 2) return;
+    const links = found.areas
+      .filter((j) => j !== i)
+      .map((j) => core.areas[j])
+      .map((x) => `<a href="${esc(url(x))}">by ${x.n === street ? "its main stretch" : esc(x.n)}</a>`);
+    el.innerHTML = `More of ${esc(street)}: ${links.join(", ")}`;
+    el.hidden = false;
+  };
+  loadSearch().then(fill, () => {});
+}
+// A small outline of the city with a dot on this area.
+function locator(svg, a) {
+  const [left, top, right, bottom] = core.box;
+  const scale = 96 / (bottom - top);
+  const x = (v) => ((v - left) * scale + 2).toFixed(1);
+  const y = (v) => ((v - top) * scale + 2).toFixed(1);
+  const outline = core.wards
+    .flatMap((w) => w.rings)
+    .map((ring) => `M${ring.map((p) => `${x(p[0])} ${y(p[1])}`).join("L")}Z`)
+    .join("");
+  svg.setAttribute("viewBox", `0 0 ${(right - left) * scale + 4} 100`);
+  svg.innerHTML = `<path d="${outline}" fill="#d5dbd9" stroke="#d5dbd9" stroke-width=".6"/>
+    <circle cx="${x((a.box[0] + a.box[2]) / 2)}" cy="${y((a.box[1] + a.box[3]) / 2)}" r="4.500" fill="${BLUE}" stroke="#fff" stroke-width="1.500"/>`;
+}
+function copyButton(b) {
+  b.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      b.textContent = "Link copied";
+    } catch {
+      prompt("Copy this link", location.href);
+    }
+    setTimeout(() => (b.textContent = "Copy link"), 2500);
+  });
+}
+function missing() {
+  header("missing", "");
+  main.innerHTML = `<div class="w text"><h1 tabindex="-1">We can’t find that page</h1>
+    <p>The link may be incomplete. Search for a street above, or <a href="#/">start from the map</a>.</p></div>`;
+  return "Not found | Open Liverpool";
+}
+
+// ---------- start ----------
+let started = false;
+function route() {
+  if (!core || location.hash === "#main") return;
+  turn++;
+  maps.forEach((m) => m.map.remove());
+  maps = [];
+  const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
+  const [page = "", ...codes] = path.split("/").filter(Boolean);
+  const params = new URLSearchParams(query || "");
+  const pages = {
+    "": () => home(params),
+    area: () => area(codes[0], params),
+    ward: () => ward(codes[0], params),
+    compare: () => compare(codes, params),
+    sources,
+  };
+  document.title = (Object.hasOwn(pages, page) ? pages[page] : missing)();
+  scrollTo(0, 0);
+  if (started) $("h1", main).focus({ preventScroll: true });
+  started = true;
+}
+addEventListener("hashchange", route);
+
+// Redraw the page when the window crosses one of the layout widths.
+const layout = () => [innerWidth < 760, innerWidth <= 1000].join();
+let drawn = layout();
+let timer;
+addEventListener("resize", () => {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (layout() !== drawn) route();
+    drawn = layout();
+  }, 200);
+});
+
+async function start() {
+  [core, facts] = await Promise.all([OL.load("core"), OL.load("facts")]);
+  core.areas.forEach((a, i) => (a.x = facts.areas[i]));
+  core.wards.forEach((w, i) => (w.x = facts.wards[i]));
+  [...core.areas, ...core.wards].forEach(OL.prepare);
+  core.box = OL.bounds(core.wards.flatMap((w) => w.rings));
+  // Map labels are drawn on a canvas, so wait a moment for the font.
+  const wait = new Promise((done) => setTimeout(done, 1500));
+  await Promise.race([document.fonts.load("600 16px Cabin"), wait]).catch(() => {});
+  route();
+}
+start().catch((e) => {
+  console.error(e);
+  main.innerHTML = `<p class="w pad">The Liverpool data couldn’t load. Check your connection and reload the page.</p>`;
+});
