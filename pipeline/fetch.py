@@ -86,6 +86,8 @@ MONTHS = [f"2025-{m:02}" for m in range(5, 13)] + [f"2026-{m:02}" for m in range
 STOPS = "https://data.police.uk/api/stops-force"
 STOP_MONTHS = [f"2025-{m:02}" for m in (11, 12)] + [f"2026-{m:02}" for m in range(1, 11)]
 SCHOOLS = "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata{}.csv"
+PATIENTS = "https://files.digital.nhs.uk/99/E328BB/gp-reg-pat-prac-all.zip"
+GPS = "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
 FOOD = "https://api.ratings.food.gov.uk/Authorities"
 FOOD_HERE = ["Liverpool", "Sefton"]
 FOOD_COMPARED = FOOD_HERE + [
@@ -211,6 +213,26 @@ def schools(path):
     )
 
 
+def gps(path):
+    """Patients and full-time-equivalent GPs, without trainees, at every practice in England."""
+
+    def table(url, name):
+        z = zipfile.ZipFile(io.BytesIO(get(url).content))
+        file = next(n for n in z.namelist() if n.endswith(name))
+        yield from csv.DictReader(io.TextIOWrapper(z.open(file), "utf-8-sig"))
+
+    staff = {x["PRAC_CODE"]: x for x in table(GPS, "Practice Level - Detailed.csv")}
+    save(
+        path,
+        ["code", "name", "postcode", "patients", "gps", "source"],
+        (
+            [x["CODE"], s["PRAC_NAME"], x["POSTCODE"], x["NUMBER_OF_PATIENTS"], s["TOTAL_GP_EXTG_FTE"], s["GP_SOURCE"]]
+            for x in table(PATIENTS, ".csv")
+            if (s := staff.get(x["CODE"]))
+        ),
+    )
+
+
 def food(path):
     unrated = {}
     for a in get(FOOD, headers={"x-api-version": "2", "accept": "application/json"}).json()["authorities"]:
@@ -232,6 +254,7 @@ PARTS = {
     "crime.csv": (crime, POLICE),
     "stops.csv": (stops, STOPS),
     "schools.csv": (schools, SCHOOLS),
+    "gps.csv": (gps, GPS),
     "food_cities.json": (food, FOOD),
 }
 

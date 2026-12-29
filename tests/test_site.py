@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
+from test_data import facts
 
+GPS = facts["gps"]
 ROOT = Path(__file__).resolve().parent.parent
 BUNDLE = ROOT / "dist/Open-Liverpool.html"
 
@@ -121,7 +123,7 @@ def test_search_by_keyboard(visit):
     assert page.evaluate("document.activeElement.tagName") == "H1"
 
 
-TOPICS = ["tax", "resale", "btl", "crime", "stops", "take", "bets", "schools", "price", "old", "fuel", "decile", "sewage"]
+TOPICS = ["tax", "resale", "btl", "crime", "stops", "take", "bets", "schools", "gps", "price", "old", "fuel", "decile", "sewage"]
 CENSUS = ["owned", "private", "social", "nocar", "crowded"]
 
 
@@ -143,7 +145,7 @@ def test_every_topic_on_the_home_page(visit, topic):
     page = visit()
     page.locator(f"[data-key={topic}]").click()
     expect(page.locator(".headline")).to_contain_text(re.compile(r"\d"))
-    assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets")
+    assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps")
     assert f"show={topic}" in page.url
 
 
@@ -241,6 +243,16 @@ def test_schools_on_the_map(visit):
     assert page.locator(".home .map path.leaflet-interactive").count() == 0
 
 
+def test_gp_surgeries(visit):
+    page = visit("#/?show=gps")
+    assert page.locator(".home .map path.leaflet-interactive").count() == len({(s["x"], s["y"]) for s in GPS})
+    expect(page.locator(".maplegend")).to_contain_text("No reliable figure")
+    page.get_by_role("button", name=f"Show all {len(GPS)}").click()
+    assert page.locator(".facts .grid tbody tr").count() == len(GPS)
+    page.locator(".home .map path.leaflet-interactive").first.click(force=True)
+    expect(page.locator(".detail h2")).to_have_text("GP surgeries")
+
+
 @pytest.mark.parametrize("measure", ["private", "decile"])
 def test_share_picture(visit, base, measure):
     page = visit(f"#/area/E01006611?show={measure}", base=base)
@@ -306,6 +318,7 @@ def test_link_text_cannot_add_markup(visit):
         "#/?show=btl",
         "#/?show=take",
         "#/?show=schools",
+        "#/?show=gps",
         "#/?show=sewage",
         "#/area/E01006512",
         "#/area/E01006611?show=price",

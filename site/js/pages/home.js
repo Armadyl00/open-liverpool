@@ -23,11 +23,11 @@ function home(params) {
   const m = addMap($(".home .map"), view, { box: () => core.box, pad: [14, 14] });
   const legendBox = document.createElement("div");
   legendBox.className = "maplegend";
-  $(".home .map").append(legendBox);
+  $(".stage").append(legendBox);
   m.map.on("zoomend", () => {
     if (m.map.getZoom() >= OL.STREETS_FROM) addStreets(m);
   });
-  const dots = { schools: schoolDots(), sewage: overflowDots() };
+  const dots = { schools: schoolDots(), sewage: overflowDots(), gps: gpDots() };
   pickable(
     m,
     () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
@@ -43,12 +43,12 @@ function home(params) {
     Object.values(dots).forEach((d) => d.remove());
     if (dots[key]) dots[key].addTo(m.map);
     legendBox.innerHTML = legend(key);
-    legendBox.classList.toggle("right", key === "sewage"); // on phones the other corner hides the river
     m.layer.redraw();
     $(".headline").textContent = HEADLINES[key]();
     $(".facts").innerHTML = `<section>${CHARTS[key]()}<p class="src">${source(key)}</p></section>
       <div class="lists">${(LISTS[key] || highAndLow)(key)}</div>`;
     if (key === "take") ratingList();
+    if (key === "gps") gpList();
   }
   const pick = (k) => {
     key = k;
@@ -66,9 +66,9 @@ function dot(key, place, v, radius, words) {
   return L.circleMarker(OL.toLatLng(place.x, place.y), {
     radius,
     weight: 1.5,
-    color: v < low ? "#6d7c74" : "#fff",
+    color: v === null || v < low ? "#6d7c74" : "#fff",
     fillOpacity: 1,
-    fillColor: OL.COLOURS.bands[v < low ? 0 : v <= high ? 1 : 2],
+    fillColor: v === null ? NO_FIGURE : OL.COLOURS.bands[v < low ? 0 : v <= high ? 1 : 2],
   }).bindTooltip(words, { direction: "top", className: "tip", opacity: 1 });
 }
 const schoolDots = () =>
@@ -88,6 +88,21 @@ const overflowDots = () =>
       return dot("sewage", place, sum(place.pipes.map(([, , hours]) => hours)), 9, lines.join("<br>"));
     }),
   );
+// Surgeries can share a building, so its dot covers all those with a figure.
+function gpDots() {
+  const at = (s) => `${s.x},${s.y}`;
+  const buildings = [...new Set(facts.gps.map(at))].map((place) => facts.gps.filter((s) => at(s) === place));
+  const dots = buildings.map((inside) => {
+    const counted = inside.filter((s) => s.each !== null);
+    const each = counted.length ? sum(counted.map((s) => s.patients)) / sum(counted.map((s) => s.patients / s.each)) : null;
+    const lines = inside.map((s) => `${esc(s.n)} <b>${show("gps", s.each)}</b>`);
+    return dot("gps", inside[0], each, 8, lines.join("<br>")).on("click", (e) => {
+      L.DomEvent.stopPropagation(e);
+      location.hash = placeUrl(core.areas[inside[0].i], "gps");
+    });
+  });
+  return L.layerGroup(dots);
+}
 const hoursOf = (v) => (v < 1 ? "under 1 hour" : `${number(Math.round(v))} hour${Math.round(v) === 1 ? "" : "s"}`);
 
 // ---------- the finding above the map ----------
@@ -114,6 +129,8 @@ const HEADLINES = {
   bets: () =>
     `${facts.city.bets} betting shop addresses are on the register in Liverpool, and three companies hold ${facts.city.betMain} of them`,
   schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state schools can get free school meals`,
+  gps: () =>
+    `Liverpool has ${number(facts.city.gps)} registered patients for each full-time GP, against ${number(facts.city.gpsEngland)} across England`,
   sewage() {
     const spills = sum(overflows().map(([, n]) => n));
     return `${overflows().length} storm overflows put rainwater mixed with sewage into the Mersey in 2025, with ${spills} counted spills`;
@@ -193,6 +210,11 @@ const CHARTS = {
     return `${columns(bars, String, "Schools by share of pupils who can get free school meals")}
       <p class="axis">Schools, by share of pupils who can get free school meals</p>`;
   },
+  gps() {
+    const { gps, gpsEngland } = facts.city;
+    const line = (name, v, fill) => labelledBar(name, (v / Math.max(gps, gpsEngland)) * 70, fill, number(v));
+    return line("Liverpool", gps, BLUE) + line("England", gpsEngland, GREY);
+  },
   fuel: () => terrace(cityGet("fuel"), 50),
   decile: () => deprivationTenths(),
 };
@@ -261,6 +283,7 @@ const LISTS = {
   },
   stops: (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)),
   bets: (key) => list("Most in one ward", ranked(key, 1)) + list("Most on one street", facts.city.betStreets),
+  gps: () => "",
   sewage: () => "",
   decile(key) {
     const rank = (a) => facts.rank[core.areas.indexOf(a)];
@@ -276,6 +299,15 @@ const LISTS = {
     );
   },
 };
+
+// Every surgery from A to Z.
+function gpList() {
+  const FEW = 15;
+  const box = document.createElement("section");
+  box.innerHTML = `${gpTable(facts.gps.slice(0, FEW))}<button class="btn plain">Show all ${facts.gps.length}</button>`;
+  $(".btn", box).addEventListener("click", () => (box.innerHTML = gpTable(facts.gps)));
+  $(".facts").append(box);
+}
 
 // Food businesses rated 0, 1 or 2, and those last rated over five years ago.
 function ratingList() {

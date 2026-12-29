@@ -147,6 +147,7 @@ th { font-weight: 600; }
 .grid th, .grid td { padding: 7px 14px 7px 0; }
 .grid thead th { font-size: 14.5px; border: 0; }
 .grid tbody th { font-weight: 400; }
+.postcode { white-space: nowrap; }
 .grid td:has(.bar) { width: 34%; }
 
 .rank { list-style: none; padding: 0; margin-top: 12px; }
@@ -171,7 +172,7 @@ th { font-weight: 600; }
 .topics button:hover { background: var(--hover); }
 .topics button[aria-pressed="true"] { background: var(--tint); border-left-color: var(--key); }
 .topic { display: none; }
-.stage { display: flex; flex-direction: column; min-width: 0; }
+.stage { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .headline {
   display: flex; align-items: center; min-height: 98px; padding: 18px 26px;
   font-size: 25px; text-wrap: balance;
@@ -313,8 +314,8 @@ dialog .actions { margin-top: 16px; }
   .topics { display: none; }
   .topic { display: block; font-size: 17px; padding: 11px 12px; }
   .headline { font-size: 21px; padding: 14px 16px; min-height: 0; }
-  .maplegend { left: 10px; bottom: 32px; padding: 6px 10px 8px; font-size: 14px; }
-  .maplegend.right { left: auto; right: 10px; }
+  .maplegend { position: static; padding: 10px 16px 0; font-size: 14px; }
+  .maplegend .key { display: flex; flex-wrap: wrap; gap: 0 18px; }
   .lists .divides li { grid-template-columns: 1fr 110px; gap: 6px 12px; }
   .divides li > :nth-child(3) { border: 0; padding: 0; }
   .ratings .grid :is(th, td):is(:nth-child(3), :nth-child(5)) { display: none; }

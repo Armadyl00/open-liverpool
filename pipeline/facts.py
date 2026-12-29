@@ -304,6 +304,53 @@ def schools(city):
     city.out["schools"], city.out["city"]["fsm"] = out, round(meals / pupils)
 
 
+# Official names that include a doctor's name are replaced with the building's.
+GP_NAMES = {
+    "N82077": "Bousfield Surgery (N82077)",
+    "N82078": "Bousfield Surgery (N82078)",
+    "N82091": "Riverside (N82091)",
+    "N82646": "Riverside (N82646)",
+    "N82650": "Speke Health Centre (N82650)",
+    "N82109": "Speke Health Centre (N82109)",
+    "N83030": "Practice at L14 0JE",
+}
+
+
+def gp_name(code, name):
+    for short, full in {r"MED\b": "MEDICAL", r"CTRE?\b": "CENTRE", "@": "AT"}.items():
+        name = re.sub(short, full, name)
+    return GP_NAMES.get(code) or name.title().replace("Gp ", "GP ").replace(" At ", " at ")
+
+
+def gps(city):
+    """Patients for each full-time GP. GPs in training aren't counted."""
+    everyone, here, out = [], [], []
+    with zipfile.ZipFile(RAW / "codepo.zip") as z:
+        places = csv.reader(io.TextIOWrapper(z.open("Data/CSV/l.csv"), "utf-8"))
+        grid = {r[0].replace(" ", ""): [int(r[2]), int(r[3])] for r in places}
+    for r in rows("gps.csv"):
+        place, patients = city.find(r["postcode"]), int(r["patients"])
+        posts = float(r["gps"]) if r["gps"] != "NA" else 0
+        # City and England totals use every practice that reported a GP, however few hours they work.
+        if posts:
+            everyone.append((patients, posts))
+            if place:
+                here.append((patients, posts))
+        if not place:
+            continue
+        # One practice's figure needs hours reported for all its GPs, adding up to at least one full-time post.
+        note = "Not reported" if not posts else "Partly estimated" if r["source"] != "Fully provided" else ""
+        note = note or ("Under 1" if posts < 1 else "")
+        [[x, y]] = city.to_map(np.array([grid[r["postcode"].replace(" ", "")]], float))
+        out.append({
+            "n": gp_name(r["code"], r["name"]), "p": r["postcode"], "patients": patients, "gps": note or round(posts, 1),
+            "each": None if note else round(patients / posts), "i": place[0], "x": round(x), "y": round(y),
+        })  # fmt: skip
+    each = lambda practices: round(sum(p for p, _ in practices) / sum(g for _, g in practices))
+    city.out["gps"] = sorted(out, key=lambda s: s["n"].removeprefix("The "))
+    city.out["city"].update(gps=each(here), gpsEngland=each(everyone))
+
+
 COMPANIES = {
     "William Hill Organization Limited": "William Hill",
     "Done Brothers (Cash Betting) Limited": "Betfred",
@@ -436,7 +483,20 @@ def ranks_and_years(city):
 
 def main():
     city = City()
-    for step in (council_tax, buy_to_let, sold_twice, crime, stops, food, schools, betting, sewage, census_2011, ranks_and_years):
+    for step in (
+        council_tax,
+        buy_to_let,
+        sold_twice,
+        crime,
+        stops,
+        food,
+        schools,
+        gps,
+        betting,
+        sewage,
+        census_2011,
+        ranks_and_years,
+    ):
         step(city)
         print(step.__name__.replace("_", " "))
     print(f"facts: {build.write('facts', city.out) / 1e6:.2f} MB")

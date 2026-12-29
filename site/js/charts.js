@@ -143,6 +143,16 @@ const WARD_TABLES = {
   stops: ({ x }) => stopTable(x),
   bets: ({ x }) => (x.bets ? bettingTable(x.betting) : ""),
 };
+const gpTable = (list) =>
+  grid(
+    ["GP surgery", "Patients", "Full-time GPs", "Patients per GP"],
+    list.map((s) => [
+      `${esc(s.n)} <small class="postcode">${s.p}</small>`,
+      number(s.patients),
+      typeof s.gps === "number" ? s.gps.toFixed(1) : s.gps,
+      show("gps", s.each),
+    ]),
+  );
 const schoolTable = (list) =>
   grid(
     ["School", "Free school meals", "Pupils", "Places"],

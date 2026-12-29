@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -165,10 +166,21 @@ def test_storm_overflows():
 
 
 def test_no_home_addresses_are_published():
-    text = (ROOT / "site/data/facts.js").read_text(encoding="utf-8")
+    text = json.dumps({k: v for k, v in facts.items() if k != "gps"})  # surgeries are listed with their own postcodes
     source = ROOT / "raw/sales.csv"
     if not source.exists():
         pytest.skip("run pipeline/fetch.py first")
     with source.open(encoding="utf-8") as f:
         codes = {r["postcode"] for r in csv.DictReader(f) if r["postcode"]}
     assert not any(c in text for c in codes)
+
+
+def test_patients_per_gp():
+    city, gps = facts["city"], facts["gps"]
+    assert (len(gps), sum(s["patients"] for s in gps)) == (85, 601737)
+    assert (city["gps"], city["gpsEngland"]) == (1854, 2138)
+    for s in gps:
+        assert (s["each"] is None) == (s["gps"] in ("Not reported", "Partly estimated", "Under 1"))
+        assert s["each"] is None or s["gps"] >= 1
+        assert not re.search(r"\bdrs?\b", s["n"], re.I)
+    assert len({s["n"] for s in gps}) == 85

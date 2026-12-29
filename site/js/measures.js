@@ -127,6 +127,15 @@ const MEASURES = {
     write: whole,
     split: [25, 45],
   },
+  gps: {
+    name: "Patients per GP",
+    source: "NHS England, patients on 1 December 2026 and GPs on 30 November 2026. Full-time posts, without trainees",
+    city: () => facts.city.gps,
+    write: number,
+    none: "No reliable figure",
+    split: [1500, 2500],
+    legend: ["Under 1,500", "1,500 to 2,500", "Over 2,500"],
+  },
   sewage: {
     name: "Mersey storm overflows",
     source: "Environment Agency, 2025. Spills are the Agency’s counted spills. Hours are for each overflow and can overlap",
@@ -188,7 +197,7 @@ const MEASURES = {
 const GROUPS = [
   ["Homes", ["resale", "price", "tax", "btl", "old"]],
   ["Crime and shops", ["crime", "stops", "take", "bets"]],
-  ["People", ["schools", "fuel", "decile"]],
+  ["People", ["schools", "gps", "fuel", "decile"]],
   ["River", ["sewage"]],
 ];
 const TOPICS = GROUPS.flatMap(([, keys]) => keys);
@@ -220,7 +229,8 @@ function legend(key, split) {
   const words = (!split && MEASURES[key].legend) || [`Under ${low}%`, `${low}% to ${high}%`, `Over ${high}%`];
   const swatches = words.map((text, i) => [OL.COLOURS.bands[i], text]);
   const places = MEASURES[key].ward ? core.wards : core.areas;
-  if (MEASURES[key].value && places.some((a) => get(a, key) === null)) swatches.push([NO_FIGURE, show(key, null)]);
+  const gaps = MEASURES[key].value ? places.some((a) => get(a, key) === null) : MEASURES[key].none;
+  if (gaps) swatches.push([NO_FIGURE, show(key, null)]);
   return `<ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>`;
 }
 

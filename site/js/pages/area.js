@@ -6,8 +6,9 @@ function area(code, params) {
   const w = wardOf(a);
   const street = (params.get("street") || a.n).slice(0, 60);
   const schools = facts.schools.filter((s) => core.wards[s.w] === w);
+  const lists = { schools, gps: facts.gps.filter((s) => s.i === i) }; // rows that list places instead of giving one figure
   const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
-  const known = (k) => (k === "schools" ? schools.length : MEASURES[k].value && get(place(k), k) !== null);
+  const known = (k) => (lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null);
   const groups = [...GROUPS, ["Census 2021", CENSUS]]
     .map(([g, keys]) => [g, keys.filter(known)])
     .filter(([, keys]) => keys.length);
@@ -15,13 +16,14 @@ function area(code, params) {
   const unusual = mostUnusual(a);
   let key = keys.includes(params.get("show")) ? params.get("show") : unusual;
   let shaded = false;
-  const byWard = () => key === "schools" || MEASURES[key].ward; // so there is nothing to show for the areas around it
+  const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
   const said = note?.url === location.hash ? note.text : "";
   note = null;
 
   const NAMES = {
     decile: "Deprivation in England",
     schools: `Schools in ${esc(w.n)}`,
+    gps: "GP surgeries",
     resale: `Same home, sold twice, in ${esc(w.n)}`,
     bets: `Betting shops in ${esc(w.n)}`,
     stops: `Stop and search, no further action, in ${esc(w.n)}`,
@@ -29,7 +31,7 @@ function area(code, params) {
   // The bar in the table, with a line for Liverpool.
   function meter(k) {
     if (k === "decile") return `<td colspan="2">${tenBoxes(get(a, k))}</td>`;
-    if (k === "schools") return `<td class="meter"></td><td class="city"></td>`;
+    if (lists[k]) return `<td class="meter"></td><td class="city"></td>`;
     const v = get(place(k), k);
     const average = { take: [core.areas.length, "an area"], bets: [core.wards.length, "a ward"] }[k];
     const city = cityGet(k) / (average ? average[0] : 1);
@@ -48,7 +50,7 @@ function area(code, params) {
     return `${MEASURES[unusual].name}: <b>${v}</b>, against ${city}`;
   }
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${NAMES[k] || MEASURES[k].name}</button></th>
-    <td class="here">${k === "schools" ? schools.length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
+    <td class="here">${lists[k] ? lists[k].length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
   const group = ([g, list]) => `<tr class="group"><th colspan="4" scope="colgroup">${g}</th></tr>${list.map(row).join("")}`;
 
   header("area", street);
@@ -90,11 +92,11 @@ function area(code, params) {
     });
     placeDetail();
     const then = THEN[key] !== undefined && facts.then[i] ? facts.then[i][THEN[key]] : null;
-    $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, schools })}
+    $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ...lists })}
       <p class="src">${source(key)}${then === null ? "" : ", Census 2011"}</p>`;
     $(".with").href = compareUrl([{ a, street }, null], PICTURED.includes(key) ? key : "nocar");
     $(".btn.shot").hidden = !PICTURED.includes(key);
-    $(".shade").hidden = $(".nextdoor").hidden = byWard();
+    $(".shade").hidden = $(".nextdoor").hidden = Boolean(byWard());
     if (byWard()) shaded = false;
     else $(".nextdoor").innerHTML = nextDoor(a, street, key);
     const split = HOMES.includes(key) || key === "old" ? nearbySplit(a, key) : undefined;
@@ -214,6 +216,7 @@ const DETAILS = {
   bets: (a) =>
     `<h2>${wardOf(a).x.bets || "No"} betting shop${wardOf(a).x.bets === 1 ? "" : "s"} on the register in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.bets(wardOf(a))}`,
   schools: (a, { schools }) => `<h2>Schools in ${esc(wardOf(a).n)}</h2>${schoolTable(schools)}`,
+  gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}`,
   decile: (a, { i }) => `<h2>${number(facts.rank[i])} of ${number(facts.ranked)} in England, 1 being most deprived</h2>
     ${deprivationTenths(get(a, "decile"))}`,
 };

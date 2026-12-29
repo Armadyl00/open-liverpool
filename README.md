@@ -11,6 +11,7 @@ Facts about Liverpool from public records, for the whole city and for any street
 - betting shops on the gambling register
 - storm overflows into the Mersey, with spills and hours for each one
 - free school meals and empty places in schools
+- registered patients for each full-time GP
 - sold prices, house ages, fuel poverty, deprivation and Census figures
 
 It is a plain website with no server, database, accounts or tracking. Searches happen in the browser.
@@ -66,6 +67,7 @@ python -m venv .venv
 - Police move each crime to a nearby map point, so small areas are approximate.
 - Stop and search figures count searches, not people. The age, gender and ethnicity in the source are dropped while downloading. Searches with no location (2,409 across Merseyside) are left out.
 - An old food hygiene rating isn't a late one: lower-risk places are inspected less often, and the records have no due date. Ages count back from the date of the source file.
+- Patients per GP uses full-time-equivalent GPs without trainees. A surgery gets a figure only if NHS England marks its GP records "Fully provided" and they add up to at least one full-time post. The Liverpool and England totals include every practice that reported a GP. Official names that include a doctor's name are replaced in `facts.py`.
 - The gambling register includes applications and can list shops that have closed. Each address is counted once. Coverage differs between councils, so the site doesn't compare them.
 - Storm overflow hours are for each overflow and can overlap, so they aren't added up. "Counted spills" is the Environment Agency's measure, not a count of separate events.
 - A food hygiene rating can change after a new inspection. The site links to the official record.
