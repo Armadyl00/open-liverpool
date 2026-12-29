@@ -18,6 +18,8 @@ const middle = (values) => {
   return (v[Math.floor((v.length - 1) / 2)] + v[Math.ceil((v.length - 1) / 2)]) / 2;
 };
 
+const typicalStops = () => Math.round(middle(core.wards.map((w) => get(w, "stops"))));
+
 // Bars for one place, each with a line and a number for Liverpool.
 function mix(title, names, here, city) {
   const top = Math.max(...here, ...(city || []), 1) * 1.05;

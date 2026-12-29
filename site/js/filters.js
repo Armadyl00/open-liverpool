@@ -1,7 +1,9 @@
 /* Narrows the topic map to the small areas that fit every choice, such as cheaper homes and few cars. */
-const FILTERS = ["price", "old", "private", "nocar"];
-const MORE_FILTERS = ["fuel", "decile"];
-const FILTER_KEYS = [...FILTERS, ...MORE_FILTERS];
+const FILTERS = [
+  ["Homes", ["price", "private", "old"]],
+  ["People", ["nocar", "fuel", "decile"]],
+];
+const FILTER_KEYS = FILTERS.flatMap(([, keys]) => keys);
 const LEFT_OUT = "#eef0ee";
 
 // In an address, only=price-0,old-2 means the first colour on the price map and the third on the building age map.
@@ -12,20 +14,22 @@ function readFilters(text) {
 const writeFilters = (only) => [...only].map(([k, b]) => `${k}-${b}`).join(",");
 const fits = (only, a) => [...only].every(([k, b]) => get(a, k) !== null && bandOf(k, get(a, k)) === b);
 
+// Every choice is a button, so all of them can be seen at once. Selecting one again removes it.
 function finderHtml() {
-  const choice = (k) => `<label>${MEASURES[k].name}<select data-filter="${k}"><option value="">Any</option>
-    ${bandWords(k)
-      .map((text, b) => `<option value="${b}">${text}</option>`)
-      .join("")}</select></label>`;
-  return `<div class="finder"><details><summary>Find areas</summary>
-      <div class="choices">${FILTERS.map(choice).join("")}</div>
-      <details><summary>More</summary><div class="choices">${MORE_FILTERS.map(choice).join("")}</div></details></details>
-    <div class="chosen"><span class="chips"></span><span role="status"></span><button class="clear">Clear</button></div></div>`;
+  const choice = (k) => `<div role="group" aria-label="${MEASURES[k].name}"><p>${MEASURES[k].name}</p><div class="bands">${bandWords(k)
+    .map((text, b) => `<button data-filter="${k}" data-band="${b}">${text}</button>`)
+    .join("")}</div></div>`;
+  return `<div class="finder"><details><summary>Filter the map</summary><div class="choices">${FILTERS.map(
+    ([name, keys]) => `<section><h2>${name}</h2>${keys.map(choice).join("")}</section>`,
+  ).join("")}</div></details>
+    <div class="chosen"><span class="chips"></span><span role="status"></span><button class="clear">Clear</button><button class="btn seemap">See the map</button></div></div>`;
 }
 
 function finder(box, only, changed) {
   function fill() {
-    box.querySelectorAll("select").forEach((s) => (s.value = only.get(s.dataset.filter) ?? ""));
+    box
+      .querySelectorAll("[data-filter]")
+      .forEach((b) => b.setAttribute("aria-pressed", only.get(b.dataset.filter) === Number(b.dataset.band)));
     $(".chips", box).innerHTML = [...only]
       .map(([k, b]) => {
         const text = `${MEASURES[k].name}: ${bandWords(k)[b]}`;
@@ -40,19 +44,27 @@ function finder(box, only, changed) {
     fill();
     changed();
   }
-  box.addEventListener("change", (e) => {
-    const { filter } = e.target.dataset;
-    if (e.target.value === "") only.delete(filter);
-    else only.set(filter, Number(e.target.value));
-    update();
-  });
   box.addEventListener("click", (e) => {
-    const b = e.target.closest(".chosen button");
+    const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.remove) only.delete(b.dataset.remove);
+    const { filter, band, remove } = b.dataset;
+    if (filter) {
+      if (only.get(filter) === Number(band)) only.delete(filter);
+      else only.set(filter, Number(band));
+      update();
+      return;
+    }
+    if (b.matches(".seemap")) {
+      $("details", box).open = false;
+      $("summary", box).focus({ preventScroll: true });
+      box.scrollIntoView();
+      return;
+    }
+    if (remove) only.delete(remove);
     else only.clear();
     update();
-    ($("[data-remove]", box) || $("summary", box)).focus();
+    const chip = $("details", box).open ? null : $("[data-remove]", box); // hidden while the choices are open
+    (chip || $("summary", box)).focus();
   });
   fill();
 }

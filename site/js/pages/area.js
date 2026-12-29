@@ -39,7 +39,8 @@ function area(code, params) {
       fires: [core.areas.length, "an area"],
       bets: [core.wards.length, "a ward"],
     }[k];
-    const city = cityGet(k) / (average ? average[0] : 1);
+    // The city centre has a third of all searches, so an average would make every other ward look low.
+    const city = k === "stops" ? typicalStops() : cityGet(k) / (average ? average[0] : 1);
     if (k === "resale") {
       // Prices can fall as well as rise, so this bar starts a little way in.
       const at = (x) => ((Math.min(110, x) + 20) / 130) * 100;
@@ -53,10 +54,11 @@ function area(code, params) {
         take: Math.max(10, v),
         fires: Math.max(30, v),
         bets: Math.max(10, v),
+        stops: Math.max(v, city) * 1.05,
       }[k] || 100;
     const width = (Math.min(top, Math.max(0, v)) / top) * 100;
     return `<td class="meter"><div><i style="width:${width}%"></i><u style="left:${(city / top) * 100}%"></u></div></td>
-      <td class="city">${average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
+      <td class="city">${k === "stops" ? `${number(city)} in a typical ward` : average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
   const row = (
     k,

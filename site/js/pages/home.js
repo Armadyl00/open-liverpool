@@ -3,12 +3,11 @@ function home(params) {
   let key = CITY_TOPICS.includes(params.get("show")) ? params.get("show") : "price";
   const only = readFilters(params.get("only"));
   const button = (k) => `<button data-key="${k}">${topicName(k)}</button>`;
-  const option = (k) => `<option value="${k}">${topicName(k)}</option>`;
   header("home", "");
   main.innerHTML = `<div class="home"><div class="side">
-      <div class="topics">${GROUPS.map(([g, keys]) => `<h2>${g}</h2>${keys.map(button).join("")}`).join("")}</div>
-      <label class="topic">Topic <select>
-        ${GROUPS.map(([g, keys]) => `<optgroup label="${g}">${keys.map(option).join("")}</optgroup>`).join("")}</select></label></div>
+      <div class="topics">
+        <div class="tabs">${GROUPS.map(([g]) => `<button data-group="${g}">${g}</button>`).join("")}</div>
+        ${GROUPS.map(([g, keys]) => `<section data-in="${g}"><h2>${g}</h2><div>${keys.map(button).join("")}</div></section>`).join("")}</div></div>
     <div class="stage"><div class="finding" aria-live="polite"><h1 tabindex="-1" class="headline"></h1><p class="explain"></p></div>
       ${finderHtml()}
       <div class="map" role="region" aria-label="Map of Liverpool. The lists below give the highest and lowest areas."></div></div></div>
@@ -34,7 +33,9 @@ function home(params) {
   const filterable = () => !dots[key] && !MEASURES[key].ward;
   function fill() {
     main.querySelectorAll("[data-key]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.key === key));
-    $(".topic select").value = key;
+    const [group] = GROUPS.find(([, keys]) => keys.includes(key));
+    main.querySelectorAll("[data-group]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.group === group));
+    main.querySelectorAll("[data-in]").forEach((s) => s.classList.toggle("on", s.dataset.in === group));
     view.fine = !MEASURES[key].ward;
     const filtered = only.size && filterable();
     const shade = colour(key);
@@ -48,19 +49,15 @@ function home(params) {
     $(".headline").textContent = HEADLINES[key]();
     $(".explain").textContent = EXPLAINS[key]?.() || MEASURES[key].explain || "";
     const lists = (LISTS[key] || highAndLow)(key);
-    $(".facts").innerHTML = `<section class="chart">${CHARTS[key]()}<p class="src">${source(key)}</p></section>
-      ${lists || key === "gps" ? `<details class="more"><summary>${MORE[key] || "Highest and lowest areas"}</summary><div class="lists">${lists}</div></details>` : ""}`;
+    $(".facts").innerHTML = `${lists && !filtered ? `<div class="top"><div class="lists">${lists}</div></div>` : ""}
+      <section class="chart">${CHARTS[key]()}<p class="src">${source(key)}</p></section>`;
+    if ($(".top")) everyPlace($(".top"), key);
     if (key === "take") {
       $(".explain").insertAdjacentHTML("beforeend", ` <a href="${foodUrl()}">Search food hygiene ratings</a>`);
-      ratingList($(".more"));
+      ratingList($(".facts"));
     }
-    if (key === "gps") gpList($(".more"));
-    if (filtered) {
-      $(".facts .lists")?.remove(); // these cover the whole city
-      if (key === "take") $(".facts .more > summary").textContent = "Every low or old hygiene rating";
-      else $(".facts .more")?.remove();
-      matchList($(".facts"), key, only);
-    }
+    if (key === "gps") gpList($(".facts"));
+    if (filtered) matchList($(".facts"), key, only); // in place of the lists for the whole city
     bindTrends($(".facts"));
     main.querySelectorAll(".facts .chart .grid").forEach(shorten);
   }
@@ -79,7 +76,13 @@ function home(params) {
     remember();
   });
   main.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => pick(b.dataset.key)));
-  $(".topic select").addEventListener("change", (e) => pick(e.target.value));
+  // On phones the groups are tabs, and each opens on its first topic.
+  main.querySelectorAll("[data-group]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const [, keys] = GROUPS.find(([g]) => g === b.dataset.group);
+      if (!keys.includes(key)) pick(keys[0]);
+    }),
+  );
   fill();
   return `${topicName(key)} | Open Liverpool`;
 }
@@ -141,12 +144,32 @@ const stationDots = () =>
   );
 const hoursOf = (v) => (v < 1 ? "under 1 hour" : `${number(Math.round(v))} hour${Math.round(v) === 1 ? "" : "s"}`);
 
-const MORE = {
-  schools: "Highest and lowest schools",
-  gps: "All GP surgeries",
-  take: "Where they are, and every low or old hygiene rating",
-  bets: "Where they are",
-};
+// A button under the top lists that opens every area, ward or school.
+function everyPlace(into, key) {
+  const places = MEASURES[key].ward ? core.wards : core.areas;
+  if (!MEASURES[key].value && key !== "schools") return;
+  const what = key === "schools" ? `${facts.schools.length} schools` : `${places.length} ${MEASURES[key].ward ? "wards" : "areas"}`;
+  const order = (x) => (key === "decile" ? -facts.rank[core.areas.indexOf(x)] : (get(x, key) ?? -Infinity));
+  const table = () =>
+    key === "schools"
+      ? schoolTable(facts.schools)
+      : grid(
+          [MEASURES[key].ward ? "Ward" : "Area", MEASURES[key].unit],
+          [...places].sort((a, b) => order(b) - order(a)).map((x) => [placeLink(x, key), show(key, get(x, key))]),
+        );
+  const b = document.createElement("button");
+  b.className = "btn plain";
+  b.textContent = `Show all ${what}`;
+  b.setAttribute("aria-expanded", false);
+  const all = document.createElement("div");
+  b.addEventListener("click", () => {
+    const open = !all.innerHTML;
+    all.innerHTML = open ? table() : "";
+    b.setAttribute("aria-expanded", open);
+    b.textContent = open ? "Show fewer" : `Show all ${what}`;
+  });
+  into.append(b, all);
+}
 // Long tables show their first rows, with a button for the rest.
 function shorten(table) {
   const FEW = 5;
@@ -177,8 +200,8 @@ const HEADLINES = {
   shared: () => `${cityGet("shared")}% of homes in Liverpool are shared or student homes`,
   crimes: () => `Police recorded ${number(facts.city.crimes)} crimes in Liverpool in a year`,
   crime: () => `Police closed ${facts.city.crime}% of crimes without identifying a suspect`,
-  stops: () => `Police took no action after ${facts.city.stops}% of stop and searches`,
-  fires: () => `${facts.city.fireShare}% of outdoor fires in Liverpool were started on purpose, the fire service says`,
+  stops: () => `Police carried out ${number(facts.city.stopCount)} stop and searches in Liverpool in a year`,
+  fires: () => `${number(facts.city.fires)} outdoor fires in Liverpool were started on purpose in three years, the fire service says`,
   take: () => `Liverpool has ${facts.city.take} takeaways`,
   bets: () => `Liverpool has ${facts.city.bets} registered betting shops. Three companies run ${facts.city.betMain} of them`,
   schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state schools can get free school meals`,
@@ -200,7 +223,10 @@ const EXPLAINS = {
     const [, homes, less] = facts.city.twice.new;
     return `Of ${homes} flats bought new, ${percent(less, homes)}% sold for less than they cost.`;
   },
-  fires: () => `Across England it is ${facts.city.fireShareEngland}%.`,
+  stops: () =>
+    `About ${Math.round(facts.city.stops / 10)} in 10 ended with no further action. Busy places have more searches partly because so many people pass through.`,
+  crime: () => "This depends mostly on the kinds of crime in an area, as some are much harder to solve than others.",
+  fires: () => `That is ${facts.city.fireShare}% of all outdoor fires, compared with ${facts.city.fireShareEngland}% across England.`,
   take() {
     const counts = core.areas.map((a) => get(a, "take")).sort((a, b) => b - a);
     let [half, areas] = [0, 0];
@@ -390,7 +416,7 @@ const LISTS = {
       )
     );
   },
-  stops: (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)),
+  stops: (key) => list("Most in one ward", ranked(key, 1)) + list("Fewest", ranked(key, -1)),
   bets: (key) => list("Most in one ward", ranked(key, 1)) + list("Most on one street", facts.city.betStreets),
   fires: (key) => list("Most in one area", ranked(key, 1)) + list("Most on one date, over three years", facts.city.fireDates),
   gps: () => "",
@@ -415,8 +441,8 @@ const LISTS = {
 function gpList(into) {
   const FEW = 15;
   const box = document.createElement("section");
-  box.innerHTML = `${gpTable(facts.gps.slice(0, FEW))}<button class="btn plain">Show all ${facts.gps.length}</button>`;
-  $(".btn", box).addEventListener("click", () => (box.innerHTML = gpTable(facts.gps)));
+  box.innerHTML = `<h2>All GP surgeries</h2>${gpTable(facts.gps.slice(0, FEW))}<button class="btn plain">Show all ${facts.gps.length}</button>`;
+  $(".btn", box).addEventListener("click", () => (box.innerHTML = `<h2>All GP surgeries</h2>${gpTable(facts.gps)}`));
   into.append(box);
 }
 

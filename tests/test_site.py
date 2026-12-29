@@ -183,7 +183,9 @@ def test_no_page_shows_a_broken_value(visit, page_hash):
 
 def test_phone_picker_and_detail_under_the_row(visit):
     page = visit("#/?show=price", width=390)
-    page.get_by_label("Topic").select_option("crime")
+    page.get_by_role("button", name="Crime", exact=True).click()
+    expect(page.locator(".headline")).to_contain_text("crimes in Liverpool in a year")
+    page.get_by_role("button", name="Crimes closed with no suspect").click()
     expect(page.locator(".headline")).to_contain_text("without identifying a suspect")
     page = visit("#/area/E01006611", width=390)
     page.get_by_role("tab", name="Local").click()
@@ -196,7 +198,6 @@ def test_phone_picker_and_detail_under_the_row(visit):
 
 def test_low_hygiene_ratings(visit):
     page = visit("#/?show=take")
-    page.locator(".facts summary").click()
     rows = page.locator(".ratings tbody tr")
     expect(rows).to_have_count(15)
     page.locator(".ratings").get_by_role("button", name=re.compile("^Show all")).click()
@@ -207,9 +208,17 @@ def test_low_hygiene_ratings(visit):
     assert rows.first.locator("a").first.get_attribute("href").startswith("https://ratings.food.gov.uk/business/")
 
 
-def test_front_page_shows_no_figures(visit):
+def test_front_page_has_one_figure_beside_each_topic(visit):
     page = visit()
-    assert not re.search(r"\d%|£|\d,\d{3}", page.inner_text("main"))
+    for topic in CITY_TOPICS:
+        assert re.search(r"\d", page.locator(f".index a[href$='show={topic}'] b").inner_text()), topic
+    shares = [b for b in page.locator(".index b").all_inner_texts() if "%" in b]
+    assert len(shares) == 10 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
+    expect(page.locator(".index a[href$='show=stops']")).to_contain_text(f"{facts['city']['stopCount']:,} a year")
+
+
+def test_front_page_search_and_map(visit):
+    page = visit()
     page.get_by_role("button", name="Penny Lane").click()
     expect(page.locator("h1")).to_have_text("Penny Lane")
     page.go_back()
@@ -220,7 +229,7 @@ def test_front_page_shows_no_figures(visit):
 
 def test_topic_names_have_no_figures_in_the_picker(visit):
     page = visit("#/?show=price", width=390)
-    names = page.locator(".topic option").all_inner_texts()
+    names = page.locator("[data-key]").all_text_contents()
     assert len(names) == len(CITY_TOPICS) and not any(re.search(r": |%|£", n) for n in names)
 
 
@@ -288,10 +297,30 @@ def test_every_house_drawing_exists(visit):
 
 def test_map_key_explains_grey(visit):
     page = visit("#/?show=price")
-    keys = {"stops": "Too few searches", "crime": "Too few crimes"}
+    keys = {"price": "Too few sales", "crime": "Too few crimes"}
     for topic, words in keys.items():
         pick(page, topic)
         expect(page.locator(".maplegend")).to_contain_text(words)
+
+
+def test_stop_and_search_leads_with_how_many(visit):
+    page = visit("#/?show=stops")
+    expect(page.locator(".headline")).to_contain_text(f"{facts['city']['stopCount']:,} stop and searches")
+    most = max(range(len(core["wards"])), key=lambda i: facts["wards"][i]["stopCount"])
+    first = page.locator(".lists li").first
+    expect(first).to_contain_text(core["wards"][most]["n"])
+    expect(first).to_contain_text(f"{facts['wards'][most]['stopCount']:,}")
+
+
+def test_top_lists_are_open_and_lead_to_every_place(visit):
+    page = visit("#/?show=stops")
+    for topic, rows in (("stops", 64), ("price", 302), ("decile", 302), ("schools", len(facts["schools"]))):
+        pick(page, topic)
+        expect(page.locator(".lists")).to_be_visible()
+        page.locator(".top > .btn").click()
+        expect(page.locator(".top tbody tr")).to_have_count(rows)
+        page.get_by_role("button", name="Show fewer").click()
+        expect(page.locator(".top tbody tr")).to_have_count(0)
 
 
 def test_every_place_has_a_plain_summary(visit):
@@ -302,7 +331,6 @@ def test_every_place_has_a_plain_summary(visit):
 
 def test_oldest_hygiene_ratings(visit):
     page = visit("#/?show=take", width=390)
-    page.locator(".facts summary").click()
     page.get_by_role("button", name="Oldest rating").click()
     page.get_by_role("button", name="Pub or bar", exact=True).click()
     years = [int(x[-4:]) for x in page.locator(".ratings tbody td:nth-child(5)").all_inner_texts()]
@@ -330,7 +358,6 @@ def test_gp_surgeries(visit):
     page = visit("#/?show=gps")
     assert page.locator(".home .map path.leaflet-interactive").count() == len({(s["x"], s["y"]) for s in GPS})
     expect(page.locator(".maplegend")).to_contain_text("No reliable figure")
-    page.locator(".facts summary").click()
     page.get_by_role("button", name=f"Show all {len(GPS)}").click()
     assert page.locator(".facts .grid tbody tr").count() == len(GPS)
     page.locator(".home .map path.leaflet-interactive").first.click(force=True)
@@ -527,7 +554,7 @@ def test_ward_shows_every_figure_beside_the_city(visit):
         page.get_by_role("tab", name=tab).click()
         rows += table.locator("tbody tr").count()
         if tab == "Crime":
-            expect(table.get_by_role("row", name="Stop and searches")).to_contain_text(f"{facts['wards'][i]['stops']}%")
+            expect(table.get_by_role("row", name="Stop and searches")).to_contain_text(str(facts["wards"][i]["stopCount"]))
     charted = page.evaluate("CHARTED.length")
     assert rows + charted == page.locator("#show option").count()
 

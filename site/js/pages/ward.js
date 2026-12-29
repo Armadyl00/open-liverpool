@@ -59,7 +59,7 @@ function ward(code, params) {
       resale: `Homes sold in 2005–07 and again in 2024–26 typically sold for ${riseWords(w.x.resale)}. Across Liverpool it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across Liverpool.`,
       crime: `Police closed ${v} of crimes without identifying a suspect, compared with ${city} across Liverpool.`,
-      stops: `Police took no action after ${v} of stop and searches, compared with ${city} across Liverpool.`,
+      stops: `${v} of the ${city} stop and searches in Liverpool in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across Liverpool.`}`,
       fires: `${v} of the ${city} outdoor fires recorded as deliberate in Liverpool from April 2023 to March 2026.`,
       take: `${v} of Liverpool’s ${city} takeaways.`,
       bets: `${v} of the ${city} betting shop addresses on Liverpool’s register.`,
@@ -127,6 +127,7 @@ function wardFigures(w, keys, inside) {
         `${mostDeprived()} of ${core.areas.length}`,
       ];
     }
+    if (key === "stops") return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalStops())} in a typical ward`];
     const counted = ["take", "fires", "bets"].includes(key);
     return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };

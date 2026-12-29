@@ -1,11 +1,34 @@
-/* The front page: find a street, pick a ward on the map, or choose a topic. It shows no figures. */
+/* The front page: find a street, pick a ward on the map, or choose a topic. */
 const TRY = ["Penny Lane", "Lark Lane", "Smithdown Road"];
+// The one figure beside each topic, with what it counts. Counts over a period say how long it was.
+const ANSWERS = {
+  decile: () => `${mostDeprived()} <small>of ${core.areas.length}</small>`,
+  crimes: () => `${number(facts.city.crimes)} <small>a year</small>`,
+  stops: () => `${number(facts.city.stopCount)} <small>a year</small>`,
+  fires: () => `${number(facts.city.fires)} <small>in 3 years</small>`,
+  stations: () => facts.stations.length,
+  sewage: () => `${sum(overflows().map(([, n]) => n))} <small>in 2025</small>`,
+};
+// What each percentage is a share of.
+const OF = {
+  older: "of people",
+  young: "of people",
+  alone: "of homes",
+  shared: "of homes",
+  fuel: "of homes",
+  old: "of homes",
+  btl: "of sales",
+  crime: "of crimes",
+  schools: "of pupils",
+  resale: "typically",
+};
+const answer = (key) => (ANSWERS[key] ? ANSWERS[key]() : show(key, cityGet(key)) + (OF[key] ? ` <small>${OF[key]}</small>` : ""));
 function front() {
   const topics = ([name, keys]) =>
     `<section><h3>${name}</h3><ul>${keys
       .map(
         (k) =>
-          `<li><a href="${topicUrl(k)}">${topicName(k)}</a></li>` +
+          `<li><a href="${topicUrl(k)}">${topicName(k)} <b>${answer(k)}</b></a></li>` +
           (k === "take" ? `<li><a href="${foodUrl()}">Food hygiene ratings</a></li>` : ""),
       )
       .join("")}</ul></section>`;

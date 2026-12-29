@@ -7,7 +7,7 @@ Facts about Liverpool from public records, for the whole city and for any street
 - where homes go to landlords and companies
 - average council tax bills, and their share of what homes sell for
 - how many crimes were recorded, what kinds, and what happened after them
-- how stop and searches ended
+- how many stop and searches there were, and how they ended
 - outdoor fires recorded as deliberate, and what burned
 - food hygiene ratings by business, street or ward, with dates and links to the official records
 - betting shops on the gambling register
@@ -17,7 +17,7 @@ Facts about Liverpool from public records, for the whole city and for any street
 - registered patients for each full-time GP
 - sold prices, house ages, fuel poverty, deprivation and Census figures
 
-"Find areas" narrows the map to places that fit several of these at once, such as homes under £140,000 where over half have no car.
+"Filter the map" narrows the map to places that fit several of these at once, such as homes under £140,000 where over half have no car.
 
 It is a plain website with no server, database, accounts or tracking. Searches happen in the browser.
 

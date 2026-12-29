@@ -60,7 +60,7 @@ def test_opens_on_the_right_place(web, page):
 def test_moves_between_pages_without_reloading(web, page):
     page.goto(web)
     page.locator(".index a", has_text="Typical home price").click()
-    expect(page.locator("[aria-pressed=true]")).to_have_text("Typical home price")
+    expect(page.locator("[data-key][aria-pressed=true]")).to_have_text("Typical home price")
     page.go_back()
     page.wait_for_selector(".index")
     page.evaluate("window.same = true")
@@ -128,17 +128,15 @@ def test_figures_come_with_their_context(web, page):
 def test_picker_shows_whole_names_on_a_phone(web, page):
     page.set_viewport_size({"width": 390, "height": 800})
     page.goto(web + "#/?show=price")
-    page.wait_for_selector(".topic select")
-    cut = """() => { const s = document.querySelector(".topic select"), c = getComputedStyle(s);
-      const pen = document.createElement("canvas").getContext("2d"); pen.font = c.font;
-      const room = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 20;
-      return [...s.options].map((o) => o.text).filter((t) => pen.measureText(t).width > room); }"""
-    assert page.evaluate(cut) == []
+    page.wait_for_selector("[data-group]")
+    cut = "() => [...document.querySelectorAll('.on [data-key]')].filter((b) => b.scrollWidth > b.clientWidth).length"
+    for group in ("People", "Homes", "Crime", "Local"):
+        page.get_by_role("button", name=group, exact=True).click()
+        assert page.locator("[data-key]:visible").count() >= 4 and page.evaluate(cut) == 0
 
 
 def test_back_returns_to_the_same_place(web, page):
     page.goto(web + "#/?show=take")
-    page.locator(".more summary").click()
     page.mouse.wheel(0, 900)
     page.wait_for_function("history.state && history.state.y === Math.round(scrollY) && scrollY > 200")
     page.locator("nav a").first.evaluate("a => a.click()")

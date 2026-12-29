@@ -114,14 +114,14 @@ const MEASURES = {
     split: [26, 34],
   },
   stops: {
-    name: "Stop and searches with no action taken",
-    unit: "Searches where police took no action",
+    name: "Stop and searches",
+    unit: "Stop and searches in a year",
     source: "Merseyside Police, November 2025 to October 2026. One person can be searched more than once",
-    value: (x) => x.x.stops,
-    city: () => facts.city.stops,
-    write: whole,
-    none: "Too few searches",
-    split: [72, 77],
+    value: (x) => x.x.stopCount,
+    city: () => facts.city.stopCount,
+    write: number,
+    split: [100, 400],
+    legend: ["Under 100", "100 to 400", "Over 400"],
     ward: true,
   },
   fires: {
@@ -276,8 +276,7 @@ const GROUPS = [
   ["People", ["older", "young", "alone", "shared", "fuel", "decile"]],
   ["Homes", ["price", "resale", "btl", "old"]],
   ["Crime", ["crimes", "crime", "stops", "fires"]],
-  ["Local", ["take", "bets", "schools", "gps"]],
-  ["More about Liverpool", ["sewage", "stations"]],
+  ["Local", ["take", "bets", "schools", "gps", "stations", "sewage"]],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const TOPICS = [...CITY_TOPICS, "tax"]; // council tax is only on the street and ward pages
