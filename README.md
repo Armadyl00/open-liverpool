@@ -8,7 +8,7 @@ Facts about Liverpool from public records, for the whole city and for any street
 - what happened after each recorded crime
 - how stop and searches ended
 - outdoor fires recorded as deliberate, and what burned
-- takeaways and food hygiene ratings, sorted by lowest or oldest
+- food hygiene ratings by business, street or ward, with dates and links to the official records
 - betting shops on the gambling register
 - storm overflows into the Mersey, with spills and hours for each one
 - how busy each train station is
@@ -55,6 +55,8 @@ python -m venv .venv
 
 `fetch.py` records the address, date and checksum of every download in `raw/manifest.json`.
 
+To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.py --refresh-food` and then `.venv/bin/python pipeline/facts.py`. The download checks all the files before replacing the cached copies. Rebuild the pages or the single file if you use them.
+
 ## Tests
 
 ```sh
@@ -78,7 +80,7 @@ python -m venv .venv
 - The gambling register includes applications and can list shops that have closed. Each address is counted once. Coverage differs between councils, so the site doesn't compare them.
 - Storm overflow hours are for each overflow and can overlap, so they aren't added up. "Counted spills" is the Environment Agency's measure, not a count of separate events.
 - Station figures are estimated entries plus exits. The source splits one city centre total between four stations in fixed proportions (38%, 37%, 17% and 8% every year since 2011/12), so the site shows them together. Counting changes, including 2019/20, 2024/25 and 2025/26 for Merseyside, make close comparisons between years unsafe.
-- A food hygiene rating can change after a new inspection. The site links to the official record.
+- The food search uses the Food Standards Agency’s Liverpool register on the date shown. It looks up businesses locally, including those awaiting inspection. The location is a matched street name and council ward where available. Businesses whose address the agency hides, often because it is someone’s home, are left out (377 on 29 December 2026). The links open the official record, where a later rating may be available.
 - Sold prices are the middle price of standard sales in the three years to September 2026. Fewer than 10 sales gives no price. They aren't adjusted for inflation.
 - Neither map source labels every home. Unnamed buildings shaped like houses, terraces or flats are drawn as homes, so some will be wrong.
 

@@ -133,7 +133,8 @@ def test_ages_of_food_ratings():
     for name in ("Liverpool", "Sefton"):
         assert sum(city["ages"][name]) == sum(city["ratings"][name][:6])  # unrated places have no age
     dates = [x[2] for x in city["old"]]
-    assert dates == sorted(dates) and dates[-1] < "2021-12-29" and all(x[1] in "012345" for x in city["old"])
+    date = city["foodDate"]
+    assert dates == sorted(dates) and dates[-1] < f"{int(date[:4]) - 5}{date[4:]}" and all(x[1] in "012345" for x in city["old"])
 
 
 def test_old_ratings_match_a_plain_count_of_the_source():
@@ -144,7 +145,8 @@ def test_old_ratings_match_a_plain_count_of_the_source():
     field = lambda place, name: place.split(f"<{name}>")[1].split("<")[0] if f"<{name}>" in place else ""
     dates = [field(p, "RatingDate") for p in places if "<BusinessType>Takeaway/" in p and field(p, "RatingValue").isdigit()]
     ages = facts["city"]["ages"]["Liverpool"]
-    assert len(dates) == sum(ages) and sum(d < "2023-12-29" for d in dates) == ages[2] + ages[3]
+    date = facts["city"]["foodDate"]
+    assert len(dates) == sum(ages) and sum(d < f"{int(date[:4]) - 3}{date[4:]}" for d in dates) == ages[2] + ages[3]
 
 
 def test_stop_and_search():

@@ -13,7 +13,8 @@ function ward(code, params) {
       <div class="show"><label for="show" class="hide">Map</label> <select id="show">${keys.map(option).join("")}</select>
         <div class="legend"></div></div></div>
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
-    <div class="w"><section><h2 class="sub"></h2><div class="inside"></div></section>
+    <div class="w"><section><h2 class="sub"></h2><div class="inside"></div>
+        <p class="actions"><a href="${foodUrl(w)}">Food hygiene ratings in ${esc(w.n)}</a></p></section>
       ${schools.length ? `<section><h2>Schools</h2>${schoolTable(schools)}</section>` : ""}
       <section><p class="cap">Health and more: the council’s <a href="https://liverpool.gov.uk/council/key-statistics-and-data/ward-information/ward-profiles/">ward profiles</a>.</p></section></div>`;
 

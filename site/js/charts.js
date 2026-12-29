@@ -108,7 +108,10 @@ function yearLine(years, { top, marked, write, say, labels }) {
 }
 
 // Tables used on more than one page.
-const business = ([name, , , id]) => `<a href="https://ratings.food.gov.uk/business/${id}">${esc(name)}</a>`;
+const business = ([name, , , id]) =>
+  `<a href="https://ratings.food.gov.uk/business/${id}">${esc(name)}</a>${
+    facts.city.pending.includes(id) ? " <small>New rating pending</small>" : ""
+  }`;
 const inflation = () =>
   `<p class="cap">Inflation was ${PRICES_ROSE}% between 2005–07 and 2024–26, so a home that rose by less lost value in real terms.</p>`;
 function resaleTable(twice) {

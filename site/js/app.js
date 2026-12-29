@@ -145,6 +145,7 @@ function route() {
     area: () => area(byCode(core.areas, codes[0]), params),
     ward: () => ward(byCode(core.wards, codes[0]), params),
     compare: () => compare(codes, params),
+    food: () => food(params),
     sources,
   };
   document.title = (Object.hasOwn(pages, page) ? pages[page] : missing)();

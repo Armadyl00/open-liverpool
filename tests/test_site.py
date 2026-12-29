@@ -379,6 +379,15 @@ def test_school_links_lead_to_that_school(visit):
         expect(visit(url).locator("main")).to_contain_text(name)
 
 
+def test_compare_tells_two_parts_of_a_street_apart(visit):
+    page = visit("#/compare/E01006512/E01006611?a=Smithdown+Road&b=Smithdown+Road")
+    names = page.locator(".charts h3").all_inner_texts()
+    assert len(set(names)) == 2 and all(n.startswith("Smithdown Road, ") for n in names)
+    assert page.locator(".diff tr:visible").count() == 5
+    page.get_by_role("button", name=re.compile("^Show all")).click()
+    assert page.locator(".diff tr:visible").count() > 10
+
+
 def test_compare_keeps_prices(visit):
     page = visit("#/area/E01006512?show=price")
     page.get_by_role("link", name="Compare with another street").click()

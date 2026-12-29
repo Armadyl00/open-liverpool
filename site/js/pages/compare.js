@@ -13,6 +13,7 @@ function compare(codes, params) {
     return a && { a, street: (params.get("ab"[k]) || a.n).slice(0, 60) };
   });
   const both = pair[0] && pair[1];
+  const names = pair.map((s) => s && streetLabel(s, pair));
   // The address with one of the two streets changed.
   const swap = (k, s) =>
     compareUrl(
@@ -22,7 +23,7 @@ function compare(codes, params) {
   const side = (s, k) =>
     `<section style="--c:${colours[k]}"><div class="slot"></div>${
       s
-        ? `<h2><a href="${areaUrl(s.a, s.street)}">${esc(s.street)} area</a></h2><p class="mute">${esc(wardOf(s.a).n)}, ${s.a.pc}</p>
+        ? `<h2><a href="${areaUrl(s.a, s.street)}">${esc(names[k])}</a></h2><p class="mute">${esc(wardOf(s.a).n)}, ${s.a.pc}</p>
          <div class="map" role="region" aria-label="Map of ${esc(s.street)}"></div><p class="parts" hidden></p>`
         : pair[1 - k]
           ? `<div class="empty"><p>Search for ${k ? "a second" : "the first"} street.</p></div>`
@@ -70,6 +71,7 @@ function compare(codes, params) {
       <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (October 2023 to September 2026), crime (May 2025 to April 2026), council tax, takeaways and building dates (2026).</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
+  shorten($(".diff"));
   const chart = ({ a }, k) =>
     !PICTURED.includes(key)
       ? `<div class="chart"><p>${MEASURES[key].unit}</p>${bar((get(a, key) / Math.max(...pair.map((s) => get(s.a, key) || 0), 0.1)) * 80, colours[k], show(key, get(a, key)))}</div>`
@@ -81,7 +83,9 @@ function compare(codes, params) {
             `<b>${inHundred(get(a, key), true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`,
           );
   function fill() {
-    $(".charts").innerHTML = pair.map(chart).join("");
+    $(".charts").innerHTML = pair
+      .map((s, k) => `<div><h3 style="color:${colours[k]}">${esc(names[k])}</h3>${chart(s, k)}</div>`)
+      .join("");
     history.replaceState(null, "", compareUrl(pair, key));
     pair.forEach((s, k) => showParts($(".parts", sides[k]), s.a, s.street, (x) => swap(k, { a: x, street: s.street })));
   }
@@ -93,9 +97,13 @@ function compare(codes, params) {
   return `${pair[0].street} and ${pair[1].street} | Open Liverpool`;
 }
 
-// The table of figures for both streets, each with the gap in words.
+// Two parts of one long street need telling apart.
+const streetLabel = ({ a, street }, pair) =>
+  pair[0]?.street === pair[1]?.street && pair[0].a !== pair[1].a ? `${street}, ${areaName(a)}` : `${street} area`;
+
+// The table of figures for both streets, biggest difference first, each with the gap in words.
 function differences(pair, colours) {
-  const name = (k) => `<b style="color:${colours[k]}">${esc(pair[k].street)} area</b>`;
+  const name = (k) => `<b style="color:${colours[k]}">${esc(streetLabel(pair[k], pair))}</b>`;
   const points = (gap) => (Math.abs(gap) >= 2 ? `${Math.round(Math.abs(gap))} points higher in` : "");
   // The widest bar on each row, and how to describe a gap. A small gap gets no words.
   const ROWS = {
@@ -125,5 +133,13 @@ function differences(pair, colours) {
     return `<tr>${heading}<td>${v.map((x, k) => bar((x / top) * 84, colours[k], write(x))).join("")}</td>
       <td>${said ? `${said} ${name(gap > 0 ? 0 : 1)}` : "About the same"}</td></tr>`;
   };
-  return `<table class="diff"><tbody>${Object.entries(ROWS).map(row).join("")}</tbody></table>`;
+  // Gaps are in different units, so each is measured against how much that figure varies across the city.
+  const size = ([key]) => {
+    const values = core.areas.map((a) => get(a, key)).filter((v) => v !== null);
+    const middle = sum(values) / values.length;
+    const spread = Math.sqrt(sum(values.map((v) => (v - middle) ** 2)) / values.length);
+    return Math.abs(get(pair[0].a, key) - get(pair[1].a, key)) / spread;
+  };
+  const rows = Object.entries(ROWS).sort((a, b) => size(b) - size(a));
+  return `<table class="diff"><tbody>${rows.map(row).join("")}</tbody></table>`;
 }

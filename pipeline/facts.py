@@ -5,12 +5,12 @@ import io
 import json
 import re
 import statistics
-import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter, defaultdict
 
 import build
 import numpy as np
+import ratings
 import shapely
 from build import CITY, NOW, RAW
 
@@ -19,7 +19,7 @@ BILLS = [1782.39, 2079.46, 2376.52, 2673.59, 3267.72, 3861.85, 4455.98, 5347.18]
 TAKEAWAY = "Takeaway/sandwich shop"
 FOOD_KINDS = {
     TAKEAWAY: "Takeaway",
-    "Mobile caterer": "Takeaway",
+    "Mobile caterer": "Mobile caterer",
     "Restaurant/Cafe/Canteen": "Restaurant or café",
     "Pub/bar/nightclub": "Pub or bar",
     "Retailers - other": "Shop",
@@ -266,10 +266,18 @@ def fires(city):
 
 def food(city):
     """Takeaways and their hygiene ratings, and the food businesses with the lowest and oldest ratings."""
-    files = [ET.parse(RAW / f"food_{name}.xml") for name in ("Liverpool", "Sefton")]
-    here, sefton = ([{field.tag: field.text for field in e} for e in f.iter("EstablishmentDetail")] for f in files)
+    files = (ratings.records((RAW / f"food_{name}.xml").read_bytes(), name) for name in ("Liverpool", "Sefton"))
+    made, (here, sefton) = zip(*files)
+    city.out["city"]["foodDate"] = made[0]
+    city.out["city"]["pending"] = [int(e["FHRSID"]) for e in here if e["NewRatingPending"] == "True"]
+    city.directory = {"date": made[0], "places": ratings.directory(here, city, FOOD_KINDS)}
+    places = city.directory["places"]
+    city.out["city"]["foodStreets"] = sorted({row[7] for row in places if row[7]})
+    for level, column in (("areas", 5), ("wards", 6)):
+        totals = Counter(row[column] for row in places)
+        for i, place in enumerate(city.out[level]):
+            place["food"] = totals[i]
     # Ages count back from the day each file was made, so an old file always gives the same answer.
-    made = [f.findtext(".//ExtractDate") for f in files]
     before = lambda date, years: f"{int(date[:4]) - years}{date[4:]}"
     rating = lambda e: e["RatingValue"] if e["RatingValue"].isdigit() else "-"
     record = lambda e: [e["BusinessName"].strip(), rating(e), e["RatingDate"], int(e["FHRSID"])]
@@ -300,8 +308,9 @@ def food(city):
     for x in city.out["areas"]:
         x["shops"].sort(key=lambda s: (s[1].replace("-", "9"), s[0].lower()))  # lowest first, unrated last
 
-    low = sorted((e for e in here if rating(e) in "012"), key=lambda e: (rating(e), e["BusinessName"].strip().lower()))
-    old = [e for e in here if rating(e) != "-" and e["RatingDate"] < before(made[0], 5)]
+    shown = [e for e in here if e.get("PostCode")]  # as in the directory, not those with a hidden address
+    low = sorted((e for e in shown if rating(e) in "012"), key=lambda e: (rating(e), e["BusinessName"].strip().lower()))
+    old = [e for e in shown if rating(e) != "-" and e["RatingDate"] < before(made[0], 5)]
     old.sort(key=lambda e: (e["RatingDate"], e["BusinessName"].strip().lower()))
 
     def listed(e):
@@ -559,6 +568,7 @@ def main():
     ):
         step(city)
         print(step.__name__.replace("_", " "))
+    print(f"food: {build.write('food', city.directory) / 1e6:.2f} MB")
     print(f"facts: {build.write('facts', city.out) / 1e6:.2f} MB")
 
 

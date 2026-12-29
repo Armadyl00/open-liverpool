@@ -116,7 +116,9 @@ const MEASURES = {
   take: {
     name: "Takeaways",
     unit: "Takeaways in each area",
-    source: "Food Standards Agency, December 2026",
+    get source() {
+      return `Food Standards Agency, ${day(facts.city.foodDate)}`;
+    },
     value: (x) => x.x.take,
     city: () => facts.city.take,
     write: String,
