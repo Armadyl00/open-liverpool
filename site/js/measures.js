@@ -227,11 +227,15 @@ const MEASURES = {
   }),
 };
 const GROUPS = [
-  ["Homes", ["resale", "price", "tax", "btl", "old"]],
-  ["Crime, fires and shops", ["crime", "stops", "fires", "take", "bets"]],
-  ["People", ["schools", "gps", "fuel", "decile"]],
+  ["Homes", ["price", "resale", "tax", "btl", "old"]],
+  ["Crime and fires", ["crime", "stops", "fires"]],
+  ["Food and shops", ["take", "bets"]],
+  ["Schools, health and money", ["schools", "gps", "fuel", "decile"]],
   ["River and rail", ["sewage", "stations"]],
 ];
+// Topics for the whole city. Council tax is only on the street and ward pages.
+const CITY_GROUPS = GROUPS.map(([name, keys]) => [name, keys.filter((k) => k !== "tax")]);
+const CITY_TOPICS = CITY_GROUPS.flatMap(([, keys]) => keys);
 const TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
 const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
@@ -276,6 +280,8 @@ const areaName = (a) => `${a.n} area`; // named after one street, but covers sev
 // front page. Without it, such as when opened from disk, everything lives after the # of one page.
 const ROOT = document.documentElement.dataset.root && new URL(document.documentElement.dataset.root, location.href).pathname;
 const HOME = `${ROOT || ""}#/`;
+const topicUrl = (key) => `${HOME}?show=${key}`;
+const topicName = (key) => ({ decile: "Most deprived areas", stops: "Stop and search" })[key] || MEASURES[key].name;
 const slug = (name) =>
   name
     .toLowerCase()

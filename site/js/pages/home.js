@@ -1,20 +1,16 @@
-/* The front page: the whole city, one topic at a time. */
+/* The whole city, one topic at a time. */
 function home(params) {
-  let key = TOPICS.includes(params.get("show")) ? params.get("show") : "resale";
-  const label = (k) => (k === "decile" ? "Most deprived areas" : k === "stops" ? "Stop and search" : MEASURES[k].name);
-  const button = (k) => `<button data-key="${k}">${label(k)}</button>`;
-  const option = (k) => `<option value="${k}">${label(k)}</option>`;
-  const group = ([g, keys]) =>
-    `<details name="topics"${keys.includes(key) ? " open" : ""}><summary>${g}</summary>${keys.map(button).join("")}</details>`;
-  header("home");
-  main.innerHTML = `<div class="home"><div class="side"><h1 tabindex="-1" class="hide">Liverpool in figures</h1><div class="slot"></div>
-      <div class="topics">${GROUPS.map(group).join("")}</div>
-      <select class="topic" aria-label="Topic">
-        ${GROUPS.map(([g, keys]) => `<optgroup label="${g}">${keys.map(option).join("")}</optgroup>`).join("")}</select></div>
-    <div class="stage"><div class="finding" aria-live="polite"><h2 class="headline"></h2><p class="explain"></p></div>
+  let key = CITY_TOPICS.includes(params.get("show")) ? params.get("show") : "price";
+  const button = (k) => `<button data-key="${k}">${topicName(k)}</button>`;
+  const option = (k) => `<option value="${k}">${topicName(k)}</option>`;
+  header("home", "");
+  main.innerHTML = `<div class="home"><div class="side">
+      <div class="topics">${CITY_GROUPS.map(([g, keys]) => `<h2>${g}</h2>${keys.map(button).join("")}`).join("")}</div>
+      <label class="topic">Topic <select>
+        ${CITY_GROUPS.map(([g, keys]) => `<optgroup label="${g}">${keys.map(option).join("")}</optgroup>`).join("")}</select></label></div>
+    <div class="stage"><div class="finding" aria-live="polite"><h1 tabindex="-1" class="headline"></h1><p class="explain"></p></div>
       <div class="map" role="region" aria-label="Map of Liverpool. The lists below give the highest and lowest areas."></div></div></div>
     <div class="w facts"></div>`;
-  addSearch($(".home .slot"), { pick: openResult });
 
   const plainMap = () => "#e3e7e4";
   const view = { kind: "city", fine: true, colour: plainMap };
@@ -35,7 +31,7 @@ function home(params) {
 
   function fill() {
     main.querySelectorAll("[data-key]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.key === key));
-    $(".topic").value = key;
+    $(".topic select").value = key;
     view.fine = !MEASURES[key].ward;
     view.colour = dots[key] ? plainMap : colour(key);
     Object.values(dots).forEach((d) => d.remove());
@@ -54,12 +50,13 @@ function home(params) {
   const pick = (k) => {
     key = k;
     fill();
-    history.replaceState(null, "", `${HOME}?show=${key}`);
+    history.replaceState(null, "", topicUrl(key));
+    document.title = `${topicName(key)} | Open Liverpool`;
   };
   main.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => pick(b.dataset.key)));
-  $(".topic").addEventListener("change", (e) => pick(e.target.value));
+  $(".topic select").addEventListener("change", (e) => pick(e.target.value));
   fill();
-  return "Open Liverpool";
+  return `${topicName(key)} | Open Liverpool`;
 }
 
 function dot(key, place, v, radius, words) {

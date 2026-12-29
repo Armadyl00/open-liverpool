@@ -59,7 +59,10 @@ def test_opens_on_the_right_place(web, page):
 
 def test_moves_between_pages_without_reloading(web, page):
     page.goto(web)
-    page.wait_for_selector(".topics")
+    page.locator(".index a").first.click()
+    expect(page.locator("[aria-pressed=true]")).to_have_text("Typical home price")
+    page.go_back()
+    page.wait_for_selector(".index")
     page.evaluate("window.same = true")
     look_up(page, "L4 0TH")
     expect(page.locator(".title")).to_contain_text("Includes L4 0TH")
@@ -126,9 +129,9 @@ def test_figures_come_with_their_context(web, page):
 
 def test_picker_shows_whole_names_on_a_phone(web, page):
     page.set_viewport_size({"width": 390, "height": 800})
-    page.goto(web)
-    page.wait_for_selector("select.topic")
-    cut = """() => { const s = document.querySelector("select.topic"), c = getComputedStyle(s);
+    page.goto(web + "#/?show=price")
+    page.wait_for_selector(".topic select")
+    cut = """() => { const s = document.querySelector(".topic select"), c = getComputedStyle(s);
       const pen = document.createElement("canvas").getContext("2d"); pen.font = c.font;
       const room = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 20;
       return [...s.options].map((o) => o.text).filter((t) => pen.measureText(t).width > room); }"""

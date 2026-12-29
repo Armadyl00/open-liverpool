@@ -60,8 +60,7 @@ def look_up(page, text):
 
 
 def pick(page, topic):
-    """Choose a topic on the home page, opening its group first."""
-    page.locator("details", has=page.locator(f"[data-key={topic}]")).evaluate("(d) => (d.open = true)")
+    """Choose a topic from the list beside the city map."""
     page.locator(f"[data-key={topic}]").click()
 
 
@@ -138,6 +137,7 @@ TOPICS = [
     "sewage",
     "stations",
 ]
+CITY_TOPICS = [t for t in TOPICS if t != "tax"]  # council tax is only on street and ward pages
 CENSUS = ["owned", "private", "social", "nocar", "crowded"]
 
 
@@ -157,10 +157,11 @@ def test_figures_and_shared_link(visit):
     expect(again.locator(".shadekey")).to_be_visible()
 
 
-@pytest.mark.parametrize("topic", TOPICS)
-def test_every_topic_on_the_home_page(visit, topic):
+@pytest.mark.parametrize("topic", CITY_TOPICS)
+def test_every_topic_opens_from_the_front_page(visit, topic):
     page = visit()
-    pick(page, topic)
+    page.locator(f".index a[href$='show={topic}']").click()
+    expect(page.locator(f"[data-key={topic}]")).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".headline")).to_contain_text(re.compile(r"\d"))
     assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps", "stations")
     assert f"show={topic}" in page.url
@@ -176,7 +177,7 @@ def test_no_page_shows_a_broken_value(visit, page_hash):
 
 
 def test_phone_picker_and_detail_under_the_row(visit):
-    page = visit(width=390)
+    page = visit("#/?show=price", width=390)
     page.get_by_label("Topic").select_option("crime")
     expect(page.locator(".headline")).to_contain_text("no suspect")
     page = visit("#/area/E01006611", width=390)
@@ -201,15 +202,26 @@ def test_low_hygiene_ratings(visit):
     assert rows.first.locator("a").first.get_attribute("href").startswith("https://ratings.food.gov.uk/business/")
 
 
-def test_home_opens_on_price_change(visit):
+def test_front_page_shows_no_figures(visit):
     page = visit()
-    expect(page.locator(".headline")).to_have_text(re.compile(r"typically sold for 44% more in 2024–26. Inflation was 72%$"))
-    expect(page.locator(".explain")).to_have_text(re.compile(r"^Of 245 flats bought new, 74% sold for less"))
+    assert not re.search(r"\d%|£|\d,\d{3}", page.inner_text("main"))
+    page.get_by_role("button", name="Penny Lane").click()
+    expect(page.locator("h1")).to_have_text("Penny Lane")
+    page.go_back()
+    expect(page.locator("h1")).to_have_text("Look up a street in Liverpool")
+    page.locator(".front .map").click(position={"x": 330, "y": 300})
+    page.wait_for_url(re.compile("#/ward/E05"))
+
+
+def test_topic_names_have_no_figures_in_the_picker(visit):
+    page = visit("#/?show=price", width=390)
+    names = page.locator(".topic option").all_inner_texts()
+    assert len(names) == len(CITY_TOPICS) and not any(re.search(r": |%|£", n) for n in names)
 
 
 def test_every_map_key_says_what_it_counts(visit):
-    page = visit()
-    for topic in TOPICS:
+    page = visit("#/?show=price")
+    for topic in CITY_TOPICS:
         pick(page, topic)
         assert len(page.locator(".maplegend .keytitle").inner_text()) > 8, topic
 
@@ -234,7 +246,7 @@ def test_every_house_drawing_exists(visit):
 
 
 def test_map_key_explains_grey(visit):
-    page = visit()
+    page = visit("#/?show=price")
     keys = {"stops": "Too few searches", "crime": "Too few crimes"}
     for topic, words in keys.items():
         pick(page, topic)
@@ -259,7 +271,7 @@ def test_storm_overflows_stay_on_the_city_map(visit):
     page = visit("#/?show=sewage")
     assert page.locator(".home .map path.leaflet-interactive").count() == 17
     expect(page.locator(".facts tbody tr")).to_have_count(19)
-    pick(page, "tax")
+    pick(page, "old")
     assert page.locator(".home .map path.leaflet-interactive").count() == 0
     assert "overflow" not in visit("#/area/E01006611").inner_text("main").lower()
     assert "overflow" not in visit("#/ward/E05015280").inner_text("main").lower()
@@ -268,7 +280,7 @@ def test_storm_overflows_stay_on_the_city_map(visit):
 def test_schools_on_the_map(visit):
     page = visit("#/?show=schools")
     assert page.locator(".home .map path.leaflet-interactive").count() == 142
-    pick(page, "tax")
+    pick(page, "old")
     assert page.locator(".home .map path.leaflet-interactive").count() == 0
 
 
