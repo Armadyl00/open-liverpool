@@ -6,7 +6,7 @@ function compareUrl(pair, key) {
   return `${HOME}compare/${pair.map((s) => (s ? s.a.c : "-")).join("/")}${q.size ? `?${q}` : ""}`;
 }
 function compare(codes, params) {
-  let key = PICTURED.includes(params.get("show")) ? params.get("show") : "nocar";
+  let key = COMPARED.includes(params.get("show")) ? params.get("show") : "nocar";
   const colours = [BLUE, ORANGE];
   const pair = [0, 1].map((k) => {
     const a = core.areas.find((x) => x.c === codes[k]);
@@ -53,7 +53,8 @@ function compare(codes, params) {
           key,
         ),
       )}">${areas.map((a) => esc(areaName(a))).join(" and ")}</a><b>${areas.map((a) => show(key, get(a, key))).join(" and ")}</b></li>`;
-    $(".result").innerHTML = `<section class="lists start"><div><h2>Neighbouring areas that differ most: homes without a car</h2>
+    $(".result").innerHTML =
+      `<section class="lists start"><div><h2>Neighbouring areas that differ most: ${topicName(key).toLowerCase()}</h2>
       <ol>${divides(key).map(row).join("")}</ol></div></section>`;
   }
   if (!both) return "Compare | Open Liverpool";
@@ -63,16 +64,22 @@ function compare(codes, params) {
     pair[0].a === pair[1].a
       ? `<p class="lead">These two streets are in the same small area, so their figures are the same.</p>`
       : ""
-  }<div class="show"><label for="show" class="hide">Houses</label> <select id="show">${PICTURED.map(option).join("")}</select></div>
+  }<div class="show"><label for="show" class="hide">Houses</label> <select id="show">${COMPARED.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
       <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (October 2023 to September 2026), crime (May 2025 to April 2026), council tax, takeaways and building dates (2026).</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
-  const chart = ({ a }) =>
-    key === "decile"
-      ? `<div class="chart"><p><b>Group ${get(a, key)} of 10</b> in 2025</p>${tenBoxes(get(a, key))}${ends("Most deprived", "Least deprived")}</div>`
-      : terrace(get(a, key), 25, `<b>${inHundred(get(a, key), true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`);
+  const chart = ({ a }, k) =>
+    !PICTURED.includes(key)
+      ? `<div class="chart"><p>${MEASURES[key].unit}</p>${bar((get(a, key) / Math.max(...pair.map((s) => get(s.a, key) || 0), 0.1)) * 80, colours[k], show(key, get(a, key)))}</div>`
+      : key === "decile"
+        ? `<div class="chart"><p><b>Group ${get(a, key)} of 10</b> in 2025</p>${tenBoxes(get(a, key))}${ends("Most deprived", "Least deprived")}</div>`
+        : terrace(
+            get(a, key),
+            25,
+            `<b>${inHundred(get(a, key), true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`,
+          );
   function fill() {
     $(".charts").innerHTML = pair.map(chart).join("");
     history.replaceState(null, "", compareUrl(pair, key));

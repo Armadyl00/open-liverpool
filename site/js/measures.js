@@ -83,8 +83,8 @@ const MEASURES = {
     split: [10, 50],
   },
   crime: {
-    name: "Crimes with no suspect found",
-    unit: "Crimes with no suspect found",
+    name: "Crimes closed with no suspect",
+    unit: "Crimes closed with no suspect",
     source: "Merseyside Police, May 2025 to April 2026, without anti-social behaviour",
     value: (x) => x.x.crime,
     city: () => facts.city.crime,
@@ -240,6 +240,7 @@ const TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
 const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
 const PICTURED = ["nocar", "owned", "private", "decile", "social", "fuel", "crowded"]; // can be compared and shared
+const COMPARED = ["price", "tax", "btl", "old", "crime", "take", "fires", ...PICTURED]; // known for areas as well as wards
 const COUNTED = ["price", "tax", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
@@ -292,7 +293,9 @@ const pageUrl = (kind, place) => (ROOT ? `${ROOT}${kind}/${slug(place.n)}/` : `#
 const areaUrl = (a, street) => pageUrl("area", a) + (street && street !== a.n ? `?street=${encodeURIComponent(street)}` : "");
 const wardUrl = (w) => pageUrl("ward", w);
 const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?show=${key}`;
-const schoolUrl = (s) => (s.i === null ? wardUrl(core.wards[s.w]) : placeUrl(core.areas[s.i], "schools"));
+// An area lists the schools of its main ward, which isn’t always the ward the school is in.
+const schoolUrl = (s) =>
+  s.i === null || core.areas[s.i].w !== s.w ? wardUrl(core.wards[s.w]) : placeUrl(core.areas[s.i], "schools");
 
 // The figure where an area is furthest from the middle of all areas, whether high or low. It decides what a street opens on.
 // Crime is left out, as its figure mostly follows the kinds of crime: one shop with a lot of shoplifting can double it.

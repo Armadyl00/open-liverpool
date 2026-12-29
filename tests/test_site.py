@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
-from test_data import facts
+from test_data import core, facts
 
 GPS = facts["gps"]
 ROOT = Path(__file__).resolve().parent.parent
@@ -178,7 +178,7 @@ def test_no_page_shows_a_broken_value(visit, page_hash):
 def test_phone_picker_and_detail_under_the_row(visit):
     page = visit("#/?show=price", width=390)
     page.get_by_label("Topic").select_option("crime")
-    expect(page.locator(".headline")).to_contain_text("no suspect")
+    expect(page.locator(".headline")).to_contain_text("without identifying a suspect")
     page = visit("#/area/E01006611", width=390)
     page.get_by_role("button", name="Show all 18 figures").click()
     page.locator("tr[data-key=take] button").click()
@@ -367,6 +367,43 @@ def test_ward_always_lists_its_areas(visit):
     page = visit("#/ward/E05015280?show=resale")
     page.locator(".names a").first.click()
     page.wait_for_url(re.compile("#/area/E01"))
+
+
+def test_school_links_lead_to_that_school(visit):
+    page = visit("#/?show=schools")
+    links = page.evaluate("facts.schools.map((s) => [s.n, schoolUrl(s)])")
+    moved = [i for i, s in enumerate(facts["schools"]) if s["i"] is not None and core["areas"][s["i"]]["w"] != s["w"]]
+    assert moved
+    for i in moved[:4]:
+        name, url = links[i]
+        expect(visit(url).locator("main")).to_contain_text(name)
+
+
+def test_compare_keeps_prices(visit):
+    page = visit("#/area/E01006512?show=price")
+    page.get_by_role("link", name="Compare with another street").click()
+    page.get_by_role("combobox", name="Second street").fill("Lark Lane")
+    page.get_by_role("option").first.click()
+    expect(page.locator(".charts .bar")).to_have_count(2)
+    assert "show=price" in page.url
+    expect(page.locator("#show")).to_have_value("price")
+
+
+def test_other_parts_of_a_street_keep_the_figure(visit):
+    page = visit("#/")
+    look_up(page, "Smithdown Road")
+    page.get_by_role("button", name=re.compile("^Show all")).click()
+    page.get_by_role("button", name="Homes without a car").click()
+    page.locator(".parts a").first.click()
+    expect(page.locator(".sheet tr.on")).to_contain_text("Homes without a car")
+    expect(page.locator("h1")).to_have_text("Smithdown Road")
+
+
+def test_falling_prices_still_draw_a_bar(visit):
+    ward = next(i for i, w in enumerate(facts["wards"]) if (w["resale"] or 0) < -5)
+    code = next(a["c"] for a in core["areas"] if a["w"] == ward)
+    page = visit(f"#/area/{code}?show=resale")
+    assert page.locator("tr[data-key=resale] .meter i").bounding_box()["width"] > 4
 
 
 def test_download(visit):

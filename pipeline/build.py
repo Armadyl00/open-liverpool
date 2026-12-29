@@ -208,14 +208,14 @@ def in_hundred(counts):
 
 
 def sold(pcs):
-    """Standard sales of single homes, as (area, latest three years?, type, price)."""
+    """Standard sales of single homes, as (area, latest three years?, type, price, ward code)."""
     out = []
     with (RAW / "sales.csv").open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            place = pcs.get(r["postcode"].replace(" ", ""))
+            area, ward = pcs.get(r["postcode"].replace(" ", ""), (None, None))  # a few postcodes have no known location
             now = NOW[0] <= r["date"] < NOW[1]
-            if place and r["category"] == "A" and r["type"] in "DSTF" and (now or THEN[0] <= r["date"] < THEN[1]):
-                out.append((place[0], now, r["type"], int(r["price"])))
+            if r["category"] == "A" and r["type"] in "DSTF" and (now or THEN[0] <= r["date"] < THEN[1]):
+                out.append((area, now, r["type"], int(r["price"]), ward))
     return out
 
 
@@ -518,7 +518,8 @@ def main():
     ages, sales = house_ages(codes), sold(pcs)
     outcode = defaultdict(Counter)
     for p, (i, _) in pcs.items():
-        outcode[i][p[:-3]] += 1
+        if int(p[1:-3]) < 67:  # L67 and up belong to large organisations, not places
+            outcode[i][p[:-3]] += 1
 
     simple = shapely.coverage_simplify(full, 7)
     ward_of = [max(wards, key=lambda w: g.intersection(wards[w]).area) for g in full]
@@ -533,7 +534,7 @@ def main():
                 "c": c,
                 "n": area_name[i],
                 "w": ward_names.index(ward_of[i]),
-                "pc": outcode[i].most_common(1)[0][0],
+                "pc": " and ".join(p for p, count in outcode[i].most_common(2) if count >= 0.1 * outcode[i].total()),
                 "v": shares(n[c]),
                 "age": in_hundred(ages[c]),
                 "sold": typical([s for s in sales if s[0] == i]),
@@ -555,7 +556,7 @@ def main():
                 "v": v,
                 "tenth": tenth,
                 "age": in_hundred([sum(x) for x in zip(*(ages[c] for c in members))]),
-                "sold": typical([s for s in sales if ward_of[s[0]] == w]),
+                "sold": typical([s for s in sales if s[4] == ward_code[w]]),
                 "g": encode(rings(ward_shape[k])),
             }
         )

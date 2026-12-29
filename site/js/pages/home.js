@@ -146,7 +146,7 @@ const HEADLINES = {
   resale: () => `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in 2024–26. Inflation was ${PRICES_ROSE}%`,
   btl: () => `${cityGet("btl")}% of homes sold since October 2023 were bought by landlords or companies`,
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
-  crime: () => `Police found no suspect in ${facts.city.crime}% of crimes`,
+  crime: () => `Police closed ${facts.city.crime}% of crimes without identifying a suspect`,
   stops: () => `Police took no action after ${facts.city.stops}% of stop and searches`,
   fires: () => `${facts.city.fireShare}% of outdoor fires in Liverpool were started on purpose, the fire service says`,
   take: () => `Liverpool has ${facts.city.take} takeaways`,
@@ -197,7 +197,7 @@ const CHARTS = {
   old: () => houseAges(core.cityAge),
   crime: () =>
     grid(
-      ["", "Crimes", "No suspect found", "Reached court"],
+      ["", "Crimes", "No suspect identified", "Sent to court"],
       [...facts.city.crimeTypes]
         .sort((a, b) => b[2] - a[2])
         .map(([name, all, none, court]) => [

@@ -54,7 +54,22 @@ def test_house_ages_and_prices():
         assert (now is None) == (sales < 10) and (then is None) == (before < 10)
         assert now is None or 40_000 < now < 1_500_000
         assert sum(n for _, n in types.values()) == sales
-    assert sum(a["sold"][1] for a in core["areas"]) == core["citySold"][1] > 10_000
+    for places in ("areas", "wards"):  # a few sales have postcodes with no known location
+        assert 0 <= core["citySold"][1] - sum(p["sold"][1] for p in core[places]) < 50
+
+
+def test_ward_prices_use_the_official_ward():
+    """Counted again from the original sales, as an area can lie across two wards."""
+    sales = ROOT / "raw/sales.csv"
+    if not sales.exists():
+        pytest.skip("run pipeline/fetch.py first")
+    counts = [0] * 64
+    with sales.open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            place = postcodes.get(r["postcode"].replace(" ", ""))
+            if place and r["category"] == "A" and r["type"] in "DSTF" and "2023-10-01" <= r["date"] < "2026-10-01":
+                counts[place[1] if len(place) > 1 else core["areas"][place[0]]["w"]] += 1
+    assert counts == [w["sold"][1] for w in core["wards"]]
 
 
 def test_every_area_has_homes_on_the_map():

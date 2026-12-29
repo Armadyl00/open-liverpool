@@ -43,6 +43,12 @@ function area(code, params) {
       bets: [core.wards.length, "a ward"],
     }[k];
     const city = cityGet(k) / (average ? average[0] : 1);
+    if (k === "resale") {
+      // Prices can fall as well as rise, so this bar starts a little way in.
+      const at = (x) => ((Math.min(110, x) + 20) / 130) * 100;
+      return `<td class="meter"><div><i style="left:${at(Math.min(0, v))}%;width:${at(Math.max(0, v)) - at(Math.min(0, v))}%"></i>
+        <s style="left:${at(0)}%"></s><u style="left:${at(city)}%"></u></div></td><td class="city">${show(k, city)}</td>`;
+    }
     const top =
       { price: Math.max(v, city) * 1.05, tax: 3, take: Math.max(10, v), fires: Math.max(30, v), bets: Math.max(10, v) }[k] || 100;
     const width = (Math.min(top, Math.max(0, v)) / top) * 100;
@@ -81,7 +87,6 @@ function area(code, params) {
       <details class="more nextdoor"></details><details class="more streets names" hidden></details></div>`;
   locator($(".where"), a);
   copyButton($(".copy"));
-  showParts($(".parts"), a, street, (x) => areaUrl(x, street));
   showStreets($(".streets"), a);
 
   const phone = innerWidth < 760;
@@ -106,7 +111,8 @@ function area(code, params) {
     const then = THEN[key] !== undefined && facts.then[i] ? facts.then[i][THEN[key]] : null;
     $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ...lists })}
       <p class="src">${source(key)}${then === null ? "" : ", Census 2011"}</p>`;
-    $(".with").href = compareUrl([{ a, street }, null], PICTURED.includes(key) ? key : "nocar");
+    showParts($(".parts"), a, street, (x) => `${areaUrl(x)}?${new URLSearchParams({ street, show: key })}`);
+    $(".with").href = compareUrl([{ a, street }, null], COMPARED.includes(key) ? key : "nocar");
     $(".btn.shot").hidden = !PICTURED.includes(key);
     $(".shade").hidden = $(".nextdoor").hidden = Boolean(byWard());
     if (byWard()) shaded = false;
@@ -222,9 +228,9 @@ const DETAILS = {
     return `<h2>${most > 50 ? `Mostly built ${era}` : "Homes of mixed ages"}</h2>${houseAges(age, 25)}`;
   },
   crime: ({ x }) =>
-    `<h2>${x.crimes} crimes in a year, ${x.crime}% with no suspect found</h2>
+    `<h2>${x.crimes} crimes in a year, ${x.crime}% closed with no suspect identified</h2>
     <p class="cap">The same mix of crimes across Liverpool would give ${usualCrime(x)}%.</p>${grid(
-      ["", "Crimes", "No suspect found"],
+      ["", "Crimes", "No suspect identified"],
       [...x.kinds].sort((p, q) => q[1] - p[1]).map(([kind, all, none]) => [facts.city.crimeTypes[kind][0], all, none]),
     )}`,
   fires: ({ x }) =>

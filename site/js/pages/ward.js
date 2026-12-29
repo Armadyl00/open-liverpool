@@ -34,7 +34,7 @@ function ward(code, params) {
       price: `A typical home sold for ${v}, compared with ${city} across Liverpool, from October 2023 to September 2026.`,
       resale: `Homes sold in 2005–07 and again in 2024–26 typically sold for ${riseWords(w.x.resale)}. Across Liverpool it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across Liverpool.`,
-      crime: `${v} of crimes ended with no suspect found, compared with ${city} across Liverpool.`,
+      crime: `Police closed ${v} of crimes without identifying a suspect, compared with ${city} across Liverpool.`,
       stops: `Police took no action after ${v} of stop and searches, compared with ${city} across Liverpool.`,
       fires: `${v} of the ${city} outdoor fires recorded as deliberate in Liverpool from April 2023 to March 2026.`,
       take: `${v} of Liverpool’s ${city} takeaways.`,

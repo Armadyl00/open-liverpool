@@ -66,7 +66,7 @@ python -m venv .venv
 
 - They cover 302 small areas (Lower Layer Super Output Areas), not single streets. Each area is named after a street mostly inside it.
 - Census figures are from March 2021, during the pandemic. Fuel poverty is a modelled estimate for 2024. Deprivation groups are from 2025.
-- Ward figures are approximate. They add up the small areas that mostly fall inside each ward.
+- Ward prices, repeat sales, landlord and company purchases, takeaways and schools use the official ward boundary. Other ward figures are approximate: they add up the small areas that mostly fall inside each ward.
 - Repeat sales match postcode, number and street. House numbers stay in `raw/` and never reach the site.
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
 - The rise in general prices beside repeat sales is the Consumer Prices Index (D7BT). `PRICES_ROSE` in `measures.js` holds it, so update it when the sales are updated.
