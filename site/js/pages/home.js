@@ -43,7 +43,10 @@ function home(params) {
     const lists = (LISTS[key] || highAndLow)(key);
     $(".facts").innerHTML = `<section class="chart">${CHARTS[key]()}<p class="src">${source(key)}</p></section>
       ${lists || key === "gps" ? `<details class="more"><summary>${MORE[key] || "Highest and lowest areas"}</summary><div class="lists">${lists}</div></details>` : ""}`;
-    if (key === "take") ratingList($(".more"));
+    if (key === "take") {
+      $(".explain").insertAdjacentHTML("beforeend", ` <a href="${foodUrl()}">Search food hygiene ratings</a>`);
+      ratingList($(".more"));
+    }
     if (key === "gps") gpList($(".more"));
     main.querySelectorAll(".facts .chart .grid").forEach(shorten);
   }
@@ -379,13 +382,14 @@ function gpList(into) {
 // Food businesses rated 0, 1 or 2, and those last rated over five years ago.
 function ratingList(into) {
   const LISTS = { "Lowest rating": facts.city.low, "Oldest rating": facts.city.old };
-  const KINDS = ["All", "Takeaway", "Restaurant or café", "Pub or bar", "Shop", "Other"];
+  const KINDS = ["All", "Takeaway", "Restaurant or café", "Pub or bar", "Shop", "Mobile caterer", "Other"];
   const FEW = 15;
   let [order, kind, all] = ["Lowest rating", "All", false];
   const box = document.createElement("section");
   box.className = "ratings";
   const buttons = (names) => names.map((k) => `<button>${k}</button>`).join("");
-  box.innerHTML = `<h2>Food hygiene ratings</h2><p class="pick order">${buttons(Object.keys(LISTS))}</p>
+  box.innerHTML = `<h2>Food hygiene ratings</h2>
+    <p class="cap">Figures from ${day(facts.city.foodDate)}. Select a business for its latest record.</p><p class="pick order">${buttons(Object.keys(LISTS))}</p>
     <p class="pick kind">${buttons(KINDS)}</p><div></div>`;
   into.append(box);
   const areaLink = (i) => (i === null ? "" : `<a href="${placeUrl(core.areas[i], "take")}">${esc(core.areas[i].n)}</a>`);

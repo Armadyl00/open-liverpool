@@ -2,7 +2,13 @@
 const TRY = ["Penny Lane", "Lark Lane", "Smithdown Road"];
 function front() {
   const topics = ([name, keys]) =>
-    `<section><h3>${name}</h3><ul>${keys.map((k) => `<li><a href="${topicUrl(k)}">${topicName(k)}</a></li>`).join("")}</ul></section>`;
+    `<section><h3>${name}</h3><ul>${keys
+      .map(
+        (k) =>
+          `<li><a href="${topicUrl(k)}">${topicName(k)}</a></li>` +
+          (k === "take" ? `<li><a href="${foodUrl()}">Food hygiene ratings</a></li>` : ""),
+      )
+      .join("")}</ul></section>`;
   header("front");
   main.innerHTML = `<div class="front"><div class="ask"><h1 tabindex="-1">Look up a street in Liverpool</h1>
       <p class="lead">See what homes sell for, what happens after a crime, how old the houses are and more, all from public records.</p>

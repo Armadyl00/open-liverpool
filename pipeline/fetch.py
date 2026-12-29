@@ -1,5 +1,6 @@
 """Download every source file into raw/. Existing files are kept; delete one to refresh it."""
 
+import argparse
 import csv
 import datetime
 import hashlib
@@ -12,6 +13,7 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
+import ratings
 import requests
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
@@ -296,18 +298,45 @@ def stations(path):
 
 
 def food(path):
-    unrated = {}
-    for a in get(FOOD, headers={"x-api-version": "2", "accept": "application/json"}).json()["authorities"]:
-        if a["Name"] in FOOD_COMPARED:
-            body = get(a["FileName"].replace("http:", "https:")).content
-            unrated[a["Name"]] = [
-                len(re.findall(rb"<RatingValue>Awaiting ?Inspection", body)),
-                body.count(b"<EstablishmentDetail>"),
-            ]
-            if a["Name"] in FOOD_HERE:
-                (RAW / f"food_{a['Name']}.xml").write_bytes(body)
-    assert len(unrated) == len(FOOD_COMPARED)
-    path.write_text(json.dumps(unrated, indent=1))
+    """Keep the last complete set if any authority is unavailable or its file is incomplete."""
+    unrated, keep = {}, {}
+    authorities = get(FOOD, headers={"x-api-version": "2", "accept": "application/json"}).json()["authorities"]
+    for a in authorities:
+        name = a["Name"]
+        if name not in FOOD_COMPARED:
+            continue
+        url = a["FileName"].replace("http:", "https:")
+        body = get(url).content
+        header = ET.fromstring(body).find("Header")
+        count = body.count(b"<EstablishmentDetail>")
+        if not count or header.findtext("ReturnCode") != "Success" or int(header.findtext("ItemCount")) != count:
+            raise ValueError(f"Incomplete food hygiene file for {name}")
+        unrated[name] = [len(re.findall(rb"<RatingValue>Awaiting ?Inspection", body)), count]
+        if name in FOOD_HERE:
+            made, _ = ratings.records(body, name)
+            target = RAW / f"food_{name}.xml"
+            if target.exists() and made < ET.parse(target).findtext("Header/ExtractDate"):
+                raise ValueError(f"Older food hygiene file for {name}")
+            keep[target] = (url, body)
+    if set(unrated) != set(FOOD_COMPARED):
+        raise ValueError("Missing food authority")
+    # Finish every download and write before replacing any cache file.
+    with tempfile.TemporaryDirectory(dir=RAW) as temporary:
+        staged = Path(temporary)
+        for target, (_, body) in keep.items():
+            (staged / target.name).write_bytes(body)
+        (staged / path.name).write_text(json.dumps(unrated, indent=1))
+        for target in [*keep, path]:
+            (staged / target.name).replace(target)
+    return {
+        target.name: {
+            "url": url,
+            "fetched": str(datetime.date.today()),
+            "bytes": len(body),
+            "sha256": hashlib.sha256(body).hexdigest(),
+        }
+        for target, (url, body) in keep.items()
+    }
 
 
 # Files made from part of a much larger source.
@@ -324,10 +353,13 @@ PARTS = {
 
 
 def main():
+    options = argparse.ArgumentParser(description=__doc__)
+    options.add_argument("--refresh-food", action="store_true", help="update only the food hygiene files")
+    refresh = options.parse_args().refresh_food
     RAW.mkdir(exist_ok=True)
     log_path = RAW / "manifest.json"
     log = json.loads(log_path.read_text()) if log_path.exists() else {}
-    for name, (url, params) in SOURCES.items():
+    for name, (url, params) in ({} if refresh else SOURCES).items():
         path = RAW / name
         if not path.exists():
             r = requests.get(url, params=params, timeout=180, headers=HEADERS)
@@ -342,8 +374,14 @@ def main():
         print(f"{name:22} {len(data):>11,}")
     for name, (make, url) in PARTS.items():
         path = RAW / name
-        if not path.exists():
-            make(path)
+        if refresh and make is not food:
+            continue
+        missing_food = make is food and any(not (RAW / f"food_{a}.xml").exists() for a in FOOD_HERE)
+        if refresh or missing_food or not path.exists():
+            if make is food:
+                log.update(food(path))
+            else:
+                make(path)
             log[name] = {"url": url, "fetched": str(datetime.date.today())}
         log.setdefault(name, {"url": url, "fetched": str(datetime.date.today())}).update(
             bytes=path.stat().st_size, sha256=hashlib.sha256(path.read_bytes()).hexdigest()
