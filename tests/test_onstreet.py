@@ -4,7 +4,7 @@ import csv
 import statistics
 
 from playwright.sync_api import expect
-from test_data import ROOT, data, search
+from test_data import ROOT, SALES, data, search
 from test_site import look_up
 
 pytest_plugins = ["test_site"]
@@ -42,7 +42,7 @@ def test_a_street_price_matches_the_source():
     paid = [
         int(r["price"])
         for r in raw("sales.csv")
-        if r["street"] == name and r["category"] == "A" and r["type"] in "DSTF" and "2023-10-01" <= r["date"] < "2026-10-01"
+        if r["street"] == name and r["category"] == "A" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
     ]
     assert (sales - others, price) == (len(paid), round(statistics.median(paid)))
 
@@ -52,7 +52,7 @@ def test_homes_sold_counts_every_sale(visit):
     sold = [
         r["category"]
         for r in raw("sales.csv")
-        if r["street"] == "PENNY LANE" and r["type"] in "DSTF" and "2023-10-01" <= r["date"] < "2026-10-01"
+        if r["street"] == "PENNY LANE" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
     ]
     assert (street("Penny Lane")[0], street("Penny Lane")[5]) == (len(sold), sold.count("B"))
     page = visit()
@@ -65,7 +65,7 @@ def test_homes_sold_counts_every_sale(visit):
 def test_streets_spelt_differently_in_the_records_still_match():
     """The map says Saint Mary's Road, and the records say ST MARYS ROAD."""
     sold = sum(
-        r["street"] == "ST MARYS ROAD" and r["type"] in "DSTF" and "2023-10-01" <= r["date"] < "2026-10-01"
+        r["street"] == "ST MARYS ROAD" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
         for r in raw("sales.csv")
     )
     sales, _, _, _, food, _ = street("Saint Mary's Road")

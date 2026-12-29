@@ -1,21 +1,29 @@
-"""Say which sources have newer figures than the site, or how the city's figures have changed. Changes nothing.
+"""Say which sources have newer figures than the site, take in the ones that move during the year, and show what changed.
 
-python pipeline/updates.py                  which sources have something newer
-python pipeline/updates.py --compare main   the city's figures now against another commit
+python pipeline/updates.py                  which sources have something newer. Changes nothing
+python pipeline/updates.py --apply          take in new sold prices, crimes, stop and searches, food ratings and betting shops
+python pipeline/updates.py --compare main   the city's figures now against another commit. Changes nothing
 
 Census and boundary files are fixed, and map files change daily, so neither is checked.
 """
 
 import argparse
+import csv
 import datetime
 import json
 import re
+import shutil
+import statistics
 import subprocess
+import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 import build
 import fetch
+import periods
+from periods import add
 
 ROOT = Path(__file__).resolve().parent.parent
 GOV_UK = "https://www.gov.uk/api/content/government/statistics/"
@@ -23,17 +31,12 @@ NHS = "https://digital.nhs.uk/data-and-information/publications/statistical/pati
 RAIL = "https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage"
 SPILLS = "https://www.data.gov.uk/api/action/package_show?id=19f6064d-7356-466f-844e-d20ea10ae9fd"
 LATEST_SALES = fetch.PRICES.format("monthly-update-new-version")
+CPI = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data"
 SETTLE = 6  # The crime year stops six months short of the newest file, so cases have had time to get a result.
 
 read = lambda name: (ROOT / name).read_text(encoding="utf-8")
 date = lambda text: datetime.datetime.strptime(text, "%d %B %Y").date()
-month_name = lambda month: f"{datetime.date.fromisoformat(month + '-01'):%B %Y}"
-
-
-def add(month, n):
-    """2026-11 and 3 gives 2027-02."""
-    years, months = divmod(int(month[:4]) * 12 + int(month[5:7]) - 1 + n, 12)
-    return f"{years}-{months + 1:02}"
+month_name = periods.words
 
 
 def quarter_end(month):
@@ -52,23 +55,29 @@ def stated(pattern):
     return found.pop()
 
 
-def prices():
-    used = add(build.NOW[1][:7], -1)
+def latest_sales():
     text = fetch.get(LATEST_SALES).text
     # A few sales carry a wrong or very recent date, so a month counts once it has a good number of them.
     months = re.findall(r'^"[^"]*","\d+","(\d{4}-\d\d)', text, re.M)
     newest = max(m for m in set(months) if months.count(m) >= 5000)
-    return month_name(used), month_name(quarter_end(add(newest, -1)))
+    return quarter_end(add(newest, -1))
+
+
+def latest_police(stops=False):
+    newest = police(fetch.get("https://data.police.uk/api/crimes-street-dates").json(), stops)
+    return newest if stops else add(newest, -SETTLE)
+
+
+def prices():
+    return month_name(periods.NOW["sales"]), month_name(latest_sales())
 
 
 def crimes():
-    newest = police(fetch.get("https://data.police.uk/api/crimes-street-dates").json())
-    return month_name(fetch.MONTHS[-1]), month_name(add(newest, -SETTLE))
+    return month_name(periods.NOW["crimes"]), month_name(latest_police())
 
 
 def searches():
-    newest = police(fetch.get("https://data.police.uk/api/crimes-street-dates").json(), stops=True)
-    return month_name(fetch.STOP_MONTHS[-1]), month_name(newest)
+    return month_name(periods.NOW["stops"]), month_name(latest_police(stops=True))
 
 
 def food():
@@ -77,7 +86,7 @@ def food():
 
 
 def betting():
-    used = date(stated(r"premises register, (\d+ \w+ \d{4})"))
+    used = datetime.date.fromisoformat(periods.NOW["betting"])
     # The register changes daily, so a new copy is only worth taking every three months.
     due = datetime.date.today() - used > datetime.timedelta(90)
     return f"{used}", f"{datetime.date.today()}" if due else f"{used}"
@@ -174,6 +183,75 @@ def check():
     return failed
 
 
+def inflation(sales):
+    """The average Consumer Prices Index in 2005 to 2007, and from the first repeat sale year to the last month of sales."""
+    found = fetch.get(CPI).json()["months"]
+    index = {f"{datetime.datetime.strptime(m['date'], '%Y %b'):%Y-%m}": float(m["value"]) for m in found}
+    average = lambda first, last: round(statistics.mean(v for month, v in index.items() if first <= month <= last), 2)
+    assert max(index) >= sales, f"no Consumer Prices Index for {sales} yet"
+    return [average("2005-01", "2007-12"), average(f"{int(sales[:4]) - 2}-01", sales)]
+
+
+def thin(name, column, months):
+    """Months with under half the usual number of records, which suggests a file that isn't finished."""
+    with (ROOT / "raw" / name).open(encoding="utf-8") as f:
+        count = Counter(r[column][:7] for r in csv.DictReader(f))
+    usual = statistics.median(count[m] for m in months)
+    low = [m for m in months if count[m] * 2 < usual]
+    return [f"{name} has {count[m]:,} records for {month_name(m)}, against a usual {usual:,.0f}" for m in low]
+
+
+def check_whole(now):
+    found = [
+        *thin("sales.csv", "date", periods.year_to(now["sales"])),
+        *thin("crime.csv", "month", periods.year_to(now["crimes"])),
+        *thin("stops.csv", "month", periods.year_to(now["stops"])),
+    ]
+    if found:
+        raise ValueError("; ".join(found))
+
+
+def apply():
+    """Move the dates on, download and rebuild. If anything fails, everything goes back to how it was."""
+    if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, check=True, capture_output=True).stdout:
+        raise SystemExit("Commit or undo your changes first, so a failed update can be put back.")
+    # Never step back: a source that has withdrawn a month is something to look into.
+    newest = {"sales": latest_sales(), "crimes": latest_police(), "stops": latest_police(stops=True)}
+    behind = [k for k, v in newest.items() if v < periods.NOW[k]]
+    if behind:
+        raise SystemExit(f"Older than the figures already used: {', '.join(behind)}. Nothing was changed.")
+    now = periods.NOW | newest | {"betting": str(datetime.date.today()), "prices": inflation(newest["sales"])}
+    files = {"sales": "sales.csv", "crimes": "crime.csv", "stops": "stops.csv", "betting": "gambling.csv"}
+    stale = [file for k, file in files.items() if now[k] != periods.NOW[k]]
+    raw = ROOT / "raw"
+    kept = Path(tempfile.mkdtemp(prefix="kept-", dir=ROOT / "raw"))
+    saved = [*stale, *(p.name for p in raw.glob("food_*")), "manifest.json"]
+    try:
+        for name in saved:
+            shutil.copy2(raw / name, kept)
+        for name in stale:
+            (raw / name).unlink()
+        periods.FILE.write_text(json.dumps(now) + "\n", encoding="utf-8")
+        steps = ("fetch.py", "fetch.py --refresh-food", "build.py", "facts.py", "about.py")
+        for step in steps:
+            print(step, flush=True)
+            subprocess.run([sys.executable, *f"pipeline/{step}".split()], cwd=ROOT, check=True)
+            if step == "fetch.py":
+                check_whole(now)
+    except BaseException:
+        for name in saved:
+            if (kept / name).exists():
+                (raw / name).unlink(missing_ok=True)
+                shutil.copy2(kept / name, raw)
+        subprocess.run(["git", "restore", "pipeline/periods.json", "site"], cwd=ROOT, check=True)
+        print("The update failed, so everything was put back as it was.", file=sys.stderr)
+        raise
+    finally:
+        shutil.rmtree(kept)
+    for k, v in now.items():
+        print(f"{k}: {periods.NOW[k]} -> {v}" if v != periods.NOW[k] else f"{k}: {v}, no change")
+
+
 def load(name, commit=None):
     path = f"site/data/{name}.js"
     text = (
@@ -210,7 +288,11 @@ def changes(old, new):
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("--compare", metavar="COMMIT", help="show how the city's figures differ from this commit")
-    commit = options.parse_args().compare
+    options.add_argument("--apply", action="store_true", help="take in the newest figures and rebuild")
+    chosen = options.parse_args()
+    if chosen.apply:
+        apply()
+    commit = chosen.compare or ("HEAD" if chosen.apply else None)
     if not commit:
         raise SystemExit(1 if check() else 0)
     found = list(changes(load("facts", commit)["city"], load("facts")["city"]))

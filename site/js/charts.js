@@ -93,7 +93,7 @@ const business = ([name, , , id]) =>
     facts.city.pending.includes(id) ? " <small>New rating pending</small>" : ""
   }`;
 const inflation = () =>
-  `<p class="cap">Inflation was ${PRICES_ROSE}% between 2005–07 and 2024–26, so a home that rose by less lost value in real terms.</p>`;
+  `<p class="cap">Inflation was ${PRICES_ROSE}% between 2005–07 and ${WHEN.resold}, so a home that rose by less lost value in real terms.</p>`;
 function resaleTable(twice) {
   const kinds = [
     ["house", "Houses"],

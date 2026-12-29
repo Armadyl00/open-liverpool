@@ -53,9 +53,9 @@ const MEASURES = {
   },
   price: {
     name: "Typical home price",
-    unit: "Typical sold price, 2023 to 2026",
+    unit: `Typical sold price, ${WHEN.salesYears}`,
     explain: "“Typical” is the middle price: half sold for more and half for less.",
-    source: "HM Land Registry, to September 2026, not adjusted for inflation. Standard sales only, without landlord or company purchases and repossessions",
+    source: `HM Land Registry, to ${WHEN.salesTo}, not adjusted for inflation. Standard sales only, without landlord or company purchases and repossessions`,
     value: (x) => x.sold[0],
     city: () => core.citySold[0],
     write: pounds,
@@ -64,7 +64,7 @@ const MEASURES = {
   },
   resale: {
     name: "Price change since 2005–07",
-    unit: "Typical price change, same homes sold in 2005–07 and 2024–26",
+    unit: `Typical price change, same homes sold in 2005–07 and ${WHEN.resold}`,
     source: "HM Land Registry, matched by address, not adjusted for inflation",
     value: (x) => x.x.resale,
     city: () => facts.city.resale,
@@ -97,7 +97,7 @@ const MEASURES = {
     name: "Crimes recorded",
     unit: "Crimes recorded in a year",
     explain: "Busy places such as the city centre have more crime partly because so many people pass through.",
-    source: "Merseyside Police, May 2025 to April 2026, without anti-social behaviour",
+    source: `Merseyside Police, ${WHEN.crimes}, without anti-social behaviour`,
     value: (x) => x.x.crimes,
     city: () => facts.city.crimes,
     write: number,
@@ -107,7 +107,7 @@ const MEASURES = {
   crime: {
     name: "Crimes closed with no suspect",
     unit: "Crimes closed with no suspect",
-    source: "Merseyside Police, May 2025 to April 2026, without anti-social behaviour",
+    source: `Merseyside Police, ${WHEN.crimes}, without anti-social behaviour`,
     value: (x) => x.x.crime,
     city: () => facts.city.crime,
     write: whole,
@@ -117,7 +117,7 @@ const MEASURES = {
   stops: {
     name: "Stop and searches",
     unit: "Stop and searches in a year",
-    source: "Merseyside Police, November 2025 to October 2026. One person can be searched more than once",
+    source: `Merseyside Police, ${WHEN.stops}. One person can be searched more than once`,
     value: (x) => x.x.stopCount,
     city: () => facts.city.stopCount,
     write: number,
@@ -150,7 +150,7 @@ const MEASURES = {
   bets: {
     name: "Betting shops",
     unit: "Betting shops in each ward",
-    source: "Gambling Commission premises register, 29 December 2026. It can include shops that have closed or never opened",
+    source: `Gambling Commission premises register, ${WHEN.betting}. It can include shops that have closed or never opened`,
     value: (x) => x.x.bets,
     city: () => facts.city.bets,
     write: String,
@@ -321,8 +321,8 @@ function legend(key, split) {
   return `<p class="keytitle">${MEASURES[key].unit}</p><ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>`;
 }
 
-// Consumer Prices Index (ONS, D7BT): the average for 2024 to September 2026 against the average for 2005 to 2007.
-const PRICES_ROSE = Math.round((137.73 / 79.93 - 1) * 100);
+// How far prices in general rose between the two repeat sale periods, from the Consumer Prices Index (ONS, D7BT).
+const PRICES_ROSE = WHEN.pricesRose;
 
 const wardOf = (area) => core.wards[area.w];
 const areaName = (a) => `${a.n} area`; // named after one street, but covers several
@@ -349,7 +349,7 @@ const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) :
 const schoolUrl = (s) =>
   s.i === null || core.areas[s.i].w !== s.w ? placeUrl(core.wards[s.w], "schools") : placeUrl(core.areas[s.i], "schools");
 
-const periodOf = (k) => ({ price: "Oct 2023 to Sep 2026", crime: "May 2025 to Apr 2026" })[k];
+const periodOf = (k) => ({ price: WHEN.salesShort, crime: WHEN.crimesShort })[k];
 
 // Areas that share an edge, as pairs. A shared corner doesn't count.
 let pairs = null;

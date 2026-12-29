@@ -53,7 +53,7 @@ const CHARTS_OF = {
         rows.map(([kind]) => kind),
         rows.map(([, n]) => n),
       )}
-      <p class="src">Merseyside Police, May 2025 to April 2026. Locations are approximate.</p>`;
+      <p class="src">Merseyside Police, ${WHEN.crimes}. Locations are approximate.</p>`;
   },
 };
 

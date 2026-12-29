@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 import osmium
+import periods
 import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box, shape
@@ -179,7 +180,7 @@ ERAS = [
     ("bp_1930_1939", "bp_1945_1954", "bp_1955_1964"),
     ("bp_1965_1972", "bp_1973_1982", "bp_1983_1992", "bp_1993_1999"),
 ]  # everything later is the fifth group
-NOW, THEN = ("2023-10-01", "2026-10-01"), ("2013-10-01", "2016-10-01")
+NOW, THEN = periods.SALES, periods.SALES_BEFORE
 FEW = 10  # no typical price is given for fewer sales than this
 
 

@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import re
+import sys
 import zipfile
 from pathlib import Path
 
@@ -12,6 +13,8 @@ import shapely
 from shapely.geometry import shape
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "pipeline"))
+from periods import SALES, SALES_YEAR, for_site  # noqa: E402
 
 
 def data(name):
@@ -69,7 +72,7 @@ def test_ward_prices_use_the_official_ward():
     with sales.open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
             place = postcodes.get(r["postcode"].replace(" ", ""))
-            if place and r["category"] == "A" and r["type"] in "DSTF" and "2023-10-01" <= r["date"] < "2026-10-01":
+            if place and r["category"] == "A" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]:
                 counts[place[1] if len(place) > 1 else core["areas"][place[0]]["w"]] += 1
     assert counts == [w["sold"][1] for w in core["wards"]]
 
@@ -154,8 +157,7 @@ def test_old_ratings_match_a_plain_count_of_the_source():
 def test_stop_and_search():
     city = facts["city"]
     results = dict(city["stopResults"])
-    assert city["stopCount"] == sum(results.values()) == sum(n for _, n, _ in city["stopObjects"]) == 26542
-    assert [results[k] for k in ("No further action", "Community resolution", "Arrest")] == [19431, 2936, 2641]
+    assert city["stopCount"] == sum(results.values()) == sum(n for _, n, _ in city["stopObjects"]) > 10000
     assert sum(w["stopCount"] for w in facts["wards"]) == city["stopCount"]
     assert all((w["stops"] is None) == (w["stopCount"] < 50) for w in facts["wards"])
     source = ROOT / "raw/stops.csv"
@@ -179,7 +181,7 @@ def test_stop_and_search_uses_official_wards():
 
 def test_betting_shops():
     city = facts["city"]
-    assert city["bets"] == sum(w["bets"] for w in facts["wards"]) == 117
+    assert city["bets"] == sum(w["bets"] for w in facts["wards"]) > 50
     assert all(w["bets"] == len(w["betting"]) and all(name and address for name, address in w["betting"]) for w in facts["wards"])
     assert city["betMain"] <= city["bets"] <= sum(n for _, n in city["betCompanies"])  # two addresses are listed by two companies
     source = ROOT / "raw/gambling.csv"
@@ -187,7 +189,7 @@ def test_betting_shops():
         pytest.skip("run pipeline/fetch.py first")
     with source.open(encoding="utf-8-sig") as f:
         rows = [r for r in csv.DictReader(f) if r["Local Authority"] == "Liverpool City Council"]
-    assert sum(r["Premises Activity"] == "Betting Shop" for r in rows) == 120  # three addresses are listed twice
+    assert sum(r["Premises Activity"] == "Betting Shop" for r in rows) == city["betEntries"] >= city["bets"]
 
 
 def test_storm_overflows():

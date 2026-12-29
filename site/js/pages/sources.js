@@ -15,7 +15,7 @@ function sources() {
     <p>Sold prices are the middle price of the homes that happened to sell. We leave out areas and types with fewer than 10 sales, and sales that weren’t of a single home at full price.</p>
     <p>The number of homes sold on a street also counts those bought by landlords or companies and repossessions. It leaves out shops, offices and whole buildings, and homes sold only through a company changing hands. New sales can take months to reach the records, so the latest months are incomplete.</p>
     <p>Prices are not adjusted for inflation.</p>
-    <p>Repeat sales match the postcode, number and street of homes sold in 2005 to 2007 and again from 2024 to September 2026. The price can also change because a home was improved or run down. A ward needs at least 10 matched homes. For inflation we use the Consumer Prices Index, comparing its average for 2024 to September 2026 with 2005 to 2007.</p>
+    <p>Repeat sales match the postcode, number and street of homes sold in 2005 to 2007 and again from ${WHEN.resoldTo}. The price can also change because a home was improved or run down. A ward needs at least 10 matched homes. For inflation we use the Consumer Prices Index, comparing its average for ${WHEN.resoldTo} with 2005 to 2007.</p>
     </details>
     <details class="more"><summary>Council tax</summary>
     <p>The average is for full bills, before any discount. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.</p>
@@ -29,7 +29,7 @@ function sources() {
     <p>Crimes for every 1,000 residents use the 2021 Census. Crimes against visitors and workers count too, so places with many shops, bars or offices look high.</p>
     </details>
     <details class="more"><summary>Stop and search</summary>
-    <p>Stop and search results are what police recorded at the time. “No further action” doesn’t say whether anything was found. Figures count searches, not people. Police move each location to a nearby map point. We count the points inside each official ward, so searches close to a boundary can land in the ward next door. Wards with fewer than 50 searches get no percentage. We leave out 2,409 Merseyside searches with no location, as we can’t tell which were in Liverpool.</p>
+    <p>Stop and search results are what police recorded at the time. “No further action” doesn’t say whether anything was found. Figures count searches, not people. Police move each location to a nearby map point. We count the points inside each official ward, so searches close to a boundary can land in the ward next door. Wards with fewer than 50 searches get no percentage. We leave out ${number(facts.city.stopsNowhere)} Merseyside searches with no location, as we can’t tell which were in Liverpool.</p>
     </details>
     <details class="more"><summary>Outdoor fires</summary>
     <p>Outdoor fires are those attended by the fire service from April 2023 to March 2026. Deliberate is the lead officer’s judgement on the day, not a proven crime, and an unknown cause counts as accidental. The list includes small fires in buildings, such as derelict ones. Larger building fires and most vehicle fires are recorded elsewhere, so this isn’t all arson. Areas with parks or open land can have more fires whoever lives there. Another 89 Merseyside outdoor fires have no known area, so some may be missing.</p>
@@ -38,7 +38,7 @@ function sources() {
     <p>Takeaways include sandwich shops, as the Food Standards Agency groups them together. “Not rated yet” often means a business is new or has a new owner. It doesn’t mean it is unclean. The lists cover every food business with a published address rated 0, 1 or 2, and every one last rated over five years ago, on ${day(facts.city.foodDate)}. The <a href="${foodUrl()}">food hygiene search</a> covers every Liverpool business with a published address. It matches street names to the ends of address lines and uses postcodes for areas and wards. Businesses without a match still appear by name. An old rating doesn’t mean a check is late: lower-risk places are inspected less often. Unrated places are left out of the figures on how old ratings are. A rating can change after a new inspection, so follow the link for the latest. The council comparison covers 11 councils: Liverpool, its neighbours Sefton, Knowsley and Wirral, and seven large English cities.</p>
     </details>
     <details class="more"><summary>Betting shops</summary>
-    <p>Betting shops come from a register the Gambling Commission keeps from council notices. It includes applications as well as granted licences, and the Commission can’t promise it is complete or up to date, so some shops may have closed or never opened. We count each address once, which turns 120 entries into 117. Records vary too much between councils to compare them fairly.</p>
+    <p>Betting shops come from a register the Gambling Commission keeps from council notices. It includes applications as well as granted licences, and the Commission can’t promise it is complete or up to date, so some shops may have closed or never opened. We count each address once, which turns ${facts.city.betEntries} entries into ${facts.city.bets}. Records vary too much between councils to compare them fairly.</p>
     </details>
     <details class="more"><summary>Schools</summary>
     <p>School figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. Four schools with no published pupil numbers are missing. A school’s official number of places can be out of date, so some have more pupils than places.</p>
@@ -67,16 +67,16 @@ function sources() {
     <tr><td>People, ages, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
     <tr><td>Fuel poverty</td><td>${link("https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data", "Sub-regional fuel poverty statistics")}</td><td>2024</td></tr>
     <tr><td>Deprivation</td><td>${link("https://www.gov.uk/government/statistics/english-indices-of-deprivation-2025", "English indices of deprivation 2025")}</td><td>2025</td></tr>
-    <tr><td>Sold prices</td><td>${link("https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads", "HM Land Registry Price Paid Data")}</td><td>To September 2026</td></tr>
+    <tr><td>Sold prices</td><td>${link("https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads", "HM Land Registry Price Paid Data")}</td><td>To ${WHEN.salesTo}</td></tr>
     <tr><td>Council tax bills</td><td>${link("https://liverpool.gov.uk/council-tax/how-much", "Liverpool City Council")}</td><td>2026/27</td></tr>
-    <tr><td>Crimes and results</td><td>${link("https://data.police.uk/data/", "data.police.uk, Merseyside Police")}</td><td>May 2025 to April 2026</td></tr>
-    <tr><td>Stop and search</td><td>${link("https://data.police.uk/data/", "data.police.uk, Merseyside Police")}</td><td>November 2025 to October 2026</td></tr>
+    <tr><td>Crimes and results</td><td>${link("https://data.police.uk/data/", "data.police.uk, Merseyside Police")}</td><td>${WHEN.crimes}</td></tr>
+    <tr><td>Stop and search</td><td>${link("https://data.police.uk/data/", "data.police.uk, Merseyside Police")}</td><td>${WHEN.stops}</td></tr>
     <tr><td>Outdoor fires</td><td>${link("https://www.gov.uk/government/statistics/fire-statistics-incident-level-datasets", "Fire statistics incident level datasets, Ministry of Housing, Communities and Local Government")}</td><td>April 2023 to March 2026</td></tr>
     <tr><td>Takeaways and ratings</td><td>${link("https://ratings.food.gov.uk/open-data", "Food Standards Agency, Food Hygiene Rating Scheme")}</td><td>${day(facts.city.foodDate)}</td></tr>
     <tr><td>Schools</td><td>${link("https://get-information-schools.service.gov.uk/", "Department for Education, Get Information about Schools")}</td><td>January 2026</td></tr>
     <tr><td>GP patients</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/december-2026", "NHS England, Patients Registered at a GP Practice")}</td><td>1 December 2026</td></tr>
     <tr><td>GPs</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/general-and-personal-medical-services/30-november-2026", "NHS England, General Practice Workforce")}</td><td>30 November 2026</td></tr>
-    <tr><td>Betting shops</td><td>${link("https://www.gamblingcommission.gov.uk/public-register/premises", "Gambling Commission, register of gambling premises")}</td><td>December 2026</td></tr>
+    <tr><td>Betting shops</td><td>${link("https://www.gamblingcommission.gov.uk/public-register/premises", "Gambling Commission, register of gambling premises")}</td><td>${WHEN.bettingMonth}</td></tr>
     <tr><td>Storm overflows</td><td>${link("https://www.data.gov.uk/dataset/19f6064d-7356-466f-844e-d20ea10ae9fd/event-duration-monitoring-storm-overflows-annual-returns", "Environment Agency, Event Duration Monitoring annual return")}</td><td>2025</td></tr>
     <tr><td>Train stations</td><td>${link("https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage", "Office of Rail and Road, Estimates of station usage")}</td><td>April 2025 to March 2026</td></tr>
     <tr><td>Council tax bands and when homes were built</td><td>${link("https://www.gov.uk/government/statistics/council-tax-stock-of-properties-2026", "Council Tax: stock of properties, Valuation Office Agency")}</td><td>March 2026</td></tr>
@@ -111,10 +111,10 @@ const COLUMNS = {
   owned_pct_2021: (a) => get(a, "owned"),
   fuel_poverty_pct_2024: (a) => get(a, "fuel"),
   overcrowded_pct_2021: (a) => get(a, "crowded"),
-  typical_sold_price_2023_26: (a) => a.sold[0],
-  standard_sales_2023_26: (a) => a.sold[1],
-  typical_sold_price_2013_16: (a) => a.sold[2],
-  standard_sales_2013_16: (a) => a.sold[3],
+  [`typical_sold_price_${WHEN.salesColumns}`]: (a) => a.sold[0],
+  [`standard_sales_${WHEN.salesColumns}`]: (a) => a.sold[1],
+  [`typical_sold_price_${WHEN.salesColumnsBefore}`]: (a) => a.sold[2],
+  [`standard_sales_${WHEN.salesColumnsBefore}`]: (a) => a.sold[3],
   built_before_1900_pct: (a) => a.age[0],
   built_1900_1929_pct: (a) => a.age[1],
   built_1930_1964_pct: (a) => a.age[2],
@@ -123,8 +123,8 @@ const COLUMNS = {
   average_council_tax_bill_2026_27: (a) => a.x.bill,
   council_tax_pct_of_price: (a) => a.x.tax,
   buy_to_let_company_repossession_sales_pct: (a) => a.x.btl,
-  crimes_may25_apr26: (a) => a.x.crimes,
-  antisocial_behaviour_may25_apr26: (a) => a.x.antisocial,
+  [`crimes_${WHEN.crimesColumns}`]: (a) => a.x.crimes,
+  [`antisocial_behaviour_${WHEN.crimesColumns}`]: (a) => a.x.antisocial,
   crimes_no_suspect_pct: (a) => a.x.crime,
   crimes_court_pct: (a) => a.x.court,
   deliberate_outdoor_fires_apr23_mar26: (a) => a.x.fires,

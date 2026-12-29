@@ -279,14 +279,14 @@ const DETAILS = {
       ([k]) => types[k][0] !== null,
     );
     const table = grid(
-      ["2023 to 2026", "Here", "Liverpool"],
+      [WHEN.salesYears, "Here", "Liverpool"],
       kinds.map(([k, name]) => [name, pounds(types[k][0]), pounds(core.citySold[4][k][0])]),
     );
-    return `<h2>${pounds(now)} typical sold price</h2>${then ? line("2013 to 2016", then, thenSales) : ""}${line("2023 to 2026", now, sales)}
+    return `<h2>${pounds(now)} typical sold price</h2>${then ? line(WHEN.salesYearsBefore, then, thenSales) : ""}${line(WHEN.salesYears, now, sales)}
       ${kinds.length ? table : ""}${priceHistory(a)}`;
   },
   resale: (a) =>
-    `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in 2024–26</h2>${WARD_TABLES.resale(wardOf(a))}${inflation()}`,
+    `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in ${WHEN.resold}</h2>${WARD_TABLES.resale(wardOf(a))}${inflation()}`,
   stops: (a) =>
     `<h2>${number(wardOf(a).x.stopCount)} stop and searches in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.stops(wardOf(a))}`,
   btl: ({ x }) => `<h2>${x.btlSales} of ${x.sales} homes sold were bought by landlords or companies, or were repossessed</h2>

@@ -190,9 +190,9 @@ function shorten(table) {
 const percent = (part, all) => Math.round((100 * part) / all);
 const sum = (list) => list.reduce((x, y) => x + y);
 const HEADLINES = {
-  price: () => `The typical Liverpool home sold for ${pounds(cityGet("price"))} in the three years to September 2026`,
-  resale: () => `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in 2024–26. Inflation was ${PRICES_ROSE}%`,
-  btl: () => `${cityGet("btl")}% of homes sold since October 2023 were bought by landlords or companies`,
+  price: () => `The typical Liverpool home sold for ${pounds(cityGet("price"))} in the three years to ${WHEN.salesTo}`,
+  resale: () => `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in ${WHEN.resold}. Inflation was ${PRICES_ROSE}%`,
+  btl: () => `${cityGet("btl")}% of homes sold since ${WHEN.salesFrom} were bought by landlords or companies`,
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
   older: () => `${cityGet("older")}% of people in Liverpool are aged 65 or over`,
   young: () => `${cityGet("young")}% of people in Liverpool are aged 15 to 24`,
@@ -248,7 +248,7 @@ const CHARTS = {
   btl() {
     const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
     return `<h2>Share of sales each year</h2>${columns(bars, whole, "Share of sales each year")}
-      <p class="cap">2026 covers January to September. Includes repossessions.</p>`;
+      <p class="cap">${WHEN.salesYearNote}Includes repossessions.</p>`;
   },
   old: () => houseAges(core.cityAge),
   older: () => shareBars("Ages in Liverpool", AGES, facts.city.aged),

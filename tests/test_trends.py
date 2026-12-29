@@ -6,7 +6,7 @@ from collections import defaultdict
 
 import pytest
 from playwright.sync_api import expect
-from test_data import ROOT, core, facts, postcodes
+from test_data import ROOT, SALES, SALES_YEAR, core, facts, for_site, postcodes
 from test_site import look_up
 
 pytest_plugins = ["test_site"]
@@ -14,7 +14,7 @@ pytest_plugins = ["test_site"]
 
 def test_every_year_has_a_count_and_a_clear_gap_below_ten():
     years = facts["years"]
-    assert [t[0] for t in years] == list(range(2013, 2027))
+    assert [t[0] for t in years] == list(range(2013, SALES_YEAR + 1))
     for area in facts["areas"]:
         assert len(area["years"]) == len(years)
         for price, count in area["years"]:
@@ -29,7 +29,7 @@ def test_every_annual_price_matches_the_source():
     groups = defaultdict(list)
     with path.open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            if r["category"] != "A" or r["type"] not in ("D", "S", "T", "F") or not "2013-01-01" <= r["date"] <= "2026-09-30":
+            if r["category"] != "A" or r["type"] not in ("D", "S", "T", "F") or not "2013-01-01" <= r["date"] < SALES[1]:
                 continue
             year = int(r["date"][:4])
             groups[year].append(int(r["price"]))
@@ -52,7 +52,7 @@ def test_every_annual_price_matches_the_source():
 def test_yearly_prices_from_the_city_into_a_street(visit, width):
     page = visit("#/?show=price", width=width)
     select = page.locator(".trend select")
-    expect(select.locator("option:checked")).to_have_text("Jan–Sep 2026")
+    expect(select.locator("option:checked")).to_have_text(for_site()["salesYearLabel"])
     select.select_option(label="2013")
     expect(page.locator(".reading:visible")).to_contain_text(f"£{facts['years'][0][1]:,}")
     look_up(page, "Smithdown Road")

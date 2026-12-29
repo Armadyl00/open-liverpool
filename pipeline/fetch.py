@@ -8,11 +8,13 @@ import io
 import json
 import re
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter
 from pathlib import Path
 
+import periods
 import ratings
 import requests
 
@@ -82,14 +84,14 @@ SOURCES = {
 }
 
 PRICES = "http://prod.publicdata.landregistry.gov.uk.s3-website-eu-west-1.amazonaws.com/pp-{}.csv"
-PRICE_YEARS = [2005, 2006, 2007, *range(2013, 2027)]
+PRICE_YEARS = [2005, 2006, 2007, *range(2013, periods.SALES_YEAR + 1)]
 HEADERS = {"User-Agent": "open-liverpool-build/1.0"}
 
 
 POLICE = "https://data.police.uk/data/archive/latest.zip"
-MONTHS = [f"2025-{m:02}" for m in range(5, 13)] + [f"2026-{m:02}" for m in range(1, 5)]
+MONTHS = periods.year_to(periods.NOW["crimes"])
 STOPS = "https://data.police.uk/api/stops-force"
-STOP_MONTHS = [f"2025-{m:02}" for m in (11, 12)] + [f"2026-{m:02}" for m in range(1, 11)]
+STOP_MONTHS = periods.year_to(periods.NOW["stops"])
 SCHOOLS = "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata{}.csv"
 PATIENTS = "https://files.digital.nhs.uk/99/E328BB/gp-reg-pat-prac-all.zip"
 GPS = "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
@@ -138,7 +140,14 @@ class Remote(io.RawIOBase):
 
 
 def get(url, **options):
-    r = requests.get(url, timeout=180, headers=HEADERS | options.pop("headers", {}), **options)
+    headers = HEADERS | options.pop("headers", {})
+    for wait in (5, 20, 60, None):  # seconds before trying again when a service is busy
+        r = requests.get(url, timeout=180, headers=headers, **options)
+        if wait is None or r.status_code not in (429, 502, 503, 504):
+            break
+        r.close()
+        asked = r.headers.get("Retry-After", "")
+        time.sleep(min(300, int(asked)) if asked.isdigit() else wait)
     r.raise_for_status()
     return r
 

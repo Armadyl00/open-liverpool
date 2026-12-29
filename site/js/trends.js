@@ -2,7 +2,7 @@
 function priceHistory(area) {
   const rows = facts.years.map(([year, city, sales], i) => {
     const [price, count] = area ? area.x.years[i] : [city, sales];
-    return [year === 2026 ? "Jan–Sep 2026" : String(year), price, count, area ? city : null];
+    return [year === WHEN.salesYear ? WHEN.salesYearLabel : String(year), price, count, area ? city : null];
   });
   if (area && rows.every(([, price]) => price === null))
     return '<p class="cap">No year had the ten sales needed for a separate annual price.</p>';
@@ -12,7 +12,7 @@ function priceHistory(area) {
     tick: (n) => (n ? `£${number(n / 1000)}k` : "£0"),
     step: 25000,
     compare: !!area,
-    note: `2026 covers January to September. The mix of homes sold changes each year.${area ? " Gaps mean fewer than 10 sales." : ""}`,
+    note: `${WHEN.salesYearNote}The mix of homes sold changes each year.${area ? " Gaps mean fewer than 10 sales." : ""}`,
   });
 }
 

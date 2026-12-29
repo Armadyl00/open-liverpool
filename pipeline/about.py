@@ -94,11 +94,13 @@ def about(ward, more, core, facts):
     if price:
         gap = price / usual - 1
         words = "cost about the same as" if abs(gap) < 0.05 else "are cheaper than" if gap < 0 else "cost more than"
-        say.append(f"Homes {words} in Liverpool overall. A typical one sold for {pounds(price)}, compared with {pounds(usual)}.")
+        typical = f"A typical one sold for {pounds(price)}, compared with {pounds(usual)}."
+        say.append(f"Homes {words} in Liverpool overall. {typical}")
     say.append(homes(ward["v"], city))
     say.append(f"{whole(ward['v'][NOCAR])}% of homes have no car or van. Across Liverpool it is {whole(city[NOCAR])}%.")
     here, there = rate(more["crimes"], ward["v"][0]), rate(facts["city"]["crimes"], city[0])
-    crime = f"Police recorded {more['crimes']:,} crimes in a year, or {here} for every 1,000 residents. Across Liverpool it is {there}."
+    crime = f"Police recorded {more['crimes']:,} crimes in a year, or {here} for every 1,000 residents."
+    crime += f" Across Liverpool it is {there}."
     if here > BUSY * there:
         crime += VISITORS
     return {"ask": ask(ward["n"]), "say": [*say, crime], "rate": here}
@@ -152,7 +154,8 @@ def main():
     out = [about(w, more, core, facts) for w, more in zip(wards, facts["wards"])]
     data = {
         "city": rate(facts["city"]["crimes"], core["city"][0]),
-        "dates": f"Sold prices {month(build.NOW[0])} to {month(build.NOW[1], 1)}. Crimes {month(fetch.MONTHS[0])} to {month(fetch.MONTHS[-1])}. "
+        "dates": f"Sold prices {month(build.NOW[0])} to {month(build.NOW[1], 1)}. "
+        f"Crimes {month(fetch.MONTHS[0])} to {month(fetch.MONTHS[-1])}. "
         "Homes, cars and residents from the 2021 Census.",
         "wards": out,
         "names": [split_name(name, inside, core, facts, out) for name, inside in NAMES.items()]

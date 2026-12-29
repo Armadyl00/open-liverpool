@@ -58,7 +58,8 @@ def body(title, under, rows, lists, told=None):
     said = f"<section><h2>{escape(told['ask'])}</h2>{summary_of(told)}</section>" if told else ""
     table = "".join(f'<tr><th scope="row">{name}</th><td>{value}</td></tr>' for name, value in rows)
     more = "".join(f"<section><h2>{name}</h2>{items(found)}</section>" for name, found in lists if found)
-    return f'<div class="w pad"><h1>{escape(title)}</h1><p class="mute">{under}</p>{said}{table and f"<table>{table}</table>"}{more}</div>'
+    top = f'<div class="w pad"><h1>{escape(title)}</h1><p class="mute">{under}</p>{said}'
+    return f"{top}{table and f'<table>{table}</table>'}{more}</div>"
 
 
 def page(path, title, description, content=None):
@@ -139,7 +140,8 @@ for name in about["names"]:
     )
 if URL:
     entries = "".join(f"<url><loc>{a}</loc></url>\n" for a in addresses)
-    sitemap = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{entries}</urlset>\n'
+    start = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    sitemap = f"{start}\n{entries}</urlset>\n"
     (OUT / "sitemap.xml").write_text(sitemap, encoding="utf-8")
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {URL}sitemap.xml\n", encoding="utf-8")
 print(OUT, f"{len(addresses)} pages", "" if URL else "(no SITE_URL, so no preview pictures or sitemap)")

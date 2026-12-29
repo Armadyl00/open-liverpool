@@ -1,3 +1,5 @@
+import json
+import re
 import sys
 
 import pytest
@@ -5,6 +7,7 @@ from test_data import ROOT
 
 sys.path.insert(0, str(ROOT / "pipeline"))
 updates = pytest.importorskip("updates")
+periods = pytest.importorskip("periods")
 
 
 def test_months_cross_the_year():
@@ -39,10 +42,75 @@ def test_changes_mark_large_moves_and_missing_figures():
 
 def test_the_site_states_each_date_the_check_reads():
     for pattern in (
-        r"premises register, (\d+ \w+ \d{4})",
         r"patients on 1 (\w+ \d{4})",
         r"Department for Education, (\w+ \d{4})",
         r"ticket sales, April 20\d\d to March (20\d\d)",
         r"Full (20\d\d)/\d\d bills",
     ):
         assert updates.stated(pattern)
+
+
+def test_dates_on_the_site_come_from_the_periods():
+    made = json.loads((ROOT / "site/js/dates.js").read_text(encoding="utf-8").split("const WHEN = ")[1].rstrip(";\n"))
+    assert made == periods.for_site()
+
+
+def test_periods_move_together(monkeypatch):
+    assert periods.three_years("2026-09") == ("2023-10-01", "2026-10-01")
+    assert periods.year_to("2026-04")[::11] == ["2025-05", "2026-04"]
+    monkeypatch.setattr(periods, "SALES_YEAR", 2026)
+    monkeypatch.setattr(periods, "SALES", periods.three_years("2026-12"))
+    monkeypatch.setattr(periods, "SALES_BEFORE", periods.three_years("2016-12"))
+    monkeypatch.setattr(periods, "NOW", periods.NOW | {"sales": "2026-12"})
+    words = periods.for_site()
+    assert (words["sales"], words["salesYearLabel"], words["salesYearNote"]) == ("January 2024 to December 2026", "2026", "")
+
+
+def test_a_failed_update_puts_everything_back(monkeypatch, tmp_path):
+    (tmp_path / "raw").mkdir()
+    for name in ("sales.csv", "crime.csv", "stops.csv", "gambling.csv", "food_Liverpool.xml", "manifest.json"):
+        (tmp_path / "raw" / name).write_text("old")
+    calls = []
+
+    def run(command, **_):
+        calls.append(command)
+        if "pipeline/fetch.py" in command:
+            raise RuntimeError("download failed")
+        return type("Done", (), {"stdout": b""})
+
+    monkeypatch.setattr(updates, "ROOT", tmp_path)
+    monkeypatch.setattr(periods, "FILE", tmp_path / "periods.json")
+    monkeypatch.setattr(updates.subprocess, "run", run)
+    monkeypatch.setattr(updates, "latest_sales", lambda: "2099-12")
+    monkeypatch.setattr(updates, "latest_police", lambda stops=False: "2099-12")
+    monkeypatch.setattr(updates, "inflation", lambda sales: [1, 2])
+    with pytest.raises(RuntimeError):
+        updates.apply()
+    assert all(p.read_text() == "old" for p in (tmp_path / "raw").iterdir()) and len(list((tmp_path / "raw").iterdir())) == 6
+    assert calls[-1][:2] == ["git", "restore"]
+
+
+def test_a_half_published_month_stops_the_update(monkeypatch, tmp_path):
+    months = periods.year_to("2026-12")
+    (tmp_path / "raw").mkdir()
+    monkeypatch.setattr(updates, "ROOT", tmp_path)
+    full = "month\n" + "".join(f"{m}\n" * 10 for m in months)
+    (tmp_path / "raw/crime.csv").write_text(full)
+    assert updates.thin("crime.csv", "month", months) == []
+    (tmp_path / "raw/crime.csv").write_text(full.replace("2026-12\n" * 10, "2026-12\n" * 4))
+    assert len(updates.thin("crime.csv", "month", months)) == 1
+
+
+def test_no_page_types_in_a_date_that_moves():
+    """These come from dates.js, so that one update changes them everywhere."""
+    words = periods.for_site()
+    moving = [v for k, v in words.items() if k not in ("pricesRose", "salesYear", "bettingMonth") and v]
+    for path in (ROOT / "site/js").rglob("*.js"):
+        text = path.read_text(encoding="utf-8")
+        found = [] if path.name == "dates.js" else [v for v in moving if str(v) in text]
+        assert found == [], path.name
+
+
+def test_an_update_rewrites_the_ward_summaries_last():
+    steps = re.search(r"steps = \((.*)\)", (ROOT / "pipeline/updates.py").read_text(encoding="utf-8"))[1]
+    assert steps.index("build.py") < steps.index("facts.py") < steps.index("about.py")

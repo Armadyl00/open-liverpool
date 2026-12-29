@@ -18,8 +18,8 @@ def test_summaries_match_the_figures():
 
 def test_crime_rate_is_worked_out_from_residents():
     toxteth = next(i for i, w in enumerate(wards) if w["n"] == "Toxteth")
-    assert about["wards"][toxteth]["rate"] == 97  # 739 crimes, 7,615 residents
-    assert about["city"] == 130  # 63,311 crimes, 486,088 residents
+    assert about["wards"][toxteth]["rate"] == int(1000 * facts["wards"][toxteth]["crimes"] / wards[toxteth]["v"][0] + 0.5)
+    assert about["city"] == int(1000 * facts["city"]["crimes"] / 486088 + 0.5)
     assert "visitors" in about["wards"][11]["say"][-1] and wards[11]["n"] == "City Centre North"
 
 

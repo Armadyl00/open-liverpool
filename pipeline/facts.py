@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 
 import build
 import numpy as np
+import periods
 import ratings
 import shapely
 from build import CITY, NOW, RAW
@@ -130,7 +131,7 @@ def buy_to_let(city):
 
 
 def sold_twice(city):
-    """Homes sold in 2005 to 2007 and again since 2024, matched by postcode, number and street."""
+    """Homes sold in 2005 to 2007 and again in the last three calendar years, matched by postcode, number and street."""
     first, last = {}, {}
     for r in sorted(rows("sales.csv"), key=lambda r: r["date"]):
         if r["category"] != "A" or r["type"] not in HOMES or not r["postcode"] or not r["number"]:
@@ -138,7 +139,7 @@ def sold_twice(city):
         home = r["postcode"], r["number"], r["flat"], r["street"], r["type"] == "F"
         if r["date"] < "2008":
             first.setdefault(home, r)
-        elif "2024" <= r["date"] < NOW[1]:
+        elif str(periods.RESOLD_FROM) <= r["date"] < NOW[1]:
             last[home] = r
 
     changes = defaultdict(list)
@@ -310,7 +311,9 @@ def stops(city):
     features = json.loads((RAW / "wards.json").read_text())["features"]
     outlines = {f["properties"]["WD25CD"]: build.shape(f["geometry"]).buffer(0) for f in features}
     wards = shapely.STRtree([outlines[w["c"]] for w in city.wards])
-    located = [r for r in rows("stops.csv") if r["longitude"]]
+    everything = list(rows("stops.csv"))
+    located = [r for r in everything if r["longitude"]]
+    city.out["city"]["stopsNowhere"] = len(everything) - len(located)  # across Merseyside
     points = shapely.points([(float(r["longitude"]), float(r["latitude"])) for r in located])
     found, ward = wards.query(points, predicate="intersects")
     assert len(set(found)) == len(found), "a search on a shared boundary would count twice"
@@ -523,11 +526,12 @@ COMPANIES = {
 
 def betting(city):
     """Betting shops on the Gambling Commission's register. Some addresses are listed more than once."""
-    shops = {}
+    shops, entries = {}, 0
     with (RAW / "gambling.csv").open(encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             if r["Local Authority"] != "Liverpool City Council" or r["Premises Activity"] != "Betting Shop":
                 continue
+            entries += 1
             company = COMPANIES[r["Account Name"]]
             # The shop's name comes first, then its address, sometimes both in one field.
             name, address = r["Address Line 1"], r["Address Line 2"]
@@ -555,6 +559,7 @@ def betting(city):
     main = set(sorted(companies, key=companies.get)[-3:])
     city.out["city"].update(
         bets=len(shops),
+        betEntries=entries,
         betCompanies=companies.most_common(),
         betMain=sum(bool(shop["companies"] & main) for shop in shops.values()),
         betStreets=streets.most_common(5),
@@ -667,10 +672,10 @@ def ranks_and_years(city):
         return [round(statistics.median(prices)) if len(prices) >= build.FEW else None, len(prices)]
 
     # A missing year gets its own slot. The site leaves gaps instead of joining observations across years.
-    periods = range(2013, int(NOW[1][:4]) + 1)
-    city.out["years"] = [[year, *summary(years[year])] for year in periods]
+    span = range(2013, periods.SALES_YEAR + 1)
+    city.out["years"] = [[year, *summary(years[year])] for year in span]
     for i, area in enumerate(city.out["areas"]):
-        area["years"] = [summary(local[i, year]) for year in periods]
+        area["years"] = [summary(local[i, year]) for year in span]
 
 
 def main():
@@ -696,6 +701,7 @@ def main():
         step(city)
         print(step.__name__.replace("_", " "))
     print(f"food: {build.write('food', city.directory) / 1e6:.2f} MB")
+    periods.write()
     print(f"on street: {build.write('onstreet', city.on_street) / 1e6:.2f} MB")
     print(f"facts: {build.write('facts', city.out) / 1e6:.2f} MB")
 
