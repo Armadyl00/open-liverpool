@@ -124,14 +124,15 @@ def test_an_address_finds_its_postcode_and_a_number_alone_is_not_an_error(visit)
     expect(page.get_by_role("option").first).to_contain_text("Penny Lane")
 
 
-def test_a_district_name_lists_its_wards_first(visit):
+def test_a_district_name_lists_its_page_and_wards_first(visit):
     page = visit()
     box = page.get_by_role("combobox", name="Street or postcode")
     for name, wards in (("Everton", 3), ("Wavertree", 2), ("Penny Lane", 0)):
         box.fill(name)
         expect(page.get_by_role("option").first).to_contain_text(name)
         kinds = page.get_by_role("option").locator("span").all_inner_texts()
-        assert kinds[:wards] == ["Ward"] * wards and kinds[wards] != "Ward", kinds
+        first = [f"{wards} wards"] + ["Ward"] * wards if wards else []
+        assert kinds[: len(first)] == first and "ward" not in kinds[len(first)].lower(), kinds
 
 
 def test_search_by_keyboard(visit):
