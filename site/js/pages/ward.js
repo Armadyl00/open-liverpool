@@ -13,7 +13,7 @@ function ward(code, params) {
   header("ward", w.n);
   main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(w.n)}</h1>
       <p class="mute">Council ward, about ${number(Math.round(w.v[0] / 100) * 100)} people</p><p class="lead">${summary(w)}</p>
-      <div class="show"><label for="show" class="hide">Map</label> <select id="show">${keys.map(option).join("")}</select>
+      <div class="show"><label for="show">Colour the map by</label> <select id="show">${keys.map(option).join("")}</select>
         <div class="legend"></div></div></div>
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
     ${partTabs()}

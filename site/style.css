@@ -77,6 +77,7 @@ footer .w { padding: 16px 0 22px; }
 .pick button { border: 1px solid var(--line); background: #fff; padding: 6px 13px; }
 .pick button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .show { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 30px; }
+.show label { display: block; margin-bottom: 6px; font-size: 0.95rem; font-weight: 600; }
 .show select {
   display: block; width: 100%; padding: 9px 10px;
   border: 1px solid var(--field); border-radius: 0; background: #fff; font-weight: 600; font-size: 1rem;

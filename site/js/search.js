@@ -56,9 +56,15 @@ function slips(a, b) {
   }
   return last[b.length];
 }
+// People often type a whole address. House and flat numbers, the city and the postcode district aren't in street names.
+const streetOnly = (q) =>
+  q
+    .replace(/^((flat|apartment|apt|unit)( \w+)?( |$))?(\d+[a-z]?( |$))*/, "")
+    .replace(/( (liv[a-z]*|merseyside|england|uk|l\d{0,2}))+$/, "");
 const spaced = (c) => `${c.slice(0, -3)} ${c.slice(-3)}`;
 function find(text) {
-  const code = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const within = text.toUpperCase().match(/\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\s*$/);
+  const code = (within ? within[0] : text.toUpperCase()).replace(/[^A-Z0-9]/g, "");
   if (/^[A-Z]{1,2}\d/.test(code)) {
     const hits = [];
     for (const [c, [i, w]] of index.codes)
@@ -72,12 +78,14 @@ function find(text) {
         : "No Liverpool postcodes start with that.",
     };
   }
-  const q = plain(text);
+  let q = plain(text);
   if (q.length < 2) return { none: "" };
   const score = (p) => (p === q ? 0 : p.startsWith(q) ? 1 : p.includes(` ${q}`) ? 2 : q.length > 3 && p.includes(q) ? 3 : 9);
-  const places = (score) =>
+  // “Everton” more likely means the wards of that name than Everton Brow. A street typed in full still comes first.
+  const wardScore = (p) => (score(p) === 1 ? 0.6 : score(p) + 0.5);
+  const places = (score, wardScore) =>
     [
-      ...core.wards.map((w, i) => ({ title: w.n, sub: "Ward", ward: i, s: score(plain(w.n)) + 0.5 })),
+      ...core.wards.map((w, i) => ({ title: w.n, sub: "Ward", ward: i, s: wardScore(plain(w.n)) })),
       ...index.streets.map((s) => ({
         title: s.n,
         sub: wardOf(core.areas[s.areas[0]]).n + (s.areas.length > 1 ? `, ${s.areas.length} parts` : ""),
@@ -88,14 +96,20 @@ function find(text) {
     ]
       .filter((r) => r.s < 9)
       .sort((a, b) => a.s - b.s || a.title.length - b.title.length || a.title.localeCompare(b.title));
-  const exact = places(score);
+  let exact = places(score, wardScore);
+  if (!exact.length && streetOnly(q) !== q) {
+    q = streetOnly(q);
+    if (q.length < 2) return { none: "" };
+    exact = places(score, wardScore);
+  }
   if (exact.length) return { list: exact.slice(0, 8) };
   // Nothing matches, so look for names spelled nearly the same, whole or as far as has been typed.
   const allowed = q.length < 4 ? 0 : q.length < 8 ? 1 : 2;
-  const close = places((p) => {
+  const near = (p) => {
     const wrong = allowed ? Math.min(slips(q, p), slips(q, p.slice(0, q.length)) + 0.5) : 9;
     return wrong <= allowed + 0.5 ? wrong : 9;
-  });
+  };
+  const close = places(near, (p) => near(p) + 0.5);
   return close.length
     ? { list: close.slice(0, 5), close: true }
     : { none: `We can’t find “${text.trim()}” in the Liverpool council area. Try another spelling or a postcode.` };

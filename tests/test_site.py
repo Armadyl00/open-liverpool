@@ -80,6 +80,10 @@ def test_opens_every_way(visit, base):
         ("goodison rd", "Goodison Road"),
         ("Hildebrand Road", "Hildebrand Road"),
         ("PENNY LANE", "Penny Lane"),
+        ("12 Penny Lane", "Penny Lane"),
+        ("Flat 2, 14a Lark Lane", "Lark Lane"),
+        ("Penny Lane, Liverpool", "Penny Lane"),
+        ("12-14 Penny Lane, Liverpool L18", "Penny Lane"),
     ],
 )
 def test_street_search(visit, text, title):
@@ -104,6 +108,30 @@ def test_search_says_when_nothing_matches(visit, text, answer):
     page = visit()
     look_up(page, text)
     expect(page.locator(".none")).to_contain_text(answer)
+
+
+def test_an_address_finds_its_postcode_and_a_number_alone_is_not_an_error(visit):
+    page = visit()
+    box = page.get_by_role("combobox", name="Street or postcode")
+    box.fill("1 Some Road, Liverpool L4 0TH")
+    expect(page.get_by_role("option")).to_have_count(1)
+    expect(page.get_by_role("option")).to_contain_text("L4 0TH")
+    for start in ("1", "12", "Flat 2", "12 "):
+        box.fill(start)
+        page.wait_for_timeout(100)
+        expect(page.locator(".none")).to_be_hidden()
+    box.fill("12 Pennny Lane")
+    expect(page.get_by_role("option").first).to_contain_text("Penny Lane")
+
+
+def test_a_district_name_lists_its_wards_first(visit):
+    page = visit()
+    box = page.get_by_role("combobox", name="Street or postcode")
+    for name, wards in (("Everton", 3), ("Wavertree", 2), ("Penny Lane", 0)):
+        box.fill(name)
+        expect(page.get_by_role("option").first).to_contain_text(name)
+        kinds = page.get_by_role("option").locator("span").all_inner_texts()
+        assert kinds[:wards] == ["Ward"] * wards and kinds[wards] != "Ward", kinds
 
 
 def test_search_by_keyboard(visit):
