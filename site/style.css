@@ -242,11 +242,7 @@ summary { cursor: pointer; }
 .title, .where, .shade, .shadekey { position: absolute; z-index: 500; background: #fff; }
 .title { left: 24px; top: 24px; width: 312px; padding: 20px 22px 22px; }
 .title .mute { margin-top: 3px; }
-.unusual {
-  border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left;
-  margin-top: 11px; padding: 10px 0 0; line-height: 1.35;
-}
-.unusual:hover { text-decoration: underline; text-underline-offset: 3px; }
+.summary { border-top: 1px solid var(--line); margin-top: 11px; padding-top: 10px; font-size: 1.03rem; line-height: 1.4; }
 .parts { font-size: 0.94rem; line-height: 1.5; margin-top: 12px; }
 .where { right: 20px; bottom: 20px; height: 150px; padding: 8px; }
 .shade { right: 72px; top: 20px; border: 0; padding: 0 13px; height: 38px; font-size: 0.94rem; }
@@ -257,7 +253,6 @@ summary { cursor: pointer; }
 .shade[aria-pressed="true"]::before { background: var(--key); box-shadow: inset 0 0 0 2px #fff; }
 .shadekey { right: 72px; top: 62px; padding: 8px 14px 12px; font-size: 0.91rem; }
 
-.unusual .scope { font-size: 0.91rem; font-weight: 600; color: var(--mute); }
 .onstreet { padding-top: 30px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0 40px; margin-top: 14px; }
 .cards > div { border-top: 1px solid var(--line); padding: 12px 0 16px; }
@@ -268,18 +263,15 @@ summary { cursor: pointer; }
 
 .split { display: grid; grid-template-columns: 1.05fr 1fr; gap: 0 56px; padding-top: 26px; align-items: start; }
 .split > *, .detail > * { min-width: 0; }
-.sheettitle { margin-bottom: 14px; }
 .sheet { font-size: 1.03rem; }
-.sheet.few :is(.rest, .group) { display: none; }
-.every { margin-top: 14px; }
-.sheet > thead th { border: 0; padding: 0 0 6px; font-size: 0.94rem; }
+.sheet > thead :is(th, td) { border: 0; padding: 0 0 6px; font-size: 0.94rem; }
 .sheet > thead th:last-child, .sheet .city { text-align: right; padding-right: 10px; }
 .sheet tbody tr[data-key] { cursor: pointer; }
 .sheet tbody tr[data-key]:hover { background: var(--hover); }
 .sheet tbody tr.on, .sheet tbody tr.on:hover { background: var(--tint); box-shadow: inset 5px 0 0 var(--key); }
 .sheet tr[data-key] > * { padding: 8px 8px 8px 0; height: 45px; }
 .sheet tr button { border: 0; background: none; padding: 0 0 0 14px; text-align: left; line-height: 1.25; }
-.sheet .group th { padding: 15px 0 5px 14px; font-size: 0.91rem; color: var(--mute); }
+.sheet tr button small { display: block; font-weight: 400; }
 .sheet .here { font-weight: 700; white-space: nowrap; }
 .sheet .city { color: var(--mute); }
 .sheet .meter { width: 28%; }
@@ -397,8 +389,8 @@ dialog .actions { margin-top: 16px; }
   .hero .map { height: clamp(250px, 38vh, 350px); }
   .title { position: static; width: auto; padding: 14px 16px 16px; order: -1; }
   .where { right: 10px; bottom: 10px; height: 92px; padding: 5px; }
-  .shade { top: auto; right: auto; left: 10px; bottom: 30px; }
-  .shadekey { top: auto; right: auto; left: 10px; bottom: 72px; }
+  .shade { top: auto; right: auto; left: 10px; bottom: calc(4px + 1.65rem); }
+  .shadekey { top: auto; right: auto; left: 10px; bottom: calc(46px + 1.65rem); }
   /* Tables stop growing with the browser's text size once their columns would run off the screen. */
   .sheet { font-size: min(0.97rem, 5.2vw); }
   .sheet > thead th { font-size: min(0.94rem, 5.2vw); }
@@ -487,16 +479,48 @@ dialog .actions { margin-top: 16px; }
   .columns b { font-size: 0.69rem; }
 }
 
+/* ---------- the four parts of a street or ward ---------- */
+.tabs { display: flex; gap: 6px; margin-top: 22px; border-bottom: 1px solid var(--line); }
+.tabs button {
+  border: 0; background: none; padding: 11px 18px; font-size: 1.12rem; font-weight: 600; color: var(--mute);
+  border-bottom: 4px solid transparent; margin-bottom: -1px;
+}
+.tabs button:hover { color: var(--ink); }
+.tabs [aria-selected="true"] { color: var(--ink); border-color: var(--key); }
+#part:focus { outline: 0; }
+#part section { padding-top: 26px; }
+#part .detail { padding-top: 0; }
+.mixes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 44px; }
+.mix { width: 100%; max-width: 640px; margin-top: 8px; }
+.mix td, .mix th { border: 0; padding: 6px 10px 6px 0; }
+.mix tbody th { font-weight: 400; }
+.mix thead th { font-size: 0.94rem; white-space: nowrap; }
+.mix .here { font-weight: 700; }
+.mix .city { color: var(--mute); }
+.mix .here, .mix .city { font-variant-numeric: tabular-nums; }
+.mix .city, .mix thead th:last-child:not(.meter) { text-align: right; padding-right: 0; }
+.mix .meter { width: 34%; }
+.sheet .mark { white-space: nowrap; }
+.figure b { font-size: 2.12rem; margin-right: 10px; }
+.figure span { color: var(--mute); }
+.sentence { margin: 8px 0 14px; }
+.figures { padding-top: 26px; max-width: 760px; }
+@media (max-width: 1100px) {
+  .mixes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .tabs { gap: 0; margin-top: 10px; }
+  .tabs button { flex: 1; padding: 12px 2px; font-size: min(1.06rem, 6vw); }
+  .mixes { grid-template-columns: minmax(0, 1fr); }
+  .mix .meter { display: table-cell; width: 30%; }
+  .mix .mark::before { display: inline-block; }
+  .mix { font-size: min(0.97rem, 5vw); }
+  .mix thead th { font-size: min(0.94rem, 4.8vw); }
+}
+
 /* ---------- street summary and stretches of one road ---------- */
 .title .mute, .postcode-note { font-size: 0.97rem; line-height: 1.35; }
 .postcode-note { color: var(--mute); margin-top: 6px; }
-.unusual span { display: block; font-size: 1rem; }
-.unusual .highlight { display: flex; flex-wrap: wrap; gap: 3px 9px; align-items: baseline; margin: 4px 0; }
-.highlight b { font-weight: 700; font-size: 1.62rem; line-height: 1.18; color: var(--key); font-variant-numeric: tabular-nums; }
-.unusual small { font-size: 0.91rem; }
-details.parts { margin: 0 auto; border-bottom: 1px solid var(--line); font-size: 1.06rem; }
-details.parts summary { padding: 15px 0; font-weight: 600; }
-details.parts summary:hover { color: var(--key); }
 .along { display: grid; grid-template-columns: 295px 1fr; gap: 32px; align-items: start; margin: 4px 0 22px; }
 .along label { font-size: 0.94rem; font-weight: 600; }
 .along select {

@@ -107,9 +107,11 @@ function differences(pair, colours) {
   const points = (gap) => (Math.abs(gap) >= 2 ? `${Math.round(Math.abs(gap))} points higher in` : "");
   // The widest bar on each row, and how to describe a gap. A small gap gets no words.
   const ROWS = {
-    tax: [null, (gap) => (Math.abs(gap) >= 0.1 ? "Higher in" : "")],
+    tax: [null, (gap) => (Math.abs(gap) >= 25 ? `${money(Math.abs(gap))} higher in` : "")],
     btl: [100, points],
+    crimes: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
     crime: [100, points],
+    ...Object.fromEntries(OUT_OF_100.map((k) => [k, [100, points]])),
     take: [null, (gap) => (gap ? `${Math.abs(gap)} more in` : "")],
     ...Object.fromEntries(HOMES.map((k) => [k, [100, points]])),
     decile: [],

@@ -6,9 +6,9 @@ function home(params) {
   const option = (k) => `<option value="${k}">${topicName(k)}</option>`;
   header("home", "");
   main.innerHTML = `<div class="home"><div class="side">
-      <div class="topics">${CITY_GROUPS.map(([g, keys]) => `<h2>${g}</h2>${keys.map(button).join("")}`).join("")}</div>
+      <div class="topics">${GROUPS.map(([g, keys]) => `<h2>${g}</h2>${keys.map(button).join("")}`).join("")}</div>
       <label class="topic">Topic <select>
-        ${CITY_GROUPS.map(([g, keys]) => `<optgroup label="${g}">${keys.map(option).join("")}</optgroup>`).join("")}</select></label></div>
+        ${GROUPS.map(([g, keys]) => `<optgroup label="${g}">${keys.map(option).join("")}</optgroup>`).join("")}</select></label></div>
     <div class="stage"><div class="finding" aria-live="polite"><h1 tabindex="-1" class="headline"></h1><p class="explain"></p></div>
       ${finderHtml()}
       <div class="map" role="region" aria-label="Map of Liverpool. The lists below give the highest and lowest areas."></div></div></div>
@@ -171,6 +171,11 @@ const HEADLINES = {
   resale: () => `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in 2024–26. Inflation was ${PRICES_ROSE}%`,
   btl: () => `${cityGet("btl")}% of homes sold since October 2023 were bought by landlords or companies`,
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
+  older: () => `${cityGet("older")}% of people in Liverpool are aged 65 or over`,
+  young: () => `${cityGet("young")}% of people in Liverpool are aged 15 to 24`,
+  alone: () => `${cityGet("alone")}% of homes in Liverpool have one person living alone`,
+  shared: () => `${cityGet("shared")}% of homes in Liverpool are shared or student homes`,
+  crimes: () => `Police recorded ${number(facts.city.crimes)} crimes in Liverpool in a year`,
   crime: () => `Police closed ${facts.city.crime}% of crimes without identifying a suspect`,
   stops: () => `Police took no action after ${facts.city.stops}% of stop and searches`,
   fires: () => `${facts.city.fireShare}% of outdoor fires in Liverpool were started on purpose, the fire service says`,
@@ -206,6 +211,11 @@ const EXPLAINS = {
 
 // ---------- the chart under the map ----------
 const narrow = () => innerWidth < 760;
+const shareBars = (title, names, shares) =>
+  `<h2>${title}</h2>${grid(
+    ["", "Out of 100"],
+    names.map((name, i) => [name, bar((shares[i] / Math.max(...shares)) * (narrow() ? 70 : 80), BLUE, whole(shares[i]))]),
+  )}`;
 const CHARTS = {
   price: () => priceHistory(),
   resale: () => resaleTable(facts.city.twice),
@@ -215,6 +225,15 @@ const CHARTS = {
       <p class="cap">2026 covers January to September. Includes repossessions.</p>`;
   },
   old: () => houseAges(core.cityAge),
+  older: () => shareBars("Ages in Liverpool", AGES, facts.city.aged),
+  young: () => shareBars("Ages in Liverpool", AGES, facts.city.aged),
+  alone: () => shareBars("Who shares a home", LIVING, facts.city.living),
+  shared: () => shareBars("Who shares a home", LIVING, facts.city.living),
+  crimes: () =>
+    `${grid(
+      ["", "Crimes"],
+      facts.city.crimeTypes.map(([name, n]) => [name, bar((n / facts.city.crimeTypes[0][1]) * (narrow() ? 45 : 80), BLUE, number(n))]),
+    )}<p class="cap">There were also ${number(facts.city.antisocial)} reports of anti-social behaviour, which police count separately.</p>`,
   crime: () =>
     grid(
       ["", "Crimes", "No suspect identified", "Sent to court"],

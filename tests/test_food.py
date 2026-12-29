@@ -94,6 +94,7 @@ def test_street_and_area_are_distinct(visit):
     page = visit(width=390)
     look_up(page, "Smithdown Road")
     area = page.evaluate('core.areas.findIndex(a=>a.c===address().split("/")[1].split("?")[0])')
+    page.get_by_role("tab", name="Local").click()
     page.locator(".localfood").get_by_role("link", name="On Smithdown Road").click()
     expect(page.get_by_role("status")).to_contain_text(str(sum(s[7] == "Smithdown Road" for s in places)))
     page.go_back()

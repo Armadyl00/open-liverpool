@@ -9,17 +9,11 @@ function area(code, params) {
   const lists = { schools, gps: facts.gps.filter((s) => s.i === i) }; // rows that list places instead of giving one figure
   const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
   const known = (k) => (lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null);
-  const groups = [...GROUPS, ["Census 2021", CENSUS]]
-    .map(([g, keys]) => [g, keys.filter(known)])
-    .filter(([, keys]) => keys.length);
-  const keys = groups.flatMap(([, list]) => list);
-  const unusual = mostUnusual(a);
-  let key = keys.includes(params.get("show")) ? params.get("show") : unusual;
+  const keysOf = (p) => PARTS[p][1].filter(known);
+  const keys = Object.keys(PARTS).flatMap(keysOf);
+  let key = keys.includes(params.get("show")) ? params.get("show") : "alone";
+  let part = partOf(key);
   let shaded = false;
-  // The table opens on the price and the figures furthest from the rest of the city. Owning and renting are one story, so only one of them counts.
-  const TENURE = ["owned", "private", "social"];
-  const first = new Set([key, ...(keys.includes("price") ? ["price"] : [])]);
-  for (const k of unusualFirst(a)) if (first.size < 6 && !(TENURE.includes(k) && TENURE.some((x) => first.has(x)))) first.add(k);
   const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
   const postcode = note && isHere(note.url) ? note : null;
   note = postcode;
@@ -32,14 +26,9 @@ function area(code, params) {
   const requested = params.get("show");
   const unavailable = requested && key !== requested && Object.hasOwn(MEASURES, requested);
 
-  const NAMES = {
-    decile: "Deprivation in England",
-    schools: `Schools in ${esc(w.n)}`,
-    gps: "GP surgeries",
-    resale: `Price change since 2005–07, in ${esc(w.n)}`,
-    bets: `Betting shops in ${esc(w.n)}`,
-    stops: `Stop and searches with no action taken, in ${esc(w.n)}`,
-  };
+  const NAMES = { decile: "Deprivation in England", schools: "Schools", gps: "GP surgeries" };
+  const name = (k) =>
+    (NAMES[k] || MEASURES[k].name) + (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
   // The bar in the table, with a line for Liverpool.
   function meter(k) {
     if (k === "decile") return `<td colspan="2">${tenBoxes(get(a, k))}</td>`;
@@ -60,7 +49,7 @@ function area(code, params) {
     const top =
       {
         price: Math.max(v, city) * 1.05,
-        tax: Math.max(3, city * 1.05, v * 1.05),
+        tax: Math.max(v, city) * 1.05,
         take: Math.max(10, v),
         fires: Math.max(30, v),
         bets: Math.max(10, v),
@@ -69,25 +58,10 @@ function area(code, params) {
     return `<td class="meter"><div><i style="width:${width}%"></i><u style="left:${(city / top) * 100}%"></u></div></td>
       <td class="city">${average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
-  function highlight(k) {
-    const label = NAMES[k] || MEASURES[k].name;
-    const period = periodOf(k);
-    const v = lists[k] ? lists[k].length : show(k, get(place(k), k));
-    const average = { take: core.areas.length, fires: core.areas.length, bets: core.wards.length }[k];
-    let context;
-    if (lists[k]) context = "View the list";
-    else if (k === "decile") context = "in England";
-    else if (average) context = `${(cityGet(k) / average).toFixed(1)} per ${k === "bets" ? "ward" : "area"} across Liverpool`;
-    else context = `${show(k, cityGet(k))} across Liverpool`;
-    return `<span class="scope">In the area around it</span><span>${label}</span>
-      <span class="highlight"><b>${v}</b> <small>${context}</small></span>
-      <small>${period}</small>`;
-  }
   const row = (
     k,
-  ) => `<tr data-key="${k}"${first.has(k) ? "" : ` class="rest"`}><th scope="row"><button>${NAMES[k] || MEASURES[k].name}</button></th>
+  ) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
     <td class="here">${lists[k] ? lists[k].length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
-  const group = ([g, list]) => `<tr class="group"><th colspan="4" scope="colgroup">${g}</th></tr>${list.map(row).join("")}`;
 
   header("area", postcode ? spaced(postcode.code) : street);
   main.innerHTML = `<div class="hero">
@@ -95,23 +69,22 @@ function area(code, params) {
       <div class="title"><h1 tabindex="-1">${esc(heading)}</h1><p class="mute">${locationText}</p>
         ${postcode && reportedWard !== w ? `<p class="postcode-note">Most of this area is in <a href="${wardUrl(w)}">${esc(w.n)} ward</a>.</p>` : ""}
         ${unavailable ? `<p class="postcode-note">${MEASURES[requested].name} is unavailable for this area.</p>` : ""}
-        <button class="unusual"></button></div>
+        <p class="summary">${summary(a)}</p></div>
       <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
       <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in Liverpool"></svg></div>
     <section class="w onstreet" hidden></section>
     <div class="w around"><h2>The area around it</h2>
-      <p class="cap">Records like the Census only come for whole areas, so these figures cover the outline on the map, not one street.</p></div>
-    <details class="w parts" hidden></details>
-    <div class="w split"><div><h3 class="sheettitle">Key figures</h3><table class="sheet few">
+      <p class="cap">These figures cover the outline on the map, not one street.</p></div>
+    ${partTabs()}
+    <div id="part" role="tabpanel" tabindex="-1"><div class="w charted"></div>
+      <div class="w split"><div><table class="sheet">
         <thead><tr><th><span class="hide">Figure</span></th><th>Here</th><td class="meter"></td>
           <th><span class="mark">Liverpool</span></th></tr></thead>
-        <tbody>${groups.map(group).join("")}</tbody></table>
-        <button class="btn plain every">Show all ${keys.length} figures</button></div>
-      <section class="detail" aria-live="polite"></section></div>
+        <tbody></tbody></table><div class="extra"></div></div>
+      <section class="detail" aria-live="polite"></section></div></div>
     <div class="w"><p class="actions"><a class="btn with">Compare with another street</a>
         <button class="btn plain shot">Make a picture</button><button class="btn plain copy">Copy link</button></p>
-      ${localFood(a, street)}
-      <details class="more nextdoor"></details><details class="more streets names" hidden></details></div>`;
+      <details class="more parts" hidden></details><details class="more nextdoor"></details><details class="more streets names" hidden></details></div>`;
   locator($(".where"), a);
   copyButton($(".copy"));
   showStreets($(".streets"), a);
@@ -131,35 +104,46 @@ function area(code, params) {
     (x) => (byWard() ? esc(areaName(x)) : `${esc(areaName(x))} <b>${show(key, get(x, key))}</b>`),
   );
 
+  // Shows one of the four parts: its charts, then a table of its other figures.
+  function openPart() {
+    markTab(part);
+    $(".charted").innerHTML = CHARTS_OF[part]?.(a) || "";
+    const detail = $(".detail");
+    $(".split").append(detail); // out of the table, which is about to be replaced
+    $(".sheet tbody").innerHTML = keysOf(part)
+      .filter((k) => !CHARTED.includes(k))
+      .map(row)
+      .join("");
+    $(".extra").innerHTML = part === "local" ? localFood(a, street) : "";
+    main
+      .querySelectorAll(".sheet tr[data-key]")
+      .forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
+  }
   function fill() {
     main.querySelectorAll(".sheet tr[data-key]").forEach((r) => {
       r.classList.toggle("on", r.dataset.key === key);
       $("button", r).setAttribute("aria-pressed", r.dataset.key === key);
     });
+    $(".detail").hidden = CHARTED.includes(key);
     placeDetail();
     const then = THEN[key] !== undefined && facts.then[i] ? facts.then[i][THEN[key]] : null;
-    $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ...lists })}
+    if (!CHARTED.includes(key))
+      $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ...lists })}
       <p class="src">${source(key)}${then === null ? "" : ", Census 2011"}</p>`;
     bindTrends($(".detail"));
-    $(".unusual").innerHTML = highlight(key);
     roadAreas($(".parts"), a, street, key);
     $(".with").href = compareUrl([{ a, street }, null], COMPARED.includes(key) ? key : "nocar");
     $(".btn.shot").hidden = !PICTURED.includes(key);
     $(".shade").hidden = $(".nextdoor").hidden = Boolean(byWard());
     if (byWard()) shaded = false;
     else $(".nextdoor").innerHTML = nextDoor(a, street, key);
-    const split = HOMES.includes(key) || key === "old" ? nearbySplit(a, key) : undefined;
+    const split = [...HOMES, ...OUT_OF_100, "old"].includes(key) ? nearbySplit(a, key) : undefined;
     view.colour = shaded ? colour(key, split) : null;
     $(".shade").setAttribute("aria-pressed", shaded);
     $(".shadekey").hidden = !shaded;
     $(".shadekey").innerHTML = legend(key, split);
     m.layer.redraw();
   }
-  $(".every").addEventListener("click", (e) => {
-    $(".sheet").classList.remove("few");
-    $(".sheettitle").textContent = "All figures";
-    e.target.remove();
-  });
   $(".btn.shot").addEventListener("click", () => openPicture(a, street, key));
   $(".shade").addEventListener("click", () => {
     shaded = !shaded;
@@ -173,11 +157,12 @@ function area(code, params) {
     if (postcode) postcode.url = window.location.href;
     fill();
   }
-  main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
-  $(".unusual").addEventListener("click", () => {
-    $(".sheet tr.on button").focus({ preventScroll: true });
-    $(".sheet tr.on").scrollIntoView({ block: "center" });
+  bindTabs((p) => {
+    part = p;
+    openPart();
+    open(keysOf(p)[0]);
   });
+  openPart();
   fill();
   return `${heading}, Liverpool | Open Liverpool`;
 }
@@ -212,7 +197,7 @@ function onStreet(el, a, street) {
     const link = `<a href="${esc(foodUrl(street))}">See their hygiene ratings</a>`;
     const places = food ? card("Food businesses", number(food), link, `Food Standards Agency, ${day(facts.city.foodDate)}`) : "";
     el.innerHTML = `<h2>On ${esc(street)}</h2><div class="cards">${homes}${crime}${places}</div>
-      <p class="cap">The whole street, not just the part on the map. Police move each crime to a nearby map point, and leave out the street when that point is somewhere like a supermarket or nightclub.</p>`;
+      <p class="cap">Covers the whole street. Crime locations are approximate.</p>`;
     el.hidden = false;
   };
   Promise.all([loadSearch(), OL.load("onstreet")]).then(fill, () => {});
@@ -225,7 +210,7 @@ function areaSize(el, a) {
       const i = core.areas.indexOf(a);
       const n = index.streets.filter((s) => s.areas.includes(i)).length;
       if (mine !== turn || n < 2) return;
-      el.textContent = `Records like the Census only come for whole areas. These figures cover the outline on the map, which takes in all or part of ${n} streets.`;
+      el.textContent = `These figures cover the outline on the map, which takes in all or part of ${n} streets.`;
     },
     () => {},
   );
@@ -235,7 +220,7 @@ function areaSize(el, a) {
 function placeDetail() {
   const detail = $(".detail");
   const old = $(".sheet .open");
-  if (innerWidth <= 1000) {
+  if (innerWidth <= 1000 && $(".sheet tr.on")) {
     const under = document.createElement("tr");
     under.className = "open";
     under.innerHTML = '<td colspan="4"></td>';
@@ -279,7 +264,10 @@ const DETAILS = {
   tax(a) {
     const { bands, bills } = facts.city;
     const rows = bills.map((bill, i) => ["ABCDEFGH"[i], money(Math.round(bill)), whole(a.x.bands[i]), whole(bands[i])]);
-    return `<h2>${money(a.x.bill)} average bill, ${pounds(get(a, "price"))} typical home</h2>${hereAndCity("tax", a.x.tax)}${grid(
+    const share = a.x.tax
+      ? `<p class="cap">That is ${tenth(a.x.tax)} of what a typical home here sells for. Across Liverpool it is ${tenth(facts.city.tax)}.</p>`
+      : "";
+    return `<h2>${money(a.x.bill)} average bill</h2>${hereAndCity("tax", a.x.bill)}${share}${grid(
       ["Band", "2026/27 bill", "Homes here", "Liverpool"],
       rows.filter((_, i) => a.x.bands[i] || bands[i]),
     )}`;

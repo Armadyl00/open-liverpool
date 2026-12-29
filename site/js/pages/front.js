@@ -11,11 +11,11 @@ function front() {
       .join("")}</ul></section>`;
   header("front");
   main.innerHTML = `<div class="front"><div class="ask"><h1 tabindex="-1">Look up a street in Liverpool</h1>
-      <p class="lead">See what homes sell for, what happens after a crime, how old the houses are and more, all from public records.</p>
+      <p class="lead">See who lives there, what homes sell for, how much crime there is and what’s nearby, all from public records.</p>
       <div class="slot"></div>
       <p class="try">Try ${TRY.map((s) => `<button>${s}</button>`).join(" ")}</p></div>
     <div class="map" role="region" aria-label="Map of Liverpool’s wards. You can also find a ward with the search box."></div></div>
-    <div class="w across"><h2>Or see the whole city by topic</h2><div class="index">${CITY_GROUPS.map(topics).join("")}</div></div>`;
+    <div class="w across"><h2>Or see the whole city by topic</h2><div class="index">${GROUPS.map(topics).join("")}</div></div>`;
   addSearch($(".front .slot"), { pick: openResult });
   main.querySelectorAll(".try button").forEach((b) =>
     b.addEventListener("click", async () => {

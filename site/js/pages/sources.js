@@ -6,19 +6,24 @@ function sources() {
     <h2>What the areas are</h2><p>Figures cover 302 small areas used by the Census, each with roughly 1,000 to 3,800 people. We name each one after a street that is mostly inside it. The official name for them is Lower Layer Super Output Areas.</p>
     <h2>What the figures can’t tell you</h2><ul><li>Most describe an area, not a single street or home. Only the figures under “On” a street’s name are for the street itself: homes sold, crimes mapped on or near it, and food businesses.</li><li>Ward prices, resold homes, landlord and company purchases, takeaways, betting shops, stop and searches and schools use the official ward boundary. Other ward figures are approximate. We add up the small areas that mostly fall inside each ward, but some areas cross a ward boundary. Postcodes show their official ward.</li><li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li><li>2011 figures appear only where the area has the same boundary and a similar number of households, so rebuilt places don’t look like change.</li></ul>
     <div class="limits">
+    <details class="more"><summary>Ages, who shares a home, and religion</summary>
+    <p>These come from the Census in March 2021. Student areas may look different, as some students had gone home during the pandemic. The Office for National Statistics makes small changes to the counts so nobody can be picked out, and we round to whole numbers that add up to 100.</p>
+    <p>Shared or student homes are those where the people aren’t one family, such as housemates, homes where everyone is a full-time student, and unrelated people who are all 66 or over. They aren’t the same as licensed HMOs, and we found no list of those to use.</p>
+    <p>The religion question is voluntary. We group the smallest religions together and don’t rank areas by religion.</p>
+    </details>
     <details class="more"><summary>Home prices</summary>
     <p>Sold prices are the middle price of the homes that happened to sell. We leave out areas and types with fewer than 10 sales, and sales that weren’t of a single home at full price.</p>
     <p>Prices are not adjusted for inflation.</p>
     <p>Repeat sales match the postcode, number and street of homes sold in 2005 to 2007 and again from 2024 to September 2026. The price can also change because a home was improved or run down. A ward needs at least 10 matched homes. For inflation we use the Consumer Prices Index, comparing its average for 2024 to September 2026 with 2005 to 2007.</p>
     </details>
     <details class="more"><summary>Council tax</summary>
-    <p>Council tax compares the average full bill in an area with its typical sold price. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.</p>
+    <p>The average is for full bills, before any discount. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.</p>
     </details>
     <details class="more"><summary>Homes bought by landlords or companies</summary>
     <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Landlords who paid cash are missed. Areas need at least 30 sales.</p>
     </details>
     <details class="more"><summary>Crimes</summary>
-    <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We leave out anti-social behaviour, which has no recorded result, and areas with fewer than 50 crimes. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at Liverpool’s average for each kind. “Sent to court” includes cases still waiting for a result and ones where the result isn’t published. It doesn’t mean anyone was convicted.</p>
+    <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Areas with fewer than 50 crimes get no share. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at Liverpool’s average for each kind. “Sent to court” includes cases still waiting for a result and ones where the result isn’t published. It doesn’t mean anyone was convicted.</p>
     <p>Crimes on a street are those police mapped “on or near” it. They cover its whole length and leave out about a quarter of crimes, which police place at somewhere like a supermarket, nightclub or car park, or which don’t match one street in our search.</p>
     </details>
     <details class="more"><summary>Stop and search</summary>
@@ -57,7 +62,7 @@ function sources() {
     </details>
     </div>
     <h2>Where it comes from</h2><table class="credits"><thead><tr><th>Used for</th><th>Source</th><th>Date</th></tr></thead><tbody>
-    <tr><td>People, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
+    <tr><td>People, ages, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
     <tr><td>Fuel poverty</td><td>${link("https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data", "Sub-regional fuel poverty statistics")}</td><td>2024</td></tr>
     <tr><td>Deprivation</td><td>${link("https://www.gov.uk/government/statistics/english-indices-of-deprivation-2025", "English indices of deprivation 2025")}</td><td>2025</td></tr>
     <tr><td>Sold prices</td><td>${link("https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads", "HM Land Registry Price Paid Data")}</td><td>To September 2026</td></tr>
@@ -90,6 +95,13 @@ const COLUMNS = {
   ward: (a) => wardOf(a).n,
   postcode_district: (a) => a.pc,
   residents_2021: (a) => a.v[0],
+  aged_under_15_pct_2021: (a) => a.x.aged[0],
+  aged_15_24_pct_2021: (a) => a.x.aged[1],
+  aged_25_44_pct_2021: (a) => a.x.aged[2],
+  aged_45_64_pct_2021: (a) => a.x.aged[3],
+  aged_65_over_pct_2021: (a) => a.x.aged[4],
+  living_alone_pct_2021: (a) => a.x.living[0],
+  shared_or_student_homes_pct_2021: (a) => a.x.living[2],
   deprivation_decile_2025: (a) => get(a, "decile"),
   no_car_pct_2021: (a) => get(a, "nocar"),
   private_rented_pct_2021: (a) => get(a, "private"),
@@ -110,6 +122,7 @@ const COLUMNS = {
   council_tax_pct_of_price: (a) => a.x.tax,
   buy_to_let_company_repossession_sales_pct: (a) => a.x.btl,
   crimes_may25_apr26: (a) => a.x.crimes,
+  antisocial_behaviour_may25_apr26: (a) => a.x.antisocial,
   crimes_no_suspect_pct: (a) => a.x.crime,
   crimes_court_pct: (a) => a.x.court,
   deliberate_outdoor_fires_apr23_mar26: (a) => a.x.fires,

@@ -59,7 +59,7 @@ def test_opens_on_the_right_place(web, page):
 
 def test_moves_between_pages_without_reloading(web, page):
     page.goto(web)
-    page.locator(".index a").first.click()
+    page.locator(".index a", has_text="Typical home price").click()
     expect(page.locator("[aria-pressed=true]")).to_have_text("Typical home price")
     page.go_back()
     page.wait_for_selector(".index")
@@ -87,7 +87,6 @@ def test_chosen_street_and_figure_survive_a_reload(web, page):
     page.goto(web)
     look_up(page, "Lark Lane")
     expect(page.locator("h1")).to_have_text("Lark Lane")
-    page.get_by_role("button", name=re.compile("^Show all")).click()
     page.get_by_role("button", name="Homes in fuel poverty").click()
     page.reload()
     expect(page.locator("h1")).to_have_text("Lark Lane")
@@ -124,7 +123,6 @@ def test_figures_come_with_their_context(web, page):
     expect(page.locator(".headline")).to_contain_text("Inflation was 72%")
     page.goto(f"{web}area/kingsthorne-park/?show=crime")
     expect(page.locator(".detail")).to_contain_text("The same mix of crimes across Liverpool would give 49%")
-    assert "crime" not in page.evaluate("core.areas.map(mostUnusual)")
 
 
 def test_picker_shows_whole_names_on_a_phone(web, page):

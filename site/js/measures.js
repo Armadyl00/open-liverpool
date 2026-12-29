@@ -29,16 +29,26 @@ const CENSUS_SOURCE = "Census 2021";
 // A share of homes, stored at a position in each place's list of figures.
 const ofHomes = (at, more) => ({ value: (x) => x.v[at], city: () => core.city[at], write: share, homes: true, ...more });
 
+// A share of people or homes from the lists in facts.js, already rounded to whole numbers.
+const outOf = (list, at, more) => ({
+  value: (x) => x.x[list][at],
+  city: () => facts.city[list][at],
+  write: whole,
+  year: 2021,
+  ...more,
+});
+
 // split: where the three map colours change. house: finishes "12% of homes ...". ward: too few cases for small areas.
 const MEASURES = {
   tax: {
-    name: "Council tax as a share of price",
-    unit: "A year’s council tax as a share of the typical price",
-    source: "Full 2026/27 bills without discounts, Council Tax records and HM Land Registry",
-    value: (x) => x.x.tax,
-    city: () => facts.city.tax,
-    write: tenth,
-    split: [1, 1.3],
+    name: "Average council tax bill",
+    unit: "Average full council tax bill, 2026/27",
+    source: "Full 2026/27 bills without discounts, and Council Tax records",
+    value: (x) => x.x.bill,
+    city: () => facts.city.bill,
+    write: money,
+    split: [1850, 2150],
+    legend: ["Under £1,850", "£1,850 to £2,150", "Over £2,150"],
   },
   price: {
     name: "Typical home price",
@@ -81,6 +91,17 @@ const MEASURES = {
     city: () => core.cityAge[0],
     write: (v) => (v > 95 ? "Over 95%" : v < 5 ? "Under 5%" : whole(v)),
     split: [10, 50],
+  },
+  crimes: {
+    name: "Crimes recorded",
+    unit: "Crimes recorded in a year",
+    explain: "Busy places such as the city centre have more crime partly because so many people pass through.",
+    source: "Merseyside Police, May 2025 to April 2026, without anti-social behaviour",
+    value: (x) => x.x.crimes,
+    city: () => facts.city.crimes,
+    write: number,
+    split: [90, 200],
+    legend: ["Under 90", "90 to 200", "Over 200"],
   },
   crime: {
     name: "Crimes closed with no suspect",
@@ -192,6 +213,29 @@ const MEASURES = {
     write: depth,
     legend: ["Less deprived", "Most deprived 10% to 30%", "Most deprived 10%"],
   },
+  alone: outOf("living", 0, {
+    name: "People living alone",
+    unit: "Homes with one person",
+    house: "had one person living alone",
+    split: [30, 40],
+  }),
+  shared: outOf("living", 2, {
+    name: "Shared or student homes",
+    unit: "Homes shared by people who aren’t one family",
+    explain: "These are homes shared by students, housemates or others who aren’t one family.",
+    house: "were shared by people who weren’t one family",
+    split: [4, 10],
+  }),
+  young: outOf("aged", 1, {
+    name: "Aged 15 to 24",
+    unit: "People aged 15 to 24",
+    split: [11, 20],
+  }),
+  older: outOf("aged", 4, {
+    name: "Aged 65 and over",
+    unit: "People aged 65 and over",
+    split: [12, 20],
+  }),
   owned: ofHomes(5, {
     name: "Owned by the people living there",
     unit: "Homes owned by the people living there",
@@ -229,21 +273,20 @@ const MEASURES = {
   }),
 };
 const GROUPS = [
-  ["Homes", ["price", "resale", "tax", "btl", "old"]],
-  ["Crime and fires", ["crime", "stops", "fires"]],
-  ["Food and shops", ["take", "bets"]],
-  ["Schools, health and money", ["schools", "gps", "fuel", "decile"]],
-  ["River and rail", ["sewage", "stations"]],
+  ["People", ["older", "young", "alone", "shared", "fuel", "decile"]],
+  ["Homes", ["price", "resale", "btl", "old"]],
+  ["Crime", ["crimes", "crime", "stops", "fires"]],
+  ["Local", ["take", "bets", "schools", "gps"]],
+  ["More about Liverpool", ["sewage", "stations"]],
 ];
-// Topics for the whole city. Council tax is only on the street and ward pages.
-const CITY_GROUPS = GROUPS.map(([name, keys]) => [name, keys.filter((k) => k !== "tax")]);
-const CITY_TOPICS = CITY_GROUPS.flatMap(([, keys]) => keys);
-const TOPICS = GROUPS.flatMap(([, keys]) => keys);
+const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
+const TOPICS = [...CITY_TOPICS, "tax"]; // council tax is only on the street and ward pages
 const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
 const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
 const PICTURED = ["nocar", "owned", "private", "decile", "social", "fuel", "crowded"]; // can be compared and shared
-const COMPARED = ["price", "tax", "btl", "old", "crime", "take", "fires", ...PICTURED]; // known for areas as well as wards
-const COUNTED = ["price", "tax", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
+const OUT_OF_100 = ["older", "young", "alone", "shared"];
+const COMPARED = ["price", "tax", "btl", "old", "crimes", "crime", "take", "fires", ...OUT_OF_100, ...PICTURED]; // known for areas as well as wards
+const COUNTED = ["price", "tax", "crimes", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 
@@ -254,7 +297,7 @@ const source = (key) => MEASURES[key].source || CENSUS_SOURCE;
 const overflows = () => facts.overflows.flatMap((place) => place.pipes);
 const mostDeprived = () => core.areas.filter((a) => get(a, "decile") === 1).length;
 // A typical price from fewer than 30 sales is shown, but not ranked.
-const steady = (place, key) => get(place, key) !== null && (!["price", "tax"].includes(key) || place.sold[1] >= 30);
+const steady = (place, key) => get(place, key) !== null && (key !== "price" || place.sold[1] >= 30);
 
 const NO_FIGURE = "#d3d7d6";
 // Which of the three map colours a figure gets.
@@ -301,42 +344,9 @@ const wardUrl = (w) => pageUrl("ward", w);
 const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?show=${key}`;
 // An area lists the schools of its main ward, which isn’t always the ward the school is in.
 const schoolUrl = (s) =>
-  s.i === null || core.areas[s.i].w !== s.w ? wardUrl(core.wards[s.w]) : placeUrl(core.areas[s.i], "schools");
+  s.i === null || core.areas[s.i].w !== s.w ? placeUrl(core.wards[s.w], "schools") : placeUrl(core.areas[s.i], "schools");
 
-// The figure where an area is furthest from the middle of all areas, whether high or low. It decides what a street opens on.
-// Crime is left out, as its figure mostly follows the kinds of crime: one shop with a lot of shoplifting can double it.
-// So are fires and takeaways, as raw counts depend on the size and use of an area.
-const mostUnusual = (a) => unusualFirst(a).find((k) => !["fires", "take"].includes(k));
-function periodOf(k) {
-  if (CENSUS.includes(k)) return "Census 2021";
-  return {
-    price: "Oct 2023 to Sep 2026",
-    tax: "2026/27 bill · sales from Oct 2023 to Sep 2026",
-    resale: "2005–07 to 2024–26 · before inflation",
-    old: "Council tax records, 2026",
-    btl: "Oct 2023 to Sep 2026",
-    fires: "Apr 2023 to Mar 2026",
-    crime: "May 2025 to Apr 2026",
-    stops: "Nov 2025 to Oct 2026",
-    gps: "December 2026",
-    schools: "January 2026",
-    bets: "December 2026",
-    take: day(facts.city.foodDate),
-    fuel: "2024 estimate",
-    decile: "2025",
-  }[k];
-}
-function unusualFirst(area) {
-  const keys = [...TOPICS, ...CENSUS].filter((k) => k !== "crime" && MEASURES[k].value && !MEASURES[k].ward && steady(area, k));
-  const distance = (key) => {
-    const all = core.areas.map((a) => get(a, key)).filter((v) => v !== null);
-    const v = get(area, key);
-    const below = all.filter((x) => x < v).length + all.filter((x) => x === v).length / 2; // ties share the middle place
-    return Math.abs(below / all.length - 0.5);
-  };
-  const order = keys.map((k) => [distance(k), k]).sort((a, b) => b[0] - a[0]);
-  return order.map(([, k]) => k);
-}
+const periodOf = (k) => ({ price: "Oct 2023 to Sep 2026", crime: "May 2025 to Apr 2026" })[k];
 
 // Areas that share an edge, as pairs. A shared corner doesn't count.
 let pairs = null;

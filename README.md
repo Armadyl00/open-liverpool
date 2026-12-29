@@ -2,10 +2,11 @@
 
 Facts about Liverpool from public records, for the whole city and for any street:
 
+- ages, who lives alone or shares a home, and religion, from the Census
 - what the same homes sold for in 2005–07 and again in 2024–26
 - where homes go to landlords and companies
-- council tax compared with what homes sell for
-- what happened after each recorded crime
+- average council tax bills, and their share of what homes sell for
+- how many crimes were recorded, what kinds, and what happened after them
 - how stop and searches ended
 - outdoor fires recorded as deliberate, and what burned
 - food hygiene ratings by business, street or ward, with dates and links to the official records
@@ -87,6 +88,7 @@ Neither command changes anything. To take in a newer source:
 - Homes sold, crimes and food businesses are also counted for each street, in `onstreet.js`. They are matched by street name, with the postcode or area deciding between streets that share one. A street needs 10 sales in three years for a typical price, and 229 of 5,802 have that many. About a quarter of crimes match no street, mostly because police place them at somewhere like a supermarket or nightclub.
 - Census figures are from March 2021, during the pandemic. Fuel poverty is a modelled estimate for 2024. Deprivation groups are from 2025.
 - Ward prices, repeat sales, landlord and company purchases, takeaways, betting shops, stop and searches and schools use the official ward boundary. Other ward figures are approximate: they add up the small areas that mostly fall inside each ward.
+- Shared or student homes are the Census group for people who aren't one family. It isn't a count of licensed HMOs. Religion is only shown as a breakdown: it isn't mapped, ranked, compared or used in filters.
 - Repeat sales match postcode, number and street. House numbers stay in `raw/` and never reach the site.
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
 - The rise in general prices beside repeat sales is the Consumer Prices Index (D7BT). `PRICES_ROSE` in `measures.js` holds it, so update it when the sales are updated.

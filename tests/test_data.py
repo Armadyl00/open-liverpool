@@ -234,3 +234,29 @@ def test_train_stations():
     assert (city["stations"], city["centre"]) == (57472906, 42735280)
     assert sum(s["used"] or 0 for s in stations) + city["centre"] == city["stations"] == city["stationYears"][-1][1]
     assert [y for y, _ in city["stationYears"]][::17] == ["2008/09", "2025/26"]
+
+
+HOUSEHOLD = "Household composition"
+TOTAL = f"{HOUSEHOLD}: Total"
+
+
+def test_people_add_up_and_match_the_census():
+    for place in [facts["city"], *facts["areas"], *facts["wards"]]:
+        for name, size in (("aged", 5), ("living", 4), ("religion", 5)):
+            assert len(place[name]) == size and sum(place[name]) == 100
+    if not (ROOT / "raw/ts003.zip").exists():
+        pytest.skip("run pipeline/fetch.py first")
+    with zipfile.ZipFile(ROOT / "raw/ts003.zip") as z:
+        text = z.read("census2021-ts003-lsoa.csv").decode("utf-8-sig")
+    alone = {}
+    for r in csv.DictReader(text.splitlines()):
+        found = [int(v) for k, v in r.items() if k.split(";")[0] in (TOTAL, f"{HOUSEHOLD}: One person household")]
+        alone[r["geography code"]] = 100 * found[1] / found[0]
+    assert all(abs(x["living"][0] - alone[a["c"]]) < 1 for a, x in zip(core["areas"], facts["areas"]))
+
+
+def test_crime_kinds_add_up_everywhere():
+    for x in [*facts["areas"], *facts["wards"]]:
+        assert sum(n for _, n, _ in x["kinds"]) == x["crimes"]
+    for name in ("crimes", "antisocial"):
+        assert sum(x[name] for x in facts["areas"]) == sum(x[name] for x in facts["wards"]) == facts["city"][name]

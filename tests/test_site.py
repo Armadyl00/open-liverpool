@@ -69,7 +69,7 @@ def test_opens_every_way(visit, base):
     look_up(page, "lark ln")
     expect(page.locator("h1")).to_have_text("Lark Lane")
     expect(page.locator(".parts")).to_contain_text("Livingston Drive")
-    expect(page.locator(".sheet tr[data-key]")).to_have_count(18)
+    expect(page.get_by_role("tab")).to_have_count(4)
     page.wait_for_function("OL.store.streets && Object.keys(OL.store).some((k) => k.startsWith('E01'))")
 
 
@@ -122,6 +122,11 @@ def test_search_by_keyboard(visit):
 
 
 TOPICS = [
+    "older",
+    "young",
+    "alone",
+    "shared",
+    "crimes",
     "resale",
     "btl",
     "crime",
@@ -144,12 +149,11 @@ CENSUS = ["owned", "private", "social", "nocar", "crowded"]
 
 def test_figures_and_shared_link(visit):
     page = visit("#/area/E01006611")
-    expect(page.locator(".sheet tr[data-key]:visible")).to_have_count(6)
-    page.get_by_role("button", name="Show all 18 figures").click()
-    expect(page.locator(".sheet tr[data-key]:visible")).to_have_count(18)
+    page.get_by_role("tab", name="Homes").click()
     page.get_by_role("button", name="Rented privately", exact=True).click()
     expect(page.locator(".detail h2")).to_contain_text("rented privately")
     expect(page.locator(".detail")).to_contain_text("2011")
+    page.get_by_role("tab", name="People").click()
     page.get_by_role("button", name="Homes in fuel poverty").click()
     expect(page.locator(".detail h2")).to_contain_text("in fuel poverty")
     again = visit(page.url[page.url.index("#") :])
@@ -182,7 +186,7 @@ def test_phone_picker_and_detail_under_the_row(visit):
     page.get_by_label("Topic").select_option("crime")
     expect(page.locator(".headline")).to_contain_text("without identifying a suspect")
     page = visit("#/area/E01006611", width=390)
-    page.get_by_role("button", name="Show all 18 figures").click()
+    page.get_by_role("tab", name="Local").click()
     page.locator("tr[data-key=take] button").click()
     assert page.evaluate(
         "document.querySelector('tr[data-key=take]').nextElementSibling.querySelector('.detail h2').textContent"
@@ -227,17 +231,50 @@ def test_every_map_key_says_what_it_counts(visit):
         assert len(page.locator(".maplegend .keytitle").inner_text()) > 8, topic
 
 
-def test_street_opens_on_what_is_most_unusual(visit):
-    page = visit("#/area/E01006611", width=390)
-    expect(page.locator(".unusual")).to_contain_text("Homes built before 1900")
-    expect(page.locator(".unusual")).to_contain_text("Over 95%")
-    expect(page.locator(".unusual")).to_contain_text("26% across Liverpool")
-    expect(page.locator(".sheet tr.on")).to_contain_text("Homes built before 1900")
+def test_street_opens_on_who_lives_there(visit):
+    page = visit("#/area/E01006553", width=390)
+    i = next(i for i, a in enumerate(core["areas"]) if a["c"] == "E01006553")
+    here, city = facts["areas"][i], facts["city"]
+    expect(page.locator(".summary")).to_contain_text(f"{here['aged'][1]}% of people in this area are aged 15 to 24")
+    expect(page.get_by_role("tab", name="People")).to_have_attribute("aria-selected", "true")
+    alone = page.get_by_role("row", name="Living alone")
+    expect(alone).to_contain_text(f"{here['living'][0]}%")
+    expect(alone).to_contain_text(f"{city['living'][0]}%")
+    expect(page.locator(".detail")).to_be_hidden()
     page = visit("#/area/E01006611?show=take")  # a link to one figure still opens that figure
+    expect(page.get_by_role("tab", name="Local")).to_have_attribute("aria-selected", "true")
     expect(page.locator(".sheet tr.on")).to_contain_text("Takeaways")
-    expect(page.locator(".unusual")).to_contain_text("Takeaways")
-    page.locator(".unusual").click()
-    expect(page.locator(".sheet tr.on button")).to_be_focused()
+
+
+def test_tabs_work_with_the_keyboard(visit):
+    page = visit("#/area/E01006611")
+    page.get_by_role("tab", name="People").focus()
+    page.keyboard.press("ArrowRight")
+    expect(page.get_by_role("tab", name="Homes")).to_be_focused()
+    expect(page.locator(".sheet tr.on")).to_contain_text("Typical home price")
+    page.keyboard.press("End")
+    expect(page.get_by_role("tab", name="Local")).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    expect(page.get_by_role("tab", name="People")).to_be_focused()
+    assert page.locator("[role=tab][tabindex='0']").count() == 1
+
+
+def test_crime_leads_with_how_many_and_what_kind(visit):
+    page = visit("#/area/E01006553?show=crimes")
+    i = next(i for i, a in enumerate(core["areas"]) if a["c"] == "E01006553")
+    here = facts["areas"][i]
+    expect(page.locator(".figure b")).to_have_text(str(here["crimes"]))
+    counts = [int(x.replace(",", "")) for x in page.locator(".mix .here").all_inner_texts()]
+    assert sum(counts) == here["crimes"]
+    expect(page.locator(".charted")).to_contain_text(f"{here['antisocial']} reports of anti-social behaviour")
+
+
+def test_religion_is_only_a_breakdown(visit):
+    assert not re.search("relig|christian|muslim", visit().inner_text("main").lower())
+    page = visit("#/area/E01006553")
+    assert not re.search("relig|christian|muslim", page.locator(".title").inner_text().lower())
+    expect(page.get_by_role("heading", name="Religion")).to_be_visible()
+    assert not page.evaluate("Object.values(MEASURES).some((m) => /relig|christ|muslim/i.test(m.name + m.unit))")
 
 
 def test_every_house_drawing_exists(visit):
@@ -257,9 +294,10 @@ def test_map_key_explains_grey(visit):
         expect(page.locator(".maplegend")).to_contain_text(words)
 
 
-def test_unusual_covers_high_and_low(visit):
-    picks = visit().evaluate("core.areas.map(mostUnusual)")
-    assert len(set(picks)) > 8 and max(map(picks.count, set(picks))) < 60
+def test_every_place_has_a_plain_summary(visit):
+    said = visit().evaluate("[...core.areas, ...core.wards].map(summary)")
+    assert len(set(said)) > 300
+    assert all(s.endswith(".") and not re.search("undefined|null|NaN", s) for s in said)
 
 
 def test_oldest_hygiene_ratings(visit):
@@ -342,7 +380,7 @@ def test_old_council_tax_link_opens_sold_prices(visit):
     page = visit("#/?show=tax")
     expect(page.locator("[data-key=price]")).to_have_attribute("aria-pressed", "true")
     assert page.locator("[data-key=tax]").count() == 0
-    expect(visit("#/area/E01006611").locator("tr[data-key=tax]")).to_have_count(1)
+    expect(visit("#/area/E01006611?show=tax").locator(".sheet tr.on")).to_contain_text("council tax bill")
 
 
 def test_search_suggests_close_spellings_but_never_picks_one(visit):
@@ -406,7 +444,6 @@ def test_compare_keeps_prices(visit):
 def test_other_parts_of_a_street_keep_the_figure(visit):
     page = visit("#/")
     look_up(page, "Smithdown Road")
-    page.get_by_role("button", name=re.compile("^Show all")).click()
     page.get_by_role("button", name="Homes without a car").click()
     page.locator(".parts summary").click()
     page.locator(".parts a").first.click()
@@ -423,7 +460,7 @@ def test_falling_prices_still_draw_a_bar(visit):
 
 def test_limits_open_by_topic(visit):
     page = visit("#/sources", width=390)
-    assert page.locator(".limits details").count() == 15
+    assert page.locator(".limits details").count() == 16
     page.locator(".limits summary", has_text="Crimes").click()
     expect(page.locator(".limits")).to_contain_text("Police move each crime")
 
@@ -481,13 +518,18 @@ def test_only_talks_to_its_own_server(visit, server):
 def test_ward_shows_every_figure_beside_the_city(visit):
     page = visit("#/ward/E05015279")
     i = next(i for i, w in enumerate(core["wards"]) if w["c"] == "E05015279")
-    table = page.locator(".figures")
-    expect(table.get_by_role("row", name="Stop and searches")).to_contain_text(f"{facts['wards'][i]['stops']}%")
-    table.get_by_role("button", name="Show all").click()
-    expect(table.locator("tbody tr")).to_have_count(page.locator("#show option").count())
     inside = [a for a in core["areas"] if a["w"] == i]
     worst = sum(a["v"][1] == 1 for a in inside)
+    table = page.locator(".figures")
     expect(table.get_by_role("row", name="most deprived")).to_contain_text(f"{worst} of {len(inside)}")
+    rows = 0
+    for tab in ("People", "Homes", "Crime", "Local"):
+        page.get_by_role("tab", name=tab).click()
+        rows += table.locator("tbody tr").count()
+        if tab == "Crime":
+            expect(table.get_by_role("row", name="Stop and searches")).to_contain_text(f"{facts['wards'][i]['stops']}%")
+    charted = page.evaluate("CHARTED.length")
+    assert rows + charted == page.locator("#show option").count()
 
 
 def test_ward_key_is_under_the_map_on_a_phone(visit):
@@ -503,7 +545,20 @@ def test_compare_rounds_like_the_street_page(visit):
 
 
 @pytest.mark.parametrize(
-    "route", ["#/", "#/?show=price&only=price-0", "#/area/E01006512?show=price", "#/area/E01006611", "#/ward/E05015279", "#/food"]
+    "route",
+    [
+        "#/",
+        "#/?show=price&only=price-0",
+        "#/?show=shared",
+        "#/?show=crimes",
+        "#/area/E01006512?show=price",
+        "#/area/E01006553?show=alone",
+        "#/area/E01006553?show=crimes",
+        "#/area/E01006553?show=take",
+        "#/ward/E05015279",
+        "#/ward/E05015279?show=crimes",
+        "#/food",
+    ],
 )
 def test_text_can_be_twice_as_big_on_a_phone(visit, route):
     page = visit(route, width=390)

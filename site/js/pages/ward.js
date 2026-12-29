@@ -6,20 +6,32 @@ function ward(code, params) {
   let key = keys.includes(params.get("show")) ? params.get("show") : keys[0];
   const inside = core.areas.filter((a) => wardOf(a) === w);
   const schools = facts.schools.filter((s) => core.wards[s.w] === w);
+  // Schools are listed in the Local part, but have no figure to map for a ward.
+  let part = partOf(params.get("show")) || partOf(key);
+  if (partOf(key) !== part) key = PARTS[part][1].find((k) => keys.includes(k));
   const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   header("ward", w.n);
   main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(w.n)}</h1>
-      <p class="mute">Council ward, about ${number(Math.round(w.v[0] / 100) * 100)} people</p><p class="lead"></p>
+      <p class="mute">Council ward, about ${number(Math.round(w.v[0] / 100) * 100)} people</p><p class="lead">${summary(w)}</p>
       <div class="show"><label for="show" class="hide">Map</label> <select id="show">${keys.map(option).join("")}</select>
         <div class="legend"></div></div></div>
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
-    <div class="w"><section><h2 class="sub"></h2><div class="inside"></div>
-        <p class="actions"><a href="${foodUrl(w)}">Food hygiene ratings in ${esc(w.n)}</a></p></section>
-      <section class="figures"><h2>Key figures</h2>${wardFigures(w, keys, inside)}</section>
-      ${schools.length ? `<section><h2>Schools</h2>${schoolTable(schools)}</section>` : ""}
+    ${partTabs()}
+    <div id="part" role="tabpanel" tabindex="-1" class="w"><div class="charted"></div><div class="figures"></div><div class="extra"></div></div>
+    <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><div class="inside"></div></section>
       <section><p class="cap">Health and more: the council’s <a href="https://liverpool.gov.uk/council/key-statistics-and-data/ward-information/ward-profiles/">ward profiles</a>.</p></section></div>`;
 
-  shorten($(".figures table"));
+  function openPart() {
+    markTab(part);
+    $(".charted").innerHTML = CHARTS_OF[part]?.(w) || "";
+    const rows = keys.filter((k) => partOf(k) === part && !CHARTED.includes(k));
+    $(".figures").innerHTML = wardFigures(w, rows, inside);
+    $(".extra").innerHTML =
+      part === "local"
+        ? `${schools.length ? `<section><h2>Schools</h2>${schoolTable(schools)}</section>` : ""}
+          <p class="actions"><a href="${foodUrl(w)}">Food hygiene ratings in ${esc(w.n)}</a></p>`
+        : "";
+  }
   // On phones the key goes under the map, as on the city map.
   if (innerWidth <= 760) {
     $(".legend").classList.add("maplegend");
@@ -39,7 +51,10 @@ function ward(code, params) {
     const v = show(key, get(w, key));
     const city = key === "decile" ? "" : show(key, cityGet(key));
     const SENTENCES = {
-      tax: `A full bill averages ${money(w.x.bill)} a year, ${v} of the typical sold price. Across Liverpool it is ${city}.`,
+      tax: `A full council tax bill averages ${v} a year. Across Liverpool it is ${city}.`,
+      young: `${v} of people are aged 15 to 24, compared with ${city} across Liverpool.`,
+      older: `${v} of people are aged 65 or over, compared with ${city} across Liverpool.`,
+      crimes: `${v} of the ${city} crimes police recorded in Liverpool from May 2025 to April 2026.`,
       price: `A typical home sold for ${v}, compared with ${city} across Liverpool, from October 2023 to September 2026.`,
       resale: `Homes sold in 2005–07 and again in 2024–26 typically sold for ${riseWords(w.x.resale)}. Across Liverpool it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across Liverpool.`,
@@ -74,27 +89,34 @@ function ward(code, params) {
     view.colour = colour(key);
     m.layer.redraw();
     $(".legend").innerHTML = legend(key);
-    $(".lead").textContent = sentence();
-    const titles = {
-      resale: "Homes sold in 2005–07 and again in 2024–26",
-      bets: "On the register",
-      stops: `${number(w.x.stopCount)} stop and searches`,
-    };
-    $(".sub").textContent = titles[key] || `Small areas in ${w.n}`;
+    $(".sentence").textContent = sentence();
+    $(".sub").textContent = `${MEASURES[key].name} in ${w.n}`;
     $(".inside").innerHTML = list();
   }
   $("#show").addEventListener("change", (e) => {
     key = e.target.value;
+    part = partOf(key);
+    openPart();
     fill();
-    history.replaceState(history.state, "", `${wardUrl(w)}?show=${key}`);
+    remember();
   });
+  const remember = () => history.replaceState(history.state, "", `${wardUrl(w)}?show=${key}`);
+  bindTabs((p) => {
+    part = p;
+    openPart();
+    const next = PARTS[p][1].find((k) => keys.includes(k));
+    if (!next) return;
+    $("#show").value = key = next;
+    fill();
+    remember();
+  });
+  openPart();
   fill();
   return `${w.n} ward, Liverpool | Open Liverpool`;
 }
 
-// Every figure for the ward beside the one for Liverpool. The first rows cover homes, crime and shops.
+// Some of the ward’s figures beside those for Liverpool.
 function wardFigures(w, keys, inside) {
-  const FIRST = ["price", "btl", "stops", "crime", "bets"];
   const each = (key) => `${(cityGet(key) / core.wards.length).toFixed(1)} a ward`;
   const row = (key) => {
     if (key === "decile") {
@@ -108,6 +130,5 @@ function wardFigures(w, keys, inside) {
     const counted = ["take", "fires", "bets"].includes(key);
     return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };
-  const order = [...FIRST.filter((k) => keys.includes(k)), ...keys.filter((k) => !FIRST.includes(k))];
-  return grid(["", esc(w.n), "Liverpool"], order.map(row));
+  return keys.length ? grid(["", "Here", "Liverpool"], keys.map(row)) : "";
 }

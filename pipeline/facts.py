@@ -160,32 +160,77 @@ def sold_twice(city):
         x["resale"] = x["twice"]["all"][0] if "all" in found else None
 
 
+# Parts of three Census tables, in the order the site shows them. Each group adds up the columns ending in these words.
+PEOPLE = {
+    "aged": (
+        "ts007a",
+        [
+            ["Aged 4 years and under", "Aged 5 to 9 years", "Aged 10 to 14 years"],
+            ["Aged 15 to 19 years", "Aged 20 to 24 years"],
+            [f"Aged {a} to {a + 4} years" for a in range(25, 45, 5)],
+            [f"Aged {a} to {a + 4} years" for a in range(45, 65, 5)],
+            [*(f"Aged {a} to {a + 4} years" for a in range(65, 85, 5)), "Aged 85 years and over"],
+        ],
+    ),
+    # Living alone, one family, people who aren't one family, and other homes with children.
+    "living": (
+        "ts003",
+        [
+            ["composition: One person household"],
+            ["composition: Single family household"],
+            ["Other household types: Other, including all full-time students and all aged 66 years and over"],
+            ["Other household types: With dependent children"],
+        ],
+    ),
+    "religion": (
+        "ts030",
+        [["No religion"], ["Christian"], ["Muslim"], ["Buddhist", "Hindu", "Jewish", "Sikh", "Other religion"], ["Not answered"]],
+    ),
+}
+
+
+def people(city):
+    """Ages, who shares a home, and religion, as whole numbers out of 100."""
+    for name, (table, groups) in PEOPLE.items():
+        small, whole = build.census(table), build.census(table, "ltla")[CITY]
+        columns = [[build.column(whole, words) for words in group] for group in groups]
+        counts = lambda row: np.array([sum(int(row[c]) for c in group) for group in columns])
+        wards = [0] * len(city.wards)
+        for a, x in zip(city.areas, city.out["areas"]):
+            n = counts(small[a["c"]])
+            x[name] = build.in_hundred(n.tolist())
+            wards[a["w"]] += n
+        for x, n in zip(city.out["wards"], wards):
+            x[name] = build.in_hundred(n.tolist())
+        city.out["city"][name] = build.in_hundred(counts(whole).tolist())
+
+
 def crime(city):
     """How many crimes ended with no suspect found, and how many reached court."""
-    count, kinds, by_area = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
+    count, kinds, by_place, antisocial = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter), Counter()
     for r in rows("crime.csv"):
         area = city.index.get(r["lsoa"])
-        if area is None or r["type"] == "Anti-social behaviour":  # which has no recorded result
+        if area is None:
+            continue
+        places = ["city", ("area", area), ("ward", city.areas[area]["w"])]
+        if r["type"] == "Anti-social behaviour":  # not counted as a crime, and has no recorded result
+            antisocial.update(places)
             continue
         result = "none" if "no suspect identified" in r["outcome"] else "court" if "court" in r["outcome"].lower() else "other"
-        for tally in (
-            count["city"],
-            count["area", area],
-            count["ward", city.areas[area]["w"]],
-            kinds[r["type"]],
-            by_area[area, r["type"]],
-        ):
+        for tally in (kinds[r["type"]], *(count[p] for p in places), *(by_place[p, r["type"]] for p in places)):
             tally[result] += 1
     for key, x in city.everywhere():
         n = count[key]
-        x["crimes"] = n.total()
+        x["crimes"], x["antisocial"] = n.total(), antisocial[key]
         x["crime"], x["court"] = (percent(n[k], n.total(), 50) for k in ("none", "court"))
     order = sorted(kinds, key=lambda k: -kinds[k].total())
     city.out["city"]["crimeTypes"] = [
         [k, n.total(), percent(n["none"], n.total()), percent(n["court"], n.total())] for k in order for n in [kinds[k]]
     ]
-    for i, x in enumerate(city.out["areas"]):
-        x["kinds"] = [[j, by_area[i, k].total(), by_area[i, k]["none"]] for j, k in enumerate(order) if (i, k) in by_area]
+    for key, x in city.everywhere():
+        if key != "city":
+            found = [(j, by_place[key, k]) for j, k in enumerate(order) if (key, k) in by_place]
+            x["kinds"] = [[j, n.total(), n["none"]] for j, n in found]
 
 
 def street_key(name):
@@ -614,6 +659,7 @@ def main():
         council_tax,
         buy_to_let,
         sold_twice,
+        people,
         crime,
         stops,
         fires,
