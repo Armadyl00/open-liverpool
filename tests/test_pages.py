@@ -40,12 +40,12 @@ def page(web, browser):
 
 
 def test_every_place_has_its_own_page(web):
-    pages = [p.read_text() for kind in ("area", "ward") for p in WEB.glob(f"{kind}/*/index.html")]
-    assert len(pages) == 366
+    pages = [p.read_text() for kind in ("area", "ward", "place") for p in WEB.glob(f"{kind}/*/index.html")]
+    assert len(pages) == 376
     for pattern in (r"<title>(.*?)</title>", r'name="description" content="(.*?)"', r'rel="canonical" href="(.*?)"'):
-        assert len({re.search(pattern, p)[1] for p in pages}) == 366
+        assert len({re.search(pattern, p)[1] for p in pages}) == 376
     assert not any(re.search(r"\b(None|nan|False)\b", p) for p in pages)
-    assert (WEB / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 367
+    assert (WEB / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 377
 
 
 def test_opens_on_the_right_place(web, page):
@@ -144,3 +144,26 @@ def test_back_returns_to_the_same_place(web, page):
     assert page.evaluate("scrollY") == 0
     page.go_back()
     page.wait_for_function("scrollY > 200")
+
+
+def test_front_page_reaches_every_place_without_scripts(web, browser):
+    page = browser.new_context(java_script_enabled=False).new_page()
+    page.goto(web)
+    expect(page.locator("main li a")).to_have_count(74)
+    page.get_by_role("link", name="Everton", exact=True).click()
+    expect(page.locator("main")).to_contain_text("What is Everton, Liverpool like to live in?")
+    page.get_by_role("link", name="Everton West").click()
+    expect(page.locator("main")).to_contain_text("for every 1,000 residents")
+    page.context.close()
+
+
+@pytest.mark.parametrize("path", ["ward/toxteth/", "place/west-derby/"])
+def test_plain_and_live_pages_say_the_same(web, page, path):
+    plain = (WEB / path / "index.html").read_text()
+    page.goto(web + path)
+    expect(page.locator(".like h2")).to_be_visible()
+    assert re.search(r"<title>(.*?)</title>", plain)[1] == page.title()
+    first = page.locator(".like p").first.inner_text()
+    assert f"<p>{first}</p>" in plain
+    page.reload()
+    expect(page.locator(".like h2")).to_be_visible()

@@ -528,7 +528,7 @@ def test_download(visit):
     assert len(lines) == 303 and lines[1].startswith("E01")
 
 
-@pytest.mark.parametrize("hash", ["#/area/E01999999", "#/ward/nope", "#/constructor", "#/nonsense"])
+@pytest.mark.parametrize("hash", ["#/area/E01999999", "#/ward/nope", "#/place/nope", "#/constructor", "#/nonsense"])
 def test_broken_links(visit, hash):
     expect(visit(hash).locator("h1")).to_have_text("We can’t find that page")
 
@@ -553,6 +553,7 @@ def test_link_text_cannot_add_markup(visit):
         "#/area/E01006611?show=price",
         "#/compare/E01006512/E01006514",
         "#/ward/E05015280",
+        "#/place/west-derby",
         "#/sources",
     ],
 )
@@ -584,7 +585,7 @@ def test_ward_shows_every_figure_beside_the_city(visit):
         if tab == "Crime":
             expect(table.get_by_role("row", name="Stop and searches")).to_contain_text(str(facts["wards"][i]["stopCount"]))
     charted = page.evaluate("CHARTED.length")
-    assert rows + charted == page.locator("#show option").count()
+    assert rows + charted == page.locator("#show option").count() + 1  # and crimes per 1,000 residents
 
 
 def test_ward_key_is_under_the_map_on_a_phone(visit):
@@ -645,3 +646,21 @@ def test_headings_and_tables_make_sense_read_aloud(visit, hash):
     assert page.evaluate("[...document.querySelectorAll('th')].filter((h) => !h.textContent.trim()).length") == 0
     unnamed = "[...document.querySelectorAll('select, input')].filter((x) => !x.labels.length && !x.ariaLabel).length"
     assert page.evaluate(unnamed) == 0
+
+
+def test_everyday_name_opens_its_wards_side_by_side(visit):
+    page = visit()
+    look_up(page, "Everton")
+    expect(page.locator("h1")).to_have_text("Everton")
+    expect(page.locator(".figures thead th")).to_have_text(["", "Everton East", "Everton North", "Everton West", "Liverpool"])
+    page.locator(".figures thead a").first.click()
+    expect(page.locator("h1")).to_have_text("Everton East")
+    page.locator(".side").get_by_role("link", name="Everton").click()
+    expect(page.locator("h1")).to_have_text("Everton")
+
+
+def test_compare_only_offers_streets(visit):
+    page = visit("#/compare")
+    page.get_by_role("combobox", name="First street").fill("Everton")
+    expect(page.get_by_role("option").first).to_be_visible()
+    assert not any(re.search(r"\bwards?$", o, re.I) for o in page.get_by_role("option").all_inner_texts())

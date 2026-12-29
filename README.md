@@ -33,7 +33,7 @@ docker compose up -d
 
 Then open http://localhost:8080. The container only serves files, so there is nothing to configure or back up. To use another port, set `PORT`, for example `PORT=9000 docker compose up -d`. When the site has a public address, set it too, for example `SITE_URL=https://example.org/ docker compose up -d --build`. That adds a sitemap, and a picture and summary when someone shares a link.
 
-For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for each area and ward, so search engines can find them.
+For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for each area, ward and everyday name such as Everton, so search engines can find them.
 
 To download the sources and rebuild the data without installing Python:
 
@@ -52,6 +52,7 @@ python -m venv .venv
 .venv/bin/python pipeline/fetch.py    # downloads the sources into raw/ (about 300 MB kept)
 .venv/bin/python pipeline/build.py    # writes site/data/
 .venv/bin/python pipeline/facts.py    # adds site/data/facts.js
+.venv/bin/python pipeline/about.py    # adds site/data/about.js, the summary of each ward
 .venv/bin/python pipeline/pages.py    # writes dist/web/, the copy to put on a server
 .venv/bin/python pipeline/bundle.py   # optional: one HTML file in dist/
 ```
@@ -70,7 +71,7 @@ To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.
 Neither command changes anything. To take in a newer source:
 
 1. Move its dates or address: `NOW` in `build.py` for sold prices, `MONTHS`, `STOP_MONTHS`, `SOURCES` or the address constants in `fetch.py`, and `BILLS` in `facts.py` for council tax.
-2. Delete its file from `raw/`, then run `fetch.py`, `build.py` and `facts.py`.
+2. Delete its file from `raw/`, then run `fetch.py`, `build.py`, `facts.py` and `about.py`.
 3. Change the dates written on the site. Search `site/js/` and this README for the old one, as most appear in several places.
 4. Run the tests. Those with fixed totals will fail when the figures change. Recount from the source before changing a total.
 5. Read the comparison. Anything marked `LOOK AT THIS` moved by a fifth or more and needs a reason.
@@ -93,6 +94,7 @@ Neither command changes anything. To take in a newer source:
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
 - The rise in general prices beside repeat sales is the Consumer Prices Index (D7BT). `PRICES_ROSE` in `measures.js` holds it, so update it when the sales are updated.
 - Police move each crime to a nearby map point, so small areas are approximate.
+- "What is it like to live in?" on ward pages is written by `about.py`. Names the council splits between wards, such as Everton, are listed in `NAMES` there. Their wards stay side by side, because middle prices can't be added together. Crimes per 1,000 residents use 2021 Census residents, so places with many visitors, such as the city centre, look high.
 - Stop and search figures count searches, not people. The age, gender and ethnicity in the source are dropped while downloading. Searches with no location (2,409 across Merseyside) are left out. Each police map point is matched to the official ward outlines. About 7% are within 10 metres of a ward boundary, so ward totals are approximate.
 - "Deliberate" fires are the lead fire officer's judgement. Unknown causes count as accidental. The source stores identical neighbouring rows once with a repeat count, which `fetch.py` expands: ignoring it misses 100 Liverpool fires. Another 89 Merseyside fires have no known area.
 - An old food hygiene rating isn't a late one: lower-risk places are inspected less often, and the records have no due date. Ages count back from the date of the source file.

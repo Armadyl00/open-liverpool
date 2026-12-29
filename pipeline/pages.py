@@ -1,4 +1,4 @@
-"""Give every area and ward its own address, so search engines and shared links can find them: dist/web/
+"""Give every area, ward and shared name its own address, so search engines and shared links can find them: dist/web/
 
 Set SITE_URL to the address the site will have, such as https://example.org/, to add preview pictures and a sitemap.
 """
@@ -26,7 +26,7 @@ def slug(name):  # the same as slug() in measures.js
     return re.sub(r"[^a-z0-9]+", "-", re.sub(r"['’]", "", name.lower())).strip("-")
 
 
-core, facts, search = load("core"), load("facts"), load("search")
+core, facts, search, about = load("core"), load("facts"), load("search"), load("about")
 areas, wards = core["areas"], core["wards"]
 for places in (areas, wards):
     assert len({slug(p["n"]) for p in places}) == len(places), "two places would share an address"
@@ -40,6 +40,9 @@ link = lambda kind, place: f'<a href="../../{kind}/{slug(place["n"])}/">{escape(
 items = lambda rows: "<ul>" + "".join(f"<li>{row}</li>" for row in rows) + "</ul>"
 
 
+summary_of = lambda told: "".join(f"<p>{escape(line)}</p>" for line in told["say"]) + f'<p class="cap">{about["dates"]}</p>'
+
+
 def figures(place, extra):
     rows = [
         ("Typical sold price", place["sold"][0] and pounds(place["sold"][0])),
@@ -51,10 +54,11 @@ def figures(place, extra):
     return [(name, value) for name, value in rows if value]
 
 
-def body(title, under, rows, lists):
+def body(title, under, rows, lists, told=None):
+    said = f"<section><h2>{escape(told['ask'])}</h2>{summary_of(told)}</section>" if told else ""
     table = "".join(f'<tr><th scope="row">{name}</th><td>{value}</td></tr>' for name, value in rows)
     more = "".join(f"<section><h2>{name}</h2>{items(found)}</section>" for name, found in lists if found)
-    return f'<div class="w pad"><h1>{escape(title)}</h1><p class="mute">{under}</p><table>{table}</table>{more}</div>'
+    return f'<div class="w pad"><h1>{escape(title)}</h1><p class="mute">{under}</p>{said}{table and f"<table>{table}</table>"}{more}</div>'
 
 
 def page(path, title, description, content=None):
@@ -86,7 +90,9 @@ def page(path, title, description, content=None):
 shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(SITE, OUT)
 summary = re.search(r'name="description" content="([^"]+)"', (SITE / "index.html").read_text(encoding="utf-8"))[1]
-addresses = [page("", "Open Liverpool", summary)]
+everywhere = sorted([("place", p) for p in about["names"]] + [("ward", w) for w in wards], key=lambda p: p[1]["n"])
+front = [link(*p).replace("../../", "./") for p in everywhere]
+addresses = [page("", "Open Liverpool", summary, body("Look up a street in Liverpool", escape(summary), [], [("Areas", front)]))]
 sentence = lambda rows: ", ".join(f"{name[0].lower()}{name[1:]} {value}" for name, value in rows[:3])
 for i, area in enumerate(areas):
     ward = wards[area["w"]]
@@ -106,14 +112,27 @@ for i, area in enumerate(areas):
         )
     )
 for i, ward in enumerate(wards):
+    told = about["wards"][i]
     rows = figures(ward, facts["wards"][i])
+    rows.insert(1, ("Crimes in a year for every 1,000 residents", f"{told['rate']:,}"))
     inside = [link("area", a) for a in areas if a["w"] == i]
+    shared = [link("place", name) for name in about["names"] if i in name["wards"]]
     addresses.append(
         page(
             f"ward/{slug(ward['n'])}/",
-            f"{ward['n']} ward, Liverpool | Open Liverpool",
-            f"Public records for {ward['n']} ward in Liverpool: {sentence(rows)}.",
-            body(ward["n"], "Ward in Liverpool", rows, [("Small areas", inside)]),
+            f"{told['ask']} | Open Liverpool",
+            f"{ward['n']} ward from public records: {sentence(rows)}.",
+            body(ward["n"], "Ward in Liverpool", rows, [("Small areas", inside), ("Part of", shared)], told),
+        )
+    )
+for name in about["names"]:
+    inside = [link("ward", wards[i]) for i in name["wards"]]
+    addresses.append(
+        page(
+            f"place/{slug(name['n'])}/",
+            f"{name['ask']} | Open Liverpool",
+            " ".join(name["say"][1:]),
+            body(name["n"], f"{len(inside)} council wards", [], [("Wards", inside)], name),
         )
     )
 if URL:

@@ -5,9 +5,10 @@ const BLUE = "#2b7393";
 const ORANGE = "#b5531f";
 const GREY = "#a9b2b5";
 
-// The two data files, set in app.js once they load.
+// The main data files, set in app.js once they load.
 let core;
 let facts;
+let about;
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -340,6 +341,7 @@ const slug = (name) =>
 const pageUrl = (kind, place) => (ROOT ? `${ROOT}${kind}/${slug(place.n)}/` : `#/${kind}/${place.c}`);
 const areaUrl = (a, street) => pageUrl("area", a) + (street && street !== a.n ? `?street=${encodeURIComponent(street)}` : "");
 const wardUrl = (w) => pageUrl("ward", w);
+const nameUrl = (name) => pageUrl("place", name); // an everyday name shared by several wards
 const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?show=${key}`;
 // An area lists the schools of its main ward, which isn’t always the ward the school is in.
 const schoolUrl = (s) =>

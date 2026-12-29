@@ -160,6 +160,7 @@ function route() {
     "": () => (params.has("show") ? home(params) : front()),
     area: () => area(byCode(core.areas, codes[0]), params),
     ward: () => ward(byCode(core.wards, codes[0]), params),
+    place: () => place(codes[0]),
     compare: () => compare(codes, params),
     food: () => food(params),
     sources,
@@ -178,7 +179,7 @@ if (ROOT)
     if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (a.origin !== location.origin || a.hash === "#main") return;
     const path = a.pathname.startsWith(ROOT) ? a.pathname.slice(ROOT.length) : null;
-    if (path !== "" && !/^(area|ward)\//.test(path)) return;
+    if (path !== "" && !/^(area|ward|place)\//.test(path)) return;
     e.preventDefault();
     go(a.href);
   });
@@ -197,9 +198,10 @@ addEventListener("resize", () => {
 
 async function start() {
   $("footer a").href = `${HOME}sources`;
-  [core, facts] = await Promise.all([OL.load("core"), OL.load("facts")]);
+  [core, facts, about] = await Promise.all(["core", "facts", "about"].map((name) => OL.load(name)));
   core.areas.forEach((a, i) => (a.x = facts.areas[i]));
-  core.wards.forEach((w, i) => (w.x = facts.wards[i]));
+  core.wards.forEach((w, i) => Object.assign(w, { x: facts.wards[i], about: about.wards[i] }));
+  about.names.forEach((name) => (name.c = slug(name.n)));
   [...core.areas, ...core.wards].forEach(OL.prepare);
   core.box = OL.bounds(core.wards.flatMap((w) => w.rings));
   // Map labels are drawn on a canvas, so wait a moment for the font.

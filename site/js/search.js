@@ -85,6 +85,7 @@ function find(text) {
   const wardScore = (p) => (score(p) === 1 ? 0.6 : score(p) + 0.5);
   const places = (score, wardScore) =>
     [
+      ...about.names.map((name) => ({ title: name.n, sub: `${name.wards.length} wards`, name, s: wardScore(plain(name.n)) - 0.1 })),
       ...core.wards.map((w, i) => ({ title: w.n, sub: "Ward", ward: i, s: wardScore(plain(w.n)) })),
       ...index.streets.map((s) => ({
         title: s.n,
@@ -153,7 +154,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     }
     if (text !== input.value) return;
     const found = find(text);
-    results = (found.list || []).filter((r) => wards || r.ward === undefined);
+    results = (found.list || []).filter((r) => wards || r.i !== undefined);
     guess = !!found.close;
     list.classList.toggle("guess", guess);
     at = -1;
@@ -205,6 +206,7 @@ let note = null;
 function openResult(r) {
   const requested = new URLSearchParams(address().split("?")[1]).get("show");
   const key = TOPICS.includes(requested) || CENSUS.includes(requested) ? requested : null;
+  if (r.name) return go(nameUrl(r.name));
   if (r.ward !== undefined) {
     const w = core.wards[r.ward];
     return go(key && MEASURES[key].value ? placeUrl(w, key) : wardUrl(w));

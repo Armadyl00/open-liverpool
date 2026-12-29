@@ -9,13 +9,18 @@ function ward(code, params) {
   // Schools are listed in the Local part, but have no figure to map for a ward.
   let part = partOf(params.get("show")) || partOf(key);
   if (partOf(key) !== part) key = PARTS[part][1].find((k) => keys.includes(k));
+  const shared = about.names
+    .filter((name) => name.wards.includes(core.wards.indexOf(w)))
+    .map((name) => `. Part of <a href="${nameUrl(name)}">${esc(name.n)}</a>`)
+    .join("");
   const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   header("ward", w.n);
   main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(w.n)}</h1>
-      <p class="mute">Council ward, about ${number(Math.round(w.v[0] / 100) * 100)} people</p><p class="lead">${summary(w)}</p>
+      <p class="mute">Council ward, about ${number(Math.round(w.v[0] / 100) * 100)} people${shared}</p><p class="lead">${summary(w)}</p>
       <div class="show"><label for="show">Colour the map by</label> <select id="show">${keys.map(option).join("")}</select>
         <div class="legend"></div></div></div>
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
+    <div class="w">${likeToLive(w.about, `The figures cover the ward drawn on the map. People may put the edges of ${esc(w.n)} somewhere else.`)}</div>
     ${partTabs()}
     <div id="part" role="tabpanel" tabindex="-1" class="w"><div class="charted"></div><div class="figures"></div><div class="extra"></div></div>
     <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><div class="inside"></div></section>
@@ -112,8 +117,14 @@ function ward(code, params) {
   });
   openPart();
   fill();
-  return `${w.n} ward, Liverpool | Open Liverpool`;
+  return `${w.about.ask} | Open Liverpool`;
 }
+
+// The answer to "What is it like to live in?", written by pipeline/about.py.
+const likeToLive = (told, edges) => `<section class="like"><h2>${esc(told.ask)}</h2>
+  ${told.say.map((line) => `<p>${esc(line)}</p>`).join("")}
+  <p>Figures can’t tell you how friendly or quiet a place is, and streets close together can be very different. Search for a street to see its own area.</p>
+  <p class="cap">${edges} ${about.dates}</p></section>`;
 
 // Some of the ward’s figures beside those for Liverpool.
 function wardFigures(w, keys, inside) {
@@ -131,5 +142,8 @@ function wardFigures(w, keys, inside) {
     const counted = ["take", "fires", "bets"].includes(key);
     return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };
-  return keys.length ? grid(["", "Here", "Liverpool"], keys.map(row)) : "";
+  const rows = keys.map(row);
+  const crimes = ["Crimes in a year for every 1,000 residents", `<b>${number(w.about.rate)}</b>`, number(about.city)];
+  if (keys.includes("crime")) rows.unshift(crimes);
+  return rows.length ? grid(["", "Here", "Liverpool"], rows) : "";
 }

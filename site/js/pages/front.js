@@ -38,7 +38,8 @@ function front() {
       <div class="slot"></div>
       <p class="try">Try ${TRY.map((s) => `<button>${s}</button>`).join(" ")}</p></div>
     <div class="map" role="region" aria-label="Map of Liverpool’s wards. You can also find a ward with the search box."></div></div>
-    <div class="w across"><h2>Or see the whole city by topic</h2><div class="index">${GROUPS.map(topics).join("")}</div></div>`;
+    <div class="w across"><h2>Or see the whole city by topic</h2><div class="index">${GROUPS.map(topics).join("")}</div>
+      <h2>Or choose an area</h2><ul class="everywhere">${everywhere()}</ul></div>`;
   addSearch($(".front .slot"), { pick: openResult });
   main.querySelectorAll(".try button").forEach((b) =>
     b.addEventListener("click", async () => {
@@ -55,4 +56,13 @@ function front() {
     (w) => go(wardUrl(w)),
   );
   return "Open Liverpool";
+}
+
+// Every ward, and the everyday names that cover several, from A to Z.
+function everywhere() {
+  const places = [...about.names.map((name) => [name.n, nameUrl(name)]), ...core.wards.map((w) => [w.n, wardUrl(w)])];
+  return places
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, url]) => `<li><a href="${url}">${esc(name)}</a></li>`)
+    .join("");
 }
