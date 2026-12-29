@@ -79,7 +79,7 @@ function showStreets(el, a) {
     const found = index.streets.filter((s) => s.areas.includes(i));
     if (mine !== turn || !found.length) return;
     const links = found.map((s) => `<li><a href="${esc(areaUrl(a, s.n))}">${esc(s.n)}</a></li>`);
-    el.innerHTML = `<h2>Streets in this area</h2><ul>${links.join("")}</ul>`;
+    el.innerHTML = `<summary>${found.length === 1 ? "The street" : `The ${found.length} streets`} these figures cover</summary><ul>${links.join("")}</ul>`;
     el.hidden = false;
   };
   loadSearch().then(fill, () => {});

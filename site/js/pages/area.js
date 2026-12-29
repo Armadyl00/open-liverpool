@@ -16,6 +16,11 @@ function area(code, params) {
   const unusual = mostUnusual(a);
   let key = keys.includes(params.get("show")) ? params.get("show") : unusual;
   let shaded = false;
+  // The table opens on the price and what is most unusual here. Owning and renting are one story, so only one of them counts.
+  const TENURE = ["owned", "private", "social"];
+  const first = new Set([key, ...(keys.includes("price") ? ["price"] : [])]);
+  for (const k of unusualFirst(a))
+    if (first.size < 6 && !(TENURE.includes(k) && TENURE.some((x) => first.has(x)))) first.add(k);
   const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
   const said = note && isHere(note.url) ? note.text : "";
   note = null;
@@ -24,9 +29,9 @@ function area(code, params) {
     decile: "Deprivation in England",
     schools: `Schools in ${esc(w.n)}`,
     gps: "GP surgeries",
-    resale: `Resold homes, before inflation, in ${esc(w.n)}`,
+    resale: `Price change since 2005–07, in ${esc(w.n)}`,
     bets: `Betting shops in ${esc(w.n)}`,
-    stops: `Stop and search, no further action, in ${esc(w.n)}`,
+    stops: `Stop and searches with no action taken, in ${esc(w.n)}`,
   };
   // The bar in the table, with a line for Liverpool.
   function meter(k) {
@@ -53,7 +58,7 @@ function area(code, params) {
       : `${show(unusual, cityGet(unusual))} across Liverpool`;
     return `${MEASURES[unusual].name}: <b>${v}</b>, against ${city}`;
   }
-  const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${NAMES[k] || MEASURES[k].name}</button></th>
+  const row = (k) => `<tr data-key="${k}"${first.has(k) ? "" : ` class="rest"`}><th scope="row"><button>${NAMES[k] || MEASURES[k].name}</button></th>
     <td class="here">${lists[k] ? lists[k].length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
   const group = ([g, list]) => `<tr class="group"><th colspan="4" scope="colgroup">${g}</th></tr>${list.map(row).join("")}`;
 
@@ -64,14 +69,15 @@ function area(code, params) {
         ${said && `<p class="mute">${said}</p>`}<button class="unusual">${unusualWords()}</button><p class="parts" hidden></p></div>
       <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
       <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in Liverpool"></svg></div>
-    <div class="w split"><table class="sheet">
+    <div class="w split"><div><h2 class="sheettitle">What stands out here</h2><table class="sheet few">
         <thead><tr><th><span class="hide">Figure</span></th><th>${esc(street)} area</th><th class="meter"></th>
           <th><span class="mark">Liverpool</span></th></tr></thead>
         <tbody>${groups.map(group).join("")}</tbody></table>
+        <button class="btn plain every">Show all ${keys.length} figures</button></div>
       <section class="detail" aria-live="polite"></section></div>
     <div class="w"><p class="actions"><a class="btn with">Compare with another street</a>
         <button class="btn plain shot">Make a picture</button><button class="btn plain copy">Copy link</button></p>
-      <section class="nextdoor"></section><section class="streets" hidden></section></div>`;
+      <details class="more nextdoor"></details><details class="more streets" hidden></details></div>`;
   locator($(".where"), a);
   copyButton($(".copy"));
   showParts($(".parts"), a, street, (x) => areaUrl(x, street));
@@ -111,6 +117,11 @@ function area(code, params) {
     $(".shadekey").innerHTML = legend(key, split);
     m.layer.redraw();
   }
+  $(".every").addEventListener("click", (e) => {
+    $(".sheet").classList.remove("few");
+    $(".sheettitle").textContent = "All figures";
+    e.target.remove();
+  });
   $(".btn.shot").addEventListener("click", () => openPicture(a, street, key));
   $(".shade").addEventListener("click", () => {
     shaded = !shaded;
@@ -158,7 +169,7 @@ function nextDoor(a, street, key) {
       key === "decile" ? `<span>${depth(v)}</span>` : bar(width, x === a ? BLUE : GREY, show(key, v))
     }</li>`;
   };
-  return `<h2>${MEASURES[key].name}, next door</h2><ol class="rank">${list.map(row).join("")}</ol>`;
+  return `<summary>${MEASURES[key].name}: next-door areas</summary><ol class="rank">${list.map(row).join("")}</ol>`;
 }
 
 // ---------- the detail beside each row ----------
@@ -201,7 +212,7 @@ const DETAILS = {
   resale: (a) => `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in 2024–26</h2>${WARD_TABLES.resale(wardOf(a))}${inflation()}`,
   stops: (a) =>
     `<h2>${number(wardOf(a).x.stopCount)} stop and searches in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.stops(wardOf(a))}`,
-  btl: ({ x }) => `<h2>${x.btlSales} of ${x.sales} homes sold were buy-to-lets, company purchases or repossessions</h2>
+  btl: ({ x }) => `<h2>${x.btlSales} of ${x.sales} homes sold were bought by landlords or companies, or were repossessed</h2>
     ${terrace(x.btl, 25)}${hereAndCity("btl", x.btl)}`,
   old({ age }) {
     const most = Math.max(...age);

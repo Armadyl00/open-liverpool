@@ -111,8 +111,10 @@ footer .w { padding: 16px 0 22px; }
 .leaflet-tooltip-top.tip::before { border-top-color: var(--ink); }
 .key { list-style: none; padding: 0; }
 .key li { margin-top: 7px; }
+.keytitle { font-size: 14.5px; font-weight: 600; line-height: 1.25; max-width: 230px; }
 .key i { display: inline-block; width: 30px; height: 17px; margin-right: 10px; vertical-align: -3px; }
-.legend .key { margin-top: 14px; }
+.legend .keytitle { margin-top: 16px; }
+.legend .key { margin-top: 4px; }
 
 /* ---------- charts and tables ---------- */
 .bar { display: flex; align-items: center; height: 21px; font-size: 14.5px; min-width: 0; }
@@ -162,21 +164,26 @@ th { font-weight: 600; }
 .home .find { border: 2px solid var(--ink); margin-bottom: 16px; }
 .home .find input, .home .find button { font-size: 18px; padding-top: 11px; padding-bottom: 11px; }
 .home .find button { font-weight: 600; }
-.topics h2 { font-size: 14.5px; font-weight: 600; color: var(--mute); margin: 16px 0 5px 12px; }
+summary { cursor: pointer; }
+.topics summary { font-size: 18px; font-weight: 600; padding: 12px 4px; }
+.topics details { border-top: 1px solid var(--line); }
+.topics details[open] { padding-bottom: 12px; }
 .topics button {
-  display: flex; justify-content: space-between; gap: 14px; width: 100%; padding: 9px 10px 9px 12px;
-  border: 0; border-top: 1px solid var(--line); border-left: 5px solid transparent;
+  display: block; width: 100%; padding: 9px 10px 9px 14px;
+  border: 0; border-left: 5px solid transparent;
   background: none; text-align: left; font-size: 16.5px;
 }
-.topics b { white-space: nowrap; }
 .topics button:hover { background: var(--hover); }
 .topics button[aria-pressed="true"] { background: var(--tint); border-left-color: var(--key); }
 .topic { display: none; }
 .stage { position: relative; display: flex; flex-direction: column; min-width: 0; }
-.headline {
-  display: flex; align-items: center; min-height: 98px; padding: 18px 26px;
-  font-size: 25px; text-wrap: balance;
-}
+.finding { min-height: 112px; padding: 20px 26px 16px; }
+.headline { font-size: 25px; text-wrap: balance; }
+.explain { color: var(--mute); margin-top: 5px; }
+.more { border-top: 1px solid var(--line); margin-top: 28px; }
+.more > summary { padding: 14px 4px; font-size: 18px; font-weight: 600; }
+.more + .more { margin-top: 0; }
+.chart .btn { margin: 10px 0 4px; }
 .home .map { flex: 1; min-height: max(480px, min(660px, 100vh - 158px)); }
 .maplegend {
   position: absolute; z-index: 500; left: 20px; bottom: 40px;
@@ -225,7 +232,10 @@ th { font-weight: 600; }
 
 .split { display: grid; grid-template-columns: 1.05fr 1fr; gap: 0 56px; padding-top: 26px; align-items: start; }
 .split > *, .detail > * { min-width: 0; }
+.sheettitle { margin-bottom: 14px; }
 .sheet { font-size: 16.5px; }
+.sheet.few :is(.rest, .group) { display: none; }
+.every { margin-top: 14px; }
 .sheet > thead th { border: 0; padding: 0 0 6px; font-size: 15px; }
 .sheet > thead th:last-child, .sheet .city { text-align: right; padding-right: 10px; }
 .sheet tbody tr[data-key] { cursor: pointer; }
@@ -315,7 +325,9 @@ dialog .actions { margin-top: 16px; }
   .home .map { flex: none; height: 400px; min-height: 0; }
   .topics { display: none; }
   .topic { display: block; font-size: 17px; padding: 11px 12px; }
-  .headline { font-size: 21px; padding: 14px 16px; min-height: 0; }
+  .finding { padding: 14px 16px; min-height: 0; }
+  .headline { font-size: 21px; }
+  .keytitle { max-width: none; }
   .maplegend { position: static; padding: 10px 16px 0; font-size: 14px; }
   .maplegend .key { display: flex; flex-wrap: wrap; gap: 0 18px; }
   .lists .divides li { grid-template-columns: 1fr 110px; gap: 6px 12px; }
@@ -349,7 +361,7 @@ dialog .actions { margin-top: 16px; }
   .line .wide { display: none; }
   .line text { font-size: 30px; }
   .line .v { font-size: 34px; }
-  .built { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 16px; }
+  .built, .detail .built { display: grid; grid-template-columns: 1fr; gap: 4px; font-size: 16px; }
 
   .pair { display: block; }
   .pair .map { height: 300px; }

@@ -1,19 +1,17 @@
 /* The front page: the whole city, one topic at a time. */
 function home(params) {
   let key = TOPICS.includes(params.get("show")) ? params.get("show") : "resale";
-  const label = (k) => (k === "decile" ? "Most deprived 10%" : MEASURES[k].name);
-  const figure = (k) => {
-    if (k === "decile") return `${mostDeprived()} of ${core.areas.length} areas`;
-    return k === "sewage" ? `${sum(overflows().map(([, spills]) => spills))} spills` : show(k, cityGet(k));
-  };
-  const button = (k) => `<button data-key="${k}"><span>${label(k)}</span><b>${figure(k)}</b></button>`;
-  const option = (k) => `<option value="${k}">${label(k)}: ${figure(k)}</option>`;
+  const label = (k) => (k === "decile" ? "Most deprived areas" : k === "stops" ? "Stop and search" : MEASURES[k].name);
+  const button = (k) => `<button data-key="${k}">${label(k)}</button>`;
+  const option = (k) => `<option value="${k}">${label(k)}</option>`;
+  const group = ([g, keys]) =>
+    `<details name="topics"${keys.includes(key) ? " open" : ""}><summary>${g}</summary>${keys.map(button).join("")}</details>`;
   header("home");
   main.innerHTML = `<div class="home"><div class="side"><h1 tabindex="-1" class="hide">Liverpool in figures</h1><div class="slot"></div>
-      <div class="topics">${GROUPS.map(([g, keys]) => `<h2>${g}</h2>${keys.map(button).join("")}`).join("")}</div>
+      <div class="topics">${GROUPS.map(group).join("")}</div>
       <select class="topic" aria-label="Topic">
         ${GROUPS.map(([g, keys]) => `<optgroup label="${g}">${keys.map(option).join("")}</optgroup>`).join("")}</select></div>
-    <div class="stage"><h2 class="headline" aria-live="polite"></h2>
+    <div class="stage"><div class="finding" aria-live="polite"><h2 class="headline"></h2><p class="explain"></p></div>
       <div class="map" role="region" aria-label="Map of Liverpool. The lists below give the highest and lowest areas."></div></div></div>
     <div class="w facts"></div>`;
   addSearch($(".home .slot"), { pick: openResult });
@@ -45,10 +43,13 @@ function home(params) {
     legendBox.innerHTML = legend(key);
     m.layer.redraw();
     $(".headline").textContent = HEADLINES[key]();
-    $(".facts").innerHTML = `<section>${CHARTS[key]()}<p class="src">${source(key)}</p></section>
-      <div class="lists">${(LISTS[key] || highAndLow)(key)}</div>`;
-    if (key === "take") ratingList();
-    if (key === "gps") gpList();
+    $(".explain").textContent = EXPLAINS[key]?.() || MEASURES[key].explain || "";
+    const lists = (LISTS[key] || highAndLow)(key);
+    $(".facts").innerHTML = `<section class="chart">${CHARTS[key]()}<p class="src">${source(key)}</p></section>
+      ${lists || key === "gps" ? `<details class="more"><summary>${MORE[key] || "Highest and lowest areas"}</summary><div class="lists">${lists}</div></details>` : ""}`;
+    if (key === "take") ratingList($(".more"));
+    if (key === "gps") gpList($(".more"));
+    main.querySelectorAll(".facts .chart .grid").forEach(shorten);
   }
   const pick = (k) => {
     key = k;
@@ -105,6 +106,28 @@ function gpDots() {
 }
 const hoursOf = (v) => (v < 1 ? "under 1 hour" : `${number(Math.round(v))} hour${Math.round(v) === 1 ? "" : "s"}`);
 
+const MORE = {
+  schools: "Highest and lowest schools",
+  gps: "All GP surgeries",
+  take: "Where they are, and every low or old hygiene rating",
+  bets: "Where they are",
+};
+// Long tables show their first rows, with a button for the rest.
+function shorten(table) {
+  const FEW = 5;
+  const rows = [...table.tBodies[0].rows];
+  if (rows.length < FEW + 3) return;
+  rows.slice(FEW).forEach((r) => (r.hidden = true));
+  const b = document.createElement("button");
+  b.className = "btn plain";
+  b.textContent = `Show all ${rows.length}`;
+  b.addEventListener("click", () => {
+    rows.forEach((r) => (r.hidden = false));
+    b.remove();
+  });
+  table.after(b);
+}
+
 // ---------- the finding above the map ----------
 const percent = (part, all) => Math.round((100 * part) / all);
 const sum = (list) => list.reduce((x, y) => x + y);
@@ -113,32 +136,35 @@ const HEADLINES = {
     const [cheapest, dearest] = [facts.city.taxTenths[0], facts.city.taxTenths.at(-1)];
     return `A year’s council tax is ${cheapest[0]}% of a home’s price in the cheapest areas and ${dearest[0]}% in the dearest`;
   },
-  price: () => `${pounds(cityGet("price"))} typical sold price in Liverpool, 2023 to 2026`,
+  price: () => `Homes in Liverpool typically sell for ${pounds(cityGet("price"))}`,
+  resale: () =>
+    `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in 2024–26. Inflation was ${PRICES_ROSE}%`,
+  btl: () => `${cityGet("btl")}% of homes sold since October 2023 were bought by landlords or companies`,
+  old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
+  crime: () => `Police found no suspect in ${facts.city.crime}% of crimes`,
+  stops: () => `Police took no action after ${facts.city.stops}% of stop and searches`,
+  fires: () => `${facts.city.fireShare}% of outdoor fires in Liverpool were started on purpose, the fire service says`,
+  take: () => `Liverpool has ${facts.city.take} takeaways`,
+  bets: () => `Liverpool has ${facts.city.bets} registered betting shops. Three companies run ${facts.city.betMain} of them`,
+  schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state schools can get free school meals`,
+  gps: () => `Liverpool has ${number(facts.city.gps)} patients for each full-time GP. England has ${number(facts.city.gpsEngland)}`,
+  sewage: () =>
+    `Sewage spilled into the Mersey ${sum(overflows().map(([, n]) => n))} times in 2025, from ${overflows().length} storm overflows`,
+  fuel: () => `${show("fuel", cityGet("fuel"))} of Liverpool homes ${MEASURES.fuel.house}`,
+  decile: () => `${mostDeprived()} of Liverpool’s ${core.areas.length} areas are among the most deprived 10% in England`,
+};
+
+// A second line, for topics where one more figure or a plain meaning helps.
+const EXPLAINS = {
   resale() {
     const [, homes, less] = facts.city.twice.new;
-    return `${percent(less, homes)}% of the ${homes} flats bought new in 2005–07 and sold again in 2024–26 went for less`;
+    return `Of ${homes} flats bought new, ${percent(less, homes)}% sold for less than they cost.`;
   },
-  btl: () => `${cityGet("btl")}% of homes sold since October 2023 were buy-to-lets, company purchases or repossessions`,
-  old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
-  crime: () => `${facts.city.crime}% of crimes ended with no suspect found and ${facts.city.court}% reached court`,
-  stops: () => `${facts.city.stops}% of police stop and searches in Liverpool ended with no further action`,
-  fires: () =>
-    `${facts.city.fireShare}% of Liverpool’s outdoor fires were recorded as deliberate, against ${facts.city.fireShareEngland}% across England`,
+  fires: () => `Across England it is ${facts.city.fireShareEngland}%.`,
   take() {
     const [here, there] = ["Liverpool", "Sefton"].map((c) => facts.city.ages[c]).map((v) => percent(v[2] + v[3], sum(v)));
-    return `${here}% of Liverpool’s rated takeaways were last rated over three years ago, against ${there}% of Sefton’s`;
+    return `${here}% of those with a hygiene rating got it over three years ago. In Sefton it is ${there}%.`;
   },
-  bets: () =>
-    `${facts.city.bets} betting shop addresses are on the register in Liverpool, and three companies hold ${facts.city.betMain} of them`,
-  schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state schools can get free school meals`,
-  gps: () =>
-    `Liverpool has ${number(facts.city.gps)} registered patients for each full-time GP, against ${number(facts.city.gpsEngland)} across England`,
-  sewage() {
-    const spills = sum(overflows().map(([, n]) => n));
-    return `${overflows().length} storm overflows put rainwater mixed with sewage into the Mersey in 2025, with ${spills} counted spills`;
-  },
-  fuel: () => `${show("fuel", cityGet("fuel"))} of Liverpool homes ${MEASURES.fuel.house}`,
-  decile: () => `${mostDeprived()} of Liverpool’s ${core.areas.length} areas are in England’s most deprived 10%`,
 };
 
 // ---------- the chart under the map ----------
@@ -150,7 +176,7 @@ const CHARTS = {
       <p class="axis">Areas grouped by typical sold price</p>`;
   },
   price: priceLine,
-  resale: () => resaleTable(facts.city.twice) + inflation(),
+  resale: () => resaleTable(facts.city.twice),
   btl() {
     const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
     return columns(bars, whole, "Share of sales each year");
@@ -238,7 +264,7 @@ const top5 = (items, value) => [...items].sort((a, b) => value(b) - value(a)).sl
 const placesIn = (key) => (MEASURES[key].ward ? core.wards : core.areas).filter((x) => steady(x, key));
 const ranked = (key, direction) =>
   top5(placesIn(key), (x) => direction * get(x, key)).map((x) => [placeLink(x, key), show(key, get(x, key))]);
-function divideList(key, write, title = "Sharpest divides between neighbours") {
+function divideList(key, write, title = "Biggest gaps between next-door areas") {
   const row = ([a, b]) =>
     `<li><span>${placeLink(a, key)}</span><b>${write(a)}</b><span>${placeLink(b, key)}</span><b>${write(b)}</b></li>`;
   return `<section class="divides"><h3>${title}</h3><ol>${divides(key).map(row).join("")}</ol></section>`;
@@ -304,22 +330,22 @@ const LISTS = {
     return (
       list("Most deprived, rank in England", rows(-1)) +
       list("Least deprived, rank in England", rows(1)) +
-      divideList(key, (a) => number(rank(a)), "Sharpest divides between neighbours, rank in England")
+      divideList(key, (a) => number(rank(a)), "Biggest gaps between next-door areas, rank in England")
     );
   },
 };
 
 // Every surgery from A to Z.
-function gpList() {
+function gpList(into) {
   const FEW = 15;
   const box = document.createElement("section");
   box.innerHTML = `${gpTable(facts.gps.slice(0, FEW))}<button class="btn plain">Show all ${facts.gps.length}</button>`;
   $(".btn", box).addEventListener("click", () => (box.innerHTML = gpTable(facts.gps)));
-  $(".facts").append(box);
+  into.append(box);
 }
 
 // Food businesses rated 0, 1 or 2, and those last rated over five years ago.
-function ratingList() {
+function ratingList(into) {
   const LISTS = { "Lowest rating": facts.city.low, "Oldest rating": facts.city.old };
   const KINDS = ["All", "Takeaway", "Restaurant or café", "Pub or bar", "Shop", "Other"];
   const FEW = 15;
@@ -329,7 +355,7 @@ function ratingList() {
   const buttons = (names) => names.map((k) => `<button>${k}</button>`).join("");
   box.innerHTML = `<h2>Food hygiene ratings</h2><p class="pick order">${buttons(Object.keys(LISTS))}</p>
     <p class="pick kind">${buttons(KINDS)}</p><div></div>`;
-  $(".facts").append(box);
+  into.append(box);
   const areaLink = (i) => (i === null ? "" : `<a href="${placeUrl(core.areas[i], "take")}">${esc(core.areas[i].n)}</a>`);
   function fill() {
     const found = LISTS[order].filter((s) => kind === "All" || s[4] === kind);

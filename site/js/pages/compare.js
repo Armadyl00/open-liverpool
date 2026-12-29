@@ -45,7 +45,7 @@ function compare(codes, params) {
   });
   if (!both) return "Compare | Open Liverpool";
 
-  const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].long}</option>`;
+  const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   $(".result").innerHTML = `${
     pair[0].a === pair[1].a
       ? `<p class="lead">These two streets are in the same small area, so their figures are the same.</p>`

@@ -6,10 +6,10 @@ function ward(code, params) {
   let key = keys.includes(params.get("show")) ? params.get("show") : keys[0];
   const inside = core.areas.filter((a) => wardOf(a) === w);
   const schools = facts.schools.filter((s) => core.wards[s.w] === w);
-  const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].long}</option>`;
+  const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   header("ward", w.n);
   main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(w.n)}</h1>
-      <p class="mute">Ward, about ${number(Math.round(w.v[0] / 100) * 100)} people</p><p class="lead"></p>
+      <p class="mute">Council ward, about ${number(Math.round(w.v[0] / 100) * 100)} people</p><p class="lead"></p>
       <div class="show"><label for="show" class="hide">Map</label> <select id="show">${keys.map(option).join("")}</select>
         <div class="legend"></div></div></div>
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
@@ -32,10 +32,10 @@ function ward(code, params) {
     const SENTENCES = {
       tax: `A full bill averages ${money(w.x.bill)} a year, ${v} of the typical sold price. Across Liverpool it is ${city}.`,
       price: `A typical home sold for ${v}, compared with ${city} across Liverpool, from October 2023 to September 2026.`,
-      resale: `Homes sold in 2005–07 and again in 2024–26 typically changed in price by ${v}, compared with ${city} across Liverpool. Prices in general rose ${PRICES_ROSE}%.`,
-      btl: `${v} of homes sold were buy-to-lets, company purchases or repossessions, compared with ${city} across Liverpool.`,
+      resale: `Homes sold in 2005–07 and again in 2024–26 typically sold for ${riseWords(w.x.resale)}. Across Liverpool it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
+      btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across Liverpool.`,
       crime: `${v} of crimes ended with no suspect found, compared with ${city} across Liverpool.`,
-      stops: `${v} of stop and searches ended with no further action, compared with ${city} across Liverpool.`,
+      stops: `Police took no action after ${v} of stop and searches, compared with ${city} across Liverpool.`,
       fires: `${v} of the ${city} outdoor fires recorded as deliberate in Liverpool from April 2023 to March 2026.`,
       take: `${v} of Liverpool’s ${city} takeaways.`,
       bets: `${v} of the ${city} betting shop addresses on Liverpool’s register.`,
