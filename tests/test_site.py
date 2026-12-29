@@ -2,13 +2,12 @@
 
 import functools
 import http.server
-import os
 import re
 import threading
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import expect
 from test_data import facts
 
 GPS = facts["gps"]
@@ -27,14 +26,6 @@ def server():
     threading.Thread(target=s.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{s.server_port}/index.html"
     s.shutdown()
-
-
-@pytest.fixture(scope="session")
-def browser():
-    with sync_playwright() as p:
-        b = getattr(p, os.environ.get("BROWSER", "chromium")).launch(executable_path=os.environ.get("BROWSER_PATH"))
-        yield b
-        b.close()
 
 
 @pytest.fixture(params=["http", "disk", "single file"])

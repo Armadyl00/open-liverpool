@@ -3,6 +3,8 @@ services:
     build:
       context: .
       target: web
+      args:
+        SITE_URL: ${SITE_URL:-}
     ports:
       - "${PORT:-8080}:8080"
     read_only: true

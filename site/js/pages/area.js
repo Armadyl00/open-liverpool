@@ -17,14 +17,14 @@ function area(code, params) {
   let key = keys.includes(params.get("show")) ? params.get("show") : unusual;
   let shaded = false;
   const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
-  const said = note?.url === location.hash ? note.text : "";
+  const said = note && isHere(note.url) ? note.text : "";
   note = null;
 
   const NAMES = {
     decile: "Deprivation in England",
     schools: `Schools in ${esc(w.n)}`,
     gps: "GP surgeries",
-    resale: `Same home, sold twice, in ${esc(w.n)}`,
+    resale: `Resold homes, before inflation, in ${esc(w.n)}`,
     bets: `Betting shops in ${esc(w.n)}`,
     stops: `Stop and search, no further action, in ${esc(w.n)}`,
   };
@@ -71,10 +71,11 @@ function area(code, params) {
       <section class="detail" aria-live="polite"></section></div>
     <div class="w"><p class="actions"><a class="btn with">Compare with another street</a>
         <button class="btn plain shot">Make a picture</button><button class="btn plain copy">Copy link</button></p>
-      <section class="nextdoor"></section></div>`;
+      <section class="nextdoor"></section><section class="streets" hidden></section></div>`;
   locator($(".where"), a);
   copyButton($(".copy"));
   showParts($(".parts"), a, street, (x) => areaUrl(x, street));
+  showStreets($(".streets"), a);
 
   const phone = innerWidth < 760;
   const view = { kind: "area", selected: [{ i, colour: BLUE }], names: [street] };
@@ -85,7 +86,7 @@ function area(code, params) {
   pickable(
     m,
     () => core.areas.filter((x) => x !== a),
-    (x) => (location.hash = placeUrl(x, key)),
+    (x) => go(placeUrl(x, key)),
     (x) => (byWard() ? esc(areaName(x)) : `${esc(areaName(x))} <b>${show(key, get(x, key))}</b>`),
   );
 
@@ -119,7 +120,7 @@ function area(code, params) {
     key = k;
     const p = new URLSearchParams(street === a.n ? {} : { street });
     p.set("show", key);
-    history.replaceState(null, "", `#/area/${a.c}?${p}`);
+    history.replaceState(null, "", `${areaUrl(a)}?${p}`);
     fill();
   }
   main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
@@ -128,7 +129,7 @@ function area(code, params) {
     $(".sheet tr.on").scrollIntoView({ block: "center" });
   });
   fill();
-  return `${street} | Open Liverpool`;
+  return `${street}, Liverpool ${a.pc} | Open Liverpool`;
 }
 
 // On narrow screens the detail opens under its row. On wide ones it sits beside the table.
@@ -166,6 +167,9 @@ function hereAndCity(key, here) {
   const width = (v) => (v / Math.max(here, city)) * 70;
   return labelledBar("Here", width(here), BLUE, show(key, here)) + labelledBar("Liverpool", width(city), GREY, show(key, city));
 }
+// Shoplifting is rarely solved and drug crimes usually are, so this is the figure the area's own mix of crimes would give.
+const usualCrime = ({ kinds, crimes }) =>
+  Math.round(sum(kinds.map(([kind, all]) => all * facts.city.crimeTypes[kind][2])) / crimes);
 function shareOfHomes(a, { key, then }) {
   const v = get(a, key);
   return `<h2>${show(key, v)} of homes ${MEASURES[key].house}</h2>${terrace(v, 25, then === null ? "" : "2021")}${
@@ -194,7 +198,7 @@ const DETAILS = {
     return `<h2>${pounds(now)} typical sold price</h2>${then ? line("2013 to 2016", then, thenSales) : ""}${line("2023 to 2026", now, sales)}
       ${kinds.length ? table : ""}`;
   },
-  resale: (a) => `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in 2024–26</h2>${WARD_TABLES.resale(wardOf(a))}`,
+  resale: (a) => `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in 2024–26</h2>${WARD_TABLES.resale(wardOf(a))}${inflation()}`,
   stops: (a) =>
     `<h2>${number(wardOf(a).x.stopCount)} stop and searches in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.stops(wardOf(a))}`,
   btl: ({ x }) => `<h2>${x.btlSales} of ${x.sales} homes sold were buy-to-lets, company purchases or repossessions</h2>
@@ -205,7 +209,8 @@ const DETAILS = {
     return `<h2>${most > 50 ? `Mostly built ${era}` : "Homes of mixed ages"}</h2>${houseAges(age, 25)}`;
   },
   crime: ({ x }) =>
-    `<h2>${x.crimes} crimes in a year, ${x.crime}% with no suspect found</h2>${grid(
+    `<h2>${x.crimes} crimes in a year, ${x.crime}% with no suspect found</h2>
+    <p class="cap">The same mix of crimes across Liverpool would give ${usualCrime(x)}%.</p>${grid(
       ["", "Crimes", "No suspect found"],
       [...x.kinds].sort((p, q) => q[1] - p[1]).map(([kind, all, none]) => [facts.city.crimeTypes[kind][0], all, none]),
     )}`,

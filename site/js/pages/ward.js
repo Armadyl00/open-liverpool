@@ -23,7 +23,7 @@ function ward(code, params) {
   pickable(
     m,
     () => core.areas,
-    (a) => (location.hash = placeUrl(a, key)),
+    (a) => go(placeUrl(a, key)),
   );
 
   function sentence() {
@@ -32,7 +32,7 @@ function ward(code, params) {
     const SENTENCES = {
       tax: `A full bill averages ${money(w.x.bill)} a year, ${v} of the typical sold price. Across Liverpool it is ${city}.`,
       price: `A typical home sold for ${v}, compared with ${city} across Liverpool, from October 2023 to September 2026.`,
-      resale: `Homes sold in 2005–07 and again in 2024–26 typically changed in price by ${v}, compared with ${city} across Liverpool.`,
+      resale: `Homes sold in 2005–07 and again in 2024–26 typically changed in price by ${v}, compared with ${city} across Liverpool. Prices in general rose ${PRICES_ROSE}%.`,
       btl: `${v} of homes sold were buy-to-lets, company purchases or repossessions, compared with ${city} across Liverpool.`,
       crime: `${v} of crimes ended with no suspect found, compared with ${city} across Liverpool.`,
       stops: `${v} of stop and searches ended with no further action, compared with ${city} across Liverpool.`,
@@ -76,5 +76,5 @@ function ward(code, params) {
     history.replaceState(null, "", `${wardUrl(w)}?show=${key}`);
   });
   fill();
-  return `${w.n} | Open Liverpool`;
+  return `${w.n} ward, Liverpool | Open Liverpool`;
 }

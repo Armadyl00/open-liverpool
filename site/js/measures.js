@@ -49,7 +49,7 @@ const MEASURES = {
     legend: ["Under £140,000", "£140,000 to £200,000", "Over £200,000"],
   },
   resale: {
-    name: "Same home, sold twice",
+    name: "Resold homes, before inflation",
     long: "the same home, sold twice",
     source: "HM Land Registry, matched by address, not adjusted for inflation",
     value: (x) => x.x.resale,
@@ -245,16 +245,31 @@ function legend(key, split) {
   return `<ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>`;
 }
 
+// Consumer Prices Index (ONS, D7BT): the average for 2024 to September 2026 against the average for 2005 to 2007.
+const PRICES_ROSE = Math.round((137.73 / 79.93 - 1) * 100);
+
 const wardOf = (area) => core.wards[area.w];
 const areaName = (a) => `${a.n} area`; // named after one street, but covers several
-const areaUrl = (a, street) => `#/area/${a.c}${street && street !== a.n ? `?street=${encodeURIComponent(street)}` : ""}`;
-const wardUrl = (w) => `#/ward/${w.c}`;
+// pipeline/pages.py gives every area and ward its own address, and marks its pages with data-root, the way back to the
+// front page. Without it, such as when opened from disk, everything lives after the # of one page.
+const ROOT = document.documentElement.dataset.root && new URL(document.documentElement.dataset.root, location.href).pathname;
+const HOME = `${ROOT || ""}#/`;
+const slug = (name) =>
+  name
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+const pageUrl = (kind, place) => (ROOT ? `${ROOT}${kind}/${slug(place.n)}/` : `#/${kind}/${place.c}`);
+const areaUrl = (a, street) => pageUrl("area", a) + (street && street !== a.n ? `?street=${encodeURIComponent(street)}` : "");
+const wardUrl = (w) => pageUrl("ward", w);
 const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?show=${key}`;
 const schoolUrl = (s) => (s.i === null ? wardUrl(core.wards[s.w]) : placeUrl(core.areas[s.i], "schools"));
 
 // The figure where an area is furthest from the middle of all areas, whether high or low. It decides what a street opens on.
+// Crime is left out, as its figure mostly follows the kinds of crime: one shop with a lot of shoplifting can double it.
 function mostUnusual(area) {
-  const keys = [...TOPICS, ...CENSUS].filter((k) => MEASURES[k].value && !MEASURES[k].ward && steady(area, k));
+  const keys = [...TOPICS, ...CENSUS].filter((k) => k !== "crime" && MEASURES[k].value && !MEASURES[k].ward && steady(area, k));
   const distance = (key) => {
     const all = core.areas.map((a) => get(a, key)).filter((v) => v !== null);
     const v = get(area, key);

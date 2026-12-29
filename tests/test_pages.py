@@ -1,0 +1,133 @@
+"""Checks the copy made by pipeline/pages.py, where every area and ward has its own address."""
+
+import functools
+import http.server
+import os
+import re
+import subprocess
+import sys
+import threading
+
+import pytest
+from playwright.sync_api import expect
+from test_site import ROOT, Quiet, look_up
+
+WEB = ROOT / "dist/web"
+
+
+@pytest.fixture(scope="module")
+def web():
+    env = {**os.environ, "SITE_URL": "https://example.org/liverpool"}
+    subprocess.run([sys.executable, ROOT / "pipeline/pages.py"], check=True, env=env)
+    # Served from inside a folder, as some hosts do.
+    handler = functools.partial(Quiet, directory=ROOT / "dist")
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{s.server_port}/web/"
+    s.shutdown()
+    subprocess.run([sys.executable, ROOT / "pipeline/pages.py"], check=True, env={**os.environ, "SITE_URL": ""})
+
+
+@pytest.fixture
+def page(web, browser):
+    errors = []
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    yield page
+    page.close()
+    assert not errors
+
+
+def test_every_place_has_its_own_page(web):
+    pages = [p.read_text() for kind in ("area", "ward") for p in WEB.glob(f"{kind}/*/index.html")]
+    assert len(pages) == 366
+    for pattern in (r"<title>(.*?)</title>", r'name="description" content="(.*?)"', r'rel="canonical" href="(.*?)"'):
+        assert len({re.search(pattern, p)[1] for p in pages}) == 366
+    assert not any(re.search(r"\b(None|nan|False)\b", p) for p in pages)
+    assert (WEB / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 367
+
+
+def test_opens_on_the_right_place(web, page):
+    page.goto(web + "area/brampton-drive/")
+    title = page.locator("title").text_content()
+    expect(page.locator(".sheet")).to_be_visible()
+    assert title.startswith(page.locator("h1").inner_text())
+    expect(page.locator(".streets li").first).to_be_visible()
+
+
+def test_moves_between_pages_without_reloading(web, page):
+    page.goto(web)
+    page.wait_for_selector(".topics")
+    page.evaluate("window.same = true")
+    look_up(page, "L4 0TH")
+    expect(page.locator(".title")).to_contain_text("Includes L4 0TH")
+    assert re.search(r"/web/area/[a-z0-9-]+/", page.url) and "0TH" not in page.url.upper()
+    area = page.url
+    page.locator(".title a").first.click()
+    page.wait_for_url("**/web/ward/*/")
+    page.locator("#show").select_option("tax")
+    page.get_by_role("link", name="Sources", exact=True).click()
+    expect(page.locator("h1")).to_have_text("Sources and limits")
+    assert page.url == f"{web}#/sources"
+    page.go_back()
+    expect(page.locator("#show")).to_have_value("tax")
+    page.go_back()
+    expect(page.locator(".sheet")).to_be_visible()
+    assert page.url == area and page.evaluate("window.same")
+    page.reload()
+    expect(page.locator(".sheet")).to_be_visible()
+
+
+def test_chosen_street_and_figure_survive_a_reload(web, page):
+    page.goto(web)
+    look_up(page, "Lark Lane")
+    expect(page.locator("h1")).to_have_text("Lark Lane")
+    page.get_by_role("button", name="Fuel poverty").click()
+    page.reload()
+    expect(page.locator("h1")).to_have_text("Lark Lane")
+    expect(page.locator(".sheet tr.on")).to_contain_text("Fuel poverty")
+
+
+def test_compare(web, page):
+    page.goto(f"{web}area/brampton-drive/")
+    page.get_by_role("link", name="Compare with another street").click()
+    page.get_by_role("combobox", name="Second street").fill("Lark Lane")
+    page.get_by_role("option").first.click()
+    expect(page.locator(".diff")).to_be_visible()
+
+
+def test_every_link_in_the_plain_pages_works(web):
+    for path in WEB.glob("*/*/index.html"):
+        for href in set(re.findall(r'(?:href|src)="(\.\./[^"#]*)', path.read_text())):
+            target = path.parent / href
+            assert (target / "index.html" if href.endswith("/") else target).exists(), (path, href)
+
+
+def test_plain_page_reads_without_scripts(web, browser):
+    page = browser.new_context(java_script_enabled=False).new_page()
+    page.goto(f"{web}area/brampton-drive/")
+    expect(page.locator("h1")).to_have_text("Brampton Drive")
+    expect(page.locator("main")).to_contain_text("Typical sold price")
+    page.locator("main a").first.click()
+    expect(page.locator("main")).to_contain_text("Small areas")
+    page.context.close()
+
+
+def test_figures_come_with_their_context(web, page):
+    page.goto(f"{web}#/?show=resale")
+    expect(page.locator(".facts")).to_contain_text("Prices in general rose 72%")
+    page.goto(f"{web}area/kingsthorne-park/?show=crime")
+    expect(page.locator(".detail")).to_contain_text("The same mix of crimes across Liverpool would give 49%")
+    assert "crime" not in page.evaluate("core.areas.map(mostUnusual)")
+
+
+def test_picker_shows_whole_names_on_a_phone(web, page):
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.goto(web)
+    page.wait_for_selector("select.topic")
+    cut = """() => { const s = document.querySelector("select.topic"), c = getComputedStyle(s);
+      const pen = document.createElement("canvas").getContext("2d"); pen.font = c.font;
+      const room = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 20;
+      return [...s.options].map((o) => o.text).filter((t) => pen.measureText(t).width > room); }"""
+    assert page.evaluate(cut) == []

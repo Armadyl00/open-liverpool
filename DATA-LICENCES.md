@@ -6,6 +6,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Office for National Statistics** (Census 2021, Census 2011 and boundaries). Source: Office for National Statistics, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2026.
 
+**Consumer Prices Index** (D7BT, released 16 December 2026). Source: Office for National Statistics, Open Government Licence v3.0.
+
 **English indices of deprivation 2025** (Ministry of Housing, Communities and Local Government) and **sub-regional fuel poverty statistics, 2024 data** (Department for Energy Security and Net Zero). Open Government Licence v3.0.
 
 **HM Land Registry Price Paid Data** (sold prices). Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. The build uses addresses to match homes that sold twice, keeps them in `raw/`, and publishes only middle prices, counts and shares. Royal Mail and Ordnance Survey limit how the address data in the original files can be used, so read [the terms](https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads) before using it for something else.

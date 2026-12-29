@@ -4,8 +4,8 @@ let turn = 0; // counts page changes, so late answers for an old page can be dro
 
 // ---------- parts used by several pages ----------
 function header(on, value) {
-  const link = (name, text) => `<a href="#/${name}"${on === name ? ' aria-current="page"' : ""}>${text}</a>`;
-  $("#top").innerHTML = `<a class="logo" href="#/" aria-label="Open Liverpool">${LOGO}<span>Open<br>Liverpool</span></a>
+  const link = (name, text) => `<a href="${HOME}${name}"${on === name ? ' aria-current="page"' : ""}>${text}</a>`;
+  $("#top").innerHTML = `<a class="logo" href="${HOME}" aria-label="Open Liverpool">${LOGO}<span>Open<br>Liverpool</span></a>
     <div class="slot"></div><nav>${link("compare", "Compare")}${link("sources", "Sources")}</nav>`;
   if (value !== undefined) addSearch($("#top .slot"), { pick: openResult, value });
 }
@@ -71,6 +71,19 @@ function showParts(el, a, street, url) {
   };
   loadSearch().then(fill, () => {});
 }
+// Every street that runs through this area.
+function showStreets(el, a) {
+  const mine = turn;
+  const fill = () => {
+    const i = core.areas.indexOf(a);
+    const found = index.streets.filter((s) => s.areas.includes(i));
+    if (mine !== turn || !found.length) return;
+    const links = found.map((s) => `<li><a href="${esc(areaUrl(a, s.n))}">${esc(s.n)}</a></li>`);
+    el.innerHTML = `<h2>Streets in this area</h2><ul>${links.join("")}</ul>`;
+    el.hidden = false;
+  };
+  loadSearch().then(fill, () => {});
+}
 // A small outline of the city with a dot on this area.
 function locator(svg, a) {
   const [left, top, right, bottom] = core.box;
@@ -99,24 +112,38 @@ function copyButton(b) {
 function missing() {
   header("missing", "");
   main.innerHTML = `<div class="w text"><h1 tabindex="-1">We can’t find that page</h1>
-    <p>The link may be incomplete. Search for a street above, or <a href="#/">start from the map</a>.</p></div>`;
+    <p>The link may be incomplete. Search for a street above, or <a href="${HOME}">start from the map</a>.</p></div>`;
   return "Not found | Open Liverpool";
 }
 
 // ---------- start ----------
+const isHere = (url) => new URL(url, location.href).href === location.href;
+function go(url) {
+  if (isHere(url)) return route();
+  if (!ROOT) return (location.hash = url);
+  history.pushState(null, "", url);
+  route();
+}
+// The part of the address that names the page: after the #, or the path if this page has its own address.
+function address() {
+  if (!ROOT || location.hash.startsWith("#/")) return location.hash.replace(/^#\/?/, "");
+  return location.pathname.slice(ROOT.length) + location.search;
+}
+const byCode = (list, name) => (list.find((x) => slug(x.n) === name) || { c: name }).c;
+
 let started = false;
 function route() {
-  if (!core || location.hash === "#main") return;
+  if (!core || (started && location.hash === "#main")) return;
   turn++;
   maps.forEach((m) => m.map.remove());
   maps = [];
-  const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
+  const [path, query] = address().split("?");
   const [page = "", ...codes] = path.split("/").filter(Boolean);
   const params = new URLSearchParams(query || "");
   const pages = {
     "": () => home(params),
-    area: () => area(codes[0], params),
-    ward: () => ward(codes[0], params),
+    area: () => area(byCode(core.areas, codes[0]), params),
+    ward: () => ward(byCode(core.wards, codes[0]), params),
     compare: () => compare(codes, params),
     sources,
   };
@@ -125,7 +152,18 @@ function route() {
   if (started) $("h1", main).focus({ preventScroll: true });
   started = true;
 }
-addEventListener("hashchange", route);
+addEventListener(ROOT ? "popstate" : "hashchange", route);
+// Links between pages change the page in place instead of loading it all again.
+if (ROOT)
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("a[href]");
+    if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (a.origin !== location.origin || a.hash === "#main") return;
+    const path = a.pathname.startsWith(ROOT) ? a.pathname.slice(ROOT.length) : null;
+    if (path !== "" && !/^(area|ward)\//.test(path)) return;
+    e.preventDefault();
+    go(a.href);
+  });
 
 // Redraw the page when the window crosses one of the layout widths.
 const layout = () => [innerWidth < 760, innerWidth <= 1000].join();
@@ -140,6 +178,7 @@ addEventListener("resize", () => {
 });
 
 async function start() {
+  $("footer a").href = `${HOME}sources`;
   [core, facts] = await Promise.all([OL.load("core"), OL.load("facts")]);
   core.areas.forEach((a, i) => (a.x = facts.areas[i]));
   core.wards.forEach((w, i) => (w.x = facts.wards[i]));

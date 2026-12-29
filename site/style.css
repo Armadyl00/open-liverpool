@@ -250,6 +250,8 @@ main .detail { padding-top: 0; }
 .detail h2 { margin-bottom: 14px; font-size: 24px; }
 .detail .grid { margin-top: 12px; }
 .detail .built { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.streets ul { list-style: none; padding: 0; margin-top: 10px; columns: 220px; column-gap: 32px; font-size: 16px; }
+.streets li { padding: 3px 0; break-inside: avoid; }
 .nextdoor .rank li { padding-left: 10px; }
 .nextdoor .me { background: var(--tint); }
 
