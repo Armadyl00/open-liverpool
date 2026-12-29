@@ -53,6 +53,7 @@ def test_opens_on_the_right_place(web, page):
     title = page.locator("title").text_content()
     expect(page.locator(".sheet")).to_be_visible()
     assert title.startswith(page.locator("h1").inner_text())
+    page.locator(".streets summary").click()
     expect(page.locator(".streets li").first).to_be_visible()
 
 
@@ -83,10 +84,11 @@ def test_chosen_street_and_figure_survive_a_reload(web, page):
     page.goto(web)
     look_up(page, "Lark Lane")
     expect(page.locator("h1")).to_have_text("Lark Lane")
-    page.get_by_role("button", name="Fuel poverty").click()
+    page.get_by_role("button", name=re.compile("^Show all")).click()
+    page.get_by_role("button", name="Homes in fuel poverty").click()
     page.reload()
     expect(page.locator("h1")).to_have_text("Lark Lane")
-    expect(page.locator(".sheet tr.on")).to_contain_text("Fuel poverty")
+    expect(page.locator(".sheet tr.on")).to_contain_text("Homes in fuel poverty")
 
 
 def test_compare(web, page):
@@ -116,7 +118,7 @@ def test_plain_page_reads_without_scripts(web, browser):
 
 def test_figures_come_with_their_context(web, page):
     page.goto(f"{web}#/?show=resale")
-    expect(page.locator(".facts")).to_contain_text("Prices in general rose 72%")
+    expect(page.locator(".headline")).to_contain_text("Inflation was 72%")
     page.goto(f"{web}area/kingsthorne-park/?show=crime")
     expect(page.locator(".detail")).to_contain_text("The same mix of crimes across Liverpool would give 49%")
     assert "crime" not in page.evaluate("core.areas.map(mostUnusual)")

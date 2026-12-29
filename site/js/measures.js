@@ -19,6 +19,7 @@ const tenth = (v) => `${v.toFixed(1)}%`;
 const share = (v) => (v < 10 ? tenth(v) : `${Math.round(v)}%`);
 const millions = (v) => `${(v / 1e6).toFixed(1)}m`;
 const signed = (v) => `${v < 0 ? "−" : "+"}${Math.abs(v)}%`;
+const riseWords = (v) => (v ? `${Math.abs(v)}% ${v > 0 ? "more" : "less"}` : "the same price");
 const depth = (d) => (d <= 5 ? `Most deprived ${d * 10}%` : `Least deprived ${(11 - d) * 10}%`);
 const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} than 1 in 100` : `${Math.round(v)} in 100`);
 const day = (d) =>
@@ -31,7 +32,8 @@ const ofHomes = (at, more) => ({ value: (x) => x.v[at], city: () => core.city[at
 // split: where the three map colours change. house: finishes "12% of homes ...". ward: too few cases for small areas.
 const MEASURES = {
   tax: {
-    name: "Council tax compared with price",
+    name: "Council tax as a share of price",
+    unit: "A year’s council tax as a share of the typical price",
     source: "Full 2026/27 bills without discounts, Council Tax records and HM Land Registry",
     value: (x) => x.x.tax,
     city: () => facts.city.tax,
@@ -39,7 +41,9 @@ const MEASURES = {
     split: [1, 1.3],
   },
   price: {
-    name: "Typical sold price",
+    name: "Typical home price",
+    unit: "Typical sold price, 2023 to 2026",
+    explain: "“Typical” is the middle price: half sold for more and half for less.",
     source: "HM Land Registry, to September 2026, not adjusted for inflation",
     value: (x) => x.sold[0],
     city: () => core.citySold[0],
@@ -48,17 +52,20 @@ const MEASURES = {
     legend: ["Under £140,000", "£140,000 to £200,000", "Over £200,000"],
   },
   resale: {
-    name: "Resold homes, before inflation",
+    name: "Price change since 2005–07",
+    unit: "Typical price change, same homes sold in 2005–07 and 2024–26",
     source: "HM Land Registry, matched by address, not adjusted for inflation",
     value: (x) => x.x.resale,
     city: () => facts.city.resale,
     write: signed,
     split: [40, 55],
-    legend: ["Under +40%", "+40% to +55%", "Over +55%"],
+    legend: ["Up less than 40%", "Up 40% to 55%", "Up more than 55%"],
     ward: true,
   },
   btl: {
-    name: "Buy-to-let and company sales",
+    name: "Bought by landlords or companies",
+    unit: "Homes bought by landlords or companies",
+    explain: "Includes repossessions, which the records don’t separate. Landlords who bought without a mortgage aren’t counted.",
     source: "HM Land Registry",
     value: (x) => x.x.btl,
     city: () => facts.city.btl,
@@ -66,7 +73,8 @@ const MEASURES = {
     split: [15, 30],
   },
   old: {
-    name: "Built before 1900",
+    name: "Homes built before 1900",
+    unit: "Homes built before 1900",
     house: "were built before 1900",
     source: "Council Tax records, 2026",
     value: (x) => x.age[0],
@@ -76,6 +84,7 @@ const MEASURES = {
   },
   crime: {
     name: "Crimes with no suspect found",
+    unit: "Crimes with no suspect found",
     source: "Merseyside Police, May 2025 to April 2026, without anti-social behaviour",
     value: (x) => x.x.crime,
     city: () => facts.city.crime,
@@ -84,7 +93,8 @@ const MEASURES = {
     split: [26, 34],
   },
   stops: {
-    name: "Stop and search, no further action",
+    name: "Stop and searches with no action taken",
+    unit: "Searches where police took no action",
     source: "Merseyside Police, November 2025 to October 2026. One person can be searched more than once",
     value: (x) => x.x.stops,
     city: () => facts.city.stops,
@@ -94,7 +104,8 @@ const MEASURES = {
     ward: true,
   },
   fires: {
-    name: "Deliberate outdoor fires",
+    name: "Outdoor fires started on purpose",
+    unit: "Fires started on purpose, April 2023 to March 2026",
     source: "MHCLG fire statistics, April 2023 to March 2026. “Deliberate” is the lead fire officer’s judgement",
     value: (x) => x.x.fires,
     city: () => facts.city.fires,
@@ -104,6 +115,7 @@ const MEASURES = {
   },
   take: {
     name: "Takeaways",
+    unit: "Takeaways in each area",
     source: "Food Standards Agency, December 2026",
     value: (x) => x.x.take,
     city: () => facts.city.take,
@@ -113,6 +125,7 @@ const MEASURES = {
   },
   bets: {
     name: "Betting shops",
+    unit: "Betting shops in each ward",
     source: "Gambling Commission premises register, 29 December 2026. It can include shops that have closed or never opened",
     value: (x) => x.x.bets,
     city: () => facts.city.bets,
@@ -122,7 +135,9 @@ const MEASURES = {
     ward: true,
   },
   schools: {
-    name: "Pupils on free school meals",
+    name: "Free school meals",
+    unit: "Pupils who can get free school meals",
+    explain: "Based on low family income. It doesn’t count the free lunches all infants get.",
     source: "Department for Education, January 2026",
     city: () => facts.city.fsm,
     write: whole,
@@ -130,6 +145,8 @@ const MEASURES = {
   },
   gps: {
     name: "Patients per GP",
+    unit: "Patients for each full-time GP",
+    explain: "A lower number means more GPs to go round.",
     source: "NHS England, patients on 1 December 2026 and GPs on 30 November 2026. Full-time posts, without trainees",
     city: () => facts.city.gps,
     write: number,
@@ -138,13 +155,16 @@ const MEASURES = {
     legend: ["Under 1,500", "1,500 to 2,500", "Over 2,500"],
   },
   sewage: {
-    name: "Mersey storm overflows",
+    name: "Sewage spills into the Mersey",
+    unit: "Hours spilling in 2025",
+    explain: "Storm overflows are pipes that let out rainwater mixed with sewage when the sewers are full.",
     source: "Environment Agency, 2025. Spills are the Agency’s counted spills. Hours are for each overflow and can overlap",
     split: [10, 100],
     legend: ["Under 10 hours", "10 to 100 hours", "Over 100 hours"],
   },
   stations: {
-    name: "Train station entries and exits",
+    name: "Train stations",
+    unit: "Times people went in or out in a year",
     source:
       "Office of Rail and Road, estimated mostly from ticket sales, April 2025 to March 2026. Changes to the counting affect some years, including 2019/20",
     city: () => facts.city.stations,
@@ -153,7 +173,9 @@ const MEASURES = {
     legend: ["Under 500,000", "500,000 to 1 million", "Over 1 million"],
   },
   fuel: ofHomes(6, {
-    name: "Fuel poverty",
+    name: "Homes in fuel poverty",
+    unit: "Homes in fuel poverty",
+    explain: "That means a hard-to-heat home where energy bills leave the household below the poverty line.",
     house: "were in fuel poverty",
     year: 2024,
     source: "DESNZ, 2024",
@@ -161,37 +183,44 @@ const MEASURES = {
   }),
   decile: {
     name: "Deprivation",
+    unit: "Compared with all areas in England",
+    explain: "Deprivation is an official score covering income, jobs, health, education, crime, housing and surroundings.",
     source: "Indices of Deprivation, 2025",
     value: (x) => x.v[1] ?? x.tenth, // a ward has no group of its own, only its share of areas in the first
     write: depth,
     legend: ["Less deprived", "Most deprived 30%", "Most deprived 10%"],
   },
   owned: ofHomes(5, {
-    name: "Owned",
+    name: "Owned by the people living there",
+    unit: "Homes owned by the people living there",
     house: "were owned by the people living there",
     year: 2021,
     split: [35, 60],
   }),
   private: ofHomes(3, {
-    name: "Privately rented",
+    name: "Rented privately",
+    unit: "Homes rented privately",
     house: "were rented privately",
     year: 2021,
     split: [15, 30],
   }),
   social: ofHomes(4, {
-    name: "Social rented",
+    name: "Rented from the council or a housing association",
+    unit: "Homes rented from the council or a housing association",
     house: "were rented from the council or a housing association",
     year: 2021,
     split: [15, 35],
   }),
   nocar: ofHomes(2, {
-    name: "No car",
+    name: "Homes without a car",
+    unit: "Homes without a car",
     house: "had no car or van",
     year: 2021,
     split: [30, 50],
   }),
   crowded: ofHomes(7, {
-    name: "Overcrowded",
+    name: "Overcrowded homes",
+    unit: "Homes short of a bedroom",
     house: "were short of a bedroom",
     year: 2021,
     split: [2, 5],
@@ -235,7 +264,7 @@ function legend(key, split) {
   const places = MEASURES[key].ward ? core.wards : core.areas;
   const gaps = MEASURES[key].value ? places.some((a) => get(a, key) === null) : MEASURES[key].none;
   if (gaps) swatches.push([NO_FIGURE, show(key, null)]);
-  return `<ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>`;
+  return `<p class="keytitle">${MEASURES[key].unit}</p><ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>`;
 }
 
 // Consumer Prices Index (ONS, D7BT): the average for 2024 to September 2026 against the average for 2005 to 2007.
@@ -261,7 +290,8 @@ const schoolUrl = (s) => (s.i === null ? wardUrl(core.wards[s.w]) : placeUrl(cor
 
 // The figure where an area is furthest from the middle of all areas, whether high or low. It decides what a street opens on.
 // Crime is left out, as its figure mostly follows the kinds of crime: one shop with a lot of shoplifting can double it.
-function mostUnusual(area) {
+const mostUnusual = (area) => unusualFirst(area)[0];
+function unusualFirst(area) {
   const keys = [...TOPICS, ...CENSUS].filter((k) => k !== "crime" && MEASURES[k].value && !MEASURES[k].ward && steady(area, k));
   const distance = (key) => {
     const all = core.areas.map((a) => get(a, key)).filter((v) => v !== null);
@@ -269,7 +299,8 @@ function mostUnusual(area) {
     const below = all.filter((x) => x < v).length + all.filter((x) => x === v).length / 2; // ties share the middle place
     return Math.abs(below / all.length - 0.5);
   };
-  return keys.map((k) => [distance(k), k]).reduce((best, next) => (next[0] > best[0] ? next : best))[1];
+  const order = keys.map((k) => [distance(k), k]).sort((a, b) => b[0] - a[0]);
+  return order.map(([, k]) => k);
 }
 
 // Areas that share an edge, as pairs. A shared corner doesn't count.

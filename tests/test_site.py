@@ -59,6 +59,12 @@ def look_up(page, text):
     page.get_by_role("button", name="Search", exact=True).click()
 
 
+def pick(page, topic):
+    """Choose a topic on the home page, opening its group first."""
+    page.locator("details", has=page.locator(f"[data-key={topic}]")).evaluate("(d) => (d.open = true)")
+    page.locator(f"[data-key={topic}]").click()
+
+
 def test_opens_every_way(visit, base):
     page = visit(base=base)
     look_up(page, "lark ln")
@@ -136,13 +142,16 @@ CENSUS = ["owned", "private", "social", "nocar", "crowded"]
 
 def test_figures_and_shared_link(visit):
     page = visit("#/area/E01006611")
-    page.get_by_role("button", name="Privately rented", exact=True).click()
+    expect(page.locator(".sheet tr[data-key]:visible")).to_have_count(6)
+    page.get_by_role("button", name="Show all 18 figures").click()
+    expect(page.locator(".sheet tr[data-key]:visible")).to_have_count(18)
+    page.get_by_role("button", name="Rented privately", exact=True).click()
     expect(page.locator(".detail h2")).to_contain_text("rented privately")
     expect(page.locator(".detail")).to_contain_text("2011")
-    page.get_by_role("button", name="Fuel poverty").click()
+    page.get_by_role("button", name="Homes in fuel poverty").click()
     expect(page.locator(".detail h2")).to_contain_text("in fuel poverty")
     again = visit(page.url[page.url.index("#") :])
-    expect(again.locator(".sheet tr.on")).to_contain_text("Fuel poverty")
+    expect(again.locator(".sheet tr.on")).to_contain_text("Homes in fuel poverty")
     again.get_by_role("button", name="Colour nearby areas").click()
     expect(again.locator(".shadekey")).to_be_visible()
 
@@ -150,7 +159,7 @@ def test_figures_and_shared_link(visit):
 @pytest.mark.parametrize("topic", TOPICS)
 def test_every_topic_on_the_home_page(visit, topic):
     page = visit()
-    page.locator(f"[data-key={topic}]").click()
+    pick(page, topic)
     expect(page.locator(".headline")).to_contain_text(re.compile(r"\d"))
     assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps", "stations")
     assert f"show={topic}" in page.url
@@ -170,6 +179,7 @@ def test_phone_picker_and_detail_under_the_row(visit):
     page.get_by_label("Topic").select_option("crime")
     expect(page.locator(".headline")).to_contain_text("no suspect")
     page = visit("#/area/E01006611", width=390)
+    page.get_by_role("button", name="Show all 18 figures").click()
     page.locator("tr[data-key=take] button").click()
     assert page.evaluate(
         "document.querySelector('tr[data-key=take]').nextElementSibling.querySelector('.detail h2').textContent"
@@ -179,9 +189,10 @@ def test_phone_picker_and_detail_under_the_row(visit):
 
 def test_low_hygiene_ratings(visit):
     page = visit("#/?show=take")
+    page.locator(".facts summary").click()
     rows = page.locator(".ratings tbody tr")
     expect(rows).to_have_count(15)
-    page.get_by_role("button", name=re.compile("^Show all")).click()
+    page.locator(".ratings").get_by_role("button", name=re.compile("^Show all")).click()
     ratings = [int(x) for x in page.locator(".ratings tbody td:nth-child(2)").all_inner_texts()]
     assert len(ratings) > 100 and ratings == sorted(ratings) and ratings[0] == 0
     page.get_by_role("button", name="Takeaway", exact=True).click()
@@ -189,20 +200,27 @@ def test_low_hygiene_ratings(visit):
     assert rows.first.locator("a").first.get_attribute("href").startswith("https://ratings.food.gov.uk/business/")
 
 
-def test_home_opens_on_resold_homes(visit):
-    expect(visit().locator(".headline")).to_have_text(
-        re.compile(r"typically went for 44% more, while prices in general rose 72%$")
-    )
+def test_home_opens_on_price_change(visit):
+    page = visit()
+    expect(page.locator(".headline")).to_have_text(re.compile(r"typically sold for 44% more in 2024–26. Inflation was 72%$"))
+    expect(page.locator(".explain")).to_have_text(re.compile(r"^Of 245 flats bought new, 74% sold for less"))
+
+
+def test_every_map_key_says_what_it_counts(visit):
+    page = visit()
+    for topic in TOPICS:
+        pick(page, topic)
+        assert len(page.locator(".maplegend .keytitle").inner_text()) > 8, topic
 
 
 def test_street_opens_on_what_is_most_unusual(visit):
     page = visit("#/area/E01006611", width=390)
-    expect(page.locator(".unusual")).to_have_text("Built before 1900: Over 95%, against 26% across Liverpool")
-    expect(page.locator(".sheet tr.on")).to_contain_text("Built before 1900")
+    expect(page.locator(".unusual")).to_have_text("Homes built before 1900: Over 95%, against 26% across Liverpool")
+    expect(page.locator(".sheet tr.on")).to_contain_text("Homes built before 1900")
     page = visit("#/area/E01006611?show=take")  # a link to one figure still opens that figure
     expect(page.locator(".sheet tr.on")).to_contain_text("Takeaways")
     page.locator(".unusual").click()
-    expect(page.locator(".sheet tr.on")).to_contain_text("Built before 1900")
+    expect(page.locator(".sheet tr.on")).to_contain_text("Homes built before 1900")
 
 
 def test_every_house_drawing_exists(visit):
@@ -216,9 +234,9 @@ def test_every_house_drawing_exists(visit):
 
 def test_map_key_explains_grey(visit):
     page = visit()
-    keys = {"Stop and search, no further action": "Too few searches", "Crimes with no suspect found": "Too few crimes"}
+    keys = {"stops": "Too few searches", "crime": "Too few crimes"}
     for topic, words in keys.items():
-        page.get_by_role("button", name=topic).click()
+        pick(page, topic)
         expect(page.locator(".maplegend")).to_contain_text(words)
 
 
@@ -229,6 +247,7 @@ def test_unusual_covers_high_and_low(visit):
 
 def test_oldest_hygiene_ratings(visit):
     page = visit("#/?show=take", width=390)
+    page.locator(".facts summary").click()
     page.get_by_role("button", name="Oldest rating").click()
     page.get_by_role("button", name="Pub or bar", exact=True).click()
     years = [int(x[-4:]) for x in page.locator(".ratings tbody td:nth-child(5)").all_inner_texts()]
@@ -239,7 +258,7 @@ def test_storm_overflows_stay_on_the_city_map(visit):
     page = visit("#/?show=sewage")
     assert page.locator(".home .map path.leaflet-interactive").count() == 17
     expect(page.locator(".facts tbody tr")).to_have_count(19)
-    page.locator("[data-key=price]").click()
+    pick(page, "price")
     assert page.locator(".home .map path.leaflet-interactive").count() == 0
     assert "overflow" not in visit("#/area/E01006611").inner_text("main").lower()
     assert "overflow" not in visit("#/ward/E05015280").inner_text("main").lower()
@@ -248,7 +267,7 @@ def test_storm_overflows_stay_on_the_city_map(visit):
 def test_schools_on_the_map(visit):
     page = visit("#/?show=schools")
     assert page.locator(".home .map path.leaflet-interactive").count() == 142
-    page.locator("[data-key=price]").click()
+    pick(page, "price")
     assert page.locator(".home .map path.leaflet-interactive").count() == 0
 
 
@@ -256,6 +275,7 @@ def test_gp_surgeries(visit):
     page = visit("#/?show=gps")
     assert page.locator(".home .map path.leaflet-interactive").count() == len({(s["x"], s["y"]) for s in GPS})
     expect(page.locator(".maplegend")).to_contain_text("No reliable figure")
+    page.locator(".facts summary").click()
     page.get_by_role("button", name=f"Show all {len(GPS)}").click()
     assert page.locator(".facts .grid tbody tr").count() == len(GPS)
     page.locator(".home .map path.leaflet-interactive").first.click(force=True)
@@ -305,7 +325,7 @@ def test_old_council_tax_link_opens_sold_prices(visit):
     page = visit("#/?show=tax")
     expect(page.locator("[data-key=price]")).to_have_attribute("aria-pressed", "true")
     assert page.locator("[data-key=tax]").count() == 0
-    expect(visit("#/area/E01006611").locator("tr[data-key=tax]")).to_be_visible()
+    expect(visit("#/area/E01006611").locator("tr[data-key=tax]")).to_have_count(1)
 
 
 def test_search_suggests_close_spellings_but_never_picks_one(visit):

@@ -110,7 +110,7 @@ function yearLine(years, { top, marked, write, say, labels }) {
 // Tables used on more than one page.
 const business = ([name, , , id]) => `<a href="https://ratings.food.gov.uk/business/${id}">${esc(name)}</a>`;
 const inflation = () =>
-  `<p class="cap">Prices in general rose ${PRICES_ROSE}% between 2005–07 and 2024–26, so a smaller rise is a loss after inflation.</p>`;
+  `<p class="cap">Inflation was ${PRICES_ROSE}% between 2005–07 and 2024–26, so a home that rose by less lost value in real terms.</p>`;
 function resaleTable(twice) {
   const kinds = [
     ["house", "Houses"],
