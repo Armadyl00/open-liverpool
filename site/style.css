@@ -19,6 +19,11 @@
 html { -webkit-text-size-adjust: 100%; }
 body { font: 1.06rem/1.42 Cabin, system-ui, sans-serif; color: var(--ink); background: #fff; }
 button, input, select { font: inherit; color: inherit; }
+/* The same dropdown in every browser: Safari would otherwise draw its own. */
+select {
+  appearance: none; text-overflow: ellipsis; padding-right: 32px !important;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2322282c' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center !important;
+}
 button { cursor: pointer; }
 a { color: inherit; text-underline-offset: 3px; text-decoration-color: #98a3a7; }
 a:hover { text-decoration-color: currentColor; }
@@ -212,6 +217,7 @@ summary { cursor: pointer; }
 }
 .facts > section > .columns, .facts > section > .grid, .facts > section > .ends { max-width: 900px; }
 .lists { display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 0 44px; }
+.lists h2 { font-size: 1.12rem; margin-bottom: 8px; }
 .lists ol { list-style: none; padding: 0; font-size: 1rem; }
 .lists li {
   display: flex; justify-content: space-between; gap: 12px;
@@ -524,7 +530,7 @@ details.parts summary:hover { color: var(--key); }
 /* Annual trends, with axes in regular text so the labels keep their size on narrow screens. */
 .trend { max-width: 940px; margin-bottom: 15px; container-type: inline-size; }
 .trend figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 15px; font-size: 1.19rem; font-weight: 600; }
-.trend select { font-size: 1rem; padding: 7px 9px; border: 1px solid var(--field); background: #fff; border-radius: 0; }
+.trend select { min-width: 9.5rem; font-size: 1rem; padding: 7px 9px; border: 1px solid var(--field); background: #fff; border-radius: 0; }
 .reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; margin-top: 10px; font-size: 0.94rem; }
 .reading span:first-child b { color: #205e79; font-size: 1.19rem; }
 .reading i { display: inline-block; width: 19px; border-top: 3px solid var(--key); vertical-align: middle; margin-right: 6px; }

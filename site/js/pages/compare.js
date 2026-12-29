@@ -65,7 +65,7 @@ function compare(codes, params) {
     pair[0].a === pair[1].a
       ? `<p class="lead">These two streets are in the same small area, so their figures are the same.</p>`
       : ""
-  }<div class="show"><label for="show" class="hide">Houses</label> <select id="show">${COMPARED.map(option).join("")}</select></div>
+  }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${COMPARED.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
       <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (October 2023 to September 2026), crime (May 2025 to April 2026), council tax, takeaways and building dates (2026).</p>

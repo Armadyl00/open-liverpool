@@ -511,3 +511,27 @@ def test_text_can_be_twice_as_big_on_a_phone(visit, route):
     page.evaluate("document.documentElement.style.fontSize = '200%'")
     assert page.locator("h1").evaluate("e => parseFloat(getComputedStyle(e).fontSize)") == pytest.approx(2 * before, rel=0.01)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.parametrize(
+    "hash",
+    [
+        "#/",
+        "#/?show=take",
+        "#/?show=price&only=price-0,old-2",
+        "#/?show=crime",
+        "#/area/E01006512",
+        "#/ward/E05015280",
+        "#/compare/E01006512/E01006514",
+        "#/food",
+    ],
+)
+def test_headings_and_tables_make_sense_read_aloud(visit, hash):
+    page = visit(hash)
+    page.wait_for_timeout(300)
+    page.evaluate("document.querySelectorAll('details').forEach((d) => (d.open = true))")
+    levels = page.evaluate("[...document.querySelectorAll('h1, h2, h3')].filter((h) => h.offsetParent).map((h) => +h.tagName[1])")
+    assert levels.count(1) == 1 and all(b - a <= 1 for a, b in zip(levels, levels[1:])), levels
+    assert page.evaluate("[...document.querySelectorAll('th')].filter((h) => !h.textContent.trim()).length") == 0
+    unnamed = "[...document.querySelectorAll('select, input')].filter((x) => !x.labels.length && !x.ariaLabel).length"
+    assert page.evaluate(unnamed) == 0

@@ -63,7 +63,7 @@ const bar = (width, fill, text) =>
 const labelledBar = (label, width, fill, text, note = "") =>
   `<div class="pricebar"><span>${label}</span>${bar(width, fill, text)}${note && `<small>${note}</small>`}</div>`;
 const grid = (head, rows) =>
-  `<table class="grid"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows
+  `<table class="grid"><thead><tr>${head.map((h) => `<th scope="col">${h || '<span class="hide">Name</span>'}</th>`).join("")}</tr></thead><tbody>${rows
     .map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((c) => `<td>${c}</td>`).join("")}</tr>`)
     .join("")}</tbody></table>`;
 // Upright bars. Each one is [value, label underneath].

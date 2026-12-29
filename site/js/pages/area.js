@@ -103,7 +103,7 @@ function area(code, params) {
       <p class="cap">Records like the Census only come for whole areas, so these figures cover the outline on the map, not one street.</p></div>
     <details class="w parts" hidden></details>
     <div class="w split"><div><h3 class="sheettitle">Key figures</h3><table class="sheet few">
-        <thead><tr><th><span class="hide">Figure</span></th><th>Here</th><th class="meter"></th>
+        <thead><tr><th><span class="hide">Figure</span></th><th>Here</th><td class="meter"></td>
           <th><span class="mark">Liverpool</span></th></tr></thead>
         <tbody>${groups.map(group).join("")}</tbody></table>
         <button class="btn plain every">Show all ${keys.length} figures</button></div>

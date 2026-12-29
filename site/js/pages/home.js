@@ -311,7 +311,7 @@ const CHARTS = {
 
 // ---------- the highest and lowest places ----------
 const list = (title, rows) =>
-  `<section><h3>${title}</h3><ol>${rows.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join("")}</ol></section>`;
+  `<section><h2>${title}</h2><ol>${rows.map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join("")}</ol></section>`;
 const placeLink = (place, key) =>
   place.w === undefined
     ? `<a href="${placeUrl(place, key)}">${esc(place.n)}</a>`
@@ -323,7 +323,7 @@ const ranked = (key, direction) =>
 function divideList(key, write, title = "Biggest gaps between next-door areas") {
   const row = ([a, b]) =>
     `<li><span>${placeLink(a, key)}</span><b>${write(a)}</b><span>${placeLink(b, key)}</span><b>${write(b)}</b></li>`;
-  return `<section class="divides"><h3>${title}</h3><ol>${divides(key).map(row).join("")}</ol></section>`;
+  return `<section class="divides"><h2>${title}</h2><ol>${divides(key).map(row).join("")}</ol></section>`;
 }
 const writeFor = (key) => (place) => show(key, get(place, key));
 const highAndLow = (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)) + divideList(key, writeFor(key));

@@ -139,7 +139,12 @@ history.scrollRestoration = "manual";
 let scrolled;
 addEventListener("scroll", () => {
   clearTimeout(scrolled);
-  scrolled = setTimeout(() => history.replaceState({ y: Math.round(scrollY) }, "", location.href), 150);
+  const page = location.href;
+  scrolled = setTimeout(() => {
+    const y = Math.round(scrollY);
+    // Safari can already be going back by now, and would save this page's place as the other one's.
+    if (location.href === page && y !== (history.state?.y || 0)) history.replaceState({ y }, "", page);
+  }, 150);
 });
 
 let started = false;
