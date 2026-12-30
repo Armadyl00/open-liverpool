@@ -57,7 +57,11 @@ function home(params) {
       ratingList($(".facts"));
     }
     if (key === "flood") $(".explain").insertAdjacentHTML("beforeend", ` ${FLOOD_LINK}`);
-    if (key === "ofsted") shortenList($(".ofsted"));
+    if (key === "ofsted")
+      ofstedFinder($(".chart"), (kind) => {
+        dots.ofsted.remove();
+        dots.ofsted = ofstedDots(kind).addTo(m.map);
+      });
     if (key === "gps") gpList($(".facts"));
     if (filtered) matchList($(".facts"), key, only); // in place of the lists for the whole city
     bindTrends($(".facts"));
@@ -99,32 +103,35 @@ function dot(key, place, v, radius, words) {
     fillColor: v === null ? NO_FIGURE : OL.COLOURS.bands[v < low ? 0 : v <= high ? 1 : 2],
   }).bindTooltip(words, { direction: "top", className: "tip", opacity: 1 });
 }
+const schoolSize = (s) => (["Secondary", "All-through"].includes(s.k) ? 9 : 6) * (narrow() ? 0.7 : 1);
 const schoolDots = () =>
   L.layerGroup(
     facts.schools.map((s) =>
-      dot("schools", s, s.fsm, s.k === "Primary" ? 6 : 9, `${esc(s.n)} <b>${s.fsm}%</b>`).on("click", (e) => {
+      dot("schools", s, s.fsm, schoolSize(s), `${esc(s.n)} <b>${s.fsm}%</b>`).on("click", (e) => {
         L.DomEvent.stopPropagation(e);
         go(schoolUrl(s));
       }),
     ),
   );
 // All one colour, as the kinds of result can't be compared.
-const ofstedDots = () =>
+const ofstedDots = (kind = "All") =>
   L.layerGroup(
-    facts.schools.map((s) =>
-      L.circleMarker(OL.toLatLng(s.x, s.y), {
-        radius: s.k === "Primary" ? 6 : 9,
-        weight: 1.5,
-        color: "#fff",
-        fillOpacity: 1,
-        fillColor: BLUE,
-      })
-        .bindTooltip(esc(s.n), { direction: "top", className: "tip", opacity: 1 })
-        .on("click", (e) => {
-          L.DomEvent.stopPropagation(e);
-          go(schoolUrl(s));
-        }),
-    ),
+    inspectedSchools()
+      .filter(SCHOOL_KINDS[kind])
+      .map((s) =>
+        L.circleMarker(OL.toLatLng(s.x, s.y), {
+          radius: schoolSize(s),
+          weight: 1.5,
+          color: "#fff",
+          fillOpacity: 1,
+          fillColor: BLUE,
+        })
+          .bindTooltip(esc(s.n), { direction: "top", className: "tip", opacity: 1 })
+          .on("click", (e) => {
+            L.DomEvent.stopPropagation(e);
+            go(schoolUrl(s));
+          }),
+      ),
   );
 // Spill hours can overlap at a shared outlet. Colour the dot by its longest-running overflow.
 const overflowDots = () =>
@@ -207,8 +214,27 @@ function shorten(table) {
   table.after(b);
 }
 
+// The kinds of school to choose from. An all-through school is both primary and secondary.
+const SCHOOL_KINDS = {
+  All: () => true,
+  Primary: (s) => ["Primary", "All-through"].includes(s.k),
+  Secondary: (s) => ["Secondary", "All-through"].includes(s.k),
+  "Special and other": (s) => !["Primary", "Secondary", "All-through"].includes(s.k),
+};
+function ofstedFinder(box, changed) {
+  const buttons = box.querySelectorAll(".pick button");
+  function choose(kind) {
+    buttons.forEach((b) => b.setAttribute("aria-pressed", b.textContent === kind));
+    $(".found", box).innerHTML = ofstedList(inspectedSchools().filter(SCHOOL_KINDS[kind]));
+    shortenList($(".ofsted", box));
+    changed(kind);
+  }
+  buttons.forEach((b) => b.addEventListener("click", () => choose(b.textContent)));
+  choose("All");
+}
 function shortenList(list) {
   const FEW = 12;
+  if (list.children.length <= FEW) return;
   const rest = [...list.children].slice(FEW);
   rest.forEach((x) => (x.hidden = true));
   const b = document.createElement("button");
@@ -244,8 +270,7 @@ const HEADLINES = {
     `${number(facts.city.fires)} outdoor fires in Liverpool were started on purpose in three years, the fire service says`,
   take: () => `Liverpool has ${facts.city.take} takeaways`,
   bets: () => `Liverpool has ${facts.city.bets} registered betting shops. Three companies run ${facts.city.betMain} of them`,
-  ofsted: () =>
-    `${cityGet("ofsted")} of ${facts.schools.length} state primary and secondary schools in Liverpool have an Ofsted result`,
+  ofsted: () => `${cityGet("ofsted")} of ${inspectedSchools().length} state schools in Liverpool have an Ofsted result`,
   schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state primary and secondary schools can get free school meals`,
   gps: () =>
     `Liverpool has ${number(facts.city.gps)} patients for each full-time GP. England has ${number(facts.city.gpsEngland)}`,
@@ -300,7 +325,10 @@ const CHARTS = {
       ${slowHomes(facts.city)}`;
   },
   flood: () => floodTable(facts.city),
-  ofsted: () => ofstedList(facts.schools),
+  ofsted: () =>
+    `<p class="pick">${Object.keys(SCHOOL_KINDS)
+      .map((k) => `<button>${k}</button>`)
+      .join("")}</p><div class="found"></div>`,
   older: () => shareBars("Ages in Liverpool", AGES, facts.city.aged),
   young: () => shareBars("Ages in Liverpool", AGES, facts.city.aged),
   alone: () => shareBars("Who shares a home", LIVING, facts.city.living),

@@ -10,6 +10,7 @@ from test_data import ROOT, core, facts, postcodes
 from test_site import pick
 
 pytest_plugins = ["test_site"]
+SCHOOLS = facts["schools"] + facts["otherSchools"]
 
 
 def raw(name):
@@ -64,13 +65,15 @@ def test_each_school_has_its_latest_inspection():
         "Inspection start date of latest OEIF graded inspection",
         "Date of latest ungraded inspection",
     ]
-    for s in facts["schools"]:
+    assert sorted(rows) == sorted(s["urn"] for s in SCHOOLS)  # every school in Ofsted's file, once
+    for s in SCHOOLS:
         r, o = rows[s["urn"]], s["ofsted"]
         if not o:
             assert not any(r[k] for k in dates), s["n"]
             continue
         assert r[dates[o["k"]]] == text(o["d"])
-        assert o["d"] == max("-".join(reversed(r[k].split("/"))) for k in dates if r[k]), s["n"]
+        said = dates if r["Ungraded inspection overall outcome"] else dates[:2]  # a visit can be listed without a result
+        assert o["d"] == max("-".join(reversed(r[k].split("/"))) for k in said if r[k]), s["n"]
         if o["k"] == 0:  # every grade on the report card is shown, and nothing else
             graded = {k: v for k, v in r.items() if v in {g for g, _ in o["r"]} and v}
             assert sum(len(re.split(", ", areas)) for _, areas in o["r"]) == len(graded) >= 6
@@ -78,10 +81,9 @@ def test_each_school_has_its_latest_inspection():
 
 
 def test_schools_in_a_category_of_concern_say_so():
-    marked = {s["n"]: s["ofsted"]["c"] for s in facts["schools"] if s["ofsted"] and s["ofsted"]["c"]}
-    here = {s["urn"] for s in facts["schools"]}
-    concern = [r for r in raw("ofsted.csv") if r["URN"] in here and r["Most recent category of concern"]]
-    assert set(marked) == {s["n"] for s in facts["schools"] if s["urn"] in {r["URN"] for r in concern}}
+    marked = {s["n"]: s["ofsted"]["c"] for s in SCHOOLS if s["ofsted"] and s["ofsted"]["c"]}
+    concern = [r for r in raw("ofsted.csv") if r["Most recent category of concern"]]
+    assert set(marked) == {s["n"] for s in SCHOOLS if s["urn"] in {r["URN"] for r in concern}}
     assert set(marked.values()) <= {"In special measures", "Requires significant improvement", "Serious weaknesses"}
 
 
@@ -93,16 +95,48 @@ def test_topics_on_the_city_map(visit):
     expect(page.locator(".headline")).to_contain_text("12,111 Liverpool addresses")
     expect(page.locator(".explain a")).to_have_attribute("href", "https://www.gov.uk/check-long-term-flood-risk")
     pick(page, "ofsted")
-    expect(page.locator(".headline")).to_contain_text(f"{sum(bool(s['ofsted']) for s in facts['schools'])} of 142")
+    expect(page.locator(".headline")).to_contain_text(
+        f"{sum(bool(s['ofsted']) for s in SCHOOLS)} of {len(SCHOOLS)} state schools"
+    )
     fills = page.locator(".home .map path.leaflet-interactive").evaluate_all("(all) => all.map((p) => p.getAttribute('fill'))")
-    assert len(fills) == 142 and len(set(fills)) == 1  # never coloured by grade
+    assert len(fills) == len(SCHOOLS) and len(set(fills)) == 1  # never coloured by grade
     expect(page.locator(".finder")).to_be_hidden()
     schools = page.locator(".ofsted li")
     expect(schools.locator("visible=true").locator("h3")).to_have_count(12)
-    page.get_by_role("button", name=f"Show all {len(facts['schools'])}").click()
+    page.get_by_role("button", name=f"Show all {len(SCHOOLS)}").click()
     names = schools.locator("h3").all_inner_texts()
     plain = lambda n: re.sub(r"[^a-z]", "", n.lower())
-    assert sorted(names) == sorted(s["n"] for s in facts["schools"]) and plain(names[0])[0] == "a" and plain(names[-1])[0] == "w"
+    assert sorted(names) == sorted(s["n"] for s in SCHOOLS) and plain(names[0])[0] == "a" and plain(names[-1])[0] == "w"
+
+
+def test_choosing_a_kind_of_school(visit):
+    page = visit("#/?show=ofsted")
+    main = ("Primary", "Secondary", "All-through")
+    kinds = {
+        "Primary": [s for s in SCHOOLS if s["k"] in ("Primary", "All-through")],
+        "Secondary": [s for s in SCHOOLS if s["k"] in ("Secondary", "All-through")],
+        "Special and other": [s for s in SCHOOLS if s["k"] not in main],
+        "All": SCHOOLS,
+    }
+    for kind, found in kinds.items():
+        button = page.locator(".pick").get_by_role("button", name=kind, exact=True)
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+        expect(page.locator(".ofsted li")).to_have_count(len(found))
+        expect(page.locator(".home .map path.leaflet-interactive")).to_have_count(len(found))
+        assert sorted(page.locator(".ofsted h3").all_text_contents()) == sorted(s["n"] for s in found)
+    expect(page.locator(".maplegend")).to_contain_text("Bigger dots are secondary schools")
+    pick(page, "price")
+    expect(page.locator(".home .map path.leaflet-interactive")).to_have_count(0)
+
+
+def test_a_ward_with_only_a_special_or_nursery_school(visit):
+    """These have no published pupil numbers, so there is a result but no table of meals."""
+    counted = {s["w"] for s in facts["schools"]}
+    s = next(s for s in facts["otherSchools"] if s["w"] not in counted)
+    page = visit(f"#/area/{next(a['c'] for a in core['areas'] if a['w'] == s['w'])}?show=schools")
+    expect(page.locator(".detail .ofsted")).to_contain_text(s["n"])
+    expect(page.locator(".detail .grid")).to_have_count(0)
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -116,7 +150,7 @@ def test_street_page(visit, width):
     expect(page.locator(".detail h2")).to_contain_text("could get gigabit broadband")
     page.get_by_role("tab", name="Local").click()
     page.locator("tr[data-key=schools] button").click()
-    expect(page.locator(".ofsted li")).to_have_count(sum(s["w"] == a["w"] for s in facts["schools"]))
+    expect(page.locator(".ofsted li")).to_have_count(sum(s["w"] == a["w"] for s in SCHOOLS))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
@@ -129,6 +163,10 @@ def test_every_area_and_ward_can_show_them(visit):
 
 def test_front_page_figures(visit):
     page = visit()
-    figures = {"Gigabit broadband": "93% of homes", "Flood risk": "12,111 addresses", "Ofsted results": "139 schools"}
+    figures = {
+        "Gigabit broadband": "93% of homes",
+        "Flood risk": "12,111 addresses",
+        "Ofsted results": f"{sum(bool(s['ofsted']) for s in SCHOOLS)} schools",
+    }
     for name, said in figures.items():
         expect(page.locator(".index a", has_text=name)).to_contain_text(said)

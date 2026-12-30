@@ -121,6 +121,7 @@ footer .w { padding: 16px 0 22px; }
 .key li { margin-top: 7px; }
 .keytitle { font-size: 0.91rem; font-weight: 600; line-height: 1.25; max-width: 230px; }
 .key i { display: inline-block; width: 30px; height: 17px; margin-right: 10px; vertical-align: -3px; }
+.keynote { margin: 7px 0 0; font-size: 0.88rem; color: var(--mute); }
 .legend .keytitle { margin-top: 16px; }
 .legend .key { margin-top: 4px; }
 

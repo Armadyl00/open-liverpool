@@ -192,17 +192,19 @@ const MEASURES = {
     city: () => facts.city.fsm,
     write: whole,
     split: [25, 45],
+    keyNote: "Bigger dots are secondary schools",
   },
   ofsted: {
     name: "Ofsted results",
-    unit: "State primary and secondary schools",
+    unit: "State schools",
     explain: "We don’t rank schools or give them a score, as the kinds of result can’t be compared.",
     get source() {
       return `Ofsted, ${day(facts.city.ofstedDate)}`;
     },
-    city: () => facts.schools.filter((s) => s.ofsted).length,
+    city: () => inspectedSchools().filter((s) => s.ofsted).length,
     write: number,
     legend: ["One dot for each school"],
+    keyNote: "Bigger dots are secondary schools",
   },
   gps: {
     name: "Patients per GP",
@@ -353,10 +355,11 @@ function bandWords(key, split) {
 function legend(key, split) {
   const swatches =
     key === "ofsted" ? [[BLUE, MEASURES.ofsted.legend[0]]] : bandWords(key, split).map((text, i) => [OL.COLOURS.bands[i], text]);
+  const { keyNote } = MEASURES[key];
   const places = MEASURES[key].ward ? core.wards : core.areas;
   const gaps = MEASURES[key].value ? places.some((a) => get(a, key) === null) : MEASURES[key].none;
   if (gaps) swatches.push([NO_FIGURE, show(key, null)]);
-  return `<p class="keytitle">${MEASURES[key].unit}</p><ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>`;
+  return `<p class="keytitle">${MEASURES[key].unit}</p><ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>${keyNote ? `<p class="keynote">${keyNote}</p>` : ""}`;
 }
 
 // How far prices in general rose between the two repeat sale periods, from the Consumer Prices Index (ONS, D7BT).
@@ -387,6 +390,9 @@ const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) :
 // An area lists the schools of its main ward, which isn’t always the ward the school is in.
 const schoolUrl = (s) =>
   s.i === null || core.areas[s.i].w !== s.w ? placeUrl(core.wards[s.w], "schools") : placeUrl(core.areas[s.i], "schools");
+
+// Those in the free school meals figures, and the special schools, nurseries and others that Ofsted also inspects.
+const inspectedSchools = () => [...facts.schools, ...facts.otherSchools];
 
 const periodOf = (k) => ({ price: WHEN.salesShort, crime: WHEN.crimesShort })[k];
 

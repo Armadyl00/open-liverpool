@@ -47,9 +47,10 @@ function sources() {
     <p>Betting shops come from a register the Gambling Commission keeps from council notices. It includes applications as well as granted licences, and the Commission can’t promise it is complete or up to date, so some shops may have closed or never opened. We count each address once, which turns ${facts.city.betEntries} entries into ${facts.city.bets}. Records vary too much between councils to compare them fairly.</p>
     </details>
     <details class="more"><summary>Schools</summary>
-    <p>School figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. Four schools with no published pupil numbers are missing. A school’s official number of places can be out of date, so some have more pupils than places.</p>
+    <p>School figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. Four schools with no published pupil numbers are missing here, but are in the Ofsted results. A school’s official number of places can be out of date, so some have more pupils than places.</p>
     </details>
     <details class="more"><summary>Ofsted results</summary>
+    <p>Ofsted’s list covers state schools, including special schools, nursery schools and alternative provision, which is for pupils who can’t be at a mainstream school. Private schools, colleges and childcare aren’t on it.</p>
     <p>We show each school’s latest result in Ofsted’s own words and don’t rank schools or turn results into a score. Since November 2025 Ofsted has graded several parts of a school separately, on a scale from “urgent improvement” to “exceptional”. Before that it used “inadequate” to “outstanding”, and until September 2024 it also gave one overall grade. “Remains good” and “standards maintained” come from shorter visits, which didn’t give new grades. The older and newer scales can’t be compared, and an old result may not describe the school today. Some results come from before a school became an academy or changed trust, and we say so. Ofsted explains the <a href="https://www.gov.uk/guidance/understanding-ofsted-report-cards-and-grades">new grades</a>.</p>
     </details>
     <details class="more"><summary>Patients per GP</summary>

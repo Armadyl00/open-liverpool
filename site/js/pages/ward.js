@@ -5,7 +5,7 @@ function ward(code, params) {
   const keys = [...TOPICS, ...CENSUS].filter((k) => MEASURES[k].value && get(w, k) !== null);
   let key = keys.includes(params.get("show")) ? params.get("show") : keys[0];
   const inside = core.areas.filter((a) => wardOf(a) === w);
-  const schools = facts.schools.filter((s) => core.wards[s.w] === w);
+  const schools = inspectedSchools().filter((s) => core.wards[s.w] === w);
   // Schools are listed in the Local part, but have no figure to map for a ward.
   let part = partOf(params.get("show")) || partOf(key);
   if (partOf(key) !== part) key = PARTS[part][1].find((k) => keys.includes(k));
@@ -33,7 +33,7 @@ function ward(code, params) {
     $(".figures").innerHTML = wardFigures(w, rows, inside);
     $(".extra").innerHTML =
       part === "local"
-        ? `${schools.length ? `<section><h2>Schools</h2>${schoolTable(schools)}</section>${ofsted(schools)}` : ""}
+        ? `${schools.length ? `<section><h2>Schools</h2>${schoolMeals(schools)}</section>${ofsted(schools)}` : ""}
           <p class="actions"><a href="${foodUrl(w)}">Food hygiene ratings in ${esc(w.n)}</a></p>`
         : "";
   }
