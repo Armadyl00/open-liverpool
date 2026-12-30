@@ -2,9 +2,9 @@
 function ward(code, params) {
   const w = core.wards.find((x) => x.c === code);
   if (!w) return missing();
-  const keys = [...TOPICS, ...CENSUS].filter((k) => MEASURES[k].value && get(w, k) !== null);
+  const keys = [...TOPICS, ...CENSUS].filter((k) => AREA_ONLY.includes(k) || (MEASURES[k].value && get(w, k) !== null));
   let key = keys.includes(params.get("show")) ? params.get("show") : keys[0];
-  const inside = core.areas.filter((a) => wardOf(a) === w);
+  const inside = areasOf(w);
   const schools = inspectedSchools().filter((s) => core.wards[s.w] === w);
   // Schools are listed in the Local part, but have no figure to map for a ward.
   let part = partOf(params.get("show")) || partOf(key);
@@ -30,11 +30,11 @@ function ward(code, params) {
     markTab(part);
     $(".charted").innerHTML = CHARTS_OF[part]?.(w) || "";
     const rows = keys.filter((k) => partOf(k) === part && !CHARTED.includes(k));
-    const estimates = { people: "Fuel poverty and deprivation", homes: "House ages and council tax", crime: "Outdoor fires" };
-    const caveat = estimates[part]
-      ? `<p class="src">${estimates[part]} use whole areas that can extend beyond this ward.</p>`
+    const ranges = { people: "Fuel poverty and deprivation", homes: "House ages and council tax", crime: "Outdoor fires" };
+    const note = ranges[part]
+      ? `<p class="src">${ranges[part]}: lowest and highest of the small areas in this ward. We found no up-to-date official figure for the whole ward.</p>`
       : "";
-    $(".figures").innerHTML = wardFigures(w, rows, inside) + caveat;
+    $(".figures").innerHTML = wardFigures(w, rows) + note;
     $(".extra").innerHTML =
       part === "local"
         ? `${schools.length ? `<section><h2>Schools</h2>${schoolMeals(schools)}</section>${ofsted(schools)}` : ""}
@@ -57,10 +57,10 @@ function ward(code, params) {
   );
 
   function sentence() {
+    if (AREA_ONLY.includes(key)) return rangeSentence(w, key);
     const v = show(key, get(w, key));
-    const city = key === "decile" ? "" : show(key, cityGet(key));
+    const city = show(key, cityGet(key));
     const SENTENCES = {
-      tax: `A full council tax bill averages ${v} a year. Across Liverpool it is ${city}.`,
       young: `${v} of people are aged 15 to 24, compared with ${city} across Liverpool.`,
       older: `${v} of people are aged 65 or over, compared with ${city} across Liverpool.`,
       crimes: `${v} of the ${city} crimes police recorded in Liverpool from ${WHEN.crimes}.`,
@@ -71,17 +71,16 @@ function ward(code, params) {
       flood: `${v} of the ${city} Liverpool addresses at medium or high risk of flooding. ${MEASURES.flood.explain}`,
       crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across Liverpool.`,
       stops: `${v} of the ${city} stop and searches in Liverpool in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across Liverpool.`}`,
-      fires: `${v} of the ${city} outdoor fires recorded as deliberate in Liverpool from April 2023 to March 2026.`,
       take: `${v} of Liverpool’s ${city} takeaways.`,
       bets: `${v} of the ${city} betting shop addresses on Liverpool’s register.`,
-      decile: `${inside.filter((a) => get(a, key) === 1).length} of its ${inside.length} small areas are in the most deprived tenth of England.`,
     };
     if (SENTENCES[key]) return SENTENCES[key];
     return `${inHundred(get(w, key), true)} homes ${MEASURES[key].house}, compared with ${Math.round(cityGet(key))} in 100 across Liverpool.`;
   }
   function list() {
+    const partly = (a) => (isPartly(w, a) ? " <small>partly in this ward</small>" : "");
     if (WARD_TABLES[key]) {
-      const links = inside.map((a) => `<li><a href="${areaUrl(a)}">${esc(areaName(a))}</a></li>`).sort();
+      const links = inside.map((a) => `<li><a href="${areaUrl(a)}">${esc(areaName(a))}</a>${partly(a)}</li>`).sort();
       return `${WARD_TABLES[key](w)}<p class="src">${source(key)}</p>
         <div class="names"><h2>Small areas in ${esc(w.n)}</h2><ul>${links.join("")}</ul></div>`;
     }
@@ -89,7 +88,7 @@ function ward(code, params) {
     const order = (a) => (key === "decile" ? -1 : 1) * get(a, key);
     const figure = (v) =>
       key === "decile" ? `<span>${depth(v)}</span>` : bar((v / top) * 80, OL.COLOURS.bands[2], show(key, v));
-    const row = (a) => `<li><a href="${placeUrl(a, key)}">${esc(a.n)}</a>${figure(get(a, key))}</li>`;
+    const row = (a) => `<li><span><a href="${placeUrl(a, key)}">${esc(a.n)}</a>${partly(a)}</span>${figure(get(a, key))}</li>`;
     return `<ol class="rank">${[...inside]
       .sort((a, b) => order(b) - order(a))
       .map(row)
@@ -132,21 +131,50 @@ const likeToLive = (told, edges) => `<section class="like"><h2>${esc(told.ask)}<
   <p>Figures can’t tell you how friendly or quiet a place is, and streets close together can be very different. Search for a street to see its own area.</p>
   <p class="cap">${edges} ${about.dates}</p></section>`;
 
+// Every small area with homes in the ward. Those split between wards are marked wherever they are listed.
+const areasOf = (w) => w.x.areas.map(([i]) => core.areas[i]);
+const isPartly = (w, a) => w.x.areas.some(([i, partly]) => partly && core.areas[i] === a);
+
+// The lowest and highest published figure among the ward’s small areas. They are never added up or averaged.
+function rangeOf(w, key) {
+  const values = areasOf(w).map((a) => get(a, key));
+  const [low, high] = [Math.min(...values), Math.max(...values)].map((v) => show(key, v));
+  if (low === high) return low;
+  return `${low} to ${key === "decile" ? high.toLowerCase() : high}`;
+}
+const areaCount = (w) => `${w.x.areas.length} small area${w.x.areas.length === 1 ? "" : "s"}`;
+function rangeSentence(w, key) {
+  const range = rangeOf(w, key);
+  const city = key === "decile" ? "" : show(key, cityGet(key));
+  const SAY = {
+    tax: `Average full council tax bills: ${range} a year. Across Liverpool it is ${city}.`,
+    fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range} in each area. Liverpool had ${city}.`,
+    decile: `Compared with all areas in England: ${range}.`,
+    old: `Homes built before 1900: ${range}. Across Liverpool it is ${city}.`,
+    fuel: `Homes in fuel poverty in 2024: ${range}. Across Liverpool it was ${city}.`,
+  };
+  const listed = w.x.areas.length === 1 ? "The one small area" : `The ${areaCount(w)}`;
+  return `${SAY[key]} ${listed} below ${w.x.areas.length === 1 ? "has" : "have"} homes in this ward.`;
+}
+
 // Some of the ward’s figures beside those for Liverpool.
-function wardFigures(w, keys, inside) {
+function wardFigures(w, keys) {
   const each = (key) => `${(cityGet(key) / core.wards.length).toFixed(1)} a ward`;
   const row = (key) => {
-    if (key === "decile") {
-      const worst = inside.filter((a) => get(a, key) === 1).length;
+    if (AREA_ONLY.includes(key)) {
+      const city = {
+        decile: `${mostDeprived()} of ${core.areas.length} areas in the most deprived 10%`,
+        fires: `${(facts.city.fires / core.areas.length).toFixed(1)} an area`,
+      };
       return [
-        "Areas in the most deprived 10% in England",
-        `<b>${worst} of ${inside.length}</b>`,
-        `${mostDeprived()} of ${core.areas.length}`,
+        `${MEASURES[key].name}<small>Across ${areaCount(w)}</small>`,
+        `<b>${rangeOf(w, key)}</b>`,
+        city[key] || show(key, cityGet(key)),
       ];
     }
     if (key === "stops")
       return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalStops())} in a typical ward`];
-    const counted = ["take", "fires", "bets", "flood"].includes(key);
+    const counted = ["take", "bets", "flood"].includes(key);
     const name = key === "crime" ? `${MEASURES[key].name}<small>${WHEN.outcomes}</small>` : MEASURES[key].name;
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };

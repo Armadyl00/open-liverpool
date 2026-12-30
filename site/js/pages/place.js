@@ -9,7 +9,8 @@ function place(code) {
   const people = Math.round(parts.reduce((all, p) => all + p.v[0], 0) / 100) * 100;
   const usual = (key) =>
     key === "take" ? `${(cityGet(key) / core[split ? "wards" : "areas"].length).toFixed(1)} each` : show(key, cityGet(key));
-  const rows = KEYS.map((key) => [MEASURES[key].name, ...parts.map((p) => `<b>${show(key, get(p, key))}</b>`), usual(key)]);
+  const figure = (p, key) => (split && AREA_ONLY.includes(key) ? rangeOf(p, key) : show(key, get(p, key)));
+  const rows = KEYS.map((key) => [MEASURES[key].name, ...parts.map((p) => `<b>${figure(p, key)}</b>`), usual(key)]);
   const recorded = parts.map((p) => `<b>${number(p.x.crimes)}</b>`);
   rows.splice(5, 0, [`Crimes recorded<small>${WHEN.crimes}</small>`, ...recorded, number(facts.city.crimes)]);
   if (name.rates) {
@@ -25,7 +26,7 @@ function place(code) {
     <div class="w">${likeToLive(name, `${edges} People may put its edges somewhere else.`)}
       <section class="figures"><h2>${parts.length > 1 ? "Side by side" : "Key figures"}</h2>
         <div class="wide">${grid(["", ...parts.map(link), "Liverpool"], rows)}</div>
-        <p class="src">Crime outcomes cover ${WHEN.outcomes}.${split ? " Council tax uses whole areas and can include nearby streets." : ""}</p></section></div>`;
+        <p class="src">Crime outcomes cover ${WHEN.outcomes}.${split ? " Council tax bills are the lowest and highest averages among each ward’s small areas." : ""}</p></section></div>`;
 
   const view = { kind: "area", fine: !split, colour: (p) => (parts.includes(p) ? BLUE : "#e3e7e4") };
   const box = OL.bounds(parts.flatMap((p) => p.rings));

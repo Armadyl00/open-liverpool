@@ -6,6 +6,7 @@ import json
 import zipfile
 from collections import Counter
 
+import build
 import numpy as np
 import periods
 import pytest
@@ -88,3 +89,51 @@ def test_ward_population_tenure_and_broadband_use_census_output_areas():
         assert ward["v"][0] == people[code]
         assert ward["v"][4] == round(100 * social[code] / homes[code], 1)
         assert extra["online"][0] == addresses[code]
+
+
+def test_ward_pages_list_every_area_with_homes_in_the_ward():
+    with source("oa_wards.csv").open() as f:
+        ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
+    with source("broadband.csv").open() as f:
+        pairs = {(r["lsoa"], ward_of[r["output_area"]]) for r in csv.DictReader(f) if r["lsoa"]}
+    wards_each = Counter(area for area, _ in pairs)
+    assert len(wards_each) == 302 and len(pairs) == 436
+    for ward, built in zip(core["wards"], facts["wards"], strict=True):
+        expected = {area: int(wards_each[area] > 1) for area, code in pairs if code == ward["c"]}
+        assert {core["areas"][i]["c"]: partly for i, partly in built["areas"]} == expected
+
+
+def test_area_only_figures_match_the_published_files():
+    """The ward ranges are read from these, so count them again from the sources with none of the pipeline's code."""
+    codes = [a["c"] for a in core["areas"]]
+    fires = Counter()
+    with source("fires.csv").open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            fires[r["lsoa"]] += int(r["fires"]) if r["cause"] == "Deliberate" else 0
+    assert [x["fires"] for x in facts["areas"]] == [fires[c] for c in codes]
+
+    def table(name, ending):
+        with zipfile.ZipFile(source(name)) as z:
+            path = next(n for n in z.namelist() if n.endswith(ending))
+            return list(csv.DictReader(io.TextIOWrapper(z.open(path), "utf-8-sig")))
+
+    number = lambda v: int(v) if v.isdigit() else 0
+    bills = facts["city"]["bills"]
+    homes = {r["ecode"]: [number(r["band_" + b]) for b in "abcdefgh"] for r in table("bands.zip", "2026_03_31.csv")}
+    old = {r["ecode"]: r for r in table("built.zip", ".csv") if r["band"] == "All"}
+    for area, built in zip(core["areas"], facts["areas"], strict=True):
+        bands, ages = homes[area["c"]], old[area["c"]]
+        assert abs(built["bill"] - sum(n * b for n, b in zip(bands, bills)) / sum(bands)) <= 0.5
+        known = sum(number(v) for k, v in ages.items() if k.startswith("bp_") and k != "bp_unkw")
+        assert abs(area["age"][0] - 100 * number(ages["bp_pre_1900"]) / known) < 1
+
+    for name, sheet, key, at in (("imd.xlsx", "IoD2025 IMD", "LSOA code", 1), ("fuel.xlsx", "Table 4", "LSOA Code", 6)):
+        found = {next((v for k, v in r.items() if k.startswith(key)), None): r for r in build.table(source(name), sheet, key)}
+        for area in core["areas"]:
+            row = found[area["c"]]
+            if at == 1:
+                expected = int(next(v for k, v in row.items() if "Decile" in k))
+            else:
+                poor, all_homes = (int(row[k]) for k in ("Number of households in fuel poverty", "Number of households"))
+                expected = round(100 * poor / all_homes, 1)
+            assert area["v"][at] == expected

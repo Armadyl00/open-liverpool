@@ -196,7 +196,7 @@ def shares(n):
         pct("private", "ten_homes"),
         pct("social", "ten_homes"),
         pct("owned", "ten_homes"),
-        pct("fuel_poor", "fuel_homes"),
+        pct("fuel_poor", "fuel_homes") if "fuel_homes" in n else None,  # not published for wards
         pct("crowded", "bed_homes"),
     ]
 
@@ -523,8 +523,7 @@ def main():
             "fuel_homes": int(fuel[c]["Number of households"]),
             "fuel_poor": int(fuel[c]["Number of households in fuel poverty"]),
         }
-    add = lambda cs: {k: sum(n[c][k] for c in cs) for k in n[codes[0]] if k != "decile"}
-    everyone = add(codes)
+    everyone = {k: sum(n[c][k] for c in codes) for k in n[codes[0]] if k != "decile"}
     city_figures = shares(read() | {k: everyone[k] for k in ("fuel_homes", "fuel_poor")})
 
     # map
@@ -574,19 +573,11 @@ def main():
         )
     ward_rows = []
     for k, w in enumerate(ward_names):
-        members = [c for i, c in enumerate(codes) if ward_of[i] == w]
-        assert members, w
-        v = shares(add(members) | read(ward_code[w]))
-        tenth = round(
-            100 * sum(n[c]["decile"] == 1 for c in members) / len(members)
-        )  # % of areas in England's most deprived tenth
         ward_rows.append(
             {
                 "c": ward_code[w],
                 "n": w,
-                "v": v,
-                "tenth": tenth,
-                "age": in_hundred([sum(x) for x in zip(*(ages[c] for c in members))]),
+                "v": shares(read(ward_code[w])),
                 "sold": typical([s for s in sales if s[4] == ward_code[w]]),
                 "g": encode(rings(ward_shape[k])),
             }

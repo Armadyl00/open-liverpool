@@ -7,7 +7,9 @@ function sources() {
     <h2>What the figures can’t tell you</h2><ul>
       <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
       <li>Postcodes use their official ward. For Census and broadband figures, we use the ONS best fit of Census output areas to wards. These are smaller than the areas on the map.</li>
-      <li>Ward figures for fuel poverty, house ages, council tax, fires and deprivation group whole areas by the ward they overlap most. Those figures can miss parts of a ward and include neighbouring streets.</li>
+      <li>Fuel poverty, house ages, council tax, outdoor fires and deprivation are published for small areas. We found no up-to-date official figures for today’s 64 wards, so ward pages show the lowest and highest small area and list them all. We don’t work out a ward total.</li>
+      <li>A ward page lists every small area with homes in that ward, using the same ONS lookup. “Partly in this ward” means some of its homes are matched to another ward. The lookup puts each Census output area in one ward, so edges are approximate.</li>
+      <li>The council’s ${link("https://liverpool.gov.uk/council/key-statistics-and-data/ward-information/ward-profiles/", "ward profiles")} have their own ward figures for council tax bands (September 2024) and fuel poverty (2022 data). Ours are newer, so the two won’t match.</li>
       <li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li>
       <li>2011 figures appear only where the area has the same boundary and a similar number of households, so rebuilt places don’t look like change.</li>
     </ul>
@@ -110,7 +112,8 @@ function sources() {
     <p>Contains public sector information licensed under the ${link("https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "Open Government Licence v3.0")}. Source: Office for National Statistics. © Environment Agency copyright and/or database right 2025. All rights reserved. Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.</p>
     <p>© Environment Agency copyright and/or database right 2026. Copyright © 2026 NHS England. © Crown copyright 2026. Inspection results come from Ofsted.</p>
     <div class="notices"></div>
-    <h2>Download the figures</h2><p><button class="btn csv">Download all 302 areas (CSV)</button></p>
+    <h2>Download the figures</h2><p><button class="btn csv">Download all 302 areas (CSV)</button> <button class="btn csv-wards">Download all 64 wards (CSV)</button></p>
+    <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
     <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. There are no cookies, adverts or tracking. The public site is hosted by GitHub, which ${link("https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection", "records visitors’ IP addresses for security")}.</p></div>`;
   const credits = $(".notices");
   const embedded = $("#licences");
@@ -123,7 +126,8 @@ function sources() {
     credits.innerHTML =
       '<p>Software licences for <a href="vendor/leaflet-LICENSE.txt">Leaflet</a> and <a href="vendor/cabin-OFL.txt">Cabin</a>.</p>';
   }
-  $(".csv").addEventListener("click", download);
+  $(".csv").addEventListener("click", () => download(core.areas, COLUMNS, "open-liverpool.csv"));
+  $(".csv-wards").addEventListener("click", () => download(core.wards, WARD_COLUMNS, "open-liverpool-wards.csv"));
   return "Sources and limits | Open Liverpool";
 }
 
@@ -172,11 +176,23 @@ const COLUMNS = {
   deliberate_outdoor_fires_apr23_mar26: (a) => a.x.fires,
   takeaways_2026: (a) => a.x.take,
 };
-function download() {
+// The same columns, without those that describe an area or have no figure for a whole ward.
+const NOT_FOR_WARDS =
+  /^(area_code|named_after|ward_with|postcode_district|deprivation|fuel_poverty|built_|average_council_tax|council_tax|deliberate_outdoor_fires)/;
+const WARD_COLUMNS = {
+  ward_code: (w) => w.c,
+  ward: (w) => w.n,
+  ...Object.fromEntries(Object.entries(COLUMNS).filter(([name]) => !NOT_FOR_WARDS.test(name))),
+  [`stop_and_searches_${WHEN.stopsColumns}`]: (w) => w.x.stopCount,
+  [`stop_and_searches_no_further_action_pct_${WHEN.stopsColumns}`]: (w) => w.x.stops,
+  repeat_sales_price_change_pct: (w) => w.x.resale,
+  registered_betting_shop_addresses: (w) => w.x.bets,
+};
+function download(places, columns, file) {
   const cell = (v) => (/[", ]/.test(v) ? `"${v.replace(/"/g, '""')}"` : (v ?? ""));
-  const rows = core.areas.map((a) => Object.values(COLUMNS).map((value) => cell(value(a))));
-  const text = [Object.keys(COLUMNS), ...rows].map((r) => `${r.join(",")}\r\n`).join("");
+  const rows = places.map((p) => Object.values(columns).map((value) => cell(value(p))));
+  const text = [Object.keys(columns), ...rows].map((r) => `${r.join(",")}\r\n`).join("");
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  save(url, "open-liverpool.csv");
+  save(url, file);
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

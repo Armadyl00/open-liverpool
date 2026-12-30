@@ -43,16 +43,17 @@ def test_city_figures_match_the_published_ones():
     assert abs(sum(a["v"][0] for a in core["areas"]) - 486088) < 50
 
 
-def test_ward_share_is_kept_apart_from_area_group():
-    for i, w in enumerate(core["wards"]):
-        mine = [a["v"][1] == 1 for a in core["areas"] if a["w"] == i]
-        assert w["v"][1] is None and w["tenth"] == round(100 * sum(mine) / len(mine))
+def test_wards_have_no_figure_added_up_from_whole_areas():
+    for w, x in zip(core["wards"], facts["wards"], strict=True):
+        assert w["v"][1] is None and w["v"][6] is None  # deprivation and fuel poverty
+        assert not {"tenth", "age"} & w.keys() and not {"bill", "bands", "tax", "fires", "burned"} & x.keys()
+        assert x["areas"] and all(partly in (0, 1) for _, partly in x["areas"])
 
 
 def test_house_ages_and_prices():
+    assert all(len(a["age"]) == 5 and sum(a["age"]) == 100 for a in core["areas"])
     assert sum(core["cityAge"]) == 100 and core["cityAge"][0] == 26  # 62,510 of about 243,000 homes
     for item in core["areas"] + core["wards"]:
-        assert len(item["age"]) == 5 and sum(item["age"]) == 100
         now, sales, then, before, types = item["sold"]
         assert (now is None) == (sales < 10) and (then is None) == (before < 10)
         assert now is None or 40_000 < now < 1_500_000
@@ -177,6 +178,22 @@ def test_stop_and_search_uses_official_wards():
         assert [built["stopCount"], dict(built["stopResults"])["No further action"]] == [len(inside), none], ward["n"]
 
 
+def test_a_shop_listed_under_two_postcodes_counts_once():
+    assert facts["city"]["bets"] == 116
+    woolton = next(x for w, x in zip(core["wards"], facts["wards"]) if w["n"] == "Woolton Village")
+    assert [address for _, address in woolton["betting"]].count("55 Allerton Road, Woolton") == 1
+
+
+def test_streets_that_share_a_name_are_counted_apart():
+    """Allerton Road in Mossley Hill has three betting shops. The one in Woolton is a different road."""
+    shops = [address for x in facts["wards"] for _, address in x["betting"] if "Allerton Road" in address]
+    assert sum("Mossley Hill" in address for address in shops) == 3 and sum("Woolton" in address for address in shops) == 1
+    assert all(n <= 3 for name, n, *_ in facts["city"]["betStreets"] if name == "Allerton Road")
+    assert [s[:2] for s in facts["city"]["takeStreets"]] == [
+        ["Smithdown Road", 36], ["Prescot Road", 26], ["County Road", 23], ["Aigburth Road", 20], ["London Road", 17],
+    ]  # fmt: skip
+
+
 def test_betting_shops():
     city = facts["city"]
     assert city["bets"] == sum(w["bets"] for w in facts["wards"]) > 50
@@ -222,9 +239,8 @@ def test_deliberate_fires():
     city = facts["city"]
     assert (city["fires"], city["allFires"], city["fireShare"], city["fireShareEngland"]) == (2890, 4638, 62, 56)
     assert sum(city["fireMonths"]) == city["fires"]
-    for places in (facts["areas"], facts["wards"]):
-        assert sum(x["fires"] for x in places) == city["fires"]
-        assert all(sum(n for _, n in x["burned"]) == x["fires"] for x in places)
+    assert sum(x["fires"] for x in facts["areas"]) == city["fires"]
+    assert all(sum(n for _, n in x["burned"]) == x["fires"] for x in facts["areas"])
 
 
 def test_train_stations():

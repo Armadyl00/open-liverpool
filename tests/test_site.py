@@ -1,5 +1,6 @@
 """Uses the site the way a person would. Runs over http, straight from disk, and as the single file."""
 
+import csv
 import functools
 import http.server
 import re
@@ -476,6 +477,39 @@ def test_ward_always_lists_its_areas(visit):
     page.wait_for_url(re.compile("#/area/E01"))
 
 
+@pytest.mark.parametrize("topic", ["fuel", "decile", "old", "tax", "fires", "crimes"])
+def test_ward_lists_split_areas_and_gives_a_range(visit, topic):
+    """Vauxhall shares most of its areas with other wards. It used to miss many of them."""
+    i = next(i for i, w in enumerate(core["wards"]) if w["n"] == "Vauxhall")
+    page = visit(f"#/ward/{core['wards'][i]['c']}?show={topic}")
+    areas = facts["wards"][i]["areas"]
+    expect(page.locator(".rank li")).to_have_count(len(areas))
+    expect(page.locator(".rank small", has_text="partly in this ward")).to_have_count(sum(partly for _, partly in areas))
+    if topic == "fires":
+        fires = [facts["areas"][a]["fires"] for a, _ in areas]
+        expect(page.locator(".sentence")).to_contain_text(f"{min(fires)} to {max(fires)} in each area")
+        expect(page.locator(".figures").get_by_role("row", name="Outdoor fires")).to_contain_text(f"{min(fires)} to {max(fires)}")
+
+
+def test_every_ward_range_can_be_read(visit):
+    said = visit().evaluate("core.wards.flatMap((w) => AREA_ONLY.flatMap((k) => [rangeOf(w, k), rangeSentence(w, k)]))")
+    assert len(said) == 64 * 10 and not any(re.search(r"undefined|null|NaN|Infinity|Too few", s) for s in said)
+
+
+def test_downloads(visit):
+    page = visit("#/sources")
+    for button, rows in (("302 areas", 302), ("64 wards", 64)):
+        with page.expect_download() as got:
+            page.get_by_role("button", name=button).click()
+        table = list(csv.DictReader(got.value.path().read_text(encoding="utf-8").splitlines()))
+        assert len(table) == rows and not any("undefined" in r.values() or None in r for r in table)
+    assert not [k for k in table[0] if re.search("fuel|depriv|built|tax|fire", k)]
+    assert [int(r["residents_2021"]) for r in table] == [w["v"][0] for w in core["wards"]]
+    assert [int(r[k]) for r in table for k in r if k.startswith("crimes_") and "pct" not in k] == [
+        x["crimes"] for x in facts["wards"]
+    ]
+
+
 def test_school_links_lead_to_that_school(visit):
     page = visit("#/?show=schools")
     links = page.evaluate("facts.schools.map((s) => [s.n, schoolUrl(s)])")
@@ -583,10 +617,10 @@ def test_only_talks_to_its_own_server(visit, server):
 def test_ward_shows_every_figure_beside_the_city(visit):
     page = visit("#/ward/E05015279")
     i = next(i for i, w in enumerate(core["wards"]) if w["c"] == "E05015279")
-    inside = [a for a in core["areas"] if a["w"] == i]
-    worst = sum(a["v"][1] == 1 for a in inside)
+    inside = [core["areas"][a] for a, _ in facts["wards"][i]["areas"]]
+    fuel = [f"{v:.1f}%" if v < 10 else f"{int(v + 0.5)}%" for v in sorted(a["v"][6] for a in inside)]
     table = page.locator(".figures")
-    expect(table.get_by_role("row", name="most deprived")).to_contain_text(f"{worst} of {len(inside)}")
+    expect(table.get_by_role("row", name="Homes in fuel poverty")).to_contain_text(f"{fuel[0]} to {fuel[-1]}")
     rows = 0
     for tab in ("People", "Homes", "Crime", "Local"):
         page.get_by_role("tab", name=tab).click()

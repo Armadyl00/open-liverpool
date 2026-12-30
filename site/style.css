@@ -317,6 +317,7 @@ main .detail { padding-top: 0; }
 .names h2 { margin-top: 34px; }
 .names ul { list-style: none; padding: 0; margin-top: 10px; columns: 220px; column-gap: 32px; font-size: 1rem; }
 .names li { padding: 3px 0; break-inside: avoid; }
+.rank small { display: block; }
 .nextdoor .rank li { padding-left: 10px; }
 .nextdoor .me { background: var(--tint); }
 
