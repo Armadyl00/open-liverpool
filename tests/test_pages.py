@@ -210,7 +210,7 @@ def test_blocks_added_code_but_keeps_pictures_and_downloads(web, browser):
     with page.expect_download() as got:
         page.locator(".csv").click()
     assert got.value.suggested_filename == "open-liverpool.csv"
-    expect(page.locator("main")).to_contain_text("records visitors’ IP addresses")
+    expect(page.locator("main")).to_contain_text("handles visitors’ IP addresses")
     assert not blocked
     page.evaluate("""() => {
         const inline = document.createElement("script");
@@ -300,3 +300,9 @@ def test_rejects_invalid_site_address_before_replacing_output(web_dir, invalid):
     )
     assert proc.returncode != 0 and b"SITE_URL" in proc.stderr
     assert before == (web_dir / "index.html").read_bytes()
+
+
+def test_only_an_analytics_build_allows_the_visit_counter(web_dir):
+    rules = "https://static.cloudflareinsights.com"
+    assert rules not in (web_dir / "index.html").read_text()
+    assert "Page not found" in (web_dir / "404.html").read_text()

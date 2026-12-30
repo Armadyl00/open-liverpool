@@ -15,7 +15,7 @@ Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). So
 
 Search for a street or postcode, or open a ward or a name people use, such as Everton, Southport or the Baltic Triangle. One search covers both boroughs, and each place is compared with its own. Ward pages sum up what each one is like to live in. You can compare places side by side, or filter the map to areas that fit several things at once, such as homes under £140,000 where over half have no car.
 
-The site runs in your browser. It has no accounts or analytics. Postcode searches stay on your device. The web host can log page requests and IP addresses.
+The site runs in your browser. It has no accounts. Postcode searches stay on your device. The public site at [openliverpool.org](https://openliverpool.org/) counts visits with Cloudflare Web Analytics, which doesn’t use cookies. Copies you host yourself have no analytics. Any web host can log page requests and IP addresses.
 
 Many figures are for a small area rather than one street, and some are estimates. [About the figures](docs/figures.md) explains what each one counts and leaves out.
 
@@ -31,7 +31,7 @@ docker compose up -d
 
 Then open http://localhost:8080. The container only serves files, so there is nothing to configure or back up. To use another port, set `PORT`, for example `PORT=9000 docker compose up -d`. When the site has a public address, set it too, for example `SITE_URL=https://example.org/ docker compose up -d --build`. That adds a sitemap, and a picture and summary when someone shares a link.
 
-For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for each area, ward and everyday name such as Everton, so search engines can find them. Those pages also tell browsers to run only the site's own code, as hosts such as GitHub Pages can't send that rule themselves. To use GitHub Pages, see [Publishing on GitHub Pages](docs/publishing.md).
+For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for each area, ward and everyday name such as Everton, so search engines can find them. Those pages also tell browsers to run only the site's own code, as some hosts can't send that rule themselves. The public site is on Cloudflare: see [Publishing](docs/publishing.md).
 
 ## Work on it
 
