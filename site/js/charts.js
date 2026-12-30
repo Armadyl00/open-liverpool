@@ -130,7 +130,12 @@ function newBuilds(x) {
   const [made, sales] = x.newBuild;
   if (!sales) return "";
   const share = made ? whole(Math.round((100 * made) / sales)) : "0%";
-  const kinds = [["T", "Terraced"], ["S", "Semi-detached"], ["D", "Detached"], ["F", "Flat"]].filter(([k]) => x.newTypes[k][1]);
+  const kinds = [
+    ["T", "Terraced"],
+    ["S", "Semi-detached"],
+    ["D", "Detached"],
+    ["F", "Flat"],
+  ].filter(([k]) => x.newTypes[k][1]);
   const table = kinds.length
     ? grid(
         ["", "New build", "Existing home"],
@@ -139,7 +144,9 @@ function newBuilds(x) {
           return [
             name,
             `${pounds(madePrice)} <small>${number(madeN)} ${madeN === 1 ? "sale" : "sales"}</small>`,
-            oldPrice === null ? "No sales" : `${pounds(oldPrice)} <small>${number(oldN)} ${oldN === 1 ? "sale" : "sales"}</small>`,
+            oldPrice === null
+              ? "No sales"
+              : `${pounds(oldPrice)} <small>${number(oldN)} ${oldN === 1 ? "sale" : "sales"}</small>`,
           ];
         }),
       )
