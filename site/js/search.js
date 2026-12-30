@@ -73,12 +73,20 @@ function find(text) {
   const within = text.toUpperCase().match(/\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\s*$/);
   const code = (within ? within[0] : text.toUpperCase()).replace(/[^A-Z0-9]/g, "");
   if (/^[A-Z]{1,2}\d/.test(code)) {
+    // Keep a district like L1 separate from L10 through L19.
+    const district = text
+      .trim()
+      .toUpperCase()
+      .match(/^(L\d{1,2})(?:\s|$)/)?.[1];
     const hits = [];
     for (const [c, [i, w]] of index.codes)
       if (c === code) hits.unshift([c, i, w]);
-      else if (c.startsWith(code) && hits.length < 8) hits.push([c, i, w]);
+      else if (c.startsWith(code) && (!district || c.slice(0, -3) === district) && hits.length < 8) hits.push([c, i, w]);
     if (hits.length)
-      return { list: hits.slice(0, 8).map(([c, i, w]) => ({ title: spaced(c), sub: `${core.wards[w].n} ward`, code: c, i, w })) };
+      return {
+        partial: hits[0][0] !== code,
+        list: hits.slice(0, 8).map(([c, i, w]) => ({ title: spaced(c), sub: `${core.wards[w].n} ward`, code: c, i, w })),
+      };
     return {
       none: /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(code)
         ? `${spaced(code)} isn’t in our Liverpool postcodes. It may be outside the council area or very new.`
@@ -133,7 +141,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
   const [form, input, list, none] = ["form", "input", "ul", ".none"].map((s) => $(s, el));
   let results = [];
   let at = -1;
-  let guess = false;
+  let needsChoice = false;
   const close = () => {
     list.hidden = none.hidden = true;
     input.setAttribute("aria-expanded", "false");
@@ -142,6 +150,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
   };
   const choose = (r) => {
     close();
+    r.numberIgnored = !!r.street && /^(?:(?:flat|apartment|apt|unit) +)?\d/i.test(input.value.trim());
     input.value = r.title;
     input.blur();
     pick(r);
@@ -162,8 +171,9 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     if (text !== input.value) return;
     const found = find(text);
     results = (found.list || []).filter((r) => wards || r.i !== undefined);
-    guess = !!found.close;
-    list.classList.toggle("guess", guess);
+    needsChoice = !!(found.close || found.partial);
+    list.classList.toggle("partial", !!found.partial);
+    list.classList.toggle("guess", !!found.close);
     at = -1;
     list.innerHTML = results
       .map(
@@ -201,7 +211,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     e.preventDefault();
     const chosen = at;
     if (list.hidden || !results.length) await suggest();
-    if (guess && chosen < 0) return input.focus(); // a near spelling is only a suggestion, so wait for a choice
+    if (needsChoice && chosen < 0) return input.focus(); // Require a choice for partial postcodes and spelling suggestions.
     const r = results[Math.max(0, chosen)];
     if (r) choose(r);
     else input.focus();
@@ -219,7 +229,9 @@ function openResult(r) {
     return go(key && MEASURES[key].value ? placeUrl(w, key) : wardUrl(w));
   }
   let url = areaUrl(core.areas[r.i], r.street);
+  if (r.code) url += "?areaOnly=1";
+  if (r.numberIgnored) url += (url.includes("?") ? "&" : "?") + "streetOnly=1";
   if (key) url += (url.includes("?") ? "&" : "?") + "show=" + key;
-  note = r.code ? { url, code: r.code, w: r.w } : null;
+  note = r.code ? { url, code: r.code, w: r.w, i: r.i } : null;
   go(url);
 }
