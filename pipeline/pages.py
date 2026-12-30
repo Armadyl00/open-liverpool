@@ -1,6 +1,7 @@
 """Give every area, ward and shared name its own address, so search engines and shared links can find them: dist/web/
 
 Set SITE_URL to the address the site will have, such as https://example.org/, to add preview pictures and a sitemap.
+Set ANALYTICS=cloudflare to let Cloudflare Web Analytics count visits. Without it, browsers block that script.
 """
 
 import json
@@ -26,12 +27,14 @@ if URL:
         raise ValueError("Invalid characters in SITE_URL")
     URL = URL.rstrip("/") + "/"
 
-# GitHub Pages can't send security headers, so each page carries the rules itself. nginx.conf has the same ones.
+# Some hosts can't send security headers, so each page carries the rules itself. nginx.conf has the same ones.
 # They aren't in site/index.html because that also opens straight from a folder, where 'self' may match nothing.
 RULES = (
     "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
     "object-src 'none'; base-uri 'none'; form-action 'self'"
 )
+if os.environ.get("ANALYTICS") == "cloudflare":
+    RULES += "; script-src 'self' https://static.cloudflareinsights.com"
 SAFETY = f"""<meta http-equiv="Content-Security-Policy" content="{RULES}">
 <meta name="referrer" content="strict-origin-when-cross-origin">"""
 
@@ -176,6 +179,22 @@ shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(SITE, OUT)
 (OUT / "licences.txt").write_text(licences(), encoding="utf-8")
 (OUT / ".nojekyll").touch()
+# Cloudflare reads these two. Other hosts can ignore them.
+(OUT / "_headers").write_text("/*\n  X-Content-Type-Options: nosniff\n", encoding="utf-8")
+(OUT / "404.html").write_text(
+    f"""<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+{SAFETY}
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found | Open Liverpool</title>
+</head>
+<body><h1>Page not found</h1><p><a href="{URL or "/"}">Look up a street on Open Liverpool</a></p></body>
+</html>
+""",
+    encoding="utf-8",
+)
 summary = re.search(r'name="description" content="([^"]+)"', (SITE / "index.html").read_text(encoding="utf-8"))[1]
 addresses = []
 for each in PLACES.values():
