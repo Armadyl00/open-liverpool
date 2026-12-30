@@ -3,6 +3,7 @@
 import csv
 import statistics
 
+import pytest
 from playwright.sync_api import expect
 from test_data import ROOT, SALES, data, search
 from test_site import look_up
@@ -19,7 +20,10 @@ def street(name):
 
 
 def raw(name):
-    with (ROOT / "raw" / name).open(encoding="utf-8") as f:
+    path = ROOT / "raw" / name
+    if not path.exists():
+        pytest.skip("run pipeline/fetch.py first")
+    with path.open(encoding="utf-8") as f:
         yield from csv.DictReader(f)
 
 
