@@ -369,7 +369,7 @@ const HEADLINES = {
   stations: () =>
     `People went in or out of ${borough.name}’s ${facts.stations.length} train stations ${millions(facts.city.stations).replace("m", " million")} times in a year`,
   fuel: () => `${show("fuel", cityGet("fuel"))} of ${borough.name} homes ${MEASURES.fuel.house}`,
-  decile: () => `${mostDeprived()} of ${borough.name}’s ${core.areas.length} areas are among the most deprived 10% in England`,
+  decile: () => `${mostDeprived()} of ${borough.name}’s ${core.areas.length} areas are in group 1, England’s most deprived tenth`,
 };
 
 // A second line, for topics where one more figure or a plain meaning helps.

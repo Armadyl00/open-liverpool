@@ -92,7 +92,7 @@ function ward(code, params) {
     const top = COUNTED.includes(key) ? Math.max(...inside.map((a) => get(a, key)), 0.1) : 100;
     const order = (a) => (key === "decile" ? -1 : 1) * get(a, key);
     const figure = (v) =>
-      key === "decile" ? `<span>${depth(v)}</span>` : bar((v / top) * 80, OL.COLOURS.bands[2], show(key, v));
+      key === "decile" ? `<span>${show(key, v)}</span>` : bar((v / top) * 80, OL.COLOURS.bands[2], show(key, v));
     const row = (a) => `<li><span><a href="${placeUrl(a, key)}">${esc(a.n)}</a>${partly(a)}</span>${figure(get(a, key))}</li>`;
     return `<ol class="rank">${[...inside]
       .sort((a, b) => order(b) - order(a))
@@ -144,18 +144,24 @@ const isPartly = (w, a) => w.x.areas.some(([i, partly]) => partly && core.areas[
 // The lowest and highest published figure among the ward’s small areas. They are never added up or averaged.
 function rangeOf(w, key) {
   const values = areasOf(w).map((a) => get(a, key));
-  const [low, high] = [Math.min(...values), Math.max(...values)].map((v) => show(key, v));
-  if (low === high) return low;
-  return `${low} to ${key === "decile" ? high.toLowerCase() : high}`;
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  if (key === "decile" && low !== high) return `Groups ${low}–${high} of 10`;
+  const [first, last] = [low, high].map((v) => show(key, v));
+  return first === last ? first : `${first} to ${last}`;
 }
 const areaCount = (w) => `${w.x.areas.length} small area${w.x.areas.length === 1 ? "" : "s"}`;
 function rangeSentence(w, key) {
   const range = rangeOf(w, key);
-  const city = key === "decile" ? "" : show(key, cityGet(key));
+  if (key === "decile") {
+    const subject =
+      w.x.areas.length === 1 ? "The neighbourhood with homes in this ward falls" : "Neighbourhoods with homes in this ward fall";
+    return `${subject} in ${range.toLowerCase()} in England.`;
+  }
+  const city = show(key, cityGet(key));
   const SAY = {
     tax: `Average full council tax bills: ${range} a year. Across ${borough.name} it is ${city}.`,
     fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range}${w.x.areas.length === 1 ? "" : " in each area"}. ${borough.name} had ${city}.`,
-    decile: `Compared with all areas in England: ${range}.`,
     old: `Homes built before 1900: ${range}. Across ${borough.name} it is ${city}.`,
     fuel: `Homes in fuel poverty in 2024: ${range}. Across ${borough.name} it was ${city}.`,
   };
@@ -170,7 +176,7 @@ function wardFigures(w, keys) {
   const row = (key) => {
     if (AREA_ONLY.includes(key)) {
       const city = {
-        decile: `${mostDeprived()} of ${core.areas.length} areas in the most deprived 10%`,
+        decile: `${mostDeprived()} of ${core.areas.length} areas in group 1`,
         fires: `${(facts.city.fires / core.areas.length).toFixed(1)} an area`,
       };
       return [

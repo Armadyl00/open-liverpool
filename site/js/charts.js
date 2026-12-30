@@ -81,10 +81,10 @@ const tenBoxes = (on) =>
 const ends = (left, right) => `<div class="ends"><span>${left}</span><span>${right}</span></div>`;
 // How many of the areas are in each tenth of England.
 function deprivationTenths(on) {
-  const bars = Array.from({ length: 10 }, (_, i) => [core.areas.filter((a) => get(a, "decile") === i + 1).length]);
+  const bars = Array.from({ length: 10 }, (_, i) => [core.areas.filter((a) => get(a, "decile") === i + 1).length, String(i + 1)]);
   return (
-    columns(bars, String, `${borough.name} areas in each tenth of England, most deprived first`, on ? on - 1 : null) +
-    ends("Most deprived 10% in England", "Least deprived 10%")
+    columns(bars, String, `${borough.name} neighbourhoods by deprivation group in England`, on ? on - 1 : null) +
+    ends("Most deprived", "Least deprived")
   );
 }
 // Tables used on more than one page.

@@ -88,7 +88,7 @@ function sources() {
     <p>Fuel poverty figures are estimates. The government advises against reading much into small differences between small areas.</p>
     </details>
     <details class="more"><summary>Deprivation</summary>
-    <p>Deprivation groups compare areas across England. Not everyone in a deprived area is deprived.</p>
+    <p>${DEPRIVATION_GROUPS} ${DEPRIVATION_SCALE} The ranking describes the neighbourhood as a whole.</p>
     </details>
     <details class="more"><summary>Sewage spills</summary>
     <p>Storm overflows release rainwater mixed with sewage when sewers are too full. We include the ones inside the ${borough === PLACES.liverpool ? "city boundary that empty into the Mersey" : `${borough.name} boundary, whichever water they empty into. The regulator treats one that was monitored for less than 90% of the year as incomplete, and we mark those`}, as reported by United Utilities. A counted spill is a regulator’s measure: one long release can count several times, and several short ones can count once. Overflows can run at the same time, so their hours can’t be added up to say how long sewage was entering the water. The figures don’t show how much came out or whether the water is safe.</p>

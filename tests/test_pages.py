@@ -144,6 +144,43 @@ def test_figures_come_with_their_context(web, page):
     expect(page.locator(".detail")).to_contain_text("The same mix of crimes across Liverpool would give 49%")
 
 
+def test_deprivation_links_use_one_scale_on_a_phone(web, page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(web + "?show=decile")
+    key = page.locator(".maplegend")
+    expect(key).to_contain_text("Deprivation groups in England")
+    expect(key.locator("li")).to_have_text(["Groups 4–10", "Groups 2–3", "Group 1"])
+    expect(key).to_contain_text("Group 1 is the most deprived. Group 10 is the least deprived.")
+
+    page.goto(web + "area/greenbank-drive/?show=decile")
+    summary = page.locator(".deprivation-summary")
+    expect(summary).to_contain_text("Group 2 of 10")
+    expect(summary).to_contain_text("In England’s second-most deprived group")
+    assert summary.bounding_box()["y"] < 844
+    expect(page.locator(".detail")).to_contain_text("National rank 3,797 of 33,755")
+    expect(page.locator(".detail")).to_contain_text("Nearby streets can fall into different neighbourhoods")
+    page.get_by_role("tab", name="Homes").click()
+    expect(summary).to_be_hidden()
+    expect(page.locator(".area-summary")).to_be_visible()
+
+    page.goto(web + "ward/greenbank-park/?show=decile")
+    expect(page.locator(".sentence")).to_have_text("Neighbourhoods with homes in this ward fall in groups 2–10 of 10 in England.")
+    expect(page.locator(".rank li", has_text="Greenbank Drive")).to_contain_text("Group 2 of 10")
+    expect(page.locator(".rank li", has_text="Palmerston Road")).to_contain_text("Group 10 of 10")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_deprivation_compare_labels_the_neighbourhood_groups(web, page):
+    page.goto(web + "compare/?areas=E01006551,E01006524&show=decile")
+    charts = page.locator(".pair.charts")
+    expect(charts).to_contain_text("Group 2 of 10")
+    expect(charts).to_contain_text("Group 10 of 10")
+    expect(charts).to_contain_text("In England’s second-most deprived group")
+    expect(charts).to_contain_text("Among the 10% least deprived neighbourhoods in England")
+    row = page.locator(".diff").get_by_role("row", name=re.compile("Deprivation"))
+    expect(row).to_contain_text("Greenbank Drive area is in a more deprived group")
+
+
 def test_picker_shows_whole_names_on_a_phone(web, page):
     page.set_viewport_size({"width": 390, "height": 800})
     page.goto(web + "?show=price")
