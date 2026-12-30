@@ -1,7 +1,8 @@
 # The website, with a page for every area and ward: plain files behind nginx, running as an ordinary user.
 FROM python:3.13-slim AS pages
 WORKDIR /app
-COPY pipeline/pages.py pipeline/
+COPY pipeline/pages.py pipeline/notices.py pipeline/
+COPY LICENSE DATA-LICENCES.md ./
 COPY site site
 ARG SITE_URL=
 RUN SITE_URL="$SITE_URL" python pipeline/pages.py

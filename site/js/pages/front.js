@@ -1,5 +1,5 @@
 /* The front page: find a street, pick a ward on the map, or choose a topic. */
-const TRY = ["Penny Lane", "Lark Lane", "Smithdown Road"];
+const TRY = ["Aigburth Road", "Penny Lane", "Smithdown Road"];
 // The one figure beside each topic, with what it counts. Counts over a period say how long it was.
 const ANSWERS = {
   decile: () => `${mostDeprived()} <small>of ${core.areas.length}</small>`,
@@ -31,13 +31,13 @@ function front() {
     `<section><h3>${name}</h3><ul>${keys
       .map(
         (k) =>
-          `<li><a href="${topicUrl(k)}">${topicName(k)} <b>${answer(k)}</b></a></li>` +
+          `<li><a href="${topicUrl(k)}"><span>${topicName(k)}</span> <b>${answer(k)}</b></a></li>` +
           (k === "take" ? `<li><a href="${foodUrl()}">Food hygiene ratings</a></li>` : ""),
       )
       .join("")}</ul></section>`;
   header("front");
   main.innerHTML = `<div class="front"><div class="ask"><h1 tabindex="-1">Look up a street in Liverpool</h1>
-      <p class="lead">See who lives there, what homes sell for, how much crime there is and what’s nearby, all from public records.</p>
+      <p class="lead">Find sold prices and food hygiene ratings on your street. Explore crime, housing, schools and the people who live in the surrounding area.</p>
       <div class="slot"></div>
       <p class="try">Try ${TRY.map((s) => `<button>${s}</button>`).join(" ")}</p></div>
     <div class="map" role="region" aria-label="Map of Liverpool’s wards. You can also find a ward with the search box."></div></div>

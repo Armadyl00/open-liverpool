@@ -45,7 +45,7 @@ const CHARTS_OF = {
     const rows = [...kinds.slice(0, 6), ...(rest ? [["Everything else", rest]] : [])];
     const [places, name] = place.w === undefined ? [core.wards, "ward"] : [core.areas, "area"];
     const reports = `${number(x.antisocial)} report${x.antisocial === 1 ? "" : "s"}`;
-    return `<section><h2>Crimes recorded in a year</h2><p class="figure"><b>${number(x.crimes)}</b>
+    return `<section><h2>Crimes recorded in this ${name}</h2><p class="cap">${WHEN.crimes}</p><p class="figure"><b>${number(x.crimes)}</b>
         <span>${number(Math.round(middle(places.map((p) => p.x.crimes))))} in a typical Liverpool ${name}</span></p>
         <p class="cap">There were also ${reports} of anti-social behaviour, which police count separately.</p></section>
       ${mix(
@@ -53,7 +53,7 @@ const CHARTS_OF = {
         rows.map(([kind]) => kind),
         rows.map(([, n]) => n),
       )}
-      <p class="src">Merseyside Police, ${WHEN.crimes}. Locations are approximate.</p>`;
+      <p class="src">Merseyside Police move incidents to nearby map points for privacy. A street name can’t tell us how many crimes happened on that street.</p>`;
   },
 };
 
@@ -69,14 +69,9 @@ function summary(place) {
       ? `${place.x.aged[most]}% of people ${here} are ${words[most]}, compared with ${aged[most]}% across Liverpool.`
       : `People ${here} are a similar mix of ages to Liverpool as a whole.`;
   if (place.w === undefined) return people; // a ward's price is in "What is it like to live in?"
-  const [v, city] = [get(place, "price"), cityGet("price")];
-  if (v === null) return `${people} Too few homes sold to give a typical price.`;
-  const gap = v / city - 1;
-  const homes =
-    Math.abs(gap) < 0.05
-      ? `about the same as the ${pounds(city)} across the city`
-      : `${gap > 0 ? "more" : "less"} than the ${pounds(city)} across the city`;
-  return `${people} Homes typically sell for ${pounds(v)}, ${homes}.`;
+  const [v, sales] = place.sold;
+  if (v === null) return `${people} Too few standard sales for an area price.`;
+  return `${people} The area median was ${pounds(v)} across ${number(sales)} standard sales.`;
 }
 
 const partTabs = () =>

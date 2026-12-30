@@ -21,6 +21,7 @@ import requests
 RAW = Path(__file__).resolve().parent.parent / "raw"
 ARC = "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services"
 LSOA = f"{ARC}/LSOA_2021_EW_BFE_V10_RUC/FeatureServer/3/query"
+OA_WARDS = f"{ARC}/OA21_WD25_LAD25_EW_LU_v3/FeatureServer/0/query"
 WARD = f"{ARC}/WD_MAY_2025_UK_BFC_V2/FeatureServer/0/query"
 GOV = "https://assets.publishing.service.gov.uk/media"
 # Sefton, Knowsley, St Helens, Wirral, Halton, Cheshire West and Chester
@@ -83,13 +84,12 @@ SOURCES = {
     "merseyside.osm.pbf": ("https://download.geofabrik.de/europe/united-kingdom/england/merseyside-latest.osm.pbf", {}),
 }
 
-PRICES = "http://prod.publicdata.landregistry.gov.uk.s3-website-eu-west-1.amazonaws.com/pp-{}.csv"
+PRICES = "https://price-paid-data.publicdata.landregistry.gov.uk/pp-{}.csv"
 PRICE_YEARS = [2005, 2006, 2007, *range(2013, periods.SALES_YEAR + 1)]
 HEADERS = {"User-Agent": "open-liverpool-build/1.0"}
 
 
 POLICE = "https://data.police.uk/data/archive/latest.zip"
-MONTHS = periods.year_to(periods.NOW["crimes"])
 STOPS = "https://data.police.uk/api/stops-force"
 STOP_MONTHS = periods.year_to(periods.NOW["stops"])
 SCHOOLS = "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata{}.csv"
@@ -166,10 +166,14 @@ def get(url, **options):
 
 
 def save(path, head, rows):
-    with path.open("w", newline="", encoding="utf-8") as f:
-        out = csv.writer(f)
-        out.writerow(head)
-        out.writerows(rows)
+    # A failed download must leave the previous file intact, including during a cache upgrade.
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        staged = Path(folder) / path.name
+        with staged.open("w", newline="", encoding="utf-8") as f:
+            out = csv.writer(f)
+            out.writerow(head)
+            out.writerows(rows)
+        staged.replace(path)
 
 
 def sales(path):
@@ -187,16 +191,37 @@ def sales(path):
     save(path, ["price", "date", "postcode", "type", "category", "new", "number", "flat", "street"], rows())
 
 
+def census_wards(path):
+    """ONS assigns each Census output area to one May 2025 ward. The service caps each page at 1,000."""
+    query = {"where": "LAD25CD='E08000012'", "f": "json"}
+    total = get(OA_WARDS, params=query | {"returnCountOnly": "true"}).json()["count"]
+    params = query | {"outFields": "OA21CD,WD25CD", "returnGeometry": "false", "orderByFields": "OA21CD"}
+    mapping = {}
+    while len(mapping) < total:
+        page = get(OA_WARDS, params=params | {"resultOffset": len(mapping), "resultRecordCount": 1000}).json()
+        if not page["features"]:
+            raise ValueError("ONS ward lookup ended before all output areas were returned")
+        for feature in page["features"]:
+            row = feature["attributes"]
+            code = row["OA21CD"]
+            if not code or code in mapping or not row["WD25CD"]:
+                raise ValueError(f"Duplicate or incomplete output area in ONS ward lookup: {code}")
+            mapping[code] = row["WD25CD"]
+    expected = {f["properties"]["WD25CD"] for f in json.loads((RAW / "wards.json").read_text())["features"]}
+    if len(mapping) != total or set(mapping.values()) != expected:
+        raise ValueError("ONS Census lookup and ward boundaries disagree")
+    save(path, ["oa", "ward"], sorted(mapping.items()))
+
+
 def crime(path):
     def rows():
         z = zipfile.ZipFile(io.BufferedReader(Remote(POLICE), 1 << 20))
-        for month in MONTHS:
+        for month in periods.police_months(periods.NOW["crimes"]):
             for x in csv.DictReader(io.TextIOWrapper(z.open(f"{month}/{month}-merseyside-street.csv"), "utf-8")):
                 if x["LSOA name"].startswith("Liverpool "):
-                    street = x["Location"].removeprefix("On or near ")
-                    yield [x["Month"], x["LSOA code"], x["Crime type"], x["Last outcome category"], street]
+                    yield [x["Month"], x["LSOA code"], x["Crime type"], x["Last outcome category"], x["Longitude"], x["Latitude"]]
 
-    save(path, ["month", "lsoa", "type", "outcome", "street"], rows())
+    save(path, ["month", "lsoa", "type", "outcome", "longitude", "latitude"], rows())
 
 
 def stops(path):
@@ -437,6 +462,7 @@ def food(path):
 # Files made from part of a much larger source.
 PARTS = {
     "sales.csv": (sales, PRICES),
+    "oa_wards.csv": (census_wards, OA_WARDS),
     "crime.csv": (crime, POLICE),
     "stops.csv": (stops, STOPS),
     "schools.csv": (schools, SCHOOLS),
@@ -465,17 +491,23 @@ def main():
             if name.endswith(".json") and not r.json().get("features"):
                 raise SystemExit(f"{name}: the service answered but sent no areas")
             path.write_bytes(r.content)
-        if name not in log:
             log[name] = {"url": url, "fetched": str(datetime.date.today())}
         data = path.read_bytes()
-        log[name].update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        log.setdefault(name, {"url": url, "fetched": str(datetime.date.today())}).update(
+            bytes=len(data), sha256=hashlib.sha256(data).hexdigest()
+        )
         print(f"{name:22} {len(data):>11,}")
     for name, (make, url) in PARTS.items():
         path = RAW / name
         if refresh and make is not food:
             continue
         missing_food = make is food and any(not (RAW / f"food_{a}.xml").exists() for a in FOOD_HERE)
-        if refresh or missing_food or not path.exists():
+        # Older caches kept a police street label but no map point. Never reuse them as ward evidence.
+        old_crime = False
+        if make is crime and path.exists():
+            with path.open(encoding="utf-8") as f:
+                old_crime = "longitude" not in f.readline()
+        if refresh or missing_food or old_crime or not path.exists():
             if make is food:
                 log.update(food(path))
             else:

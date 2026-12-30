@@ -2,7 +2,10 @@
 
 import base64
 import re
+from html import escape
 from pathlib import Path
+
+from notices import licences
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
@@ -29,6 +32,9 @@ for name in re.findall(r'<script src="(js/[^"]+)">', page):
 for old, new in swaps.items():
     assert page.count(old) == 1, old
     page = page.replace(old, new)
+# Licence notices must still travel with the single file when it is copied out of the repository.
+# A direct visit to #/sources can render before the parser reaches the end of the document.
+page = page.replace("<body>", f'<body><template id="licences">{escape(licences())}</template>', 1)
 out = ROOT / "dist" / "Open-Liverpool.html"
 out.parent.mkdir(exist_ok=True)
 out.write_text(page, encoding="utf-8")

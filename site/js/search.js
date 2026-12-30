@@ -43,6 +43,13 @@ async function loadSearch() {
   return index;
 }
 
+// Shared links can only label the map with a street that actually crosses that area.
+function streetIn(area, name) {
+  if (!name || name === area.n) return area.n;
+  const i = core.areas.indexOf(area);
+  return index?.streets.find((s) => s.n === name && s.areas.includes(i))?.n;
+}
+
 // How many letters are wrong, missing, extra or swapped with the next one.
 function slips(a, b) {
   let [before, last] = [[], [...Array(b.length + 1).keys()]];

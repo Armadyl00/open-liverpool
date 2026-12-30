@@ -10,7 +10,8 @@ import threading
 
 import pytest
 from playwright.sync_api import expect
-from test_site import ROOT, Quiet, look_up
+from test_data import core, facts
+from test_site import BUNDLE, ROOT, Quiet, look_up
 
 WEB = ROOT / "dist/web"
 
@@ -162,7 +163,7 @@ def test_front_page_reaches_every_place_without_scripts(web, browser):
     page.get_by_role("link", name="Everton", exact=True).click()
     expect(page.locator("main")).to_contain_text("What is Everton, Liverpool like to live in?")
     page.get_by_role("link", name="Everton West").click()
-    expect(page.locator("main")).to_contain_text("for every 1,000 residents")
+    expect(page.locator("main")).to_contain_text("per 1,000 residents counted in 2021")
     page.context.close()
 
 
@@ -215,3 +216,79 @@ def test_blocks_added_code_but_keeps_pictures_and_downloads(web, browser):
     assert blocked and not page.evaluate("window.ran")
     assert all(url.startswith((web, "blob:", "data:")) for url in asked if "example.com" not in url)
     page.close()
+
+
+def test_central_places_show_counts_and_no_resident_rate(web, page):
+    for kind, name in (
+        ("ward", "waterfront-north"),
+        ("ward", "city-centre-south"),
+        ("place", "liverpool-city-centre"),
+        ("place", "ropewalks"),
+    ):
+        path = f"{kind}/{name}/"
+        html = (WEB / path / "index.html").read_text()
+        assert "Police recorded" in html and "per 1,000 residents" not in html
+        page.goto(web + path)
+        expect(page.locator(".like")).to_contain_text("Police recorded")
+        if kind == "ward":
+            page.get_by_role("tab", name="Crime").click()
+        expect(page.locator(".figures")).to_be_visible()
+        expect(page.locator("main")).not_to_contain_text("per 1,000 residents")
+
+
+def test_static_pages_match_crime_counts_and_round_half_thousands_up(web):
+    rounded = 0
+    for kind in ("areas", "wards"):
+        for place, extra in zip(core[kind], facts[kind], strict=True):
+            slug = re.sub(r"[^a-z0-9]+", "-", re.sub(r"['’]", "", place["n"].lower())).strip("-")
+            html = (WEB / kind[:-1] / slug / "index.html").read_text()
+            if kind == "wards":
+                assert f"Police recorded {extra['crimes']:,} crimes" in html
+            price = place["sold"][0]
+            if price and price % 1000 == 500:
+                rounded += 1
+                assert f"£{price + 500:,}" in html
+    assert rounded
+
+
+def test_release_carries_licences_and_no_source_downloads(web, page):
+    assert (WEB / ".nojekyll").is_file()
+    assert {p.name for p in WEB.iterdir() if p.is_dir()} == {"area", "ward", "place", "js", "data", "vendor"}
+    assert not any(p.suffix in {".csv", ".py", ".zip", ".env"} for p in WEB.rglob("*"))
+    page.goto(web + "#/sources")
+    link = page.get_by_role("link", name="Software licences and data credits")
+    expect(link).to_have_attribute("href", re.compile(r"licences[.]txt$"))
+    notices = (WEB / "licences.txt").read_text()
+    for name in ("LICENSE", "DATA-LICENCES.md", "site/vendor/leaflet-LICENSE.txt", "site/vendor/cabin-OFL.txt"):
+        assert (ROOT / name).read_text().strip() in notices
+
+
+def test_offline_licences_travel_with_the_file(web, page):
+    if not BUNDLE.exists():
+        pytest.skip("run pipeline/bundle.py first")
+    page.goto(BUNDLE.as_uri() + "#/sources")
+    page.locator(".notices summary").click()
+    for term in ("OpenStreetMap contributors", "HM Land Registry data", "leaflet-LICENSE", "cabin-OFL"):
+        expect(page.locator(".notices pre")).to_contain_text(term)
+
+
+def test_search_keeps_the_postcode_out_of_requests_and_urls(web, page):
+    requested = []
+    page.on("request", lambda r: requested.append(r.url))
+    page.goto(web)
+    look_up(page, "L1 4DN")
+    expect(page.locator(".title")).to_contain_text("L1 4DN")
+    page.get_by_role("tab", name="Crime").click()
+    expect(page.locator(".charted")).to_contain_text("Crimes recorded in this area")
+    assert all(u.startswith((web, "data:", "blob:")) for u in requested)
+    assert all("L14DN" not in u.upper().replace("%20", "").replace("+", "") for u in [page.url, *requested])
+
+
+@pytest.mark.parametrize("invalid", ["https://someone@example.org/", "https://bad.example/?private", "file:///tmp/"])
+def test_rejects_invalid_site_address_before_replacing_output(web, invalid):
+    before = (WEB / "index.html").read_bytes()
+    proc = subprocess.run(
+        [sys.executable, ROOT / "pipeline/pages.py"], env={**os.environ, "SITE_URL": invalid}, capture_output=True
+    )
+    assert proc.returncode != 0 and b"SITE_URL" in proc.stderr
+    assert before == (WEB / "index.html").read_bytes()

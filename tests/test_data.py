@@ -100,7 +100,7 @@ def test_facts_line_up_with_the_areas():
     for a, x in zip(core["areas"], facts["areas"]):
         assert sum(x["bands"]) == 100 and 1782 <= x["bill"] <= 5347
         assert x["btlSales"] <= x["sales"] and (x["btl"] is None) == (x["sales"] < 30)
-        assert (x["crime"] is None) == (x["crimes"] < 50) and sum(k[1] for k in x["kinds"]) == x["crimes"]
+        assert (x["crime"] is None) == (x["outcomeCrimes"] < 50) and sum(k[1] for k in x["kinds"]) == x["crimes"]
         assert len(x["shops"]) == x["take"]
         if a["sold"][0]:
             assert x["tax"] == pytest.approx(100 * x["bill"] / a["sold"][0], abs=0.02)
@@ -108,10 +108,10 @@ def test_facts_line_up_with_the_areas():
 
 def test_parts_add_up_to_the_city():
     city = facts["city"]
-    for key in ("crimes", "take"):
-        whole = sum(x[key] for x in facts["areas"])
-        assert whole == sum(x[key] for x in facts["wards"]) and 0 <= city[key] - whole < 10
+    whole = sum(x["take"] for x in facts["areas"])
+    assert whole == sum(x["take"] for x in facts["wards"]) and 0 <= city["take"] - whole < 10
     assert sum(t[1] for t in city["crimeTypes"]) == city["crimes"]
+    assert sum(t[1] for t in city["outcomeTypes"]) == city["outcomeCrimes"]
     assert sum(city["ratings"]["Liverpool"]) == city["take"]
     pairs = city["twice"]
     assert pairs["house"][1] + pairs["flat"][1] == pairs["all"][1] > 1500 and pairs["new"][1] <= pairs["flat"][1]
@@ -257,6 +257,12 @@ def test_people_add_up_and_match_the_census():
 
 def test_crime_kinds_add_up_everywhere():
     for x in [*facts["areas"], *facts["wards"]]:
-        assert sum(n for _, n, _ in x["kinds"]) == x["crimes"]
-    for name in ("crimes", "antisocial"):
-        assert sum(x[name] for x in facts["areas"]) == sum(x[name] for x in facts["wards"]) == facts["city"][name]
+        assert sum(n for _, n in x["kinds"]) == x["crimes"]
+        assert sum(n for _, n, _ in x["outcomeTypes"]) == x["outcomeCrimes"]
+        n = x["outcomeCrimes"]
+        assert x["crime"] == (round(100 * sum(r[2] for r in x["outcomeTypes"]) / n) if n >= 50 else None)
+    for name in ("crimes", "antisocial", "outcomeCrimes"):
+        missing = facts["city"][name + "OutsideWards"]
+        assert 0 <= missing < facts["city"][name] / 100
+        assert sum(x[name] for x in facts["areas"]) == facts["city"][name]
+        assert sum(x[name] for x in facts["wards"]) + missing == facts["city"][name]

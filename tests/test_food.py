@@ -19,6 +19,12 @@ def test_register_keeps_status_and_drops_private_address_fields():
     names = {street for street, _ in search["streets"]}
     assert len({s[3] for s in places}) == len(places) > 4000
     assert food["date"] == facts["city"]["foodDate"]
+    # Hidden addresses may count towards totals, never expose a business ID outside the public directory.
+    public_ids = {s[3] for s in places}
+    assert set(facts["city"]["pending"]) <= public_ids
+    for key in ("low", "old"):
+        assert {row[3] for row in facts["city"][key]} <= public_ids
+    assert {row[3] for area in facts["areas"] for row in area["shops"]} <= public_ids
     assert {s[7] for s in places if s[7]} == set(facts["city"]["foodStreets"]) <= names
     assert len(facts["city"]["foodStreets"]) > 600
     for name, score, rated, key, kind, area, ward, _street in places:

@@ -16,11 +16,11 @@ function ward(code, params) {
   const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   header("ward", w.n);
   main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(w.n)}</h1>
-      <p class="mute">Council ward, about ${number(Math.round(w.v[0] / 100) * 100)} people${shared}</p><p class="lead">${summary(w)}</p>
+      <p class="mute">Council ward, about ${number(Math.round(w.v[0] / 100) * 100)} people in 2021${shared}</p><p class="lead">${summary(w)}</p>
       <div class="show"><label for="show">Colour the map by</label> <select id="show">${keys.map(option).join("")}</select>
         <div class="legend"></div></div></div>
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
-    <div class="w">${likeToLive(w.about, `The figures cover the ward drawn on the map. People may put its edges somewhere else.`)}</div>
+    <div class="w">${likeToLive(w.about, `The outline is the council ward. The areas listed below can cross its boundary.`)}</div>
     ${partTabs()}
     <div id="part" role="tabpanel" tabindex="-1" class="w"><div class="charted"></div><div class="figures"></div><div class="extra"></div></div>
     <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><div class="inside"></div></section>
@@ -30,7 +30,11 @@ function ward(code, params) {
     markTab(part);
     $(".charted").innerHTML = CHARTS_OF[part]?.(w) || "";
     const rows = keys.filter((k) => partOf(k) === part && !CHARTED.includes(k));
-    $(".figures").innerHTML = wardFigures(w, rows, inside);
+    const estimates = { people: "Fuel poverty and deprivation", homes: "House ages and council tax", crime: "Outdoor fires" };
+    const caveat = estimates[part]
+      ? `<p class="src">${estimates[part]} use whole areas that can extend beyond this ward.</p>`
+      : "";
+    $(".figures").innerHTML = wardFigures(w, rows, inside) + caveat;
     $(".extra").innerHTML =
       part === "local"
         ? `${schools.length ? `<section><h2>Schools</h2>${schoolMeals(schools)}</section>${ofsted(schools)}` : ""}
@@ -65,7 +69,7 @@ function ward(code, params) {
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across Liverpool.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across Liverpool.`,
       flood: `${v} of the ${city} Liverpool addresses at medium or high risk of flooding. ${MEASURES.flood.explain}`,
-      crime: `Police closed ${v} of crimes without identifying a suspect, compared with ${city} across Liverpool.`,
+      crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across Liverpool.`,
       stops: `${v} of the ${city} stop and searches in Liverpool in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across Liverpool.`}`,
       fires: `${v} of the ${city} outdoor fires recorded as deliberate in Liverpool from April 2023 to March 2026.`,
       take: `${v} of Liverpool’s ${city} takeaways.`,
@@ -143,10 +147,12 @@ function wardFigures(w, keys, inside) {
     if (key === "stops")
       return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalStops())} in a typical ward`];
     const counted = ["take", "fires", "bets", "flood"].includes(key);
-    return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
+    const name = key === "crime" ? `${MEASURES[key].name}<small>${WHEN.outcomes}</small>` : MEASURES[key].name;
+    return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };
   const rows = keys.map(row);
-  const crimes = ["Crimes in a year for every 1,000 residents", `<b>${number(w.about.rate)}</b>`, number(about.city)];
-  if (keys.includes("crime")) rows.unshift(crimes);
+  if (keys.includes("crime") && w.about.rate != null) {
+    rows.unshift(["Crimes per 1,000 residents counted in 2021", `<b>${number(w.about.rate)}</b>`, number(about.city)]);
+  }
   return rows.length ? grid(["", "Here", "Liverpool"], rows) : "";
 }

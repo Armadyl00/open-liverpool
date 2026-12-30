@@ -9,12 +9,21 @@ import re
 import shutil
 from html import escape
 from pathlib import Path
+from urllib.parse import urlsplit
+
+from notices import licences
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 OUT = ROOT / "dist" / "web"
 URL = os.environ.get("SITE_URL", "").strip()
-URL = URL and URL.rstrip("/") + "/"
+if URL:
+    parts = urlsplit(URL)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None or parts.query or parts.fragment:
+        raise ValueError("SITE_URL must be a public HTTP(S) address without credentials, query or fragment")
+    if re.search(r'[\s<>"\x27&?#\\\\]', URL) or ".." in parts.path.split("/"):
+        raise ValueError("Invalid characters in SITE_URL")
+    URL = URL.rstrip("/") + "/"
 
 # GitHub Pages can't send security headers, so each page carries the rules itself. nginx.conf has the same ones.
 # They aren't in site/index.html because that also opens straight from a folder, where 'self' may match nothing.
@@ -44,7 +53,9 @@ for name, found in search["streets"]:
     for i in found:
         streets[i].append(name)
 
-pounds = lambda v: f"£{round(v, -3):,}"
+# Match the browser and the ward summaries on values ending in £500 or half a percentage point.
+whole = lambda v: int(v + 0.5)
+pounds = lambda v: f"£{whole(v / 1000) * 1000:,}"
 link = lambda kind, place: f'<a href="../../{kind}/{slug(place["n"])}/">{escape(place["n"])}</a>'
 items = lambda rows: "<ul>" + "".join(f"<li>{row}</li>" for row in rows) + "</ul>"
 
@@ -55,9 +66,9 @@ summary_of = lambda told: "".join(f"<p>{escape(line)}</p>" for line in told["say
 def figures(place, extra):
     rows = [
         ("Typical sold price", place["sold"][0] and pounds(place["sold"][0])),
-        ("Buy-to-let and company sales", extra["btl"] is not None and f"{extra['btl']}%"),
-        ("Homes owned by the people living there", f"{round(place['v'][5])}%"),
-        ("Homes rented privately", f"{round(place['v'][3])}%"),
+        ("Buy-to-let, company sales and repossessions", extra["btl"] is not None and f"{extra['btl']}%"),
+        ("Homes owned by the people living there", f"{whole(place['v'][5])}%"),
+        ("Homes rented privately", f"{whole(place['v'][3])}%"),
         ("Takeaways", str(extra["take"])),
     ]
     return [(name, value) for name, value in rows if value]
@@ -100,6 +111,8 @@ def page(path, title, description, content=None):
 
 shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(SITE, OUT)
+(OUT / "licences.txt").write_text(licences(), encoding="utf-8")
+(OUT / ".nojekyll").touch()
 summary = re.search(r'name="description" content="([^"]+)"', (SITE / "index.html").read_text(encoding="utf-8"))[1]
 everywhere = sorted([("place", p) for p in about["names"]] + [("ward", w) for w in wards], key=lambda p: p[1]["n"])
 front = [link(*p).replace("../../", "./") for p in everywhere]
@@ -116,7 +129,7 @@ for i, area in enumerate(areas):
             f"Public records for the streets around {area['n']} in {ward['n']}: {sentence(rows)}.",
             body(
                 area["n"],
-                f"{link('ward', ward)}, {area['pc']}",
+                f"{link('ward', ward)}, {area['pc']}. Figures cover the surrounding area. {about['dates']}",
                 rows,
                 [("Streets in this area", [escape(s) for s in streets[i]]), (f"More of {escape(ward['n'])}", beside)],
             ),
@@ -125,14 +138,16 @@ for i, area in enumerate(areas):
 for i, ward in enumerate(wards):
     told = about["wards"][i]
     rows = figures(ward, facts["wards"][i])
-    rows.insert(1, ("Crimes in a year for every 1,000 residents", f"{told['rate']:,}"))
+    rows.insert(1, ("Crimes recorded in a year", f"{facts['wards'][i]['crimes']:,}"))
+    if told["rate"] is not None:
+        rows.append(("Crimes per 1,000 residents counted in 2021", f"{told['rate']:,}"))
     inside = [link("area", a) for a in areas if a["w"] == i]
     shared = [link("place", name) for name in about["names"] if i in name.get("wards", [])]
     addresses.append(
         page(
             f"ward/{slug(ward['n'])}/",
             f"{told['ask']} | Open Liverpool",
-            f"{ward['n']} ward from public records: {sentence(rows)}.",
+            f"{ward['n']} ward from public records: {sentence(rows)}. {about['dates']}",
             body(ward["n"], "Ward in Liverpool", rows, [("Small areas", inside), ("Part of", shared)], told),
         )
     )
@@ -144,7 +159,7 @@ for name in about["names"]:
         page(
             f"place/{slug(name['n'])}/",
             f"{name['ask']} | Open Liverpool",
-            " ".join(name["say"][1:]),
+            " ".join([*name["say"][1:], about["dates"]]),
             body(name["n"], f"{len(inside)} {kind}", [], [("Wards" if split else "Small areas", inside)], name),
         )
     )

@@ -53,11 +53,14 @@ async function picture(a, street, key) {
     text(`Across Liverpool it was ${inHundred(cityGet(key))}.`, 60, 1250, 34);
   }
   const mark = await drawing(LOGO.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="88" '));
-  x.drawImage(mark, 60, 1276, 34, 42);
-  const used = 46 + text("Open Liverpool", 106, 1312, 30, 700);
+  x.drawImage(mark, 60, 1282, 34, 42);
+  const used = 46 + text("Open Liverpool", 106, 1314, 30, 700);
   x.textAlign = "right";
   const from = { decile: "Indices of deprivation 2025", fuel: "Fuel poverty statistics 2024" }[key] || "Census 2021";
-  text(`${from}. © OpenStreetMap contributors. Contains OS data.`, W - 60, 1312, 23, 400, "#566066", W - 150 - used);
+  const credit = (line, y) => text(line, W - 60, y, 21, 400, "#404b51", W - 150 - used);
+  credit(`${from} · © OpenStreetMap contributors · https://www.openstreetmap.org/copyright`, 1280);
+  credit("Contains OS data © Crown copyright and database right 2026.", 1305);
+  credit("Source: Office for National Statistics. Open Government Licence v3.0.", 1330);
   return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("No picture"))), "image/png"));
 }
 function save(url, name) {
