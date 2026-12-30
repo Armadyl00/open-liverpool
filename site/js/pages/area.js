@@ -169,6 +169,7 @@ function area(code, params) {
     if (areaOnly) p.set("areaOnly", "1");
     if (params.has("streetOnly")) p.set("streetOnly", "1");
     p.set("show", key);
+    if (key === "resale") p.set("period", resaleSpan);
     history.replaceState(history.state, "", `${areaUrl(a)}?${p}`);
     if (note) note.url = window.location.href;
     fill();

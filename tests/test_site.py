@@ -361,17 +361,18 @@ def test_a_ward_with_few_resold_homes_shows_the_figure_and_the_count(visit):
     change, homes, _ = x["twice"]["decade"]["all"]
     assert homes < 10
     ward = core["wards"][i]
-    page = visit(f"#/ward/{ward['c']}?show=resale", width=390)
+    page = visit(f"#/ward/{ward['c']}?show=resale&period=decade", width=390)
     expect(page.locator(".sentence")).to_contain_text(f"The {homes} homes sold in {for_site()['resales']['decade']['from']}")
     expect(page.locator(".sentence")).to_contain_text(f"{abs(change)}%")
     # One unusual sale can move it a lot, so it isn't ranked.
-    page = visit("#/?show=resale")
+    page = visit("#/?show=resale&period=decade")
     expect(page.locator(".lists")).not_to_contain_text(ward["n"])
 
 
 def test_choosing_the_years_to_compare(visit):
     resales, twice = for_site()["resales"], facts["city"]["twice"]
-    page = visit("#/?show=resale", width=390)
+    page = visit("#/", width=390)
+    page.get_by_role("link", name="Price change when resold", exact=False).click()
     headline, periods = page.locator(".headline"), page.locator(".periods")
     expect(headline).to_contain_text(f"{twice['decade']['all'][0]}% more")
     expect(headline).to_contain_text(f"Inflation was {resales['decade']['inflation']}%")
@@ -386,10 +387,12 @@ def test_choosing_the_years_to_compare(visit):
     expect(headline).to_contain_text(f"{abs(twice['before']['all'][0])}% less")
     expect(periods.locator("[aria-pressed=true]")).to_have_text(resales["before"]["label"])
     assert page.evaluate("document.documentElement.scrollWidth") <= 390
-    # The other borough keeps the years. Another topic, or another page, starts from the latest ten years.
+    # Both the borough switch and the detail links keep the selected period.
     assert "period=before" in page.locator(".boroughs a").last.get_attribute("href")
     page.locator(".lists a").first.click()
-    expect(page.locator(".sentence")).to_contain_text(f"again in {resales['decade']['to']}")
+    expect(page.locator(".sentence")).to_contain_text(f"again in {resales['before']['to']}")
+    page.reload()
+    expect(page.locator(".sentence")).to_contain_text(f"again in {resales['before']['to']}")
     rows = page.locator(".resales > table tbody tr")
     expect(rows).to_have_count(3)
     for row, span in zip(rows.all(), resales.values()):
@@ -632,7 +635,7 @@ def test_a_small_price_change_still_draws_a_bar(visit):
 
 def test_limits_open_by_topic(visit):
     page = visit("#/sources", width=390)
-    assert page.locator(".limits details").count() == 21
+    assert page.locator(".limits details").count() == 22
     page.locator(".limits summary", has_text="Crimes").click()
     expect(page.locator(".limits")).to_contain_text("Police move each crime")
 

@@ -2,7 +2,6 @@
 function home(params) {
   let key = CITY_TOPICS.includes(params.get("show")) ? params.get("show") : "price";
   const only = readFilters(params.get("only"));
-  if (Object.hasOwn(RESALES, params.get("period"))) resaleSpan = params.get("period");
   const button = (k) => `<button data-key="${k}">${topicName(k)}</button>`;
   header("home", "");
   main.innerHTML = `<div class="home"><div class="side">${boroughs()}
@@ -92,8 +91,7 @@ function home(params) {
   };
   function chosen() {
     const filters = filterable() && writeFilters(only);
-    const period = key === "resale" && resaleSpan !== "decade" ? `&period=${resaleSpan}` : "";
-    return (filters ? `&only=${filters}` : "") + period;
+    return filters ? `&only=${filters}` : "";
   }
   function remember() {
     const query = chosen();

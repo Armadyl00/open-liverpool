@@ -1,7 +1,6 @@
 /* The borough's food hygiene register. Only this page needs the full directory. */
 function foodUrl(place) {
-  if (!place) return HOME + "food";
-  return HOME + "food?" + new URLSearchParams(place.c ? { place: place.c } : { street: place });
+  return sectionUrl("food", place && new URLSearchParams(place.c ? { place: place.c } : { street: place }));
 }
 
 function localFood(a, street) {
@@ -70,7 +69,7 @@ function foodTable(box, rows) {
       <th scope="col">Rated on</th></tr></thead><tbody></tbody></table>
     <button class="btn plain morefood" hidden>Show more</button>
     <p class="cap">Street names come from published business addresses. Businesses with a hidden address, often someone’s home, are left out.
-       A business awaiting inspection has no score. <a href="${HOME}sources">Sources and limits</a></p>`;
+       A business awaiting inspection has no score. <a href="${sectionUrl("sources")}">Sources and limits</a></p>`;
   const form = $("form", box);
   const [query, kind, rating, sort] = [...form.elements];
   const clear = $(".matches button", box);

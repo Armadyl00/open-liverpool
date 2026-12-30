@@ -31,7 +31,7 @@ docker compose up -d
 
 Then open http://localhost:8080. The container only serves files, so there is nothing to configure or back up. To use another port, set `PORT`, for example `PORT=9000 docker compose up -d`. When the site has a public address, set it too, for example `SITE_URL=https://example.org/ docker compose up -d --build`. That adds a sitemap, and a picture and summary when someone shares a link.
 
-For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for each area, ward and everyday name such as Everton, so search engines can find them. Those pages also tell browsers to run only the site's own code, as some hosts can't send that rule themselves. The public site is on Cloudflare: see [Publishing](docs/publishing.md).
+For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for everything, including each area, ward and everyday name such as Everton, so search engines can find them. It also has a `404.html` for wrong addresses, and older links with a `#` still open the right page. The pages pages also tell browsers to run only the site's own code, as some hosts can't send that rule themselves. The public site is on Cloudflare: see [Publishing](docs/publishing.md).
 
 ## Work on it
 

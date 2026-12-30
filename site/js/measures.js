@@ -72,7 +72,7 @@ function distance(metres) {
 }
 // The same homes sold in two periods. Each comparison has its own years, inflation and map colours.
 const RESALES = WHEN.resales;
-let resaleSpan = "decade"; // only the borough page can change this, and every page starts from the latest ten years
+let resaleSpan = "decade";
 const resold = (x) => x.twice[resaleSpan].all || [null, 0, 0]; // typical change, homes, homes sold for less
 const RESALE_SPLITS = {
   decade: [
@@ -499,12 +499,15 @@ function legend(key, split) {
 
 const wardOf = (area) => area.ward;
 const areaName = (a) => `${a.n} area`; // named after one street, but covers several
-// pipeline/pages.py gives every area and ward its own address, and marks its pages with data-root, the way back to the
-// front page. Without it, such as when opened from disk, everything lives after the # of one page.
+// pipeline/pages.py gives every page its own address, and marks it with data-root, the way back to the front page.
+// Without it, such as when opened from disk, everything lives after the # of one page.
 const ROOT = document.documentElement.dataset.root && new URL(document.documentElement.dataset.root, location.href).pathname;
-const homeOf = (place) => `${ROOT || ""}#/${place.path}`;
+const homeOf = (place) => `${ROOT || "#/"}${place.path}`;
 let HOME = homeOf(borough);
-const topicUrl = (key, place = borough) => `${homeOf(place)}?show=${key}`;
+// The food, compare and sources pages.
+const sectionUrl = (name, query, place = borough) => `${homeOf(place)}${name}${ROOT ? "/" : ""}${query ? `?${query}` : ""}`;
+const topicQuery = (key) => `show=${key}` + (key === "resale" ? `&period=${resaleSpan}` : "");
+const topicUrl = (key, place = borough) => `${homeOf(place)}?${topicQuery(key)}`;
 const topicName = (key) =>
   ({ decile: "Most deprived areas", stops: "Stop and search", flood: "Flood risk" })[key] || MEASURES[key].name;
 const slug = (name) =>
@@ -520,7 +523,7 @@ const wardUrl = (w) => pageUrl("ward", w);
 const nameUrl = (name) => pageUrl("place", name); // an everyday name made of several wards or small areas
 const partsOf = ({ wards, areas = [] }) =>
   wards ? `${wards.length} wards` : `${areas.length} small area${areas.length === 1 ? "" : "s"}`;
-const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?show=${key}`;
+const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?${topicQuery(key)}`;
 // An area lists the schools of its main ward, which isn’t always the ward the school is in.
 const schoolUrl = (s) =>
   s.i === null || core.areas[s.i].w !== s.w ? placeUrl(core.wards[s.w], "schools") : placeUrl(core.areas[s.i], "schools");
