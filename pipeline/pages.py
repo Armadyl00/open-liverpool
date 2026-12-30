@@ -84,9 +84,25 @@ def figures(place, extra):
     return [(name, value) for name, value in rows if value]
 
 
+def area_figures(area, extra, core, facts, name):
+    """An area's figures beside the same figures for its borough."""
+    here, there = (
+        dict(figures(p, x)) for p, x in ((area, extra), ({"v": core["city"], "sold": core["citySold"]}, facts["city"]))
+    )
+    for found, place, more in ((here, area["v"], extra), (there, core["city"], facts["city"])):
+        found["Homes rented from the council or a housing association"] = f"{whole(place[4])}%"
+        found["Homes without a car or van"] = f"{whole(place[2])}%"
+        if more["bill"]:
+            found["Average full council tax bill, 2026/27"] = f"£{more['bill']:,}"
+        found["Crimes recorded in a year"] = f"{more['crimes']:,}"
+    return [("Figure", "This area", name)] + [(label, value, there[label]) for label, value in here.items()]
+
+
 def body(title, under, rows, lists, told=None):
     said = f"<section><h2>{escape(told['ask'])}</h2>{summary_of(told)}</section>" if told else ""
-    table = "".join(f'<tr><th scope="row">{name}</th><td>{value}</td></tr>' for name, value in rows)
+    table = "".join(
+        f'<tr><th scope="row">{name}</th>{"".join(f"<td>{value}</td>" for value in values)}</tr>' for name, *values in rows
+    )
     more = "".join(f"<section><h2>{name}</h2>{items(found)}</section>" for name, found in lists if found)
     top = f'<div class="w pad"><h1>{escape(title)}</h1><p class="mute">{under}</p>{said}'
     return f"{top}{table and f'<table>{table}</table>'}{more}</div>"
@@ -151,7 +167,8 @@ def borough(place):
     up = "../" * place.path.count("/") or "./"
     beside = [f'<a href="{up}{p.path}">{p.name}</a>' for p in others]
     lists = [(f"Areas of {place.name}", front), ("Also on this site", beside)]
-    title = f"{place.name} | Open Liverpool" if place.path else "Open Liverpool"
+    covers = place.name if place.path else "Liverpool and Sefton"
+    title = f"House prices, crime and food ratings in {covers} | Open Liverpool"  # the same as in front.js
     page(place.path, title, summary, body("Look up a street in Liverpool or Sefton", escape(summary), [], lists))
     for name, heading, about_it in (
         ("food", f"Food hygiene ratings in {place.name}", f"Look up the food hygiene rating of any business in {place.name}."),
@@ -177,7 +194,7 @@ def borough(place):
             body(
                 area["n"],
                 f"{link('ward', ward)}, {place.name}, {area['pc']}. Figures cover the surrounding area. {about['dates']}",
-                rows,
+                area_figures(area, facts["areas"][i], core, facts, place.name),
                 [("Streets in this area", [escape(s) for s in streets[i]]), (f"More of {escape(ward['n'])}", near)],
             ),
         )

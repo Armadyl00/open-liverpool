@@ -267,6 +267,15 @@ def test_static_pages_match_crime_counts_and_round_half_thousands_up(web_dir):
     assert rounded
 
 
+def test_plain_area_pages_compare_with_the_borough(web_dir):
+    for area, extra in zip(core["areas"], facts["areas"], strict=True):
+        slug = re.sub(r"[^a-z0-9]+", "-", re.sub(r"['’]", "", area["n"].lower())).strip("-")
+        html = (web_dir / "area" / slug / "index.html").read_text()
+        crimes = f"<td>{extra['crimes']:,}</td><td>{facts['city']['crimes']:,}</td>"
+        assert f'<th scope="row">Crimes recorded in a year</th>{crimes}' in html
+        assert "<td>This area</td><td>Liverpool</td>" in html
+
+
 def test_release_carries_licences_and_no_source_downloads(web, web_dir, page):
     assert (web_dir / ".nojekyll").is_file()
     assert {p.name for p in web_dir.iterdir() if p.is_dir()} == {
