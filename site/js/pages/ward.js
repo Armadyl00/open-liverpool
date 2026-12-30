@@ -140,7 +140,8 @@ function wardFigures(w, keys, inside) {
         `${mostDeprived()} of ${core.areas.length}`,
       ];
     }
-    if (key === "stops") return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalStops())} in a typical ward`];
+    if (key === "stops")
+      return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalStops())} in a typical ward`];
     const counted = ["take", "fires", "bets", "flood"].includes(key);
     return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };

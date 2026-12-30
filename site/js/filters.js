@@ -16,9 +16,10 @@ const fits = (only, a) => [...only].every(([k, b]) => get(a, k) !== null && band
 
 // Every choice is a button, so all of them can be seen at once. Selecting one again removes it.
 function finderHtml() {
-  const choice = (k) => `<div role="group" aria-label="${MEASURES[k].name}"><p>${MEASURES[k].name}</p><div class="bands">${bandWords(k)
-    .map((text, b) => `<button data-filter="${k}" data-band="${b}">${text}</button>`)
-    .join("")}</div></div>`;
+  const choice = (k) =>
+    `<div role="group" aria-label="${MEASURES[k].name}"><p>${MEASURES[k].name}</p><div class="bands">${bandWords(k)
+      .map((text, b) => `<button data-filter="${k}" data-band="${b}">${text}</button>`)
+      .join("")}</div></div>`;
   return `<div class="finder"><details><summary>Filter the map</summary><div class="choices">${FILTERS.map(
     ([name, keys]) => `<section><h2>${name}</h2>${keys.map(choice).join("")}</section>`,
   ).join("")}</div></details>

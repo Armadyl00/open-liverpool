@@ -147,15 +147,22 @@ const gpTable = (list) =>
 // Each school's latest inspection in Ofsted's own words. The kinds of result can't be compared, so it runs from A to Z.
 function ofstedEntry(s) {
   const { ofsted: o } = s;
-  const lines = o ? o.r.map(([grade, areas]) => areas === "overall" ? `<b>${grade}</b> overall` : `<b>${grade}</b>${areas && `: ${areas}`}`) : ["No result listed"];
+  const lines = o
+    ? o.r.map(([grade, areas]) => (areas === "overall" ? `<b>${grade}</b> overall` : `<b>${grade}</b>${areas && `: ${areas}`}`))
+    : ["No result listed"];
   if (o?.c) lines.unshift(`<b>${o.c}</b>`);
   if (o && !o.same) lines.push("From before the school became an academy or changed trust");
   return `<li><h3><a href="https://reports.ofsted.gov.uk/provider/21/${s.urn}">${esc(s.n)}</a></h3>
     <p class="mute">${s.k}${o ? `, inspected ${day(o.d)}` : ""}</p>${lines.map((line) => `<p>${line}</p>`).join("")}</li>`;
 }
-const ofstedList = (list) => `<p class="cap">Results up to ${day(facts.city.ofstedDate)}. Select a school for its report. Ofsted has changed
+const ofstedList = (
+  list,
+) => `<p class="cap">Results up to ${day(facts.city.ofstedDate)}. Select a school for its report. Ofsted has changed
     how it reports results, so older and newer ones can’t be compared.</p>
-  <ul class="ofsted">${[...list].sort((a, b) => a.n.localeCompare(b.n)).map(ofstedEntry).join("")}</ul>`;
+  <ul class="ofsted">${[...list]
+    .sort((a, b) => a.n.localeCompare(b.n))
+    .map(ofstedEntry)
+    .join("")}</ul>`;
 const ofsted = (list) => `<section><h2>Ofsted results</h2>${ofstedList(list)}</section>`;
 
 // How likely the land around an address is to flood in any year, and how many addresses that covers.

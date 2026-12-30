@@ -65,8 +65,7 @@ def test_homes_sold_counts_every_sale(visit):
 def test_streets_spelt_differently_in_the_records_still_match():
     """The map says Saint Mary's Road, and the records say ST MARYS ROAD."""
     sold = sum(
-        r["street"] == "ST MARYS ROAD" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
-        for r in raw("sales.csv")
+        r["street"] == "ST MARYS ROAD" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1] for r in raw("sales.csv")
     )
     sales, _, _, _, food, _ = street("Saint Mary's Road")
     assert sales == sold > 0 and food > 30

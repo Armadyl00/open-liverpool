@@ -4,17 +4,15 @@ import csv
 import io
 import json
 import re
-import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 import shapely
+from periods import SALES
 from shapely.geometry import shape
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "pipeline"))
-from periods import SALES, SALES_YEAR, for_site  # noqa: E402
 
 
 def data(name):

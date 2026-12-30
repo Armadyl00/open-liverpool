@@ -5,8 +5,9 @@ import statistics
 from collections import defaultdict
 
 import pytest
+from periods import SALES_YEAR, for_site
 from playwright.sync_api import expect
-from test_data import ROOT, SALES, SALES_YEAR, core, facts, for_site, postcodes
+from test_data import ROOT, SALES, core, facts, postcodes
 from test_site import look_up
 
 pytest_plugins = ["test_site"]

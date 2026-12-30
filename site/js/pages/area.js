@@ -62,9 +62,7 @@ function area(code, params) {
     return `<td class="meter"><div><i style="width:${width}%"></i><u style="left:${(city / top) * 100}%"></u></div></td>
       <td class="city">${k === "stops" ? `${number(city)} in a typical ward` : average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
-  const row = (
-    k,
-  ) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
+  const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
     <td class="here">${lists[k] ? lists[k].length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
 
   header("area", postcode ? spaced(postcode.code) : street);
@@ -119,9 +117,7 @@ function area(code, params) {
       .map(row)
       .join("");
     $(".extra").innerHTML = part === "local" ? localFood(a, street) : "";
-    main
-      .querySelectorAll(".sheet tr[data-key]")
-      .forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
+    main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
   }
   function fill() {
     main.querySelectorAll(".sheet tr[data-key]").forEach((r) => {
@@ -193,7 +189,9 @@ function onStreet(el, a, street) {
     const crime = card(
       "Crimes on or near it",
       crimes ? number(crimes) : "No figure",
-      crimes ? top || "Too few to list the kinds" : `Police list none under this street’s name, which happens even on busy roads. The area below had ${number(a.x.crimes)}`,
+      crimes
+        ? top || "Too few to list the kinds"
+        : `Police list none under this street’s name, which happens even on busy roads. The area below had ${number(a.x.crimes)}`,
       `Merseyside Police, ${periodOf("crime")}`,
     );
     const link = `<a href="${esc(foodUrl(street))}">See their hygiene ratings</a>`;

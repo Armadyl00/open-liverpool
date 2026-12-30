@@ -168,7 +168,8 @@ const hoursOf = (v) => (v < 1 ? "under 1 hour" : `${number(Math.round(v))} hour$
 function everyPlace(into, key) {
   const places = MEASURES[key].ward ? core.wards : core.areas;
   if (!MEASURES[key].value && key !== "schools") return;
-  const what = key === "schools" ? `${facts.schools.length} schools` : `${places.length} ${MEASURES[key].ward ? "wards" : "areas"}`;
+  const what =
+    key === "schools" ? `${facts.schools.length} schools` : `${places.length} ${MEASURES[key].ward ? "wards" : "areas"}`;
   const order = (x) => (key === "decile" ? -facts.rank[core.areas.indexOf(x)] : (get(x, key) ?? -Infinity));
   const table = () =>
     key === "schools"
@@ -226,7 +227,8 @@ const percent = (part, all) => Math.round((100 * part) / all);
 const sum = (list) => list.reduce((x, y) => x + y);
 const HEADLINES = {
   price: () => `The typical Liverpool home sold for ${pounds(cityGet("price"))} in the three years to ${WHEN.salesTo}`,
-  resale: () => `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in ${WHEN.resold}. Inflation was ${PRICES_ROSE}%`,
+  resale: () =>
+    `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in ${WHEN.resold}. Inflation was ${PRICES_ROSE}%`,
   btl: () => `${cityGet("btl")}% of homes sold since ${WHEN.salesFrom} were bought by landlords or companies`,
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
   giga: () => `${show("giga", cityGet("giga"))} of Liverpool homes ${MEASURES.giga.house}`,
@@ -238,7 +240,8 @@ const HEADLINES = {
   crimes: () => `Police recorded ${number(facts.city.crimes)} crimes in Liverpool in a year`,
   crime: () => `Police closed ${facts.city.crime}% of crimes without identifying a suspect`,
   stops: () => `Police carried out at least ${number(facts.city.stopCount)} stop and searches in Liverpool in a year`,
-  fires: () => `${number(facts.city.fires)} outdoor fires in Liverpool were started on purpose in three years, the fire service says`,
+  fires: () =>
+    `${number(facts.city.fires)} outdoor fires in Liverpool were started on purpose in three years, the fire service says`,
   take: () => `Liverpool has ${facts.city.take} takeaways`,
   bets: () => `Liverpool has ${facts.city.bets} registered betting shops. Three companies run ${facts.city.betMain} of them`,
   ofsted: () =>
@@ -265,7 +268,8 @@ const EXPLAINS = {
   stops: () =>
     `About ${Math.round(facts.city.stops / 10)} in 10 ended with no further action. Busy places have more searches partly because so many people pass through. Searches with no recorded location aren’t counted.`,
   crime: () => "This depends mostly on the kinds of crime in an area, as some are much harder to solve than others.",
-  fires: () => `That is ${facts.city.fireShare}% of all outdoor fires, compared with ${facts.city.fireShareEngland}% across England.`,
+  fires: () =>
+    `That is ${facts.city.fireShare}% of all outdoor fires, compared with ${facts.city.fireShareEngland}% across England.`,
   take() {
     const counts = core.areas.map((a) => get(a, "take")).sort((a, b) => b - a);
     let [half, areas] = [0, 0];
@@ -304,7 +308,10 @@ const CHARTS = {
   crimes: () =>
     `${grid(
       ["", "Crimes"],
-      facts.city.crimeTypes.map(([name, n]) => [name, bar((n / facts.city.crimeTypes[0][1]) * (narrow() ? 45 : 80), BLUE, number(n))]),
+      facts.city.crimeTypes.map(([name, n]) => [
+        name,
+        bar((n / facts.city.crimeTypes[0][1]) * (narrow() ? 45 : 80), BLUE, number(n)),
+      ]),
     )}<p class="cap">There were also ${number(facts.city.antisocial)} reports of anti-social behaviour, which police count separately.</p>`,
   crime: () =>
     grid(

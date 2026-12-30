@@ -186,7 +186,8 @@ const MEASURES = {
   schools: {
     name: "Free school meals",
     unit: "Pupils who can get free school meals",
-    explain: "Based on low family income. It doesn’t count the free lunches all infants get. Special schools, nurseries and colleges aren’t included.",
+    explain:
+      "Based on low family income. It doesn’t count the free lunches all infants get. Special schools, nurseries and colleges aren’t included.",
     source: "Department for Education, January 2026",
     city: () => facts.city.fsm,
     write: whole,
@@ -350,7 +351,8 @@ function bandWords(key, split) {
   return (!split && MEASURES[key].legend) || [`Under ${low}%`, `${low}% to ${high}%`, `Over ${high}%`];
 }
 function legend(key, split) {
-  const swatches = key === "ofsted" ? [[BLUE, MEASURES.ofsted.legend[0]]] : bandWords(key, split).map((text, i) => [OL.COLOURS.bands[i], text]);
+  const swatches =
+    key === "ofsted" ? [[BLUE, MEASURES.ofsted.legend[0]]] : bandWords(key, split).map((text, i) => [OL.COLOURS.bands[i], text]);
   const places = MEASURES[key].ward ? core.wards : core.areas;
   const gaps = MEASURES[key].value ? places.some((a) => get(a, key) === null) : MEASURES[key].none;
   if (gaps) swatches.push([NO_FIGURE, show(key, null)]);
@@ -367,7 +369,8 @@ const areaName = (a) => `${a.n} area`; // named after one street, but covers sev
 const ROOT = document.documentElement.dataset.root && new URL(document.documentElement.dataset.root, location.href).pathname;
 const HOME = `${ROOT || ""}#/`;
 const topicUrl = (key) => `${HOME}?show=${key}`;
-const topicName = (key) => ({ decile: "Most deprived areas", stops: "Stop and search", flood: "Flood risk" })[key] || MEASURES[key].name;
+const topicName = (key) =>
+  ({ decile: "Most deprived areas", stops: "Stop and search", flood: "Flood risk" })[key] || MEASURES[key].name;
 const slug = (name) =>
   name
     .toLowerCase()
