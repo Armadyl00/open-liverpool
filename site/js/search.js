@@ -66,11 +66,35 @@ function slips(a, b) {
   }
   return last[b.length];
 }
-// People often type a whole address. House and flat numbers, the town and the postcode district aren't in street names.
-const streetOnly = (q) =>
-  q
+// Parse a partial address only after trying the complete name. A road can cross several
+// wards or postcode districts. Keep the section the person asked for, even on the other borough's page.
+function addressParts(text) {
+  let street = text
     .replace(/^((flat|apartment|apt|unit)( \w+)?( |$))?(\d+[a-z]?( |$))*/, "")
-    .replace(/( (liv[a-z]*|sefton|bootle|crosby|formby|maghull|southport|merseyside|england|uk|(l|pr)\d{0,2}))+$/, "");
+    .replace(/( (merseyside|england|uk))+$/, "");
+  const district = street.match(/ ((?:l|pr)\d{1,2})$/)?.[1].toUpperCase();
+  if (district) street = street.slice(0, -district.length - 1).replace(/( (merseyside|england|uk))+$/, "");
+  const council = EVERYWHERE.find((b) => street.endsWith(" " + plain(b.name)));
+  if (council) street = street.slice(0, -council.name.length - 1);
+  const local = EVERYWHERE.flatMap((b) => [...b.about.names, ...b.core.wards])
+    .map((place) => ({ place, suffix: " " + plain(place.n) }))
+    .filter(({ suffix }) => street.endsWith(suffix))
+    .sort((a, b) => b.suffix.length - a.suffix.length)[0];
+  const town = local?.place;
+  if (local) street = street.slice(0, -local.suffix.length);
+  const crosby = street.endsWith(" crosby");
+  if (crosby) street = street.replace(/ crosby$/, "");
+  const matches = (a) => {
+    // Use the main districts displayed for this area. A few outlying postcodes can cross its edge.
+    if (district && !a.pc.split(" and ").includes(district)) return false;
+    if (council && council !== a.at) return false;
+    if (crosby && a.ward.n !== "Great Crosby") return false;
+    if (!town) return true;
+    if (town.at !== a.at) return false;
+    return town === a.ward || town.wards?.includes(a.w) || town.areas?.includes(a.at.core.areas.indexOf(a));
+  };
+  return { street, matches, council, streetOnly: !!(district || town || crosby) };
+}
 const spaced = (c) => `${c.slice(0, -3)} ${c.slice(-3)}`;
 function find(text) {
   const within = text.toUpperCase().match(/\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\s*$/);
@@ -104,7 +128,8 @@ function find(text) {
   if (q.length < 2) return { none: "" };
   const score = (p) => (p === q ? 0 : p.startsWith(q) ? 1 : p.includes(` ${q}`) ? 2 : q.length > 3 && p.includes(q) ? 3 : 9);
   // “Everton” more likely means the wards of that name than Everton Brow. A street typed in full still comes first.
-  const wardScore = (p) => (score(p) === 1 ? 0.6 : score(p) + 0.5);
+  // Crosby spans several wards. Offer Great Crosby for confirmation before opening any road.
+  const wardScore = (p) => (score(p) === 1 || (q === "crosby" && p === "great crosby") ? 0.6 : score(p) + 0.5);
   const places = (score, wardScore) =>
     [
       ...EVERYWHERE.flatMap(({ about }) => about.names).map((name) => ({
@@ -124,6 +149,7 @@ function find(text) {
       ...index.streets.map(({ n, p, areas }) => ({
         title: n,
         sub: `${areas[0].ward.n}, ${areas[0].at.name}${areas.length > 1 ? `, ${areas.length} parts` : ""}`,
+        areas,
         a: areas[0],
         street: n,
         at: areas[0].at,
@@ -140,11 +166,26 @@ function find(text) {
           (b.at === borough) - (a.at === borough),
       );
   let exact = places(score, wardScore);
-  if (!exact.length && streetOnly(q) !== q) {
-    q = streetOnly(q);
-    if (q.length < 2) return { none: "" };
-    exact = places(score, wardScore);
+  if (!exact.length) {
+    const { street, matches, council, streetOnly } = addressParts(q);
+    if (street !== q) {
+      q = street;
+      if (q.length < 2) return { none: "" };
+      exact = places(score, wardScore);
+      if ((council || streetOnly) && exact.length) {
+        const nearby = [];
+        for (const r of exact) {
+          if (!streetOnly && !r.street && r.at === council) nearby.push(r);
+          const a = r.areas?.find(matches);
+          if (a) nearby.push(a === r.a ? r : { ...r, a, sub: `${a.ward.n}, ${a.at.name}, ${r.areas.length} parts` });
+        }
+        // Never silently substitute another town when we cannot verify the requested area.
+        if (!nearby.length) return { list: exact.slice(0, 8), close: true };
+        exact = nearby;
+      }
+    }
   }
+  if (q === "crosby" && exact.length) return { list: exact.slice(0, 8), close: true };
   if (exact.length) return { list: exact.slice(0, 8) };
   // Nothing matches, so look for names spelled nearly the same, whole or as far as has been typed.
   const allowed = q.length < 4 ? 0 : q.length < 8 ? 1 : 2;

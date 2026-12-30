@@ -241,3 +241,34 @@ def test_sefton_downloads(visit):
         assert len(table) == rows and got.value.suggested_filename == f"open-liverpool-{file}.csv"
         assert not any(v in ("undefined", "null") for r in table for v in r.values())
     assert {r["residents_mid_year_estimate"] for r in table} == {""}, "no estimate for the new wards"
+
+
+@pytest.mark.parametrize(
+    "start, text, expected",
+    [
+        ("#/", "Lord Street, Southport PR8", "Duke's ward, Sefton"),
+        ("#/", "Lord Street, PR9", "Duke's ward, Sefton"),
+        ("#/sefton/", "Lord Street, Liverpool", "City Centre South ward, Liverpool"),
+        ("#/sefton/", "Lord Street, Liverpool L19", "Garston ward, Liverpool"),
+        ("#/", "South Road, Waterloo", "Waterloo ward, Sefton"),
+        ("#/", "Albert Road, Southport", "Cambridge ward, Sefton"),
+        ("#/sefton/", "Albert Road, Liverpool", "Tuebrook Breckside Park ward, Liverpool"),
+        ("#/", "Chapel Lane, Maghull", "Aintree & Maghull South ward, Sefton"),
+    ],
+)
+def test_address_locality_overrides_the_active_borough(visit, start, text, expected):
+    page = visit(start, width=390)
+    look_up(page, text)
+    expect(page.locator(".title")).to_contain_text(expected)
+    if "PR9" in text:
+        assert page.evaluate("core.areas.find(a => location.hash.includes(a.c)).pc.includes('PR9')")
+    page.reload()
+    expect(page.locator(".title")).to_contain_text(expected)
+
+
+@pytest.mark.parametrize("text, option", [("Crosby", "Great Crosby"), ("Penny Lane, Southport", "Penny Lane")])
+def test_uncertain_locality_requires_a_choice(visit, text, option):
+    page = visit()
+    look_up(page, text)
+    expect(page.get_by_role("option").first).to_contain_text(option)
+    expect(page.locator(".front")).to_be_visible()
