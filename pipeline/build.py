@@ -1,6 +1,8 @@
 """Turn the files in raw/ into the small data files the site loads.
 
-Geometry is stored as whole web-map pixels at zoom 18 (about 36 cm), measured from ORIGIN.
+It runs once for each borough in places.py.
+
+Geometry is stored as whole web-map pixels at zoom 18 (about 36 cm), measured from ORIGIN, which every borough shares.
 """
 
 import csv
@@ -19,13 +21,15 @@ import numpy as np
 import osmium
 import periods
 import shapely
+from places import HERE, each
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import linemerge, unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW, OUT = ROOT / "raw", ROOT / "site" / "data"
-CITY = "E08000012"
+RAW, DATA = ROOT / "raw", ROOT / "site" / "data"
+OUT = DATA / HERE.path
+CITY = HERE.code
 SIZE = 256 * 2**18
 METRE = 1 / (2 * math.pi * 6378137 * math.cos(math.radians(53.4)) / SIZE)  # pixels in one metre
 MEASURES = ["people", "decile", "nocar", "private", "social", "owned", "fuel", "crowded"]
@@ -162,7 +166,7 @@ def ward_census(name):
             seen.add(code)
             totals[mapping[code]].update({k: int(row[i]) for i, k in numeric})
     if seen != mapping.keys():
-        raise ValueError(f"{name} is missing {len(mapping.keys() - seen)} Liverpool output areas")
+        raise ValueError(f"{name} is missing {len(mapping.keys() - seen)} output areas")
     return dict(totals)
 
 
@@ -248,15 +252,28 @@ def in_hundred(counts):
     return out
 
 
+def rows(name):
+    """A table in raw/. Where it says which council each row is in, only this borough's."""
+    with (RAW / name).open(encoding="utf-8") as f:
+        yield from (r for r in csv.DictReader(f) if r.get("council", r.get("Local authority", HERE.name)) == HERE.name)
+
+
+def features(name, key="LSOA21NM"):
+    """This borough's shapes from a boundary file: small areas by their name, wards by their council."""
+    found = json.loads((RAW / name).read_text())["features"]
+    if key == "LAD26CD":
+        return [f for f in found if f["properties"][key] == CITY]
+    return [f for f in found if f["properties"][key].startswith(f"{HERE.name} ")]
+
+
 def sold(pcs):
     """Standard sales of single homes, as (area, latest three years?, type, price, ward code)."""
     out = []
-    with (RAW / "sales.csv").open(encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            area, ward = pcs.get(r["postcode"].replace(" ", ""), (None, None))  # a few postcodes have no known location
-            now = NOW[0] <= r["date"] < NOW[1]
-            if r["category"] == "A" and r["type"] in "DSTF" and (now or THEN[0] <= r["date"] < THEN[1]):
-                out.append((area, now, r["type"], int(r["price"]), ward))
+    for r in rows("sales.csv"):
+        area, ward = pcs.get(r["postcode"].replace(" ", ""), (None, None))  # a few postcodes have no known location
+        now = NOW[0] <= r["date"] < NOW[1]
+        if r["category"] == "A" and r["type"] in "DSTF" and (now or THEN[0] <= r["date"] < THEN[1]):
+            out.append((area, now, r["type"], int(r["price"]), ward))
     return out
 
 
@@ -292,8 +309,12 @@ def long_and_narrow(g):
 
 def shapefile(name, x0, y0, x1, y1):
     """Outlines from an Ordnance Survey shapefile, in British National Grid metres."""
-    with zipfile.ZipFile(RAW / "buildings.zip") as z:
-        d = z.read(next(n for n in z.namelist() if n.endswith(f"/SJ_{name}.shp")))
+    # Each file covers a 100 km square. The two meet along northing 400,000.
+    if y0 < 400000 < y1:
+        return shapefile(name, x0, y0, x1, 399999.999) + shapefile(name, x0, 400000, x1, y1)
+    square = "SJ" if y1 < 400000 else "SD"
+    with zipfile.ZipFile(RAW / f"buildings_{square}.zip") as z:
+        d = z.read(next(n for n in z.namelist() if n.endswith(f"/{square}_{name}.shp")))
     at, out = 100, []
     while at < len(d):
         r = at + 8
@@ -348,7 +369,7 @@ def read_osm(view):
         t = o.tags
         name = t.get("name")
         if o.is_node():
-            if name and (t.get("place") in ("suburb", "quarter") or t.get("railway") == "station"):
+            if name and (t.get("place") in ("quarter", *HERE.labels) or t.get("railway") == "station"):
                 p = local(o.lon, o.lat)
                 if inside(p):
                     (places if t.get("place") else marks).append((name, t.get("place") or "station", *p))
@@ -491,43 +512,49 @@ def street_labels(streets, names):
     return sorted(out, key=lambda l: (l[1], -l[5]))
 
 
-def postcodes(shapes_bng, codes):
+def code_point():
+    """Rows of the postcode files that cover this borough."""
+    with zipfile.ZipFile(RAW / "codepo.zip") as z:
+        for letters in HERE.postcodes:
+            yield from csv.reader(io.TextIOWrapper(z.open(f"Data/CSV/{letters}.csv"), "utf-8"))
+
+
+def postcodes(shapes_bng):
     tree = STRtree(shapes_bng)
     found = {}
-    with zipfile.ZipFile(RAW / "codepo.zip") as z:
-        for r in csv.reader(io.TextIOWrapper(z.open("Data/CSV/l.csv"), "utf-8")):
-            if r[8] != CITY or r[1] == "90":  # 90 means the source has no location
-                continue
-            hit = tree.query(Point(int(r[2]), int(r[3])), predicate="intersects")
-            i = int(hit[0]) if len(hit) else int(tree.nearest(Point(int(r[2]), int(r[3]))))
-            found[r[0].replace(" ", "")] = (i, r[9])  # r[9] is the official ward code
+    for r in code_point():
+        if r[8] != CITY or r[1] == "90":  # 90 means the source has no location
+            continue
+        hit = tree.query(Point(int(r[2]), int(r[3])), predicate="intersects")
+        i = int(hit[0]) if len(hit) else int(tree.nearest(Point(int(r[2]), int(r[3]))))
+        found[r[0].replace(" ", "")] = (i, r[9])  # r[9] is the official ward code
     return found
 
 
 def postcode_points():
-    """The National Grid position of the middle of each Liverpool postcode."""
-    with zipfile.ZipFile(RAW / "codepo.zip") as z, z.open("Data/CSV/l.csv") as f:
-        table = csv.reader(io.TextIOWrapper(f, "utf-8"))
-        return {r[0].replace(" ", ""): (int(r[2]), int(r[3])) for r in table if r[8] == CITY and r[1] != "90"}
+    """The National Grid position of the middle of each postcode in the borough."""
+    return {r[0].replace(" ", ""): (int(r[2]), int(r[3])) for r in code_point() if r[8] == CITY and r[1] != "90"}
 
 
-def write(name, value, folder=OUT):
-    folder.mkdir(parents=True, exist_ok=True)
+def write(name, value, folder=DATA):
+    """Save a data file under the name the site asks for, such as core or sefton/core."""
+    path = folder / f"{name}.js"
+    path.parent.mkdir(parents=True, exist_ok=True)
     body = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    (folder / f"{name}.js").write_text(f'OL.data("{name}",{body});\n', encoding="utf-8")
+    path.write_text(f'OL.data("{name}",{body});\n', encoding="utf-8")
     return len(body)
 
 
 def main():
-    load = lambda f: json.loads((RAW / f).read_text())["features"]
-    wards = {f["properties"]["WD25NM"]: to_local(shape(f["geometry"])).buffer(0) for f in load("wards.json")}
-    ward_code = {f["properties"]["WD25NM"]: f["properties"]["WD25CD"] for f in load("wards.json")}
+    ward_shapes = features("wards.json", "LAD26CD")
+    wards = {f["properties"]["WD26NM"]: to_local(shape(f["geometry"])).buffer(0) for f in ward_shapes}
+    ward_code = {f["properties"]["WD26NM"]: f["properties"]["WD26CD"] for f in ward_shapes}
     land = unary_union(list(wards.values()))
-    raw = {f["properties"]["LSOA21CD"]: to_local(shape(f["geometry"])) for f in load("lsoa_wgs84.json")}
+    raw = {f["properties"]["LSOA21CD"]: to_local(shape(f["geometry"])) for f in features("lsoa_wgs84.json")}
     codes = sorted(raw)
-    assert len(codes) == 302 and len(wards) == 64
+    assert (len(codes), len(wards)) == (HERE.areas, HERE.wards)
     full = [raw[c].intersection(land.buffer(1)).buffer(0) for c in codes]
-    bng = {f["properties"]["LSOA21CD"]: shape(f["geometry"]).buffer(0) for f in load("lsoa_bng.json")}
+    bng = {f["properties"]["LSOA21CD"]: shape(f["geometry"]).buffer(0) for f in features("lsoa_bng.json")}
 
     # figures
     read = counts()
@@ -559,13 +586,13 @@ def main():
     area_name = name_areas(streets, len(codes))
     names = {name: i for i, name in enumerate(sorted({s["name"] for s in streets}))}
     in_city = [
-        (p[0], p[2], p[3]) for p in places if city.contains(Point(p[2], p[3])) and (p[1] == "suburb" or p[0] == "City Centre")
+        (p[0], p[2], p[3]) for p in places if city.contains(Point(p[2], p[3])) and (p[1] in HERE.labels or p[0] == "City Centre")
     ]
-    pcs = postcodes([bng[c] for c in codes], codes)
+    pcs = postcodes([bng[c] for c in codes])
     ages, sales = house_ages(codes), sold(pcs)
     outcode = defaultdict(Counter)
     for p, (i, _) in pcs.items():
-        if int(p[1:-3]) < 67:  # L67 and up belong to large organisations, not places
+        if not (p[0] == "L" and int(p[1:-3]) >= 67):  # L67 and up belong to large organisations, not places
             outcode[i][p[:-3]] += 1
 
     simple = shapely.coverage_simplify(full, 7)
@@ -603,8 +630,9 @@ def main():
             }
         )
 
-    other = unary_union([to_local(shape(f["geometry"])).buffer(2) for p in RAW.glob("land_*.json") for f in load(p.name)])
-    wide = box(*city.buffer(9000 * METRE).bounds)
+    around = [f for code in HERE.beside for f in json.loads((RAW / f"land_{code}.json").read_text())["features"]]
+    other = unary_union([to_local(shape(f["geometry"])).buffer(2) for f in around])
+    wide = box(*city.buffer(HERE.margin * METRE).bounds)
     all_land = unary_union([other, land.buffer(3)]).buffer(12 * METRE).buffer(-12 * METRE).intersection(wide).simplify(12)
     parks = unary_union([g for _, g in green]).intersection(view)
     parks = unary_union([g for g in getattr(parks, "geoms", [parks]) if g.area > 1500 * METRE**2]).simplify(5)
@@ -638,7 +666,7 @@ def main():
 
     sizes = {
         "core": write(
-            "core",
+            HERE.path + "core",
             {
                 "origin": ORIGIN,
                 "city": city_figures,
@@ -651,7 +679,7 @@ def main():
             },
         ),
         "streets": write(
-            "streets",
+            HERE.path + "streets",
             {
                 "parks": encode(rings(parks)),
                 "water": encode(rings(lakes)),
@@ -664,7 +692,7 @@ def main():
             },
         ),
         "search": write(
-            "search",
+            HERE.path + "search",
             {
                 "streets": [[s["name"], s["areas"]] for s in streets],
                 "postcodes": " ".join(
@@ -674,7 +702,7 @@ def main():
         ),
     }
     for i, c in enumerate(codes):
-        sizes["homes"] = sizes.get("homes", 0) + write(c, encode([r for g in by_area[i] for r in rings(g)[:1]]), OUT / "homes")
+        sizes["homes"] = sizes.get("homes", 0) + write(c, encode([r for g in by_area[i] for r in rings(g)[:1]]), DATA / "homes")
     print({k: f"{v / 1e6:.2f} MB" for k, v in sizes.items()})
     print(
         len(streets),
@@ -688,9 +716,9 @@ def main():
         len(landmark),
         "landmarks",
     )
-    print("fewest homes drawn:", sorted((len(by_area[i]), area_name[i]) for i in range(302))[:5])
+    print("fewest homes drawn:", sorted((len(by_area[i]), area_name[i]) for i in range(len(codes)))[:5])
     print("city", dict(zip(MEASURES, city_figures)), "sum of areas", everyone["people"])
 
 
 if __name__ == "__main__":
-    main()
+    each(main)

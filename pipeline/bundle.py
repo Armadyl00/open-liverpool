@@ -16,9 +16,7 @@ script = lambda text: "<script>" + text.replace("</script", "<\\/script") + "</s
 page = read("index.html")
 css = read("style.css").replace("vendor/cabin.woff2", uri("vendor/cabin.woff2", "font/woff2"))
 leaflet_css = re.sub(r"url\(images/[^)]+\)", "none", read("vendor/leaflet.css"))
-data = "\n".join(
-    p.read_text(encoding="utf-8") for p in [*sorted((SITE / "data").glob("*.js")), *sorted((SITE / "data/homes").glob("*.js"))]
-)
+data = "\n".join(p.read_text(encoding="utf-8") for p in sorted((SITE / "data").rglob("*.js")))
 swaps = {
     '<link rel="icon" href="icon.svg" type="image/svg+xml">': f'<link rel="icon" href="{uri("icon.svg", "image/svg+xml")}">',
     '<link rel="stylesheet" href="vendor/leaflet.css">': f"<style>{leaflet_css}</style>",

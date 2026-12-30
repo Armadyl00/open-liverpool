@@ -49,7 +49,7 @@ function trend(rows, { title, write, tick, step, compare = false, note = "" }) {
     `<p class="reading" ${i === start ? "" : "hidden"}>
       <span>${compare ? '<i aria-hidden="true"></i>Here ' : ""}<b>${value === null ? "Too few sales" : write(value)}</b>
         ${price ? `<small> · ${number(sales)} standard ${sales === 1 ? "sale" : "sales"}</small>` : ""}</span>
-      ${compare ? `<span><i aria-hidden="true"></i>Liverpool <b>${write(city)}</b></span>` : ""}</p>`;
+      ${compare ? `<span><i aria-hidden="true"></i>${borough.name} <b>${write(city)}</b></span>` : ""}</p>`;
   const tableRow = ([year, value, sales, city]) =>
     `<tr><th scope="row">${year}</th><td>${value === null ? "Too few sales" : write(value)}</td>${
       price ? `<td>${number(sales)}</td>` : ""
@@ -63,7 +63,7 @@ function trend(rows, { title, write, tick, step, compare = false, note = "" }) {
     ${note ? `<p class="cap">${note}</p>` : ""}
     <details><summary>Figures for every year</summary><table>
       <thead><tr><th scope="col">Year</th><th scope="col">${price ? "Typical price" : "Entries and exits"}</th>
-        ${price ? '<th scope="col">Sales</th>' : ""}${compare ? '<th scope="col">Liverpool</th>' : ""}</tr></thead>
+        ${price ? '<th scope="col">Sales</th>' : ""}${compare ? `<th scope="col">${borough.name}</th>` : ""}</tr></thead>
       <tbody>${[...rows].reverse().map(tableRow).join("")}</tbody></table></details></figure>`;
 }
 

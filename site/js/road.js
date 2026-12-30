@@ -1,13 +1,12 @@
 /* A street can run through several statistical areas. Keep streets with the same name in different parts of
-   Liverpool separate. Area names identify the figures, not necessarily cross streets or junctions. */
+   a borough separate. Area names identify the figures, not necessarily cross streets or junctions. */
 function roadAreas(el, here, street, selected) {
   const mine = turn;
   const fill = () => {
     if (mine !== turn) return;
-    const i = core.areas.indexOf(here);
-    const match = index.streets.find((s) => s.n === street && s.areas.includes(i));
+    const match = here.at.streets.find((s) => s.n === street && s.areas.includes(here));
     if (!match || match.areas.length < 2) return;
-    const areas = match.areas.map((j) => core.areas[j]);
+    const { areas } = match;
     const available = COMPARED.filter((k) => areas.some((a) => get(a, k) !== null));
     const key = available.includes(selected) ? selected : available[0];
     const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
@@ -55,5 +54,5 @@ function roadAreas(el, here, street, selected) {
     select.onchange = draw;
     draw();
   };
-  loadSearch().then(fill, () => {});
+  loadStreets(here.at).then(fill, () => {});
 }

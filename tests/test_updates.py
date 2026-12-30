@@ -135,7 +135,7 @@ def test_empty_months_fail_even_if_the_median_is_zero(monkeypatch, tmp_path):
 def test_partial_lookup_cannot_replace_a_good_copy(tmp_path, monkeypatch, fault):
     fetch = updates.fetch
     monkeypatch.setattr(fetch, "RAW", tmp_path)
-    (tmp_path / "wards.json").write_text(json.dumps({"features": [{"properties": {"WD25CD": "A"}}]}))
+    (tmp_path / "wards.json").write_text(json.dumps({"features": [{"properties": {"WD26CD": "A"}}]}))
     existing = tmp_path / "oa_wards.csv"
     existing.write_text("previous lookup")
 
@@ -149,7 +149,7 @@ def test_partial_lookup_cannot_replace_a_good_copy(tmp_path, monkeypatch, fault)
             after = self.params["resultOffset"]
             if after and fault == "empty":
                 return {"features": []}
-            attrs = {"OA21CD": "1" if not after or fault == "duplicate" else "2", "WD25CD": "B" if after else "A"}
+            attrs = {"OA21CD": "1" if not after or fault == "duplicate" else "2", "WD26CD": "B" if after else "A"}
             return {"features": [{"attributes": attrs}]}
 
     monkeypatch.setattr(fetch, "get", lambda url, params: Response(params))

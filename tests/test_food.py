@@ -108,7 +108,7 @@ def test_street_and_area_are_distinct(visit):
     expected = facts["areas"][area]["food"]
     expect(page.get_by_role("status")).to_contain_text(str(expected))
     expect(page.locator(".food .lead")).to_contain_text(core["areas"][area]["n"])
-    page.get_by_role("link", name="Search all Liverpool").click()
+    page.get_by_role("link", name="Search all of Liverpool").click()
     expect(page.get_by_role("status")).to_contain_text(f"{len(places):,}")
 
 

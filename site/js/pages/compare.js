@@ -15,10 +15,19 @@ function compare(codes, params) {
   let key = COMPARED.includes(params.get("show")) ? params.get("show") : "nocar";
   const colours = [BLUE, ORANGE];
   const pair = [0, 1].map((k) => {
-    const a = core.areas.find((x) => x.c === codes[k]);
+    const a = areaIn(codes[k]);
     const areaOnly = params.has("area" + k);
-    const code = areaOnly && comparisonNotes[k]?.i === core.areas.indexOf(a) ? comparisonNotes[k].code : null;
-    return a && { a, areaOnly, code, numberIgnored: params.has("streetOnly" + k), street: streetIn(a, params.get("ab"[k])) };
+    const known = areaOnly && comparisonNotes[k]?.a === a ? comparisonNotes[k] : null;
+    return (
+      a && {
+        a,
+        areaOnly,
+        code: known?.code,
+        ward: known ? known.codeWard : a.ward,
+        numberIgnored: params.has("streetOnly" + k),
+        street: streetIn(a, params.get("ab"[k])),
+      }
+    );
   });
   if (pair.some((s) => s && !s.street)) return missing();
   const duplicate =
@@ -44,7 +53,7 @@ function compare(codes, params) {
   const side = (s, k) =>
     `<section style="--c:${colours[k]}"><div class="slot"></div>${
       s
-        ? `<h2><a href="${s.areaOnly ? areaUrl(s.a) + "?areaOnly=1" : areaUrl(s.a, s.street)}">${esc(names[k])}</a></h2><p class="mute">${esc(areaName(s.a))} · ${esc(s.code ? core.wards[comparisonNotes[k].w].n : wardOf(s.a).n)} ward</p>
+        ? `<h2><a href="${s.areaOnly ? areaUrl(s.a) + "?areaOnly=1" : areaUrl(s.a, s.street)}">${esc(names[k])}</a></h2><p class="mute">${esc(areaName(s.a))} · ${esc(s.ward.n)} ward, ${s.a.at.name}</p>
          ${s.numberIgnored ? "<p>Only the street matched. Try a full postcode for a more precise area.</p>" : ""}
          <div class="map" role="region" aria-label="Map of ${esc(s.street)}"></div><p class="parts" hidden></p>`
         : pair[1 - k]
@@ -52,7 +61,7 @@ function compare(codes, params) {
           : ""
     }</section>`;
   header("compare");
-  main.innerHTML = `<div class="w compare"><h1 tabindex="-1" class="${both ? "hide" : ""}">Compare two Liverpool streets</h1>
+  main.innerHTML = `<div class="w compare"><h1 tabindex="-1" class="${both ? "hide" : ""}">Compare two streets in Liverpool or Sefton</h1>
     <div class="pair">${pair.map(side).join("")}</div><div class="result"></div></div>`;
   const sides = main.querySelectorAll(".pair section");
   pair.forEach((s, k) => {
@@ -62,18 +71,16 @@ function compare(codes, params) {
       value: s?.code ? spaced(s.code) : s && !s.areaOnly ? s.street : "",
       pick: (r) => {
         comparisonNotes[k] = r.code ? r : null;
-        go(
-          swap(k, {
-            a: core.areas[r.i],
-            street: r.street || core.areas[r.i].n,
-            areaOnly: !!r.code,
-            numberIgnored: r.numberIgnored,
-          }),
-        );
+        go(swap(k, { a: r.a, street: r.street || r.a.n, areaOnly: !!r.code, numberIgnored: r.numberIgnored }));
       },
     });
     if (!s) return;
-    const view = { kind: "area", selected: [{ i: core.areas.indexOf(s.a), colour: colours[k] }], names: [s.street] };
+    const view = {
+      kind: "area",
+      at: s.a.at,
+      selected: [{ i: s.a.at.core.areas.indexOf(s.a), colour: colours[k] }],
+      names: [s.street],
+    };
     const m = addMap($(".map", sides[k]), view, { box: () => s.a.box, pad: [24, 24], max: 16 });
     addStreets(m);
     addHomes(m, s.a);
@@ -87,7 +94,7 @@ function compare(codes, params) {
         ),
       )}">${areas.map((a) => esc(areaName(a))).join(" and ")}</a><b>${areas.map((a) => show(key, get(a, key))).join(" and ")}</b></li>`;
     $(".result").innerHTML =
-      `<section class="lists start"><div><h2>Neighbouring areas that differ most: ${topicName(key).toLowerCase()}</h2>
+      `<section class="lists start"><div><h2>Neighbouring areas in ${borough.name} that differ most: ${topicName(key).toLowerCase()}</h2>
       <ol>${divides(key).map(row).join("")}</ol></div></section>`;
   }
   if (duplicate) {

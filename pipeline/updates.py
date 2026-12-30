@@ -2,7 +2,7 @@
 
 python pipeline/updates.py                  which sources have something newer. Changes nothing
 python pipeline/updates.py --apply          take in new sold prices, crimes, stop and searches, food ratings and betting shops
-python pipeline/updates.py --compare main   the city's figures now against another commit. Changes nothing
+python pipeline/updates.py --compare main   the boroughs' figures now against another commit. Changes nothing
 
 Census and boundary files are fixed, and map files change daily, so neither is checked.
 """
@@ -24,6 +24,7 @@ import build
 import fetch
 import periods
 from periods import add
+from places import PLACES
 
 ROOT = Path(__file__).resolve().parent.parent
 GOV_UK = "https://www.gov.uk/api/content/government/statistics/"
@@ -81,7 +82,9 @@ def searches():
 
 def food():
     found = fetch.get(fetch.FOOD, headers={"x-api-version": "2", "accept": "application/json"}).json()["authorities"]
-    return load("facts")["city"]["foodDate"], next(a["LastPublishedDate"] for a in found if a["Name"] == "Liverpool")[:10]
+    newest = {a["Name"]: a["LastPublishedDate"][:10] for a in found}
+    used = [load(p.path + "facts")["city"]["foodDate"] for p in PLACES.values()]
+    return " and ".join(used), " and ".join(newest[p.name] for p in PLACES.values())
 
 
 def betting():
@@ -134,14 +137,17 @@ def broadband():
 
 
 def flood():
-    """The file has no date, so its Liverpool totals are compared with the site's."""
+    """The file has no date, so its totals for each borough are compared with the site's."""
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "flood.csv"
         fetch.flood(path)
-        here = {p.split(":")[0] for p in load("search")["postcodes"].split()}
-        found = [r for r in build.csv.DictReader(path.open(encoding="utf-8")) if r["Postcode"].replace(" ", "") in here]
-    totals = [sum(int(r[k]) for r in found) for k in ("HIGH_CNT", "MED_CNT", "LOW_CNT")]
-    return load("facts")["city"]["risk"], totals
+        rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    totals = []
+    for p in PLACES.values():
+        here = {code.split(":")[0] for code in load(p.path + "search")["postcodes"].split()}
+        found = [r for r in rows if r["Postcode"].replace(" ", "") in here]
+        totals.append([sum(int(r[k]) for r in found) for k in ("HIGH_CNT", "MED_CNT", "LOW_CNT")])
+    return [load(p.path + "facts")["city"]["risk"] for p in PLACES.values()], totals
 
 
 def shops():
@@ -320,7 +326,7 @@ def flat(value, name=""):
 
 
 def changes(old, new):
-    """Every city figure that differs, with a mark on those that moved by a fifth or more."""
+    """Every borough-wide figure that differs, with a mark on those that moved by a fifth or more."""
     # "low" lists single food businesses, which change most days.
     old, new = ({k: v for k, v in flat(x) if not k.startswith("low[")} for x in (old, new))
     for name in [*old, *(n for n in new if n not in old)]:
@@ -333,7 +339,7 @@ def changes(old, new):
 
 def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    options.add_argument("--compare", metavar="COMMIT", help="show how the city's figures differ from this commit")
+    options.add_argument("--compare", metavar="COMMIT", help="show how the boroughs' figures differ from this commit")
     options.add_argument("--apply", action="store_true", help="take in the newest figures and rebuild")
     chosen = options.parse_args()
     if chosen.apply:
@@ -341,9 +347,10 @@ def main():
     commit = chosen.compare or ("HEAD" if chosen.apply else None)
     if not commit:
         raise SystemExit(1 if check() else 0)
-    found = list(changes(load("facts", commit)["city"], load("facts")["city"]))
-    found += changes({"prices": load("core", commit)["citySold"]}, {"prices": load("core")["citySold"]})
-    print("\n".join(found) or "No city figure has changed.")
+    for p in PLACES.values():
+        found = list(changes(load(f"{p.path}facts", commit)["city"], load(f"{p.path}facts")["city"]))
+        old, new = ({"prices": load(f"{p.path}core", c)["citySold"]} for c in (commit, None))
+        print(f"{p.name}:", "\n".join([*found, *changes(old, new)]) or "no figure for the whole borough has changed.")
 
 
 if __name__ == "__main__":

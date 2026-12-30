@@ -4,7 +4,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **OpenStreetMap** (streets, buildings, parks, water, place names: `streets.js`, `homes/`, the street names and places in `core.js`, and street matching in `search.js`, `food.js` and `onstreet.js`). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/). If you publish a changed version of this data, it must stay under the same licence.
 
-**Office for National Statistics** (Census 2021, Census 2011, boundaries and the [2021 output area to May 2025 ward lookup](https://www.arcgis.com/home/item.html?id=fcd0beaeeb404940a24339065037fd53)). Source: Office for National Statistics, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2026.
+**Office for National Statistics** (Census 2021, Census 2011, boundaries and the [2021 output area to 2026 ward lookup](https://www.arcgis.com/home/item.html?id=2f38a8a3773f4c4ca880807a9049c6b6)). Source: Office for National Statistics, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2026.
 
 **Consumer Prices Index** (D7BT, released 16 December 2026). Source: Office for National Statistics, Open Government Licence v3.0.
 
@@ -36,7 +36,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Estimates of station usage 2025/26** and **station attributes** (Office of Rail and Road). © Crown copyright 2026. Open Government Licence v3.0.
 
-**Council tax bills 2026/27** are the charges published by Liverpool City Council.
+**Council tax bills 2026/27** are the charges published by Liverpool City Council and [Sefton Council](https://www.sefton.gov.uk/council-tax/council-tax/my-bill/bands-and-charges).
 
 **OS OpenMap Local** (homes missing from OpenStreetMap, in `homes/`). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.
 

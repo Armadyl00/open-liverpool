@@ -20,7 +20,7 @@ const middle = (values) => {
 
 const typicalStops = () => Math.round(middle(core.wards.map((w) => get(w, "stops"))));
 
-// Bars for one place, each with a line and a number for Liverpool.
+// Bars for one place, each with a line and a number for the borough.
 function mix(title, names, here, city) {
   const top = Math.max(...here, ...(city || []), 1) * 1.05;
   const row = (name, i) => `<tr><th scope="row">${name}</th><td class="here">${city ? whole(here[i]) : number(here[i])}</td>
@@ -28,7 +28,7 @@ function mix(title, names, here, city) {
     ${city ? `<td class="city">${whole(city[i])}</td>` : ""}</tr>`;
   const head = city ? "" : ' class="hide"';
   return `<section><h2>${title}</h2><table class="mix"><thead${head}><tr><th><span class="hide">Group</span></th>
-    <th>${city ? "Here" : "Crimes"}</th><td class="meter"></td>${city ? '<th><span class="mark">Liverpool</span></th>' : ""}</tr></thead>
+    <th>${city ? "Here" : "Crimes"}</th><td class="meter"></td>${city ? `<th><span class="mark">${borough.name}</span></th>` : ""}</tr></thead>
     <tbody>${names.map(row).join("")}</tbody></table></section>`;
 }
 const agesOf = (x, city) => mix("Ages", AGES, x.aged, city && city.aged);
@@ -46,7 +46,7 @@ const CHARTS_OF = {
     const [places, name] = place.w === undefined ? [core.wards, "ward"] : [core.areas, "area"];
     const reports = `${number(x.antisocial)} report${x.antisocial === 1 ? "" : "s"}`;
     return `<section><h2>Crimes recorded in this ${name}</h2><p class="cap">${WHEN.crimes}</p><p class="figure"><b>${number(x.crimes)}</b>
-        <span>${number(Math.round(middle(places.map((p) => p.x.crimes))))} in a typical Liverpool ${name}</span></p>
+        <span>${number(Math.round(middle(places.map((p) => p.x.crimes))))} in a typical ${borough.name} ${name}</span></p>
         <p class="cap">There were also ${reports} of anti-social behaviour, which police count separately.</p></section>
       ${mix(
         "What they were",
@@ -66,8 +66,8 @@ function summary(place) {
   const most = words.map((_, i) => i).sort((a, b) => ratio(b) - ratio(a))[0];
   const people =
     ratio(most) >= 1.25
-      ? `${place.x.aged[most]}% of people ${here} are ${words[most]}, compared with ${aged[most]}% across Liverpool.`
-      : `People ${here} are a similar mix of ages to Liverpool as a whole.`;
+      ? `${place.x.aged[most]}% of people ${here} are ${words[most]}, compared with ${aged[most]}% across ${borough.name}.`
+      : `People ${here} are a similar mix of ages to ${borough.name} as a whole.`;
   if (place.w === undefined) return people; // a ward's price is in "What is it like to live in?"
   const [v, sales] = place.sold;
   if (v === null) return `${people} Too few standard sales for an area price.`;

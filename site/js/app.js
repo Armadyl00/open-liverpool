@@ -10,6 +10,7 @@ function header(on, value) {
   if (value !== undefined) addSearch($("#top .slot"), { pick: openResult, value });
 }
 function addMap(el, view, options) {
+  view.at ||= borough;
   const m = OL.create(el, view, options);
   maps.push(m);
   return m;
@@ -19,7 +20,7 @@ const redrawAfter = (m, loading) =>
     () => m.layer.redraw(),
     () => {}, // the map still works without this layer
   );
-const addStreets = (m) => redrawAfter(m, OL.load("streets"));
+const addStreets = (m) => redrawAfter(m, OL.load(`${m.layer.view.at.path}streets`));
 const addHomes = (m, a) => redrawAfter(m, OL.load(a.c, "homes/"));
 // Lets people click a shape on the map, and names the one under the mouse.
 function pickable(m, choices, open, label = (c) => esc(c.n)) {
@@ -59,32 +60,29 @@ function pickable(m, choices, open, label = (c) => esc(c.n)) {
 function showParts(el, a, street, url) {
   const mine = turn;
   const fill = () => {
-    const i = core.areas.indexOf(a);
-    const found = index.streets.find((s) => s.n === street && s.areas.includes(i));
+    const found = a.at.streets.find((s) => s.n === street && s.areas.includes(a));
     if (mine !== turn || !found || found.areas.length < 2) return;
     const links = found.areas
-      .filter((j) => j !== i)
-      .map((j) => core.areas[j])
+      .filter((x) => x !== a)
       .map((x) => `<a href="${esc(url(x))}">by ${x.n === street ? "its main stretch" : esc(x.n)}</a>`);
     el.innerHTML = `More of ${esc(street)}: ${links.join(", ")}`;
     el.hidden = false;
   };
-  loadSearch().then(fill, () => {});
+  loadStreets(a.at).then(fill, () => {});
 }
 // Every street that runs through this area.
 function showStreets(el, a) {
   const mine = turn;
   const fill = () => {
-    const i = core.areas.indexOf(a);
-    const found = index.streets.filter((s) => s.areas.includes(i));
+    const found = a.at.streets.filter((s) => s.areas.includes(a));
     if (mine !== turn || !found.length) return;
     const links = found.map((s) => `<li><a href="${esc(areaUrl(a, s.n))}">${esc(s.n)}</a></li>`);
     el.innerHTML = `<summary>${found.length === 1 ? "The street" : `The ${found.length} streets`} these figures cover</summary><ul>${links.join("")}</ul>`;
     el.hidden = false;
   };
-  loadSearch().then(fill, () => {});
+  loadStreets(a.at).then(fill, () => {});
 }
-// A small outline of the city with a dot on this area.
+// A small outline of the borough with a dot on this area.
 function locator(svg, a) {
   const [left, top, right, bottom] = core.box;
   const scale = 96 / (bottom - top);
@@ -147,14 +145,51 @@ addEventListener("scroll", () => {
   }, 150);
 });
 
+// Loads a borough's main data the first time it is needed.
+async function ready(place) {
+  if (place.core) return;
+  const [core, facts, about] = await Promise.all(["core", "facts", "about"].map((name) => OL.load(place.path + name)));
+  if (place.core) return; // two pages asked for it at once
+  core.areas.forEach((a, i) => Object.assign(a, { x: facts.areas[i], ward: core.wards[a.w], at: place }));
+  core.wards.forEach((w, i) => Object.assign(w, { x: facts.wards[i], about: about.wards[i], at: place }));
+  about.names.forEach((name) => Object.assign(name, { c: slug(name.n), at: place }));
+  [...core.areas, ...core.wards].forEach(OL.prepare);
+  core.box = OL.bounds(core.wards.flatMap((w) => w.rings));
+  Object.assign(place, { core, facts, about });
+}
+// Makes this borough the one every figure, average and link is about.
+function use(place) {
+  borough = place;
+  ({ core, facts, about } = place);
+  HOME = homeOf(place);
+  $("footer a").href = `${HOME}sources`;
+}
+const areaIn = (code) => EVERYWHERE.flatMap((place) => place.core?.areas || []).find((a) => a.c === code);
+
 let started = false;
-function route() {
-  if (!core || (started && location.hash === "#main")) return;
-  turn++;
+async function route() {
+  if (started && location.hash === "#main") return;
+  const mine = ++turn;
+  const [path, query] = address().split("?");
+  const parts = path.split("/").filter(Boolean);
+  const place = parts[0] === "sefton" ? PLACES.sefton : PLACES.liverpool;
+  if (place.path) parts.shift();
+  const [page = "", ...codes] = parts;
+  try {
+    await ready(place);
+    // Two compared streets can be in different boroughs.
+    if (page === "compare" && codes.some((c) => c !== "-" && !areaIn(c))) await Promise.all(EVERYWHERE.map(ready));
+  } catch (e) {
+    if (mine === turn) failed(e);
+    return;
+  }
+  if (mine !== turn) return;
+  use(place);
+  draw(page, codes, query);
+}
+function draw(page, codes, query) {
   maps.forEach((m) => m.map.remove());
   maps = [];
-  const [path, query] = address().split("?");
-  const [page = "", ...codes] = path.split("/").filter(Boolean);
   const params = new URLSearchParams(query || "");
   // Only links with a custom street label need the search index before rendering.
   if (!index && ((page === "area" && params.has("street")) || (page === "compare" && (params.has("a") || params.has("b"))))) {
@@ -176,7 +211,7 @@ function route() {
     "": () => (params.has("show") ? home(params) : front()),
     area: () => area(byCode(core.areas, codes[0]), params),
     ward: () => ward(byCode(core.wards, codes[0]), params),
-    place: () => place(codes[0]),
+    place: () => sharedName(codes[0]),
     compare: () => compare(codes, params),
     food: () => food(params),
     sources,
@@ -201,7 +236,7 @@ if (ROOT)
     if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (a.origin !== location.origin || a.hash === "#main") return;
     const path = a.pathname.startsWith(ROOT) ? a.pathname.slice(ROOT.length) : null;
-    if (path !== "" && !/^(area|ward|place)\//.test(path)) return;
+    if (path === null || !/^(sefton\/)?((area|ward|place)\/|$)/.test(path)) return;
     e.preventDefault();
     go(a.href);
   });
@@ -218,20 +253,14 @@ addEventListener("resize", () => {
   }, 200);
 });
 
+function failed(e) {
+  console.error(e);
+  main.innerHTML = `<p class="w pad">The data couldn’t load. Check your connection and reload the page.</p>`;
+}
 async function start() {
-  $("footer a").href = `${HOME}sources`;
-  [core, facts, about] = await Promise.all(["core", "facts", "about"].map((name) => OL.load(name)));
-  core.areas.forEach((a, i) => (a.x = facts.areas[i]));
-  core.wards.forEach((w, i) => Object.assign(w, { x: facts.wards[i], about: about.wards[i] }));
-  about.names.forEach((name) => (name.c = slug(name.n)));
-  [...core.areas, ...core.wards].forEach(OL.prepare);
-  core.box = OL.bounds(core.wards.flatMap((w) => w.rings));
   // Map labels are drawn on a canvas, so wait a moment for the font.
   const wait = new Promise((done) => setTimeout(done, 1500));
   await Promise.race([document.fonts.load("600 16px Cabin"), wait]).catch(() => {});
   route();
 }
-start().catch((e) => {
-  console.error(e);
-  main.innerHTML = `<p class="w pad">The Liverpool data couldn’t load. Check your connection and reload the page.</p>`;
-});
+start().catch(failed);
