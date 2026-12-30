@@ -156,6 +156,22 @@ function route() {
   const [path, query] = address().split("?");
   const [page = "", ...codes] = path.split("/").filter(Boolean);
   const params = new URLSearchParams(query || "");
+  // Only links with a custom street label need the search index before rendering.
+  if (!index && ((page === "area" && params.has("street")) || (page === "compare" && (params.has("a") || params.has("b"))))) {
+    const current = turn;
+    loadSearch().then(
+      () => {
+        if (turn === current) route();
+      },
+      () => {
+        if (turn !== current) return;
+        header("missing", "");
+        main.innerHTML =
+          '<div class="w text"><h1 tabindex="-1">Street names couldn’t load</h1><p>Check your connection and reload the page.</p></div>';
+      },
+    );
+    return;
+  }
   const pages = {
     "": () => (params.has("show") ? home(params) : front()),
     area: () => area(byCode(core.areas, codes[0]), params),
@@ -172,6 +188,12 @@ function route() {
   started = true;
 }
 addEventListener(ROOT ? "popstate" : "hashchange", route);
+// Do not replace the current route with #main when skipping navigation on a keyboard.
+$(".skip").addEventListener("click", (e) => {
+  e.preventDefault();
+  main.focus();
+  main.scrollIntoView();
+});
 // Links between pages change the page in place instead of loading it all again.
 if (ROOT)
   document.addEventListener("click", (e) => {

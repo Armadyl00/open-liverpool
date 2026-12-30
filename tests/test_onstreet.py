@@ -5,7 +5,7 @@ import statistics
 
 import pytest
 from playwright.sync_api import expect
-from test_data import ROOT, SALES, data, search
+from test_data import ROOT, SALES, core, data, facts, postcodes, search
 from test_site import look_up
 
 pytest_plugins = ["test_site"]
@@ -29,41 +29,35 @@ def raw(name):
 
 def test_every_street_has_a_row():
     assert len(STREETS) == len(search["streets"])
-    assert all((price is None) == (sales - others < 10) for sales, price, *_, others in STREETS)
-    assert all(sum(n for _, n in top) <= crimes for _, _, crimes, top, *_ in STREETS)
-    assert all(bool(top) == (crimes >= 10) for _, _, crimes, top, *_ in STREETS)
+    for sales, price, _, standard in STREETS:
+        if price is None:
+            assert standard is None
+        else:
+            assert price > 0 and 10 <= standard <= sales
 
 
-def test_bold_street_matches_a_plain_count_of_the_sources():
-    _, _, crimes, _, food, _ = street("Bold Street")
-    assert crimes == sum(r["street"] == "Bold Street" and r["type"] != "Anti-social behaviour" for r in raw("crime.csv"))
-    assert food == sum(p[7] == "Bold Street" for p in data("food")["places"])
+def test_bold_street_matches_the_food_directory():
+    assert street("Bold Street")[2] == sum(p[7] == "Bold Street" for p in data("food")["places"])
 
 
 def test_a_street_price_matches_the_source():
-    i, (sales, price, *_, others) = max(enumerate(STREETS), key=lambda x: x[1][0])
-    name = search["streets"][i][0].upper()
-    paid = [
-        int(r["price"])
-        for r in raw("sales.csv")
-        if r["street"] == name and r["category"] == "A" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
-    ]
-    assert (sales - others, price) == (len(paid), round(statistics.median(paid)))
+    name = "AIGBURTH ROAD"  # also the example in the README
+    sales, price, _, base = street("Aigburth Road")
+    matched = [r for r in raw("sales.csv") if r["street"] == name and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]]
+    standard = [int(r["price"]) for r in matched if r["category"] == "A"]
+    assert (sales, price, base) == (len(matched), round(statistics.median(standard)), len(standard))
 
 
-def test_homes_sold_counts_every_sale(visit):
-    """Leaving out landlords and companies made 243 streets say that nothing had sold."""
-    sold = [
-        r["category"]
-        for r in raw("sales.csv")
-        if r["street"] == "PENNY LANE" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
-    ]
-    assert (street("Penny Lane")[0], street("Penny Lane")[5]) == (len(sold), sold.count("B"))
-    page = visit()
-    look_up(page, "Penny Lane")
-    card = page.locator(".onstreet .cards > div").first
-    expect(card.locator(".value")).to_have_text(str(len(sold)))
-    expect(card).to_contain_text("1 bought by landlords or companies, or repossessed")
+def test_matching_residential_transactions_include_both_categories():
+    for name in ("Penny Lane", "Lark Lane"):
+        sold = [
+            r["category"]
+            for r in raw("sales.csv")
+            if r["street"] == name.upper() and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
+        ]
+        count, price, _, _ = street(name)
+        assert count == len(sold)
+        assert (price is None) == (sold.count("A") < 10)
 
 
 def test_streets_spelt_differently_in_the_records_still_match():
@@ -71,21 +65,53 @@ def test_streets_spelt_differently_in_the_records_still_match():
     sold = sum(
         r["street"] == "ST MARYS ROAD" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1] for r in raw("sales.csv")
     )
-    sales, _, _, _, food, _ = street("Saint Mary's Road")
+    sales, _, food, _ = street("Saint Mary's Road")
     assert sales == sold > 0 and food > 30
     assert street("Van Dyke Street")[0] > 0  # VANDYKE STREET
     both = [x for (n, _), x in zip(search["streets"], STREETS) if n in ("St Oswalds Street", "Saint Oswalds Street")]
-    assert len(both) == 3 and both[0] == both[1] == both[2]
+    assert len(both) == 3 and all(row[:2] == both[0][:2] for row in both)
+    assert [row[2] for row in both].count(None) == 2  # no food link for a shared name
 
 
-def test_no_listed_crimes_is_not_shown_as_none(visit):
-    """Police have no map point named after Seel Street, though it is full of bars."""
-    assert street("Seel Street")[2] == 0
+@pytest.mark.parametrize("name", ["Penny Lane", "Seel Street", "Lark Lane", "Aigburth Road"])
+def test_crime_is_only_given_for_the_area(visit, name):
+    page = visit(width=390)
+    look_up(page, name)
+    box = page.locator(".onstreet")
+    expect(box).to_contain_text(f"{street(name)[0]} residential sales matched")
+    if street(name)[1] is None:
+        expect(box).to_contain_text("Too few sales for a street price")
+    else:
+        expect(box).to_contain_text(f"{street(name)[3]} standard sales")
+    expect(box).not_to_contain_text("crimes")
+    expect(box).not_to_contain_text("landlords")
+    expect(page.locator(".around")).to_contain_text("outline on the map")
+    page.get_by_role("tab", name="Crime").click()
+    expect(page.locator(".charted")).to_contain_text("Crimes recorded in this area")
+    expect(page.locator(".charted")).to_contain_text("Merseyside Police")
+    i = next(i for i, a in enumerate(core["areas"]) if a["c"] in page.url)
+    expect(page.locator(".figure b")).to_have_text(f"{facts['areas'][i]['crimes']:,}")
+
+
+def test_postcode_uses_the_right_ward_in_the_details_too(visit):
+    code, (area, ward) = next((k, v) for k, v in postcodes.items() if len(v) == 2 and facts["wards"][v[1]]["stopCount"] >= 50)
+    assert core["areas"][area]["w"] != ward
+    expected = core["wards"][ward]["n"]
     page = visit()
-    look_up(page, "Seel Street")
-    card = page.locator(".onstreet .cards > div").nth(1)
-    expect(card.locator(".value")).to_have_text("No figure")
-    expect(card).to_contain_text("Police list none under this street’s name")
+    look_up(page, code)
+    expect(page.locator(".title .mute")).to_contain_text(f"{expected} ward")
+    page.get_by_role("tab", name="Crime").click()
+    page.locator("tr[data-key=stops] button").click()
+    expect(page.locator(".detail h2")).to_have_text(f"{facts['wards'][ward]['stopCount']:,} stop and searches in {expected}")
+    assert code not in page.url.upper().replace("%20", "")
+    expect(page.locator(".parts")).to_be_hidden()
+
+
+@pytest.mark.parametrize("link", ["#/area/E01006512?street=Penny+Lane", "#/compare/E01006512/E01006611?a=Smithdown+Road"])
+def test_a_link_cannot_label_an_unrelated_area_as_a_different_street(visit, link):
+    page = visit(link)
+    expect(page.locator("h1")).to_have_text("We can’t find that page")
+    expect(page.locator(".btn.shot")).to_have_count(0)
 
 
 def test_page_separates_the_street_from_its_area(visit):
@@ -93,10 +119,10 @@ def test_page_separates_the_street_from_its_area(visit):
     look_up(page, "Bold Street")
     box = page.locator(".onstreet")
     expect(box.locator("h2")).to_have_text("On Bold Street")
-    expect(box).to_contain_text(f"{street('Bold Street')[2]:,}")
+    expect(box).to_contain_text(f"{street('Bold Street')[2]:,} food businesses")
     expect(page.locator(".around")).to_contain_text("58 streets")
     box.get_by_role("link", name="See their hygiene ratings").click()
-    expect(page.locator(".matches")).to_contain_text(f"of {street('Bold Street')[4]} businesses")
+    expect(page.locator(".matches")).to_contain_text(f"of {street('Bold Street')[2]} businesses")
 
 
 def test_postcode_pages_only_describe_the_area(visit):

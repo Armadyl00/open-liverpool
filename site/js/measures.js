@@ -56,7 +56,7 @@ const MEASURES = {
     name: "Typical home price",
     unit: `Typical sold price, ${WHEN.salesYears}`,
     explain: "“Typical” is the middle price: half sold for more and half for less.",
-    source: `HM Land Registry, to ${WHEN.salesTo}, not adjusted for inflation. Standard sales only, without landlord or company purchases and repossessions`,
+    source: `HM Land Registry, to ${WHEN.salesTo}, not adjusted for inflation. Standard sales only`,
     value: (x) => x.sold[0],
     city: () => core.citySold[0],
     write: pounds,
@@ -75,10 +75,10 @@ const MEASURES = {
     ward: true,
   },
   btl: {
-    name: "Bought by landlords or companies",
-    unit: "Homes bought by landlords or companies",
-    explain: "Includes repossessions, which the records don’t separate. Landlords who bought without a mortgage aren’t counted.",
-    source: "HM Land Registry",
+    name: "Buy-to-let, company sales and repossessions",
+    unit: "Share of sales recorded as buy-to-let, company purchases or repossessions",
+    explain: "These sales share one Land Registry category. It misses cash purchases by individual landlords.",
+    source: `HM Land Registry, ${WHEN.sales}. Category B sales of houses and flats`,
     value: (x) => x.x.btl,
     city: () => facts.city.btl,
     write: whole,
@@ -132,7 +132,7 @@ const MEASURES = {
   crime: {
     name: "Crimes closed with no suspect",
     unit: "Crimes closed with no suspect",
-    source: `Merseyside Police, ${WHEN.crimes}, without anti-social behaviour`,
+    source: `Merseyside Police, ${WHEN.outcomes}. Six months allowed for outcomes`,
     value: (x) => x.x.crime,
     city: () => facts.city.crime,
     write: whole,
@@ -173,8 +173,8 @@ const MEASURES = {
     legend: ["None", "1 to 4", "5 or more"],
   },
   bets: {
-    name: "Betting shops",
-    unit: "Betting shops in each ward",
+    name: "Betting shop addresses",
+    unit: "Betting shop addresses on the register in each ward",
     source: `Gambling Commission premises register, ${WHEN.betting}. It can include shops that have closed or never opened`,
     value: (x) => x.x.bets,
     city: () => facts.city.bets,
@@ -393,8 +393,6 @@ const schoolUrl = (s) =>
 
 // Those in the free school meals figures, and the special schools, nurseries and others that Ofsted also inspects.
 const inspectedSchools = () => [...facts.schools, ...facts.otherSchools];
-
-const periodOf = (k) => ({ price: WHEN.salesShort, crime: WHEN.crimesShort })[k];
 
 // Areas that share an edge, as pairs. A shared corner doesn't count.
 let pairs = null;

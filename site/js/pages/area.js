@@ -3,8 +3,11 @@ function area(code, params) {
   const a = core.areas.find((x) => x.c === code);
   if (!a) return missing();
   const i = core.areas.indexOf(a);
-  const w = wardOf(a);
-  const street = (params.get("street") || a.n).slice(0, 60);
+  const postcode = note && isHere(note.url) ? note : null;
+  note = postcode;
+  const w = postcode ? core.wards[postcode.w] : wardOf(a);
+  const street = streetIn(a, params.get("street"));
+  if (!street) return missing();
   const schools = inspectedSchools().filter((s) => core.wards[s.w] === w);
   const lists = { schools, gps: facts.gps.filter((s) => s.i === i) }; // rows that list places instead of giving one figure
   const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
@@ -15,11 +18,8 @@ function area(code, params) {
   let part = partOf(key);
   let shaded = false;
   const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
-  const postcode = note && isHere(note.url) ? note : null;
-  note = postcode;
-  const reportedWard = postcode ? core.wards[postcode.w] : w;
   const heading = postcode ? areaName(a) : street;
-  const wardLink = `<a href="${wardUrl(reportedWard)}">${esc(reportedWard.n)} ward</a>`;
+  const wardLink = `<a href="${wardUrl(w)}">${esc(w.n)} ward</a>`;
   const locationText = postcode
     ? `Includes ${spaced(postcode.code)} · ${wardLink}`
     : `${a.n === street ? "Local area" : esc(areaName(a))} · ${wardLink}`;
@@ -28,7 +28,9 @@ function area(code, params) {
 
   const NAMES = { decile: "Deprivation in England", schools: "Schools", gps: "GP surgeries" };
   const name = (k) =>
-    (NAMES[k] || MEASURES[k].name) + (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
+    (NAMES[k] || MEASURES[k].name) +
+    (k === "crime" ? `<small>${WHEN.outcomes}</small>` : "") +
+    (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
   // The bar in the table, with a line for Liverpool.
   function meter(k) {
     if (k === "decile") return `<td colspan="2">${tenBoxes(get(a, k))}</td>`;
@@ -69,14 +71,16 @@ function area(code, params) {
   main.innerHTML = `<div class="hero">
       <div class="map" role="region" aria-label="Map of ${esc(street)} and nearby streets"></div>
       <div class="title"><h1 tabindex="-1">${esc(heading)}</h1><p class="mute">${locationText}</p>
-        ${postcode && reportedWard !== w ? `<p class="postcode-note">Most of this area is in <a href="${wardUrl(w)}">${esc(w.n)} ward</a>.</p>` : ""}
+        ${postcode && wardOf(a) !== w ? `<p class="postcode-note">This area also crosses into <a href="${wardUrl(wardOf(a))}">${esc(wardOf(a).n)} ward</a>. Ward figures below use your postcode.</p>` : ""}
         ${unavailable ? `<p class="postcode-note">${MEASURES[requested].name} is unavailable for this area.</p>` : ""}
-        <p class="summary">${summary(a)}</p></div>
+        <div class="summary"><strong class="scope">Area on the map</strong>
+        <p>${summary(a)}</p><p class="src">Census 2021 · Sales ${WHEN.salesShort}</p></div></div>
       <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
       <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in Liverpool"></svg></div>
     <section class="w onstreet" hidden></section>
-    <div class="w around"><h2>The area around it</h2>
-      <p class="cap">These figures cover the outline on the map, not one street.</p></div>
+    <div class="w around"><h2>${esc(areaName(a))}</h2>
+      <p class="cap">These figures cover the area outlined on the map.</p>
+      <details class="more parts" hidden></details></div>
     ${partTabs()}
     <div id="part" role="tabpanel" tabindex="-1"><div class="w charted"></div>
       <div class="w split"><div><table class="sheet">
@@ -86,7 +90,7 @@ function area(code, params) {
       <section class="detail" aria-live="polite"></section></div></div>
     <div class="w"><p class="actions"><a class="btn with">Compare with another street</a>
         <button class="btn plain shot">Make a picture</button><button class="btn plain copy">Copy link</button></p>
-      <details class="more parts" hidden></details><details class="more nextdoor"></details><details class="more streets names" hidden></details></div>`;
+      <details class="more nextdoor"></details><details class="more streets names" hidden></details></div>`;
   locator($(".where"), a);
   copyButton($(".copy"));
   showStreets($(".streets"), a);
@@ -128,10 +132,10 @@ function area(code, params) {
     placeDetail();
     const then = THEN[key] !== undefined && facts.then[i] ? facts.then[i][THEN[key]] : null;
     if (!CHARTED.includes(key))
-      $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ...lists })}
+      $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ward: w, ...lists })}
       <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
     bindTrends($(".detail"));
-    roadAreas($(".parts"), a, street, key);
+    if (!postcode) roadAreas($(".parts"), a, street, key);
     $(".with").href = compareUrl([{ a, street }, null], COMPARED.includes(key) ? key : "nocar");
     $(".btn.shot").hidden = !PICTURED.includes(key);
     $(".shade").hidden = $(".nextdoor").hidden = Boolean(byWard());
@@ -174,30 +178,21 @@ function onStreet(el, a, street) {
     const i = core.areas.indexOf(a);
     const at = index.streets.findIndex((s) => s.n === street && s.areas.includes(i));
     if (mine !== turn || at < 0) return;
-    const [sales, price, crimes, kinds, food, others] = OL.store.onstreet[at];
-    const card = (name, value, text, when) =>
-      `<div><h3>${name}</h3><p class="value">${value}</p><p>${text}</p><p class="src">${when}</p></div>`;
-    const homes = card(
-      "Homes sold",
-      sales ? number(sales) : "None",
-      sales
-        ? `${price ? `Typical price ${pounds(price)}` : "Too few for a typical price"}${others ? `. Includes ${number(others)} bought by landlords or companies, or repossessed` : ""}`
-        : "None recorded in three years",
-      `HM Land Registry, ${periodOf("price")}`,
-    );
-    const top = kinds.map(([k, n]) => `${facts.city.crimeTypes[k][0]} ${number(n)}`).join(" · ");
-    const crime = card(
-      "Crimes on or near it",
-      crimes ? number(crimes) : "No figure",
-      crimes
-        ? top || "Too few to list the kinds"
-        : `Police list none under this street’s name, which happens even on busy roads. The area below had ${number(a.x.crimes)}`,
-      `Merseyside Police, ${periodOf("crime")}`,
-    );
-    const link = `<a href="${esc(foodUrl(street))}">See their hygiene ratings</a>`;
-    const places = food ? card("Food businesses", number(food), link, `Food Standards Agency, ${day(facts.city.foodDate)}`) : "";
-    el.innerHTML = `<h2>On ${esc(street)}</h2><div class="cards">${homes}${crime}${places}</div>
-      <p class="cap">Covers the whole street. Crime locations are approximate, and some crimes aren’t matched to a street.</p>`;
+    const [sales, price, food, standard] = OL.store.onstreet[at];
+    const matches = sales
+      ? `${number(sales)} residential ${sales === 1 ? "sale" : "sales"} matched`
+      : "No residential sales matched";
+    const salesText = price
+      ? `<p class="value">${pounds(price)} street median</p><p>${matches}. The price uses ${number(standard)} standard sales.</p>`
+      : `<p class="value">Too few sales for a street price</p><p>${matches}. We need 10 standard sales.</p>`;
+    const homes = `<div>${salesText}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
+    const places = food
+      ? `<div><p class="value">${number(food)} food ${food === 1 ? "business" : "businesses"}</p>
+      <p><a href="${esc(foodUrl(street))}">${food === 1 ? "See its hygiene rating" : "See their hygiene ratings"}</a></p>
+      <p class="src">Food Standards Agency, ${day(facts.city.foodDate)}</p></div>`
+      : "";
+    el.innerHTML = `<h2>On ${esc(street)}</h2><div class="cards">${homes}${places}</div>
+      <p class="cap">Matched by street name across Liverpool. Recent sales can take months to appear.</p>`;
     el.hidden = false;
   };
   Promise.all([loadSearch(), OL.load("onstreet")]).then(fill, () => {});
@@ -210,6 +205,7 @@ function areaSize(el, a) {
       const i = core.areas.indexOf(a);
       const n = index.streets.filter((s) => s.areas.includes(i)).length;
       if (mine !== turn || n < 2) return;
+      $(".scope").textContent = `Map area · ${number(n)} streets`;
       el.textContent = `These figures cover the outline on the map, which takes in all or part of ${n} streets.`;
     },
     () => {},
@@ -252,8 +248,8 @@ function hereAndCity(key, here) {
   return labelledBar("Here", width(here), BLUE, show(key, here)) + labelledBar("Liverpool", width(city), GREY, show(key, city));
 }
 // Shoplifting is rarely solved and drug crimes usually are, so this is the figure the area's own mix of crimes would give.
-const usualCrime = ({ kinds, crimes }) =>
-  Math.round(sum(kinds.map(([kind, all]) => all * facts.city.crimeTypes[kind][2])) / crimes);
+const usualCrime = ({ outcomeTypes, outcomeCrimes }) =>
+  Math.round(sum(outcomeTypes.map(([kind, all]) => all * facts.city.outcomeTypes[kind][2])) / outcomeCrimes);
 function shareOfHomes(a, { key, then }) {
   const v = get(a, key);
   return `<h2>${show(key, v)} of homes ${MEASURES[key].house}</h2>${terrace(v, 25, then === null ? "" : "2021")}${
@@ -285,10 +281,9 @@ const DETAILS = {
     return `<h2>${pounds(now)} typical sold price</h2>${then ? line(WHEN.salesYearsBefore, then, thenSales) : ""}${line(WHEN.salesYears, now, sales)}
       ${kinds.length ? table : ""}${priceHistory(a)}`;
   },
-  resale: (a) =>
-    `<h2>${esc(wardOf(a).n)} homes sold in 2005–07 and again in ${WHEN.resold}</h2>${WARD_TABLES.resale(wardOf(a))}${inflation()}`,
-  stops: (a) =>
-    `<h2>${number(wardOf(a).x.stopCount)} stop and searches in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.stops(wardOf(a))}`,
+  resale: (_, { ward }) =>
+    `<h2>${esc(ward.n)} homes sold in 2005–07 and again in ${WHEN.resold}</h2>${WARD_TABLES.resale(ward)}${inflation()}`,
+  stops: (_, { ward }) => `<h2>${number(ward.x.stopCount)} stop and searches in ${esc(ward.n)}</h2>${WARD_TABLES.stops(ward)}`,
   btl: ({ x }) => `<h2>${x.btlSales} of ${x.sales} homes sold were bought by landlords or companies, or were repossessed</h2>
     ${terrace(x.btl, 25)}${hereAndCity("btl", x.btl)}`,
   old({ age }) {
@@ -302,10 +297,11 @@ const DETAILS = {
     `<h2>${x.flood ? number(x.flood) : "No"} address${x.flood === 1 ? "" : "es"} at medium or high risk of flooding</h2>
     <p class="cap">${MEASURES.flood.explain} ${FLOOD_LINK}.</p>${floodTable(x)}`,
   crime: ({ x }) =>
-    `<h2>${x.crimes} crimes in a year, ${x.crime}% closed with no suspect identified</h2>
+    `<h2>${x.crime}% closed with no suspect identified</h2>
+    <p class="cap">Of ${number(x.outcomeCrimes)} crimes recorded from ${WHEN.outcomes}. We allow six months for outcomes.</p>
     <p class="cap">The same mix of crimes across Liverpool would give ${usualCrime(x)}%.</p>${grid(
       ["", "Crimes", "No suspect identified"],
-      [...x.kinds].sort((p, q) => q[1] - p[1]).map(([kind, all, none]) => [facts.city.crimeTypes[kind][0], all, none]),
+      [...x.outcomeTypes].sort((p, q) => q[1] - p[1]).map(([kind, all, none]) => [facts.city.outcomeTypes[kind][0], all, none]),
     )}`,
   fires: ({ x }) =>
     `<h2>${x.fires || "No"} outdoor fire${x.fires === 1 ? "" : "s"} recorded as deliberate in three years</h2>${x.fires ? burnedTable(x.burned) : ""}`,
@@ -317,9 +313,9 @@ const DETAILS = {
       x.shops.map((s) => [business(s), rating(s[1]), day(s[2])]),
     )}`;
   },
-  bets: (a) =>
-    `<h2>${wardOf(a).x.bets || "No"} betting shop${wardOf(a).x.bets === 1 ? "" : "s"} on the register in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.bets(wardOf(a))}`,
-  schools: (a, { schools }) => `<h2>Schools in ${esc(wardOf(a).n)}</h2>${schoolMeals(schools)}${ofsted(schools)}`,
+  bets: (_, { ward }) =>
+    `<h2>${ward.x.bets || "No"} betting shop${ward.x.bets === 1 ? "" : "s"} on the register in ${esc(ward.n)}</h2>${WARD_TABLES.bets(ward)}`,
+  schools: (_, { schools, ward }) => `<h2>Schools in ${esc(ward.n)}</h2>${schoolMeals(schools)}${ofsted(schools)}`,
   gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}`,
   decile: (a, { i }) => `<h2>${number(facts.rank[i])} of ${number(facts.ranked)} in England, 1 being most deprived</h2>
     ${deprivationTenths(get(a, "decile"))}`,

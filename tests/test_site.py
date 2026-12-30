@@ -487,7 +487,7 @@ def test_school_links_lead_to_that_school(visit):
 
 
 def test_compare_tells_two_parts_of_a_street_apart(visit):
-    page = visit("#/compare/E01006512/E01006611?a=Smithdown+Road&b=Smithdown+Road")
+    page = visit("#/compare/E01006553/E01006556?a=Smithdown+Road&b=Smithdown+Road")
     names = page.locator(".charts h3").all_inner_texts()
     assert len(set(names)) == 2 and all(n.startswith("Smithdown Road, ") for n in names)
     assert page.locator(".diff tr:visible").count() == 5
@@ -693,3 +693,30 @@ def test_ward_gives_its_price_once_above_the_tabs(visit):
     expect(page.locator(".side .lead")).not_to_contain_text("£")
     expect(page.locator(".like")).to_contain_text("typical one sold for £")
     expect(visit("#/area/E01006512").locator(".summary")).to_contain_text("£")
+
+
+def test_skip_to_content_preserves_the_page_when_sharing_a_link(visit, base):
+    page = visit("#/area/E01034404?show=crimes", base)
+    expect(page.locator(".charted")).to_contain_text("Crimes recorded in this area")
+    url = page.url
+    page.keyboard.press("Tab")
+    expect(page.locator(".skip")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("main")).to_be_focused()
+    assert page.url == url
+
+
+@pytest.mark.parametrize(
+    "route, name", [("#/place/liverpool-city-centre", "Crimes recorded"), ("#/ward/E05015280?show=crimes", "Crimes closed")]
+)
+def test_dates_sit_under_the_names_in_tables(visit, route, name):
+    small = visit(route).locator(".grid tbody th", has_text=name).locator("small").first
+    expect(small).to_have_css("display", "block")
+
+
+@pytest.mark.parametrize("width", [320, 390])
+@pytest.mark.parametrize("size", ["100%", "200%"])
+def test_topic_names_wrap_between_words(visit, width, size):
+    page = visit("#/", width=width)
+    page.evaluate("size => document.documentElement.style.fontSize = size", size)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

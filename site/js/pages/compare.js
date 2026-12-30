@@ -10,8 +10,9 @@ function compare(codes, params) {
   const colours = [BLUE, ORANGE];
   const pair = [0, 1].map((k) => {
     const a = core.areas.find((x) => x.c === codes[k]);
-    return a && { a, street: (params.get("ab"[k]) || a.n).slice(0, 60) };
+    return a && { a, street: streetIn(a, params.get("ab"[k])) };
   });
+  if (pair.some((s) => s && !s.street)) return missing();
   const both = pair[0] && pair[1];
   const names = pair.map((s) => s && streetLabel(s, pair));
   // The address with one of the two streets changed.
@@ -23,7 +24,7 @@ function compare(codes, params) {
   const side = (s, k) =>
     `<section style="--c:${colours[k]}"><div class="slot"></div>${
       s
-        ? `<h2><a href="${areaUrl(s.a, s.street)}">${esc(names[k])}</a></h2><p class="mute">${esc(wardOf(s.a).n)}, ${s.a.pc}</p>
+        ? `<h2><a href="${areaUrl(s.a, s.street)}">${esc(names[k])}</a></h2><p class="mute">${esc(areaName(s.a))} · ${esc(wardOf(s.a).n)} ward</p>
          <div class="map" role="region" aria-label="Map of ${esc(s.street)}"></div><p class="parts" hidden></p>`
         : pair[1 - k]
           ? `<div class="empty"><p>Search for ${k ? "a second" : "the first"} street.</p></div>`
@@ -68,7 +69,7 @@ function compare(codes, params) {
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${COMPARED.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
-      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), crime (${WHEN.crimes}), council tax, takeaways, building dates, broadband and flood risk (2026).</p>
+      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), council tax, takeaways, building dates, broadband and flood risk (2026).</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
