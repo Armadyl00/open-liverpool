@@ -148,10 +148,66 @@ def test_an_area_and_a_ward(visit):
     i = 40
     a, x = core["areas"][i], facts["areas"][i]
     page = visit(f"#/area/{a['c']}?show=market")
-    expect(page.locator(".detail h2")).to_have_text(f"{said(x['market'])} to the nearest supermarket")
+    expect(page.locator(".detail h2")).to_have_text(f"Typically {said(x['market'])} to the nearest supermarket")
     expect(page.locator(".detail .grid tbody tr")).to_have_count(5)
     w = core["wards"][a["w"]]
     page = visit(f"#/ward/{w['c']}?show=market")
     expect(page.locator(".sentence")).to_contain_text(said(facts["wards"][a["w"]]["market"]))
     expect(page.locator(".sentence")).to_contain_text("straight line")
     expect(page.locator(".legend")).not_to_contain_text("Dots")  # only the city map has them
+
+
+def compare_postcodes(page, first, second):
+    page.get_by_role("combobox").fill(first)
+    page.keyboard.press("Enter")
+    expect(page.locator(".title")).to_contain_text(first)
+    page.get_by_role("link", name="Compare with another street").click()
+    page.get_by_role("combobox", name="Second street").fill(second)
+    page.get_by_role("option").first.click()
+    expect(page.locator(".charts")).to_contain_text(second)
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_compare_uses_each_postcodes_own_distance(visit, width):
+    far, near = "L24 5RJ", "L12 4ZN"
+    away = [min(distances(c.replace(" ", ""))) for c in (far, near)]
+    page = visit(width=width)
+    compare_postcodes(page, far, near)
+    page.locator("#show").select_option("market")
+    for text in (far, near, *map(said, away), f"from {far}", f"from {near}"):
+        expect(page.locator(".charts")).to_contain_text(text)
+    row = page.locator(".diff tr", has_text="Nearest supermarket")
+    expect(row).to_contain_text("From each postcode")
+    for text in map(said, away):
+        expect(row).to_contain_text(text)
+    expect(row.locator("td").last).to_have_text(f"{said(away[0] - away[1])} further in {far}")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # The link, and so a refresh, only knows the areas.
+    page.reload()
+    expect(page.locator(".charts")).to_contain_text("typical for this area")
+    expect(page.locator(".diff tr", has_text="Nearest supermarket")).to_contain_text("Typical for each area")
+    expect(page.locator(".charts")).not_to_contain_text(said(away[0]))
+
+
+def test_the_table_uses_the_postcodes_own_distance(visit):
+    page = visit()
+    page.get_by_role("combobox").fill("L24 5RJ")
+    page.keyboard.press("Enter")
+    page.get_by_role("tab", name="Local").click()
+    row = page.locator(".sheet tr[data-key=market]")
+    expect(row).to_contain_text("From L24 5RJ")
+    expect(row.locator(".here")).to_have_text(said(min(distances("L245RJ"))))
+    page.reload()
+    expect(row).to_contain_text("Typical for this area")
+
+
+def test_a_failed_download_says_the_distance_is_typical(visit):
+    page = visit()
+    page.evaluate("""() => {
+        const load = OL.load;
+        OL.load = (name, ...rest) => (name.endsWith("points") ? Promise.reject() : load(name, ...rest));
+    }""")
+    page.get_by_role("combobox").fill("L24 5RJ")
+    page.keyboard.press("Enter")
+    page.get_by_role("tab", name="Local").click()
+    expect(page.locator(".sheet tr[data-key=market]")).to_contain_text("Typical for this area")

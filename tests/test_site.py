@@ -836,3 +836,49 @@ def test_numbered_street_and_duplicate_comparison(visit):
 def test_repossessions_in_sales_headline(visit):
     page = visit("#/?show=btl")
     expect(page.locator("h1")).to_contain_text("repossessions")
+
+
+def test_a_postcode_keeps_its_ward_through_a_refresh(visit):
+    page = visit()
+    look_up(page, "L3 1BJ")
+    title, searches = page.locator(".title"), page.locator(".sheet tr[data-key=stops] .here")
+    expect(title).to_contain_text("Waterfront South ward")
+    page.get_by_role("tab", name="Crime").click()
+    before = searches.inner_text()
+    link = page.url
+    page.mouse.wheel(0, 300)  # remembering the place on the page must not forget the ward
+    page.wait_for_function("history.state?.y > 0")
+    page.reload()
+    expect(title).to_contain_text("Waterfront South ward")
+    expect(title).not_to_contain_text("L3 1BJ")
+    expect(searches).to_have_text(before)
+    assert page.url == link and "Waterfront" not in link and "E05" not in link
+    assert "L3" not in page.evaluate("JSON.stringify(history.state)")
+    # Compare keeps it too, before and after another refresh.
+    page.get_by_role("link", name="Compare with another street").click()
+    side = page.locator(".pair section").first
+    expect(side).to_contain_text("Waterfront South ward")
+    page.reload()
+    expect(side).to_contain_text("Waterfront South ward")
+    page.get_by_role("combobox", name="Second street").fill("Lark Lane")
+    page.get_by_role("option").first.click()
+    expect(page.locator(".charts")).to_be_visible()
+    expect(side).to_contain_text("Waterfront South ward")
+    side.locator("h2 a").click()
+    expect(title).to_contain_text("Waterfront South ward")
+    # Someone else who opens the link only gets the area, so its main ward.
+    expect(visit(link[link.index("#") :]).locator(".title")).to_contain_text("City Centre North ward")
+
+
+def test_compare_shows_figures_before_maps_on_a_phone(visit):
+    link = "#/compare/E01006553/E01006512?a=Smithdown+Road"
+    top = lambda page, at: page.locator(at).first.bounding_box()["y"]
+    phone, wide = visit(link, width=390), visit(link)
+    for page in (phone, wide):
+        expect(page.locator(".compare .map")).to_have_count(2)
+    assert top(phone, ".charts") < 800 and top(phone, ".diff") < top(phone, ".compare .map")
+    assert top(wide, ".compare .map") < top(wide, ".charts")
+    expect(phone.locator(".maps h3")).to_have_count(2)
+    phone.set_viewport_size({"width": 1280, "height": 800})
+    expect(phone.locator(".maps")).to_have_count(0)
+    expect(phone.locator(".compare .map")).to_have_count(2)

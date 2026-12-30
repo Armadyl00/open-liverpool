@@ -3,14 +3,17 @@ function area(code, params) {
   const a = core.areas.find((x) => x.c === code);
   if (!a) return missing();
   const i = core.areas.indexOf(a);
-  const postcode = note && isHere(note.url) ? note : null;
-  note = postcode;
-  const w = postcode ? postcode.codeWard : wardOf(a);
+  note = note && isHere(note.url) ? note : null;
+  const postcode = note?.code ? note : null; // without a code, only its ward is still known
+  const w = note ? note.codeWard : params.has("areaOnly") ? wardKept(a, history.state?.ward) : wardOf(a);
+  if (w !== wardOf(a)) history.replaceState({ ...history.state, ward: w.c }, "", location.href);
   const street = streetIn(a, params.get("street"));
   if (!street) return missing();
   const schools = inspectedSchools().filter((s) => core.wards[s.w] === w);
   const lists = { schools, gps: facts.gps.filter((s) => s.i === i) }; // rows that list places instead of giving one figure
   const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
+  const own = (k) => k === "market" && postcode?.near?.length; // measured from the postcode, not typical of the area
+  const figure = (k) => (own(k) ? postcode.near[0][1] : get(place(k), k));
   const known = (k) => (lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null);
   const keysOf = (p) => PARTS[p][1].filter(known);
   const keys = Object.keys(PARTS).flatMap(keysOf);
@@ -31,12 +34,13 @@ function area(code, params) {
   const name = (k) =>
     (NAMES[k] || MEASURES[k].name) +
     (k === "crime" ? `<small>${WHEN.outcomes}</small>` : "") +
+    (k === "market" ? `<small>${own(k) ? `From ${spaced(postcode.code)}` : "Typical for this area"}</small>` : "") +
     (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
   // The bar in the table, with a line for the borough.
   function meter(k) {
     if (k === "decile") return `<td colspan="2">${tenBoxes(get(a, k))}</td>`;
     if (lists[k]) return `<td class="meter"></td><td class="city"></td>`;
-    const v = get(place(k), k);
+    const v = figure(k);
     const average = {
       take: [core.areas.length, "an area"],
       fires: [core.areas.length, "an area"],
@@ -67,13 +71,13 @@ function area(code, params) {
       <td class="city">${k === "stops" ? `${number(city)} in a typical ward` : average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
-    <td class="here">${lists[k] ? lists[k].length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
+    <td class="here">${lists[k] ? lists[k].length : show(k, figure(k))}</td>${meter(k)}</tr>`;
 
   header("area", postcode ? spaced(postcode.code) : areaOnly ? "" : street);
   main.innerHTML = `<div class="hero">
       <div class="map" role="region" aria-label="Map of ${esc(street)} and nearby streets"></div>
       <div class="title"><h1 tabindex="-1">${esc(heading)}</h1><p class="mute">${locationText}</p>
-        ${postcode && wardOf(a) !== w ? `<p class="postcode-note">This area also crosses into <a href="${wardUrl(wardOf(a))}">${esc(wardOf(a).n)} ward</a>. Ward figures below use your postcode.</p>` : ""}
+        ${wardOf(a) !== w ? `<p class="postcode-note">This area also crosses into <a href="${wardUrl(wardOf(a))}">${esc(wardOf(a).n)} ward</a>. Ward figures below use your postcode.</p>` : ""}
         ${params.has("streetOnly") ? '<p class="postcode-note">We matched the street only. Enter a full postcode to find your part of the street.</p>' : ""}
         ${unavailable ? `<p class="postcode-note">${MEASURES[requested].name} is unavailable for this area.</p>` : ""}
         <div class="summary"><strong class="scope">Area on the map</strong>
@@ -101,7 +105,7 @@ function area(code, params) {
   areaSize($(".around .cap"), a);
 
   $(".with").addEventListener("click", () => {
-    comparisonNotes = [postcode, null];
+    comparisonNotes = [w === wardOf(a) ? postcode : { ...postcode, a, codeWard: w }, null];
   });
   const phone = innerWidth <= 760;
   const view = { kind: "area", selected: [{ i, colour: BLUE }], names: [street] };
@@ -140,7 +144,6 @@ function area(code, params) {
     if (!CHARTED.includes(key))
       $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ward: w, postcode, ...lists })}
       <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
-    if (key === "market" && postcode) marketsFrom($(".detail .nearest"), postcode.code);
     bindTrends($(".detail"));
     if (!areaOnly) roadAreas($(".parts"), a, street, key);
     $(".with").href = compareUrl([{ a, street, areaOnly }, null], COMPARED.includes(key) ? key : "nocar");
@@ -167,7 +170,7 @@ function area(code, params) {
     if (params.has("streetOnly")) p.set("streetOnly", "1");
     p.set("show", key);
     history.replaceState(history.state, "", `${areaUrl(a)}?${p}`);
-    if (postcode) postcode.url = window.location.href;
+    if (note) note.url = window.location.href;
     fill();
   }
   bindTabs((p) => {
@@ -219,22 +222,24 @@ function areaSize(el, a) {
   );
 }
 
-// The distances from the postcode that was searched for, in place of those for the area. It is all worked out on this page.
-function marketsFrom(el, code) {
-  const place = borough;
-  const mine = turn;
-  Promise.all([loadSearch(), OL.load(`${borough.path}points`)]).then(
-    () => {
-      const at = place.codes.findIndex(([c]) => c === code);
-      if (mine !== turn || !el.isConnected || at < 0) return;
-      const [e, n] = [0, 3].map((k) => parseInt(OL.store[`${place.path}points`].substr(at * 6 + k, 3), 36));
-      const near = facts.markets.map((s, j) => [j, Math.hypot(s.e - e, s.s - n)]).sort((a, b) => a[1] - b[1]);
-      const discount = near.find(([j]) => facts.markets[j].cheap);
-      el.innerHTML = `<h2>${distance(near[0][1])} from ${spaced(code)} to ${marketName(near[0][0])}</h2>
-        ${marketTable([...near.slice(0, 5), ...near.slice(5).filter((s) => s === discount)], spaced(code))}`;
-    },
-    () => {},
-  );
+// Every supermarket by its distance from a postcode that was searched for. It is all worked out on this page.
+async function findMarkets(found) {
+  const place = found.a.at;
+  found.near = [];
+  try {
+    await Promise.all([loadStreets(place), OL.load(`${place.path}points`)]);
+  } catch {
+    return; // the page then shows what is typical of the area, and says so
+  }
+  const at = place.codes.findIndex(([c]) => c === found.code);
+  if (at < 0) return;
+  const [e, n] = [0, 3].map((k) => parseInt(OL.store[`${place.path}points`].substr(at * 6 + k, 3), 36));
+  found.near = place.facts.markets.map((s, j) => [j, Math.hypot(s.e - e, s.s - n)]).sort((a, b) => a[1] - b[1]);
+}
+function marketsFrom({ code, near }) {
+  const discount = near.find(([j]) => facts.markets[j].cheap);
+  return `<h2>${distance(near[0][1])} from ${spaced(code)} to ${marketName(near[0][0])}</h2>
+    ${marketTable([...near.slice(0, 5), ...near.slice(5).filter((s) => s === discount)], spaced(code))}`;
 }
 
 // On narrow screens the detail opens under its row. On wide ones it sits beside the table.
@@ -331,10 +336,14 @@ const DETAILS = {
     )}`,
   fires: ({ x }) =>
     `<h2>${x.fires || "No"} outdoor fire${x.fires === 1 ? "" : "s"} recorded as deliberate in three years</h2>${x.fires ? burnedTable(x.burned) : ""}`,
-  market: ({ x }) => `<div class="nearest"><h2>${distance(x.market)} to the nearest supermarket</h2>
+  market: ({ x }, { postcode }) => `${
+    postcode?.near?.length
+      ? marketsFrom(postcode)
+      : `<h2>Typically ${distance(x.market)} to the nearest supermarket</h2>
       ${hereAndCity("market", x.market)}
       ${marketTable(x.markets, "Typical distance")}
-      <p class="cap">The nearest Aldi or Lidl is typically ${distance(x.discount)} away. Across ${borough.name} it is ${distance(facts.city.discount)}.</p></div>
+      <p class="cap">The nearest Aldi or Lidl is typically ${distance(x.discount)} away. Across ${borough.name} it is ${distance(facts.city.discount)}.</p>`
+  }
     <p class="cap">${MEASURES.market.explain} Independent shops and smaller branches aren’t included.</p>`,
   take({ x }) {
     if (!x.take) return "<h2>No takeaways</h2>";
