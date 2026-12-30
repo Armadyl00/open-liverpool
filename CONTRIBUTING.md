@@ -13,7 +13,7 @@ python -m venv .venv
 1. Run `./check status` to fetch branches and see work in progress. Start a focused branch with `git worktree add -b my-change ../my-change origin/main`. Work in the new directory. Status reports overlapping files in linked worktrees and pushed branches. Check the open pull requests for related work too.
 2. Run `./check changed` for focused checks against the last fetched main, including uncommitted and new files. It combines smoke checks with tests selected by filename. Add a specific pytest test when a change crosses features. Use `./check smoke` for a quick browser check.
 3. Run `./check prepush` for the final diff. It refreshes status, stops if main moved, checks formatting and runs the focused checks. Prettier runs locally when npx is installed and always in CI. Avoid repeating unchanged checks.
-4. Open a pull request and review the diff while GitHub runs the tests. Update from main before merging and wait for the latest revision to pass. Publishing is separate.
+4. Open a pull request and review the diff while GitHub runs the tests. Update from main before merging and wait for the latest revision to pass. Merging publishes the site.
 
 ## Worktrees and data
 

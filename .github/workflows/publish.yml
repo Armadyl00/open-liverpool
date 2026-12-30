@@ -1,7 +1,9 @@
 name: Publish
 
-# Started by hand from the Actions tab. It does nothing until the PUBLISH variable is "on": see docs/publishing.md.
+# Runs after each merge to main, or by hand from the Actions tab. It does nothing until the PUBLISH variable is "on": see docs/publishing.md.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}
