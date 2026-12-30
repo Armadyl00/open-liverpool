@@ -132,7 +132,7 @@ function compare(codes, params) {
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${COMPARED.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
-      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), council tax, supermarkets, takeaways, building dates, broadband and flood risk (2026).</p>
+      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, takeaways, building dates, broadband and flood risk (2026).</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
@@ -190,6 +190,7 @@ function differences(pair, colours) {
     crimes: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
     crime: [100, points],
     ...Object.fromEntries(OUT_OF_100.map((k) => [k, [100, points]])),
+    hurt: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
     market: [null, (gap) => (Math.abs(gap) >= 50 ? `${distance(Math.abs(gap))} further in` : "")],
     take: [null, (gap) => (gap ? `${Math.abs(gap)} more in` : "")],
     ...Object.fromEntries(HOMES.map((k) => [k, [100, points]])),

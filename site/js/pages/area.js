@@ -48,7 +48,8 @@ function area(code, params) {
       bets: [core.wards.length, "a ward"],
     }[k];
     // The city centre has a third of all searches, so an average would make every other ward look low.
-    const city = k === "stops" ? typicalStops() : cityGet(k) / (average ? average[0] : 1);
+    const city =
+      k === "stops" ? typicalStops() : k === "hurt" ? typicalHurt(core.areas) : cityGet(k) / (average ? average[0] : 1);
     if (k === "resale") {
       // Prices can fall as well as rise, so this bar starts some way in.
       const at = (x) => ((Math.min(130, x) + 40) / 170) * 100;
@@ -59,6 +60,7 @@ function area(code, params) {
       {
         price: Math.max(v, city) * 1.05,
         tax: Math.max(v, city) * 1.05,
+        hurt: Math.max(40, v),
         market: Math.max(2000, v),
         take: Math.max(10, v),
         fires: Math.max(30, v),
@@ -68,7 +70,7 @@ function area(code, params) {
       }[k] || 100;
     const width = (Math.min(top, Math.max(0, v)) / top) * 100;
     return `<td class="meter"><div><i style="width:${width}%"></i><u style="left:${(city / top) * 100}%"></u></div></td>
-      <td class="city">${k === "stops" ? `${number(city)} in a typical ward` : average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
+      <td class="city">${k === "stops" ? `${number(city)} in a typical ward` : k === "hurt" ? `${city} in a typical area` : average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
     <td class="here">${lists[k] ? lists[k].length : show(k, figure(k))}</td>${meter(k)}</tr>`;
@@ -348,6 +350,10 @@ const DETAILS = {
     )}`,
   fires: ({ x }) =>
     `<h2>${x.fires || "No"} outdoor fire${x.fires === 1 ? "" : "s"} recorded as deliberate in three years</h2>${x.fires ? burnedTable(x.burned) : ""}`,
+  hurt: ({ x }) =>
+    `<h2>${x.hurt ? number(x.hurt) : "No"} ${x.hurt === 1 ? "person" : "people"} hurt on the roads in three years</h2>
+    <p class="cap">${x.hurt ? `${x.hurtBadly || "None"} of them ${x.hurtBadly === 1 ? "was" : "were"} killed or seriously hurt. ` : ""}This covers roads in this area and around its edge.</p>
+    ${x.hurt ? roadTable(x) : ""}`,
   market: ({ x }, { postcode }) => `${
     postcode?.near?.length
       ? marketsFrom(postcode)

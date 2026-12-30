@@ -164,6 +164,7 @@ TOPICS = [
     "crime",
     "stops",
     "fires",
+    "hurt",
     "market",
     "banks",
     "take",
@@ -631,13 +632,14 @@ def test_other_parts_of_a_street_keep_the_figure(visit):
 def test_a_small_price_change_still_draws_a_bar(visit):
     ward = next(i for i, w in enumerate(facts["wards"]) if abs(w["twice"]["decade"]["all"][0]) < 10)
     code = next(a["c"] for a in core["areas"] if a["w"] == ward)
-    page = visit(f"#/area/{code}?show=resale")
+    page = visit(f"#/area/{code}?show=resale&period=decade")
     assert page.locator("tr[data-key=resale] .meter i").bounding_box()["width"] > 1
 
 
 def test_limits_open_by_topic(visit):
     page = visit("#/sources", width=390)
-    assert page.locator(".limits details").count() == 22
+    assert page.locator(".limits details").count() == 23
+    expect(page.locator(".limits summary", has_text="Road injuries")).to_be_visible()
     page.locator(".limits summary", has_text="Crimes").click()
     expect(page.locator(".limits")).to_contain_text("Police move each crime")
 

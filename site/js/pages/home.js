@@ -40,7 +40,7 @@ function home(params) {
     (place) => `${esc(MEASURES[key].ward ? place.n : areaName(place))} <b>${show(key, get(place, key))}</b>`,
   );
 
-  const marks = { market: marketMarks() }; // drawn over a coloured map, rather than in place of it
+  const marks = { market: marketMarks(), hurt: roadMarks() }; // drawn over a coloured map, rather than in place of it
 
   const filterable = () => !dots[key] && !MEASURES[key].ward;
   function fill() {
@@ -58,7 +58,7 @@ function home(params) {
     if (dots[key]) dots[key].addTo(m.map);
     Object.values(marks).forEach((d) => d.remove());
     marks[key]?.addTo(m.map);
-    legendBox.innerHTML = legend(key) + (marks[key] ? `<p class="keynote">Dots are supermarkets</p>` : "");
+    legendBox.innerHTML = legend(key) + (marks[key] ? `<p class="keynote">${MARKED[key]}</p>` : "");
     m.layer.redraw();
     $(".periods").hidden = key !== "resale";
     main.querySelectorAll("[data-span]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.span === resaleSpan));
@@ -143,6 +143,19 @@ const schoolDots = () =>
       dot("schools", s, s.fsm, schoolSize(s), `${esc(s.n)} <b>${s.fsm}%</b>`).on("click", (e) => {
         L.DomEvent.stopPropagation(e);
         go(schoolUrl(s));
+      }),
+    ),
+  );
+const MARKED = { market: "Dots are supermarkets", hurt: "Dots are where someone was killed or seriously hurt" };
+const roadMarks = () =>
+  L.layerGroup(
+    facts.roads.map(([x, y]) =>
+      L.circleMarker(OL.toLatLng(x, y), {
+        radius: narrow() ? 1.8 : 2.6,
+        weight: 0,
+        fillOpacity: 0.85,
+        fillColor: "#23303a",
+        interactive: false,
       }),
     ),
   );
@@ -336,6 +349,7 @@ const HEADLINES = {
   take: () => `${borough.name} has ${facts.city.take} takeaways`,
   market: () =>
     `${100 - facts.city.marketFar}% of ${borough.name} postcodes are within 1 km of a supermarket, in a straight line`,
+  hurt: () => `Police recorded ${number(facts.city.hurt)} people hurt on ${borough.name}’s roads from ${roadYears()}`,
   banks() {
     const [[from, before], [to, now]] = [facts.city.banks[0], bankYear()];
     return `${borough.name} had about ${now} banks in ${to}, down from about ${before} in ${from}`;
@@ -379,6 +393,12 @@ const EXPLAINS = {
     `That is ${facts.city.fireShare}% of all outdoor fires, compared with ${facts.city.fireShareEngland}% across England.`,
   market: () =>
     `Half are within about ${distance(cityGet("market"))}. This counts the bigger shops run by chains. Walks are longer than a straight line, and independent shops aren’t included.`,
+  hurt() {
+    const { killed, hurtBadly, hurtChildren, hurtBadlyWho } = facts.city;
+    const walking = hurtBadlyWho[1];
+    const most = walking === Math.max(...hurtBadlyWho);
+    return `${killed} were killed and ${number(hurtBadly - killed)} seriously hurt.${most ? ` ${number(walking)} of those were walking, more than any other group.` : ""} At least ${number(hurtChildren)} of everyone hurt were children under 16.`;
+  },
   banks() {
     const [[from, before], [to, now]] = [facts.city.banksEngland[0], facts.city.banksEngland.at(-1)];
     return `Across England the number went from ${number(before)} in ${from} to ${number(now)} in ${to}. ${borough.name} also had about ${bankYear()[2]} building societies.`;
@@ -470,6 +490,14 @@ const CHARTS = {
       ["", "Shops"],
       rows.map(([name, n]) => [esc(name), bar((n / rows[0][1]) * 70, BLUE, n)]),
     )}`;
+  },
+  hurt() {
+    const hours = ["12–3am", "3–6am", "6–9am", "9am–12", "12–3pm", "3–6pm", "6–9pm", "9pm–12"];
+    const bars = facts.city.hurtHours.map((n, i) => [n, narrow() ? ["12am", "3", "6", "9", "12pm", "3", "6", "9"][i] : hours[i]]);
+    const years = facts.city.hurtYears.map(([year, n]) => [String(year), number(n)]);
+    return `<div class="tables"><div>${roadTable(facts.city)}${grid(["Year", "People hurt"], years)}</div>
+      <div>${columns(bars, number, "People hurt by time of day")}<p class="axis">${narrow() ? "By time of day, in three-hour blocks from the time shown" : "By time of day, three years added together"}</p></div></div>
+      <p class="cap">Someone hurt on a road between two areas counts in both, so the areas add up to more than the ${borough.name} total. Busy roads have more injuries partly because more people use them.</p>`;
   },
   banks() {
     const line = trend(
@@ -602,6 +630,19 @@ const LISTS = {
     list(
       "Most in one ward",
       top5(core.wards, (w) => get(w, key)).map((w) => [placeLink(w, key), show(key, get(w, key))]),
+    ),
+  hurt: (key) =>
+    list("Most in one area", ranked(key, 1)) +
+    list(
+      "Most in one ward",
+      top5(core.wards, (w) => get(w, key)).map((w) => [placeLink(w, key), show(key, get(w, key))]),
+    ) +
+    list(
+      "Most within 200 metres of a school, at any time",
+      facts.city.hurtSchools.map(([name, urn, n]) => [
+        `<a href="${schoolUrl(facts.schools.find((s) => s.urn === urn))}">${esc(name)}</a>`,
+        number(n),
+      ]),
     ),
   market: (key) =>
     list("Furthest", ranked(key, 1)) +

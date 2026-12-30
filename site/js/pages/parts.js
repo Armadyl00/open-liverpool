@@ -4,7 +4,7 @@ const PARTS = {
   people: ["People", ["alone", "young", "older", "shared", "nocar", "fuel", "crowded", "decile"]],
   homes: ["Homes", ["price", "owned", "private", "social", "old", "tax", "giga", "flood", "btl", "resale"]],
   crime: ["Crime", ["crimes", "crime", "stops", "fires"]],
-  local: ["Local", ["market", "take", "gps", "schools", "bets"]],
+  local: ["Local", ["market", "hurt", "take", "gps", "schools", "bets"]],
 };
 const CHARTED = ["alone", "young", "older", "shared", "crimes"]; // drawn in the charts, so not repeated in the table
 const partOf = (key) => Object.keys(PARTS).find((p) => PARTS[p][1].includes(key));
@@ -41,6 +41,7 @@ const middle = (values) => {
   return (v[Math.floor((v.length - 1) / 2)] + v[Math.ceil((v.length - 1) / 2)]) / 2;
 };
 
+const typicalHurt = (places) => Math.round(middle(places.map((p) => get(p, "hurt"))));
 const typicalStops = () => Math.round(middle(core.wards.map((w) => get(w, "stops"))));
 
 // Bars for one place, each with a line and a number for the borough.
