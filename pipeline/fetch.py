@@ -60,7 +60,7 @@ SOURCES = {
     },
     **{
         f"{t}.zip": (f"https://www.nomisweb.co.uk/output/census/2021/census2021-{t}.zip", {})
-        for t in ("ts001", "ts003", "ts007a", "ts030", "ts045", "ts052", "ts054")
+        for t in ("ts001", "ts003", "ts007a", "ts021", "ts030", "ts045", "ts052", "ts054")
     },
     "imd.xlsx": (f"{GOV}/691dece32c6b98ecdbc500d5/File_1_IoD2025_Index_of_Multiple_Deprivation.xlsx", {}),
     "fuel.xlsx": (f"{GOV}/6a02febf81a251700a20b42a/fuel-poverty-sub-regional-2026-2024-data-tables.xlsx", {}),

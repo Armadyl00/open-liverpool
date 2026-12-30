@@ -191,7 +191,7 @@ def sold_twice(city):
         x["resale"] = x["twice"]["all"][0] if "all" in found else None
 
 
-# Parts of three Census tables, in the order the site shows them. Each group adds up the columns ending in these words.
+# Parts of four Census tables, in the order the site shows them. Each group adds up the columns ending in these words.
 PEOPLE = {
     "aged": (
         "ts007a",
@@ -217,19 +217,52 @@ PEOPLE = {
         "ts030",
         [["No religion"], ["Christian"], ["Muslim"], ["Buddhist", "Hindu", "Jewish", "Sikh", "Other religion"], ["Not answered"]],
     ),
+    "ethnic": (
+        "ts021",
+        [
+            ["Ethnic group: White"],
+            ["Asian, Asian British or Asian Welsh"],
+            ["Black, Black British, Black Welsh, Caribbean or African"],
+            ["Ethnic group: Mixed or Multiple ethnic groups"],
+            ["Ethnic group: Other ethnic group"],
+        ],
+    ),
 }
+# All 19 ethnic groups the Census publishes, as numbers of people. The site shows these in the same order.
+ETHNIC_GROUPS = [
+    ["White: English, Welsh, Scottish, Northern Irish or British"],
+    ["White: Irish"],
+    ["White: Gypsy or Irish Traveller"],
+    ["White: Roma"],
+    ["White: Other White"],
+    [": Bangladeshi"],
+    [": Chinese"],
+    [": Indian"],
+    [": Pakistani"],
+    [": Other Asian"],
+    [": African"],
+    [": Caribbean"],
+    [": Other Black"],
+    [": White and Asian"],
+    [": White and Black African"],
+    [": White and Black Caribbean"],
+    [": Other Mixed or Multiple ethnic groups"],
+    [": Arab"],
+    [": Any other ethnic group"],
+]
 
 
 def people(city):
-    """Ages, who shares a home, and religion, as whole numbers out of 100."""
-    for name, (table, groups) in PEOPLE.items():
+    """Ages, who shares a home, religion and ethnic group out of 100, then how many people are in each detailed ethnic group."""
+    shares = [(name, table, groups, build.in_hundred) for name, (table, groups) in PEOPLE.items()]
+    for name, table, groups, show in [*shares, ("ethnicity", "ts021", ETHNIC_GROUPS, list)]:
         small, whole = build.census(table), build.census(table, "ltla")[CITY]
         columns = [[build.column(whole, words) for words in group] for group in groups]
         counts = lambda row, columns=columns: np.array([sum(int(row[c]) for c in group) for group in columns])
         for places, source in (("areas", small), ("wards", build.ward_census(table))):
             for place, x in zip(getattr(city, places), city.out[places], strict=True):
-                x[name] = build.in_hundred(counts(source[place["c"]]).tolist())
-        city.out["city"][name] = build.in_hundred(counts(whole).tolist())
+                x[name] = show(counts(source[place["c"]]).tolist())
+        city.out["city"][name] = show(counts(whole).tolist())
 
 
 def residents(city):

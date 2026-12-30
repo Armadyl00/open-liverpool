@@ -526,7 +526,8 @@ dialog .actions { margin-top: 16px; }
 #part:focus { outline: 0; }
 #part section { padding-top: 26px; }
 #part .detail { padding-top: 0; }
-.mixes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 44px; }
+.mixes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; }
+.ethnic .grid { max-width: 640px; }
 .mix { width: 100%; max-width: 640px; margin-top: 8px; }
 .mix td, .mix th { border: 0; padding: 6px 10px 6px 0; }
 .mix tbody th { font-weight: 400; }
@@ -541,9 +542,6 @@ dialog .actions { margin-top: 16px; }
 .figure span { color: var(--mute); }
 .sentence { margin: 8px 0 14px; }
 .figures { padding-top: 26px; max-width: 760px; }
-@media (max-width: 1100px) {
-  .mixes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 760px) {
   .tabs { gap: 0; margin-top: 10px; }
   .tabs button { flex: 1; padding: 12px 2px; font-size: min(1.06rem, 6vw); }

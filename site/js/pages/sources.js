@@ -15,9 +15,10 @@ function sources() {
       <li>2011 figures appear only where the area has the same boundary and a similar number of households, so rebuilt places don’t look like change.</li>
     </ul>
     <div class="limits">
-    <details class="more"><summary>Ages, who shares a home, and religion</summary>
+    <details class="more"><summary>Ages, who shares a home, ethnic group and religion</summary>
     <p>These come from the Census in March 2021. Student areas may look different, as some students had gone home during the pandemic. The Office for National Statistics makes small changes to the counts so nobody can be picked out, and we round to whole numbers that add up to 100.</p>
     <p>Shared or student homes are those where the people aren’t one family, such as housemates, homes where everyone is a full-time student, and unrelated people who are all 66 or over. They aren’t the same as licensed HMOs, and we found no list of those to use.</p>
+    <p>Ethnic group is how people described themselves. We show the Census’s five main groups, and all ${ETHNIC_GROUPS.length} detailed groups with the number of people in each.</p>
     <p>The religion question is voluntary. We group the smallest religions together and don’t rank areas by religion.</p>
     </details>
     <details class="more"><summary>Home prices</summary>
@@ -89,7 +90,7 @@ function sources() {
     </details>
     </div>
     <h2>Where it comes from</h2><table class="credits"><thead><tr><th>Used for</th><th>Source</th><th>Date</th></tr></thead><tbody>
-    <tr><td>People, ages, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
+    <tr><td>People, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
     <tr><td>Fuel poverty</td><td>${link("https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data", "Sub-regional fuel poverty statistics")}</td><td>2024</td></tr>
     <tr><td>Deprivation</td><td>${link("https://www.gov.uk/government/statistics/english-indices-of-deprivation-2025", "English indices of deprivation 2025")}</td><td>2025</td></tr>
