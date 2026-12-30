@@ -243,7 +243,7 @@ NOT_HOMES = ("shop", "amenity", "office", "industrial", "tourism", "leisure", "c
 
 
 def long_and_narrow(g):
-    """An unlabelled building shaped like a house or terrace. This is a guess, and the README says so."""
+    """An unlabelled building shaped like a house or terrace. This is a guess, and docs/figures.md says so."""
     c = list(g.minimum_rotated_rectangle.exterior.coords)
     a, b = sorted(math.dist(c[i], c[i + 1]) / METRE for i in (0, 1))
     area = g.area / METRE**2
