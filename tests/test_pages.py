@@ -171,7 +171,7 @@ def test_front_page_reaches_every_place_without_scripts(web, browser):
     page.get_by_role("link", name="Everton", exact=True).click()
     expect(page.locator("main")).to_contain_text("What is Everton, Liverpool like to live in?")
     page.get_by_role("link", name="Everton West").click()
-    expect(page.locator("main")).to_contain_text("per 1,000 residents counted in 2021")
+    expect(page.locator("main")).to_contain_text("per 1,000 residents in mid-2025")
     page.context.close()
 
 
@@ -226,7 +226,7 @@ def test_blocks_added_code_but_keeps_pictures_and_downloads(web, browser):
     page.close()
 
 
-def test_central_places_show_counts_and_no_resident_rate(web, web_dir, page):
+def test_central_places_show_counts_and_the_rate(web, web_dir, page):
     for kind, name in (
         ("ward", "waterfront-north"),
         ("ward", "city-centre-south"),
@@ -235,13 +235,13 @@ def test_central_places_show_counts_and_no_resident_rate(web, web_dir, page):
     ):
         path = f"{kind}/{name}/"
         html = (web_dir / path / "index.html").read_text()
-        assert "Police recorded" in html and "per 1,000 residents" not in html
+        assert "Police recorded" in html and "per 1,000 residents in mid-2025" in html
         page.goto(web + path)
         expect(page.locator(".like")).to_contain_text("Police recorded")
         if kind == "ward":
             page.get_by_role("tab", name="Crime").click()
         expect(page.locator(".figures")).to_be_visible()
-        expect(page.locator("main")).not_to_contain_text("per 1,000 residents")
+        expect(page.locator(".figures")).to_contain_text("Crimes per 1,000 residents in mid-2025")
 
 
 def test_static_pages_match_crime_counts_and_round_half_thousands_up(web_dir):

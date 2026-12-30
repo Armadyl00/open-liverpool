@@ -118,6 +118,13 @@ def inspections():
     return load("facts")["city"]["ofstedDate"], fetch.latest_inspections()[0]
 
 
+def residents():
+    """The year of the newest ONS population estimates."""
+    newest = fetch.get(fetch.POPULATION, params=dict(date="latest", geography="E08000012", gender=0, c_age=200, measures=20100))
+    found = next(build.csv.DictReader(newest.text.splitlines()))["DATE_NAME"]
+    return f"mid-{load('facts')['city']['residentsYear']}", f"mid-{found}"
+
+
 def broadband():
     """Ofcom's yearly report has figures for July, and its spring update has them for January."""
     page = fetch.get(COVERAGE).text
@@ -177,6 +184,7 @@ CHECKS = {
     "Sold prices": prices,
     "Crimes": crimes,
     "Stop and search": searches,
+    "Residents": residents,
     "Food hygiene": food,
     "Betting shops": betting,
     "Patients per GP": patients,

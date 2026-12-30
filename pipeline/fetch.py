@@ -95,6 +95,8 @@ STOP_MONTHS = periods.year_to(periods.NOW["stops"])
 SCHOOLS = "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata{}.csv"
 PATIENTS = "https://files.digital.nhs.uk/99/E328BB/gp-reg-pat-prac-all.zip"
 GPS = "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
+# Mid-year population estimates for 2021 small areas and May 2025 wards, by single year of age (Nomis)
+POPULATION = "https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.data.csv"
 FIRES = "https://assets.publishing.service.gov.uk/media/6b15eb96aff8a57535c69824/Outdoor_fires_dataset_202324_to_present.ods"
 STATIONS = "https://dataportal.orr.gov.uk/media/{}.ods"
 INSPECTIONS = (
@@ -211,6 +213,24 @@ def census_wards(path):
     if len(mapping) != total or set(mapping.values()) != expected:
         raise ValueError("ONS Census lookup and ward boundaries disagree")
     save(path, ["oa", "ward"], sorted(mapping.items()))
+
+
+def population(path):
+    """Everyone living in Liverpool, each ward and each small area, from the latest ONS mid-year estimates."""
+    every = {"date": "latest", "gender": 0, "c_age": 200, "measures": 20100, "select": "DATE_NAME,GEOGRAPHY_CODE,OBS_VALUE"}
+    codes = lambda file, key: [f["properties"][key] for f in json.loads((RAW / file).read_text())["features"]]
+    wards, areas = codes("wards.json", "WD25CD"), codes("lsoa_wgs84.json", "LSOA21CD")
+    found = {}
+    for places in (["E08000012"], wards, areas):
+        sent = csv.DictReader(io.StringIO(get(POPULATION, params=every | {"geography": ",".join(places)}).text))
+        rows = {r["GEOGRAPHY_CODE"]: (r["DATE_NAME"], int(r["OBS_VALUE"])) for r in sent}
+        if set(rows) != set(places):
+            raise ValueError("ONS population estimates don't cover every place")
+        found |= rows
+    total = found["E08000012"][1]
+    if len({year for year, _ in found.values()}) != 1 or any(sum(found[c][1] for c in p) != total for p in (wards, areas)):
+        raise ValueError("ONS population estimates disagree with each other")
+    save(path, ["code", "year", "people"], ([code, *row] for code, row in found.items()))
 
 
 def crime(path):
@@ -463,6 +483,7 @@ def food(path):
 PARTS = {
     "sales.csv": (sales, PRICES),
     "oa_wards.csv": (census_wards, OA_WARDS),
+    "population.csv": (population, POPULATION),
     "crime.csv": (crime, POLICE),
     "stops.csv": (stops, STOPS),
     "schools.csv": (schools, SCHOOLS),

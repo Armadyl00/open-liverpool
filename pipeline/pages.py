@@ -139,8 +139,7 @@ for i, ward in enumerate(wards):
     told = about["wards"][i]
     rows = figures(ward, facts["wards"][i])
     rows.insert(1, ("Crimes recorded in a year", f"{facts['wards'][i]['crimes']:,}"))
-    if told["rate"] is not None:
-        rows.append(("Crimes per 1,000 residents counted in 2021", f"{told['rate']:,}"))
+    rows.append((f"Crimes per 1,000 residents in mid-{facts['city']['residentsYear']}", f"{told['rate']:,}"))
     inside = [link("area", areas[a]) + (" (partly in this ward)" if partly else "") for a, partly in facts["wards"][i]["areas"]]
     shared = [link("place", name) for name in about["names"] if i in name.get("wards", [])]
     addresses.append(

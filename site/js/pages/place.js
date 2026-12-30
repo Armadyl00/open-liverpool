@@ -13,10 +13,8 @@ function place(code) {
   const rows = KEYS.map((key) => [MEASURES[key].name, ...parts.map((p) => `<b>${figure(p, key)}</b>`), usual(key)]);
   const recorded = parts.map((p) => `<b>${number(p.x.crimes)}</b>`);
   rows.splice(5, 0, [`Crimes recorded<small>${WHEN.crimes}</small>`, ...recorded, number(facts.city.crimes)]);
-  if (name.rates) {
-    const rates = name.rates.map((v) => `<b>${number(v)}</b>`);
-    rows.splice(6, 0, ["Crimes per 1,000 residents counted in 2021", ...rates, number(about.city)]);
-  }
+  const rates = name.rates.map((v) => `<b>${number(v)}</b>`);
+  rows.splice(6, 0, [rateName(), ...rates, number(about.city)]);
   const edges = split ? "We use the wards that carry the name." : "Nobody publishes figures for this exact place.";
   header("place", name.n);
   main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(name.n)}</h1>
