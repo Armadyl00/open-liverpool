@@ -12,7 +12,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **English indices of deprivation 2025** (Ministry of Housing, Communities and Local Government) and **sub-regional fuel poverty statistics, 2024 data** (Department for Energy Security and Net Zero). Open Government Licence v3.0.
 
-**HM Land Registry Price Paid Data** (sold prices). Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. The build uses addresses to match homes that sold twice, keeps them in `raw/`, and publishes only middle prices, counts and shares. Royal Mail and Ordnance Survey limit how the address data in the original files can be used, so read [the terms](https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads) before using it for something else.
+**HM Land Registry Price Paid Data** (sold prices). Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. The build uses addresses to match homes that sold twice, keeps them in `raw/`, and never publishes house numbers. The site shows middle prices, counts and shares, and the exact price where only one sale is behind it. Royal Mail and Ordnance Survey limit how the address data in the original files can be used, so read [the terms](https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads) before using it for something else.
 
 **Council Tax: stock of properties 2026** (Valuation Office Agency, council tax bands and when homes were built). Open Government Licence v3.0.
 
