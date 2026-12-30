@@ -33,9 +33,9 @@ def built(name):
     return json.loads(text[text.index(",") + 1 : text.rindex(")")])
 
 
-def percent(part, whole, few=1):
-    """A whole-number share, or None when there is too little to go on."""
-    return round(100 * part / whole) if whole >= few else None
+def percent(part, whole):
+    """A whole-number share, however small the total. Only an empty total has none."""
+    return round(100 * part / whole) if whole else None
 
 
 class City:
@@ -153,13 +153,10 @@ def buy_to_let(city):
                 sold[key] += 1
                 let[key] += is_let
     for key, x in city.everywhere():
-        x["btl"] = percent(let[key], sold[key], 30)
+        x["btl"] = percent(let[key], sold[key])
         if key != "city":
             x["sales"], x["btlSales"] = sold[key], let[key]
     city.out["city"]["btlYears"] = [[y, percent(n[True], n.total())] for y, n in sorted(by_year.items())]
-
-
-REPEATS = 10  # a ward's price change needs this many homes sold in both periods
 
 
 def sold_twice(city):
@@ -188,7 +185,7 @@ def sold_twice(city):
     for key, x in city.everywhere():
         if key[0] == "area":
             continue
-        found = {k: changes[key, k] for k in ("all", "house", "flat", "new") if len(changes[key, k]) >= REPEATS}
+        found = {k: changes[key, k] for k in ("all", "house", "flat", "new") if changes[key, k]}
         # typical change in percent, homes, homes that sold for less
         x["twice"] = {k: [round(100 * statistics.median(v)), len(v), sum(c < 0 for c in v)] for k, v in found.items()}
         x["resale"] = x["twice"]["all"][0] if "all" in found else None
@@ -343,7 +340,7 @@ def crime(city):
         x["crimes"], x["antisocial"] = counts[key].total(), antisocial[key]
         n = results[key]
         x["outcomeCrimes"] = n.total()
-        x["crime"], x["court"] = (percent(n[k], n.total(), 50) for k in ("none", "court"))
+        x["crime"], x["court"] = (percent(n[k], n.total()) for k in ("none", "court"))
         if key == "city":
             x["crimeTypes"] = [[k, counts[key][k]] for k in order]
             x["outcomeTypes"] = [
@@ -448,10 +445,10 @@ def stops(city):
     for key, x in city.everywhere():
         if key[0] != "area":
             n = results[key]
-            x["stops"], x["stopCount"] = percent(n[none], n.total(), 50), n.total()
+            x["stops"], x["stopCount"] = percent(n[none], n.total()), n.total()
             x["stopResults"] = [[k, n[k]] for k in order]
     city.out["city"]["stopObjects"] = [
-        [k, n.total(), percent(n[none], n.total(), 50)] for k, n in sorted(objects.items(), key=lambda o: -o[1].total())
+        [k, n.total(), percent(n[none], n.total())] for k, n in sorted(objects.items(), key=lambda o: -o[1].total())
     ]
 
 

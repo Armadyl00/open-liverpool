@@ -175,6 +175,9 @@ def test_sefton_pages_have_no_broken_values_or_liverpool_averages(visit, path):
     assert not re.search(r"undefined|NaN|\bnull\b|\[object", text)
     assert "Sefton" in text + page.title()
     if path != "sources":
+        # Quoted speeches are someone else's words, so only our own text is checked.
+        for quote in page.locator(".speeches").all_inner_texts():
+            text = text.replace(quote, "")
         for wrong in ("across Liverpool", "Across Liverpool", "typical Liverpool", "into the Mersey had", "the city "):
             assert wrong not in text
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

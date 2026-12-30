@@ -42,6 +42,10 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Council tax bills 2026/27** are the charges published by Liverpool City Council and [Sefton Council](https://www.sefton.gov.uk/council-tax/council-tax/my-bill/bands-and-charges).
 
+**Councillors, May 2026** ([Open Council Data UK](https://opencouncildata.co.uk/productsAndDownloads.php), in `council.js`). The site [says its CSV downloads are public domain](https://opencouncildata.co.uk/aboutthissite.php).
+
+**Hansard and the UK Parliament members list** (speeches and MPs, in `council.js` and `pipeline/mentions.csv`). Contains Parliamentary information licensed under the [Open Parliament Licence v3.0](https://spdx.org/licenses/OPL-UK-3.0.html).
+
 **OS OpenMap Local** (homes missing from OpenStreetMap, in `homes/`). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.
 
 **OS Code-Point Open** (postcodes, and the middle of each one in `points.js`). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.

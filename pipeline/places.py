@@ -1,6 +1,6 @@
 """The boroughs on the site, and everything that differs between them.
 
-build.py, facts.py and about.py each run once for every borough. Set PLACE=sefton to run them for one.
+build.py, facts.py, about.py and council.py each run once for every borough. Set PLACE=sefton to run them for one.
 """
 
 import os

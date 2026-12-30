@@ -26,6 +26,10 @@ LSOA = f"{ARC}/LSOA_2021_EW_BFE_V10_RUC/FeatureServer/3/query"
 OA_WARDS = f"{ARC}/OA21_WD26_LAD26_EW_LU/FeatureServer/0/query"
 WARD = f"{ARC}/WD_DEC_2026_UK_BFC/FeatureServer/0/query"
 OSM = "https://download.geofabrik.de/europe/united-kingdom/england/merseyside-latest.osm.pbf"
+WARD_SEATS = f"{ARC}/WD26_PCON24_LAD26_CTYUA26_UK_LU/FeatureServer/0/query"
+SEATS = f"{ARC}/Westminster_Parliamentary_Constituencies_July_2024_Boundaries_UK_BFC/FeatureServer/0/query"
+COUNCILLORS = "https://opencouncildata.co.uk/csv2.php"
+MEMBERS = "https://members-api.parliament.uk/api/Location/Constituency/Search"
 GOV = "https://assets.publishing.service.gov.uk/media"
 NAMES = [p.name for p in PLACES.values()]
 CODES = [p.code for p in PLACES.values()]
@@ -94,6 +98,8 @@ SOURCES = {
     ),
     "gambling.csv": ("https://www.gamblingcommission.gov.uk/downloads/premises-licence-register.csv", {}),
     "merseyside.osm.pbf": (OSM, {}),
+    "councillors.csv": (COUNCILLORS, {"y": 2026}),
+    "ward_seats.json": (WARD_SEATS, {"where": f"LAD26CD IN {IN_CODES}", "outFields": "WD26CD,PCON24CD,PCON24NM", "f": "json"}),
 }
 
 PRICES = "https://price-paid-data.publicdata.landregistry.gov.uk/pp-{}.csv"
@@ -594,6 +600,24 @@ def roads(path):
     save(path, head, sorted(out))
 
 
+def seats(path):
+    """The constituencies that cover part of either borough, with their edges, and who represents them."""
+    codes = {f["attributes"]["PCON24CD"] for f in json.loads((RAW / "ward_seats.json").read_bytes())["features"]}
+    where = "PCON24CD IN ('" + "','".join(sorted(codes)) + "')"
+    shapes = get(SEATS, params={"where": where, "outFields": "PCON24CD,PCON24NM", "outSR": 27700, "f": "geojson"}).json()
+    if {f["properties"]["PCON24CD"] for f in shapes["features"]} != codes:
+        raise ValueError("Some constituencies have no boundary")
+    for f in shapes["features"]:
+        name = f["properties"]["PCON24NM"]
+        found = [i["value"] for i in get(MEMBERS, params={"searchText": name, "take": 20}).json()["items"]]
+        now = [v["currentRepresentation"] for v in found if v["name"] == name and not v.get("endDate")]
+        if len(now) != 1:
+            raise ValueError(f"Expected one constituency called {name}")
+        member = now[0] and now[0]["member"]["value"]  # nobody, between an MP leaving and the by-election
+        f["properties"] |= {"mp": member["nameDisplayAs"], "party": member["latestParty"]["name"]} if member else {}
+    path.write_text(json.dumps(shapes), encoding="utf-8")
+
+
 # Files made from part of a much larger source.
 PARTS = {
     "sales.csv": (sales, PRICES),
@@ -613,6 +637,7 @@ PARTS = {
     "fires.csv": (fires, FIRES),
     "stations.csv": (stations, STATIONS),
     "food_cities.json": (food, FOOD),
+    "seats.json": (seats, MEMBERS),
 }
 
 

@@ -24,6 +24,7 @@ function ward(code, params) {
     ${partTabs()}
     <div id="part" role="tabpanel" tabindex="-1" class="w"><div class="charted"></div><div class="figures"></div><div class="extra"></div></div>
     <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><div class="inside"></div></section>
+      <div class="council"></div>
       <section><p class="cap">Health and more: the council’s <a href="${borough.profiles}">ward profiles</a>.</p></section></div>`;
 
   function openPart() {
@@ -65,7 +66,7 @@ function ward(code, params) {
       older: `${v} of people are aged 65 or over, compared with ${city} across ${borough.name}.`,
       crimes: `${v} of the ${city} crimes police recorded in ${borough.name} from ${WHEN.crimes}.`,
       price: `A typical home sold for ${v}, compared with ${city} across ${borough.name}, from ${WHEN.sales}.`,
-      resale: `Homes sold in 2005–07 and again in ${WHEN.resold} typically sold for ${riseWords(w.x.resale)}. Across ${borough.name} it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
+      resale: `${homesResold(w)} sold in 2005–07 and again in ${WHEN.resold} typically sold for ${riseWords(w.x.resale)}. Across ${borough.name} it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
       flood: `${v} of the ${city} ${borough.name} addresses at medium or high risk of flooding. ${MEASURES.flood.explain}`,
@@ -124,6 +125,7 @@ function ward(code, params) {
   });
   openPart();
   fill();
+  council($(".council"), w);
   return `${w.about.ask} | Open Liverpool`;
 }
 

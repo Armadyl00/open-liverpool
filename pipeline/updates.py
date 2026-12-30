@@ -295,7 +295,7 @@ def apply():
         for name in stale:
             (raw / name).unlink()
         periods.FILE.write_text(json.dumps(now) + "\n", encoding="utf-8")
-        steps = ("fetch.py", "fetch.py --refresh-food", "build.py", "facts.py", "about.py")
+        steps = ("fetch.py", "fetch.py --refresh-food", "build.py", "facts.py", "about.py", "council.py")
         for step in steps:
             print(step, flush=True)
             subprocess.run([sys.executable, *f"pipeline/{step}".split()], cwd=ROOT, check=True)

@@ -1,10 +1,10 @@
-/* Loads the data and shows the page named after the # in the address. */
+/* Loads the data and shows the page named in the address. */
 let maps = [];
 let turn = 0; // counts page changes, so late answers for an old page can be dropped
 
 // ---------- parts used by several pages ----------
 function header(on, value) {
-  const link = (name, text) => `<a href="${HOME}${name}"${on === name ? ' aria-current="page"' : ""}>${text}</a>`;
+  const link = (name, text) => `<a href="${sectionUrl(name)}"${on === name ? ' aria-current="page"' : ""}>${text}</a>`;
   $("#top").innerHTML = `<a class="logo" href="${HOME}" aria-label="Open Liverpool">${LOGO}<span>Open<br>Liverpool</span></a>
     <div class="slot"></div><nav>${link("compare", "Compare")}${link("sources", "Sources")}</nav>`;
   if (value !== undefined) addSearch($("#top .slot"), { pick: openResult, value });
@@ -125,10 +125,25 @@ function go(url) {
   history.pushState(null, "", url);
   route();
 }
-// The part of the address that names the page: after the #, or the path if this page has its own address.
+// The part of the address that names the page: the path, or what follows the # when there is only one page.
 function address() {
   if (!ROOT || location.hash.startsWith("#/")) return location.hash.replace(/^#\/?/, "");
   return location.pathname.slice(ROOT.length) + location.search;
+}
+// Pages used to live after the # on the web too. Swap such a link for the page's own address.
+function modernise(page, codes, query) {
+  if (!ROOT || !location.hash.startsWith("#/")) return;
+  const list = { area: core.areas, ward: core.wards, place: about.names }[page];
+  const found = list?.find((x) => x.c === codes[0] || slug(x.n) === codes[0]);
+  let url;
+  if (found) url = pageUrl(page, found);
+  else if (!page) url = HOME;
+  else if (page === "compare") {
+    url = sectionUrl(page);
+    if (codes.length) query = `areas=${codes.join(",")}${query ? `&${query}` : ""}`;
+  } else if (page === "food" || page === "sources") url = sectionUrl(page);
+  else return;
+  history.replaceState(history.state, "", url + (query ? `?${query}` : ""));
 }
 const byCode = (list, name) => (list.find((x) => slug(x.n) === name) || { c: name }).c;
 
@@ -162,7 +177,7 @@ function use(place) {
   borough = place;
   ({ core, facts, about } = place);
   HOME = homeOf(place);
-  $("footer a").href = `${HOME}sources`;
+  $("footer a").href = sectionUrl("sources");
 }
 // The ward of a postcode someone searched for. It stays in this tab's history, never in the address, so a refresh keeps it.
 const wardKept = (a, code) => a.at.core.wards.find((w) => w.c === code) || a.ward;
@@ -176,7 +191,8 @@ async function route() {
   const parts = path.split("/").filter(Boolean);
   const place = parts[0] === "sefton" ? PLACES.sefton : PLACES.liverpool;
   if (place.path) parts.shift();
-  const [page = "", ...codes] = parts;
+  let [page = "", ...codes] = parts;
+  if (page === "compare" && !codes.length) codes = (new URLSearchParams(query).get("areas") || "").split(",").filter(Boolean);
   try {
     await ready(place);
     // Two compared streets can be in different boroughs.
@@ -187,6 +203,7 @@ async function route() {
   }
   if (mine !== turn) return;
   use(place);
+  modernise(page, codes, query);
   draw(page, codes, query);
 }
 function draw(page, codes, query) {
@@ -245,7 +262,7 @@ if (ROOT)
     if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (a.origin !== location.origin || a.hash === "#main") return;
     const path = a.pathname.startsWith(ROOT) ? a.pathname.slice(ROOT.length) : null;
-    if (path === null || !/^(sefton\/)?((area|ward|place)\/|$)/.test(path)) return;
+    if (path === null || !/^(sefton\/)?((area|ward|place)\/|(compare|food|sources)\/$|$)/.test(path)) return;
     e.preventDefault();
     go(a.href);
   });

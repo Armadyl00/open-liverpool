@@ -64,7 +64,8 @@ function front() {
     () => core.wards,
     (w) => go(wardUrl(w)),
   );
-  return borough === PLACES.liverpool ? "Open Liverpool" : `${borough.name} | Open Liverpool`;
+  const covers = borough === PLACES.liverpool ? "Liverpool and Sefton" : borough.name;
+  return `House prices, crime and food ratings in ${covers} | Open Liverpool`; // the same as in pages.py
 }
 
 // Every ward, and the everyday names that cover several, from A to Z.

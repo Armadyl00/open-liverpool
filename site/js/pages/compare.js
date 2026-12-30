@@ -9,7 +9,10 @@ function compareUrl(pair, key) {
     if (s?.numberIgnored) q.set("streetOnly" + k, "1");
   });
   if (key !== "nocar") q.set("show", key);
-  return `${HOME}compare/${pair.map((s) => (s ? s.a.c : "-")).join("/")}${q.size ? `?${q}` : ""}`;
+  const codes = pair.map((s) => (s ? s.a.c : "-"));
+  // A web server only has the one compare page, so there the two areas go in the query.
+  if (ROOT) return sectionUrl("compare", `areas=${codes.join(",")}${q.size ? `&${q}` : ""}`);
+  return `${HOME}compare/${codes.join("/")}${q.size ? `?${q}` : ""}`;
 }
 function compare(codes, params) {
   let key = COMPARED.includes(params.get("show")) ? params.get("show") : "nocar";

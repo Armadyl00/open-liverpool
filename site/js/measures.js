@@ -70,6 +70,7 @@ function distance(metres) {
   const near = Math.round(metres / 50) * 50;
   return near < 50 ? "Under 50 m" : near < 1000 ? `${near} m` : `${(metres / 1000).toFixed(1)} km`;
 }
+const homesResold = ({ x }) => (x.twice.all[1] === 1 ? "The 1 home" : `The ${number(x.twice.all[1])} homes`);
 const riseWords = (v) => (v ? `${Math.abs(v)}% ${v > 0 ? "more" : "less"}` : "the same price");
 const depth = (d) => (d <= 5 ? `Most deprived ${d * 10}%` : `Least deprived ${(11 - d) * 10}%`);
 const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} than 1 in 100` : `${Math.round(v)} in 100`);
@@ -90,7 +91,7 @@ const outOf = (list, at, more) => ({
   ...more,
 });
 
-// split: where the three map colours change. house: finishes "12% of homes ...". ward: too few cases for small areas.
+// split: where the three map colours change. house: finishes "12% of homes ...". ward: only counted by ward.
 const MEASURES = {
   tax: {
     name: "Average council tax bill",
@@ -109,7 +110,6 @@ const MEASURES = {
     source: `HM Land Registry, to ${WHEN.salesTo}, not adjusted for inflation. Standard sales only`,
     value: (x) => x.sold[0],
     city: () => core.citySold[0],
-    none: "No sales",
     write: pounds,
     split: [140000, 200000],
     legend: ["Under £140,000", "£140,000 to £200,000", "Over £200,000"],
@@ -191,7 +191,7 @@ const MEASURES = {
     value: (x) => x.x.crime,
     city: () => facts.city.crime,
     write: whole,
-    none: "Too few crimes",
+    none: "No crimes",
     split: [26, 34],
   },
   stops: {
@@ -443,7 +443,7 @@ const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "20
 
 const get = (place, key) => MEASURES[key].value(place);
 const cityGet = (key) => MEASURES[key].city();
-const show = (key, v) => (v === null ? MEASURES[key].none || "Too few sales" : MEASURES[key].write(v));
+const show = (key, v) => (v === null ? MEASURES[key].none || "No sales" : MEASURES[key].write(v));
 const source = (key) => MEASURES[key].source || CENSUS_SOURCE;
 const roadYears = () => `${facts.city.hurtYears[0][0]} to ${facts.city.hurtYears.at(-1)[0]}`;
 const ROAD_USERS = [
@@ -459,8 +459,18 @@ const ROAD_USERS = [
 const bankYear = () => facts.city.banks.at(-1); // [year, banks, building societies]
 const overflows = () => facts.overflows.flatMap((place) => place.pipes);
 const mostDeprived = () => core.areas.filter((a) => get(a, "decile") === 1).length;
-// A typical price from fewer than 30 sales is shown, but not ranked.
-const steady = (place, key) => get(place, key) !== null && (key !== "price" || place.sold[1] >= 30);
+// Every figure is shown, however few cases are behind it. The lists of highest and lowest need this many.
+const RANKED_FROM = {
+  price: [30, (place) => place.sold[1]],
+  btl: [30, (place) => place.x.sales],
+  resale: [10, (place) => place.x.twice.all[1]],
+  crime: [50, (place) => place.x.outcomeCrimes],
+};
+const steady = (place, key) => {
+  if (get(place, key) === null) return false;
+  const [enough, cases] = RANKED_FROM[key] || [];
+  return !cases || cases(place) >= enough;
+};
 
 const NO_FIGURE = "#d3d7d6";
 // Which of the three map colours a figure gets.
@@ -492,11 +502,13 @@ const PRICES_ROSE = WHEN.pricesRose;
 
 const wardOf = (area) => area.ward;
 const areaName = (a) => `${a.n} area`; // named after one street, but covers several
-// pipeline/pages.py gives every area and ward its own address, and marks its pages with data-root, the way back to the
-// front page. Without it, such as when opened from disk, everything lives after the # of one page.
+// pipeline/pages.py gives every page its own address, and marks it with data-root, the way back to the front page.
+// Without it, such as when opened from disk, everything lives after the # of one page.
 const ROOT = document.documentElement.dataset.root && new URL(document.documentElement.dataset.root, location.href).pathname;
-const homeOf = (place) => `${ROOT || ""}#/${place.path}`;
+const homeOf = (place) => `${ROOT || "#/"}${place.path}`;
 let HOME = homeOf(borough);
+// The food, compare and sources pages.
+const sectionUrl = (name, query, place = borough) => `${homeOf(place)}${name}${ROOT ? "/" : ""}${query ? `?${query}` : ""}`;
 const topicUrl = (key, place = borough) => `${homeOf(place)}?show=${key}`;
 const topicName = (key) =>
   ({ decile: "Most deprived areas", stops: "Stop and search", flood: "Flood risk" })[key] || MEASURES[key].name;

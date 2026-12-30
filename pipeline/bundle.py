@@ -19,6 +19,7 @@ leaflet_css = re.sub(r"url\(images/[^)]+\)", "none", read("vendor/leaflet.css"))
 data = "\n".join(p.read_text(encoding="utf-8") for p in sorted((SITE / "data").rglob("*.js")))
 swaps = {
     '<link rel="icon" href="icon.svg" type="image/svg+xml">': f'<link rel="icon" href="{uri("icon.svg", "image/svg+xml")}">',
+    '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n': "",
     '<link rel="stylesheet" href="vendor/leaflet.css">': f"<style>{leaflet_css}</style>",
     '<link rel="stylesheet" href="style.css">': f"<style>{css}</style>",
     '<script src="vendor/leaflet.js"></script>': script(

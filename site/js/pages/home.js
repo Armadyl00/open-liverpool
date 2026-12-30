@@ -420,7 +420,7 @@ const CHARTS = {
   ofsted: () =>
     `<p class="pick">${Object.keys(SCHOOL_KINDS)
       .map((k) => `<button>${k}</button>`)
-      .join("")}</p><div class="found"></div>`,
+      .join("")}</p><h2 class="hide">Schools and their results</h2><div class="found"></div>`,
   older: () => shareBars(`Ages in ${borough.name}`, AGES, facts.city.aged),
   young: () => shareBars(`Ages in ${borough.name}`, AGES, facts.city.aged),
   alone: () => shareBars("Who shares a home", LIVING, facts.city.living),
@@ -446,11 +446,7 @@ const CHARTS = {
         ]),
     ),
   stops() {
-    const objects = facts.city.stopObjects.map(([name, all, none]) => [
-      name,
-      number(all),
-      none === null ? "Too few" : bar(none * 0.65, BLUE, whole(none)),
-    ]);
+    const objects = facts.city.stopObjects.map(([name, all, none]) => [name, number(all), bar(none * 0.65, BLUE, whole(none))]);
     return `<div class="tables">${stopTable(facts.city)}${grid(["Police were looking for", "Searches", "No further action"], objects)}</div>`;
   },
   fires() {
@@ -589,7 +585,7 @@ const unratedCouncils = () => facts.city.unrated.filter(([council], i) => i < 5 
 const LISTS = {
   resale(key) {
     const lost = ({ x }) => x.twice.all[2] / x.twice.all[1];
-    const wards = core.wards.filter((w) => w.x.twice.all);
+    const wards = placesIn(key);
     return (
       list("Biggest rise", ranked(key, 1)) +
       list("Smallest rise", ranked(key, -1)) +

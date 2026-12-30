@@ -350,13 +350,30 @@ def test_every_house_drawing_exists(visit):
     assert page.evaluate(missing) == []
 
 
-def test_map_key_explains_grey(visit):
-    page = visit("#/?show=price")
-    expect(page.locator(".maplegend")).not_to_contain_text("sales")  # every area has a price
-    keys = {"resale": "Too few sales", "crime": "Too few crimes"}
-    for topic, words in keys.items():
-        pick(page, topic)
-        expect(page.locator(".maplegend")).to_contain_text(words)
+@pytest.mark.parametrize("topic", ["price", "resale", "btl", "crime"])
+def test_no_place_is_left_grey_for_having_few_cases(visit, topic):
+    page = visit(f"#/?show={topic}")
+    expect(page.locator(".maplegend li")).to_have_count(3)  # the three colours and no grey
+
+
+def test_a_ward_with_few_resold_homes_shows_the_figure_and_the_count(visit):
+    i, x = min(enumerate(facts["wards"]), key=lambda w: w[1]["twice"]["all"][1])
+    change, homes, _ = x["twice"]["all"]
+    assert homes < 10
+    ward = core["wards"][i]
+    page = visit(f"#/ward/{ward['c']}?show=resale", width=390)
+    expect(page.locator(".sentence")).to_contain_text(f"The {homes} homes sold in 2005–07")
+    expect(page.locator(".sentence")).to_contain_text(f"{abs(change)}%")
+    # One unusual sale can move it a lot, so it isn't ranked.
+    page = visit("#/?show=resale")
+    expect(page.locator(".lists")).not_to_contain_text(ward["n"])
+
+
+def test_an_area_with_few_sales_shows_its_share_and_the_count(visit):
+    i, x = min(enumerate(facts["areas"]), key=lambda a: a[1]["sales"])
+    page = visit(f"#/area/{core['areas'][i]['c']}?show=btl", width=390)
+    expect(page.locator(".detail h2")).to_contain_text(f"{x['btlSales']} of {x['sales']} homes sold")
+    expect(page.locator(".sheet tr[data-key=btl]")).to_contain_text(f"{x['btl']}%")
 
 
 def test_stop_and_search_leads_with_how_many(visit):
