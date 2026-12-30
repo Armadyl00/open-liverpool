@@ -783,6 +783,24 @@ def supermarkets(city):
     city.points = "".join(np.base_repr(int(v), 36).zfill(3) for p in points - corner for v in p)
 
 
+def banks(city):
+    """Official yearly counts, rounded to 5 by the source, and the named branches on OpenStreetMap."""
+    with (RAW / "banks.csv").open(encoding="utf-8") as f:
+        table = list(csv.DictReader(f))
+    counts = lambda place: [[int(r["year"]), int(r["banks"]), int(r["societies"])] for r in table if r["place"] == place]
+    city.out["city"].update(banks=counts(HERE.name), banksEngland=counts("England"))
+    outlines = {f["properties"]["LSOA21CD"]: build.shape(f["geometry"]) for f in build.features("lsoa_wgs84.json")}
+    branches = []
+    with (RAW / "branches.csv").open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            at = float(r["lon"]), float(r["lat"])
+            inside = [i for code, i in city.index.items() if outlines[code].contains(shapely.Point(at))]
+            if inside:
+                x, y = build.local(*at)
+                branches.append({"n": r["name"], "i": inside[0], "x": round(x), "y": round(y)})
+    city.out["banks"] = branches
+
+
 def gp_name(code, name):
     for short, full in {r"MED\b": "MEDICAL", r"CTRE?\b": "CENTRE", "@": "AT"}.items():
         name = re.sub(short, full, name)
@@ -1010,6 +1028,7 @@ def main():
         flood,
         broadband,
         supermarkets,
+        banks,
         gps,
         betting,
         sewage,

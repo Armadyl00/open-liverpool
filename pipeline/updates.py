@@ -158,6 +158,11 @@ def shops():
     return load("facts")["city"]["marketDate"], month_name(newest)
 
 
+def banks():
+    newest = max(r["DATE_NAME"] for r in fetch.workplaces(geography="E92000001", time="latest"))
+    return f"March {load('facts')['city']['banks'][-1][0]}", f"March {newest}"
+
+
 def spills():
     years = re.findall(r"EDM_(20\d\d)_Storm_Overflow_Annual_Return", fetch.get(SPILLS).text)
     return re.search(r"EDM_(20\d\d)", str(fetch.SOURCES["overflows.zip"]))[1], max(years)
@@ -207,6 +212,7 @@ CHECKS = {
     "Broadband": broadband,
     "Flood risk": flood,
     "Supermarkets": shops,
+    "Bank branches": banks,
     "Storm overflows": spills,
     "Train stations": trains,
     "Outdoor fires": fires,
