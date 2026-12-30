@@ -2,6 +2,7 @@
 
 import csv
 import statistics
+from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import expect
@@ -30,10 +31,9 @@ def raw(name):
 def test_every_street_has_a_row():
     assert len(STREETS) == len(search["streets"])
     for sales, price, _, standard in STREETS:
-        if price is None:
-            assert standard is None
-        else:
-            assert price > 0 and 10 <= standard <= sales
+        assert 0 <= standard <= sales
+        assert (price is None) == (sales == 0)  # any recorded sale gives a price
+        assert price is None or price > 0
 
 
 def test_bold_street_matches_the_food_directory():
@@ -51,13 +51,41 @@ def test_a_street_price_matches_the_source():
 def test_matching_residential_transactions_include_both_categories():
     for name in ("Penny Lane", "Lark Lane"):
         sold = [
-            r["category"]
+            (r["category"], int(r["price"]))
             for r in raw("sales.csv")
             if r["street"] == name.upper() and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
         ]
-        count, price, _, _ = street(name)
-        assert count == len(sold)
-        assert (price is None) == (sold.count("A") < 10)
+        standard = [p for category, p in sold if category == "A"]
+        assert standard
+        assert street(name)[:2] == [len(sold), round(statistics.median(standard))]
+        assert street(name)[3] == len(standard)
+
+
+# Each kind of street, by (sales, standard sales), with the words its page should use.
+@pytest.mark.parametrize(
+    "kind, words",
+    [
+        (lambda sales, standard: sales == standard == 1, "1 residential sale matched."),
+        (lambda sales, standard: sales > 1 and standard == 1, "The price uses the only standard sale."),
+        (lambda sales, standard: 2 <= standard < 10, "standard sales."),
+        (lambda sales, standard: sales == 1 and standard == 0, "It was a repossession, or a buy-to-let or company purchase."),
+        (lambda sales, standard: sales > 1 and standard == 0, "Each was a repossession, or a buy-to-let or company purchase."),
+        (lambda sales, standard: sales == 0, "No sales matched"),
+    ],
+)
+def test_every_recorded_sale_gives_a_street_price(visit, kind, words):
+    names = [n for n, _ in search["streets"]]
+    (name, places), (sales, price, _, standard) = next(
+        (s, x) for s, x in zip(search["streets"], STREETS) if kind(x[0], x[3]) and names.count(s[0]) == 1
+    )
+    page = visit(f"#/area/{core['areas'][places[0]]['c']}?street={quote(name)}", width=390)
+    box = page.locator(".onstreet")
+    expect(box).to_contain_text(words)
+    expect(box).not_to_contain_text("Too few")
+    if (standard or sales) == 1:
+        expect(box).to_contain_text(f"Sold for £{price:,}")
+    elif sales:
+        expect(box).to_contain_text(f"£{int(price / 1000 + 0.5) * 1000:,} street median")
 
 
 def test_streets_spelt_differently_in_the_records_still_match():
@@ -79,10 +107,8 @@ def test_crime_is_only_given_for_the_area(visit, name):
     look_up(page, name)
     box = page.locator(".onstreet")
     expect(box).to_contain_text(f"{street(name)[0]} residential sales matched")
-    if street(name)[1] is None:
-        expect(box).to_contain_text("Too few sales for a street price")
-    else:
-        expect(box).to_contain_text(f"{street(name)[3]} standard sales")
+    standard = street(name)[3]
+    expect(box).to_contain_text("the only standard sale" if standard == 1 else f"{standard} standard sales")
     expect(box).not_to_contain_text("crimes")
     expect(box).not_to_contain_text("landlords")
     expect(page.locator(".around")).to_contain_text("outline on the map")

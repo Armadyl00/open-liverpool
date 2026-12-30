@@ -109,6 +109,7 @@ const MEASURES = {
     source: `HM Land Registry, to ${WHEN.salesTo}, not adjusted for inflation. Standard sales only`,
     value: (x) => x.sold[0],
     city: () => core.citySold[0],
+    none: "No sales",
     write: pounds,
     split: [140000, 200000],
     legend: ["Under £140,000", "£140,000 to £200,000", "Over £200,000"],

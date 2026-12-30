@@ -183,6 +183,23 @@ function area(code, params) {
   return `${heading}, ${borough.name} | Open Liverpool`;
 }
 
+// Any recorded sale gives a price. The number of sales behind it is always beside it, so readers can judge it.
+function streetPrice(sales, price, standard) {
+  if (!sales) return '<p class="value">No sales matched</p>';
+  const matches = `${number(sales)} residential ${sales === 1 ? "sale" : "sales"} matched.`;
+  const used = standard || sales; // with no standard sales, the price comes from the others
+  const value = used === 1 ? `Sold for ${money(price)}` : `${pounds(price)} street median`;
+  const others = "a repossession, or a buy-to-let or company purchase";
+  const basis = !standard
+    ? sales === 1
+      ? `It was ${others}.`
+      : `Each was ${others}.`
+    : sales === 1
+      ? ""
+      : `The price uses ${standard === 1 ? "the only standard sale" : `${number(standard)} standard sales`}.`;
+  return `<p class="value">${value}</p><p>${matches} ${basis}</p>`;
+}
+
 // What is known about the street itself, along its whole length, rather than the areas it runs through.
 function onStreet(el, a, street) {
   const mine = turn;
@@ -190,13 +207,7 @@ function onStreet(el, a, street) {
     const found = a.at.streets.find((s) => s.n === street && s.areas.includes(a));
     if (mine !== turn || !found) return;
     const [sales, price, food, standard] = OL.store[`${a.at.path}onstreet`][found.row];
-    const matches = sales
-      ? `${number(sales)} residential ${sales === 1 ? "sale" : "sales"} matched`
-      : "No residential sales matched";
-    const salesText = price
-      ? `<p class="value">${pounds(price)} street median</p><p>${matches}. The price uses ${number(standard)} standard sales.</p>`
-      : `<p class="value">Too few sales for a street price</p><p>${matches}.${sales ? " Fewer than 10 were standard sales, the minimum needed for a street price." : ""}</p>`;
-    const homes = `<div>${salesText}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
+    const homes = `<div>${streetPrice(sales, price, standard)}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
     const places = food
       ? `<div><p class="value">${number(food)} food ${food === 1 ? "business" : "businesses"}</p>
       <p><a href="${esc(foodUrl(street))}">${food === 1 ? "See its hygiene rating" : "See their hygiene ratings"}</a></p>
@@ -301,13 +312,14 @@ const DETAILS = {
   },
   price(a) {
     const [now, sales, then, thenSales, types] = a.sold;
-    const line = (label, v, n) => labelledBar(label, (v / Math.max(now, then || 0)) * 66, BLUE, pounds(v), `${n} standard sales`);
+    const line = (label, v, n) =>
+      labelledBar(label, (v / Math.max(now, then || 0)) * 66, BLUE, pounds(v), `${n} standard ${n === 1 ? "sale" : "sales"}`);
     const kinds = Object.entries({ T: "Terraced", S: "Semi-detached", D: "Detached", F: "Flat" }).filter(
       ([k]) => types[k][0] !== null,
     );
     const table = grid(
-      [WHEN.salesYears, "Here", borough.name],
-      kinds.map(([k, name]) => [name, pounds(types[k][0]), pounds(core.citySold[4][k][0])]),
+      [WHEN.salesYears, "Here", "Sales here", borough.name],
+      kinds.map(([k, name]) => [name, pounds(types[k][0]), number(types[k][1]), pounds(core.citySold[4][k][0])]),
     );
     return `<h2>${pounds(now)} typical sold price</h2>${then ? line(WHEN.salesYearsBefore, then, thenSales) : ""}${line(WHEN.salesYears, now, sales)}
       ${kinds.length ? table : ""}${priceHistory(a)}`;

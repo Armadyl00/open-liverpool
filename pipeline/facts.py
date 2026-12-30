@@ -159,6 +159,9 @@ def buy_to_let(city):
     city.out["city"]["btlYears"] = [[y, percent(n[True], n.total())] for y, n in sorted(by_year.items())]
 
 
+REPEATS = 10  # a ward's price change needs this many homes sold in both periods
+
+
 def sold_twice(city):
     """Homes sold in 2005 to 2007 and again in the last three calendar years, matched by postcode, number and street."""
     first, last = {}, {}
@@ -185,7 +188,7 @@ def sold_twice(city):
     for key, x in city.everywhere():
         if key[0] == "area":
             continue
-        found = {k: changes[key, k] for k in ("all", "house", "flat", "new") if len(changes[key, k]) >= build.FEW}
+        found = {k: changes[key, k] for k in ("all", "house", "flat", "new") if len(changes[key, k]) >= REPEATS}
         # typical change in percent, homes, homes that sold for less
         x["twice"] = {k: [round(100 * statistics.median(v)), len(v), sum(c < 0 for c in v)] for k, v in found.items()}
         x["resale"] = x["twice"]["all"][0] if "all" in found else None
@@ -371,7 +374,7 @@ def loose_key(name):
 
 
 def on_street(city):
-    """[Residential sales, median, food businesses, standard sales behind the median] in street search order.
+    """[Residential sales, median, food businesses, standard sales] in street search order.
 
     Police move incidents to anonymised map points. Their labels cannot measure crime on a named street.
     """
@@ -387,8 +390,9 @@ def on_street(city):
             found = [s for s in found if area in s[1]]
         return found[0][0] if len(found) == 1 else None
 
-    # Every home sold is counted, but as elsewhere only standard sales (category A) go into the price.
-    prices, others, food = defaultdict(list), Counter(), Counter()
+    # Keep additional sales separate. Only use their prices when the street has no standard sales.
+    # In that case the fourth column is zero and the site labels the price as non-standard.
+    prices, others, food = defaultdict(list), defaultdict(list), Counter()
     for r in rows("sales.csv"):
         if r["type"] in HOMES and NOW[0] <= r["date"] < NOW[1]:
             place = city.find(r["postcode"])
@@ -396,7 +400,7 @@ def on_street(city):
                 if r["category"] == "A":
                     prices[i].append(int(r["price"]))
                 else:
-                    others[i] += 1
+                    others[i].append(int(r["price"]))
     for row in city.directory["places"]:
         # The food page looks streets up by name alone, so a shared name gets no count.
         if row[7] and len(named[street_key(row[7])]) == 1:
@@ -404,9 +408,9 @@ def on_street(city):
     city.on_street = []
     for i, (name, _) in enumerate(city.streets):
         shared = len(named[street_key(name)]) > 1
-        middle = round(statistics.median(prices[i])) if len(prices[i]) >= build.FEW else None
-        sold = len(prices[i]) + others[i]
-        city.on_street.append([sold, middle, None if shared else food[i], len(prices[i]) if middle else None])
+        middle = build.median_price(prices[i] or others[i])
+        sold = len(prices[i]) + len(others[i])
+        city.on_street.append([sold, middle, None if shared else food[i], len(prices[i])])
     # Carry sales across two spellings of the same road, without copying unrelated food links.
     original = [r[:] for r in city.on_street]
     for i, (name, areas) in enumerate(city.streets):
@@ -979,7 +983,7 @@ def ranks_and_years(city):
             local[place[0], year].append(price)
 
     def summary(prices):
-        return [round(statistics.median(prices)) if len(prices) >= build.FEW else None, len(prices)]
+        return [build.median_price(prices), len(prices)]
 
     # A missing year gets its own slot. The site leaves gaps instead of joining observations across years.
     span = range(2013, periods.SALES_YEAR + 1)

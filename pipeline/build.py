@@ -225,7 +225,6 @@ ERAS = [
     ("bp_1965_1972", "bp_1973_1982", "bp_1983_1992", "bp_1993_1999"),
 ]  # everything later is the fifth group
 NOW, THEN = periods.SALES, periods.SALES_BEFORE
-FEW = 10  # no typical price is given for fewer sales than this
 
 
 def house_ages(codes):
@@ -277,17 +276,21 @@ def sold(pcs):
     return out
 
 
+def median_price(prices):
+    """One sale gives its recorded price. Only an empty set has no price."""
+    return round(statistics.median(prices)) if prices else None
+
+
 def typical(sales):
     """[middle price now, sales now, middle price ten years before, sales then, {type: [price, sales]}]"""
-    middle = lambda v: round(statistics.median(v)) if len(v) >= FEW else None
     now, then = [s for s in sales if s[1]], [s for s in sales if not s[1]]
     kinds = {k: [s[3] for s in now if s[2] == k] for k in "TSDF"}
     return [
-        middle([s[3] for s in now]),
+        median_price([s[3] for s in now]),
         len(now),
-        middle([s[3] for s in then]),
+        median_price([s[3] for s in then]),
         len(then),
-        {k: [middle(v), len(v)] for k, v in kinds.items()},
+        {k: [median_price(v), len(v)] for k, v in kinds.items()},
     ]
 
 

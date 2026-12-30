@@ -350,7 +350,8 @@ def test_every_house_drawing_exists(visit):
 
 def test_map_key_explains_grey(visit):
     page = visit("#/?show=price")
-    keys = {"price": "Too few sales", "crime": "Too few crimes"}
+    expect(page.locator(".maplegend")).not_to_contain_text("sales")  # every area has a price
+    keys = {"resale": "Too few sales", "crime": "Too few crimes"}
     for topic, words in keys.items():
         pick(page, topic)
         expect(page.locator(".maplegend")).to_contain_text(words)
@@ -822,7 +823,7 @@ def test_numbered_street_and_duplicate_comparison(visit):
     look_up(page, "10 Smithdown Road, Liverpool")
     expect(page.locator(".title")).to_contain_text("matched the street only")
     expect(page.locator(".summary")).to_contain_text("area median")
-    expect(page.locator(".onstreet")).to_contain_text("Fewer than 10 were standard sales")
+    expect(page.locator(".onstreet")).to_contain_text("street median")
     page.get_by_role("link", name="Compare with another street").click()
     page.get_by_role("combobox", name="Second street").fill("Smithdown Road")
     page.get_by_role("option").first.click()
