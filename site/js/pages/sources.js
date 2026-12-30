@@ -3,7 +3,7 @@ function sources() {
   header("sources");
   const link = (u, t) => `<a href="${u}">${t}</a>`;
   main.innerHTML = `<div class="w text"><h1 tabindex="-1">Sources and limits</h1>
-    <p class="lead">For ${borough.name}. See ${EVERYWHERE.filter((place) => place !== borough).map((place) => link(`${homeOf(place)}sources`, `the same page for ${place.name}`))}.</p>
+    <p class="lead">For ${borough.name}. See ${EVERYWHERE.filter((place) => place !== borough).map((place) => link(`${sectionUrl("sources", "", place)}`, `the same page for ${place.name}`))}.</p>
     <h2>What the areas are</h2><p>Figures cover ${core.areas.length} small areas used by the Census, each with roughly 1,000 to 3,800 people. We name each one after a street that is mostly inside it. The official name for them is Lower Layer Super Output Areas.</p>
     <h2>What the figures can’t tell you</h2><ul>
       <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
@@ -128,7 +128,7 @@ function sources() {
     <div class="notices"></div>
     <h2>Download the figures</h2><p><button class="btn csv">Download all ${core.areas.length} ${borough.name} areas (CSV)</button> <button class="btn csv-wards">Download all ${core.wards.length} ${borough.name} wards (CSV)</button></p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
-    <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. Opening a result loads the page or map for that area or street, so the web host can see which one you opened. There are no cookies or adverts. The public site is hosted by Cloudflare, which ${link("https://www.cloudflare.com/privacypolicy/", "handles visitors’ IP addresses")} to deliver and protect it. ${link("https://www.cloudflare.com/web-analytics/", "Cloudflare Web Analytics")} counts visits and page speed without cookies.</p></div>`;
+    <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. Opening a result loads the page or map for that area or street, so the web host can see which one you opened. If you open or refresh a link to a topic, filter or comparison, it can see that link too. There are no cookies or adverts. The public site is hosted by Cloudflare, which ${link("https://www.cloudflare.com/privacypolicy/", "handles visitors’ IP addresses")} to deliver and protect it. ${link("https://www.cloudflare.com/web-analytics/", "Cloudflare Web Analytics")} counts visits and page speed without cookies.</p></div>`;
   const credits = $(".notices");
   const embedded = $("#licences");
   if (embedded) {
@@ -143,7 +143,7 @@ function sources() {
   const suffix = borough.path && `-${borough.path.slice(0, -1)}`;
   $(".csv").addEventListener("click", () => download(core.areas, COLUMNS, `open-liverpool${suffix}.csv`));
   $(".csv-wards").addEventListener("click", () => download(core.wards, WARD_COLUMNS, `open-liverpool${suffix}-wards.csv`));
-  return "Sources and limits | Open Liverpool";
+  return `Sources and limits for ${borough.name} | Open Liverpool`;
 }
 
 const COLUMNS = {

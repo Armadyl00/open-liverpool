@@ -1,4 +1,4 @@
-"""Checks the copy made by pipeline/pages.py, where every area and ward has its own address."""
+"""Checks the copy made by pipeline/pages.py, where every page has its own address."""
 
 import functools
 import http.server
@@ -63,7 +63,7 @@ def test_every_place_has_its_own_page(web_dir):
     for pattern in (r"<title>(.*?)</title>", r'name="description" content="(.*?)"', r'rel="canonical" href="(.*?)"'):
         assert len({re.search(pattern, p)[1] for p in pages}) == len(pages)
     assert not any(re.search(r"\b(None|nan|False)\b", p) for p in pages)
-    assert (web_dir / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == len(pages) + 2
+    assert (web_dir / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == len(pages) + 7
 
 
 def test_opens_on_the_right_place(web, page):
@@ -91,7 +91,7 @@ def test_moves_between_pages_without_reloading(web, page):
     page.locator("#show").select_option("tax")
     page.get_by_role("link", name="Sources", exact=True).click()
     expect(page.locator("h1")).to_have_text("Sources and limits")
-    assert page.url == f"{web}#/sources"
+    assert page.url == f"{web}sources/"
     page.go_back()
     expect(page.locator("#show")).to_have_value("tax")
     page.go_back()
@@ -137,7 +137,7 @@ def test_plain_page_reads_without_scripts(web, browser):
 
 
 def test_figures_come_with_their_context(web, page):
-    page.goto(f"{web}#/?show=resale")
+    page.goto(f"{web}?show=resale")
     expect(page.locator(".headline")).to_contain_text("Inflation was 72%")
     page.goto(f"{web}area/kingsthorne-park/?show=crime")
     expect(page.locator(".detail")).to_contain_text("The same mix of crimes across Liverpool would give 49%")
@@ -145,7 +145,7 @@ def test_figures_come_with_their_context(web, page):
 
 def test_picker_shows_whole_names_on_a_phone(web, page):
     page.set_viewport_size({"width": 390, "height": 800})
-    page.goto(web + "#/?show=price")
+    page.goto(web + "?show=price")
     page.wait_for_selector("[data-group]")
     cut = "() => [...document.querySelectorAll('.on [data-key]')].filter((b) => b.scrollWidth > b.clientWidth).length"
     for group in ("People", "Homes", "Crime", "Local"):
@@ -154,7 +154,7 @@ def test_picker_shows_whole_names_on_a_phone(web, page):
 
 
 def test_back_returns_to_the_same_place(web, page):
-    page.goto(web + "#/?show=take")
+    page.goto(web + "?show=take")
     page.mouse.wheel(0, 900)
     until(page, "history.state && history.state.y === Math.round(scrollY) && scrollY > 200")
     page.locator("nav a").first.evaluate("a => a.click()")
@@ -214,7 +214,7 @@ def test_blocks_added_code_but_keeps_pictures_and_downloads(web, browser):
     expect(page.locator(".sheet")).to_be_visible()
     page.get_by_role("button", name="Make a picture").click()
     until(page, "document.querySelector('dialog img')?.naturalWidth > 0")
-    page.goto(web + "#/sources")
+    page.goto(web + "sources/")
     with page.expect_download() as got:
         page.locator(".csv").click()
     assert got.value.suggested_filename == "open-liverpool.csv"
@@ -269,9 +269,11 @@ def test_static_pages_match_crime_counts_and_round_half_thousands_up(web_dir):
 
 def test_release_carries_licences_and_no_source_downloads(web, web_dir, page):
     assert (web_dir / ".nojekyll").is_file()
-    assert {p.name for p in web_dir.iterdir() if p.is_dir()} == {"area", "ward", "place", "sefton", "js", "data", "vendor"}
+    assert {p.name for p in web_dir.iterdir() if p.is_dir()} == {
+        *("area", "ward", "place", "food", "sources", "compare", "sefton", "js", "data", "vendor")
+    }
     assert not any(p.suffix in {".csv", ".py", ".zip", ".env"} for p in web_dir.rglob("*"))
-    page.goto(web + "#/sources")
+    page.goto(web + "sources/")
     link = page.get_by_role("link", name="Software licences and data credits")
     expect(link).to_have_attribute("href", re.compile(r"licences[.]txt$"))
     notices = (web_dir / "licences.txt").read_text()
@@ -313,4 +315,149 @@ def test_rejects_invalid_site_address_before_replacing_output(web_dir, invalid):
 def test_only_an_analytics_build_allows_the_visit_counter(web_dir):
     rules = "https://static.cloudflareinsights.com"
     assert rules not in (web_dir / "index.html").read_text()
-    assert "Page not found" in (web_dir / "404.html").read_text()
+
+
+BRAMPTON, OTHER = (next(a for a in core["areas"] if a["n"] == name) for name in ("Brampton Drive", "Kingsthorne Park"))
+PAIR = f"{BRAMPTON['c']},{OTHER['c']}"
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("#/", ""),
+        ("#/?show=price&only=price-0", "?show=price&only=price-0"),
+        ("#/?show=banks", "?show=banks"),
+        ("#/sefton/?show=banks", "sefton/?show=banks"),
+        ("#/sources", "sources/"),
+        ("#/food", "food/"),
+        (f"#/food?place={BRAMPTON['c']}", f"food/?place={BRAMPTON['c']}"),
+        ("#/compare", "compare/"),
+        (f"#/compare/{BRAMPTON['c']}/{OTHER['c']}?show=price", f"compare/?areas={PAIR}&show=price"),
+        (f"#/compare/-/{OTHER['c']}", f"compare/?areas=-,{OTHER['c']}"),
+        (f"#/area/{BRAMPTON['c']}?show=crime", "area/brampton-drive/?show=crime"),
+        ("#/ward/toxteth", "ward/toxteth/"),
+        ("#/place/everton", "place/everton/"),
+        ("#/sefton/", "sefton/"),
+        ("#/sefton/?show=price", "sefton/?show=price"),
+        ("#/sefton/sources", "sefton/sources/"),
+        ("#/sefton/food", "sefton/food/"),
+        ("#/sefton/ward/dukes", "sefton/ward/dukes/"),
+        ("sefton/#/", ""),
+    ],
+)
+def test_old_links_move_to_plain_addresses_that_reload(web, page, old, new):
+    page.goto(web + old)
+    page.wait_for_url(web + new)
+    expect(page.locator("h1").first).to_be_visible()
+    heading, title = page.locator("h1").first.inner_text(), page.title()
+    assert "find that page" not in heading
+    assert page.reload().status in (200, 304)  # 304 when the browser checks its own copy
+    until(page, "document.querySelector('nav')")
+    expect(page.locator("h1").first).to_have_text(heading)
+    assert (page.url, page.title()) == (web + new, title)
+
+
+def test_an_old_link_keeps_its_street_and_back_leaves_the_site(web, page):
+    page.goto(web + "sources/", wait_until="networkidle")
+    page.goto(f"{web}#/area/{BRAMPTON['c']}?street=Brampton+Drive&show=price", wait_until="networkidle")
+    page.wait_for_url(f"{web}area/brampton-drive/?street=Brampton+Drive&show=price")
+    page.go_back(wait_until="networkidle")
+    assert page.url == web + "sources/"
+
+
+@pytest.mark.parametrize("path", ["", "sefton/", "sources/", "sefton/sources/", "food/", "sefton/food/", "compare/"])
+def test_main_pages_have_the_same_title_before_and_after_loading(web, web_dir, page, path):
+    title = re.search(r"<title>(.*?)</title>", (web_dir / path / "index.html").read_text())[1]
+    page.goto(web + path)
+    until(page, "document.querySelector('nav')")
+    until(page, "!document.querySelector('main').innerText.includes('needs JavaScript')")
+    assert page.title() == title
+
+
+def test_links_and_the_borough_switch_have_no_hash(web, page):
+    for path in ("", "?show=price", "sefton/", f"compare/?areas={PAIR}", "food/", "sources/", "area/brampton-drive/"):
+        page.goto(web + path)
+        until(page, "document.querySelector('nav')")
+        links = page.evaluate("[...document.querySelectorAll('a[href]')].map((a) => a.href)")
+        assert links and not [a for a in links if "#/" in a]
+    page.goto(web + "?show=price")
+    page.locator(".boroughs a", has_text="Sefton").click()
+    page.wait_for_url(web + "sefton/?show=price")
+
+
+def test_link_previews_show_the_right_borough(web_dir):
+    for path, name in (("", "both"), ("ward/toxteth/", "liverpool"), ("sefton/", "sefton"), ("sefton/ward/dukes/", "sefton")):
+        html = (web_dir / path / "index.html").read_text()
+        assert f'content="https://example.org/liverpool/preview-{name}.png"' in html and "og:image:alt" in html
+        assert (web_dir / f"preview-{name}.png").is_file()
+
+
+@pytest.fixture
+def hosted(web_dir, tmp_path):
+    """The site at the top of an address, answering a wrong link with 404.html as Cloudflare does."""
+    shutil.copytree(web_dir.parents[1] / "pipeline", tmp_path / "pipeline")
+    for name in ("site", "LICENSE", "DATA-LICENCES.md"):
+        (tmp_path / name).symlink_to(ROOT / name, target_is_directory=name == "site")
+    env = {**os.environ, "SITE_URL": "https://example.org/"}
+    subprocess.run([sys.executable, tmp_path / "pipeline/pages.py"], check=True, env=env)
+    out = tmp_path / "dist/web"
+
+    class Host(Quiet):
+        def send_error(self, code, *_):
+            body = (out / "404.html").read_bytes()
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Host, directory=out))
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{s.server_port}/"
+    s.shutdown()
+
+
+def test_a_wrong_address_gets_our_own_page(hosted, browser):
+    page = browser.new_page()
+    for path in ("nonsense", "area/no-such-street/", "sefton/ward/nowhere/deeper/"):
+        assert page.goto(hosted + path).status == 404
+        expect(page.locator("nav a")).to_have_count(2)
+        expect(page.locator("h1")).to_have_text("We can’t find that page")
+        assert page.locator('meta[name="robots"]').get_attribute("content") == "noindex"
+    page.get_by_role("link", name="start from the map").click()
+    expect(page.locator(".index")).to_be_visible()
+    look_up(page, "Lark Lane")
+    expect(page.locator("h1")).to_have_text("Lark Lane")
+    page.close()
+
+
+def test_a_postcodes_ward_survives_a_refresh_without_reaching_the_address(web, page):
+    page.goto(web + "?show=price")
+    look_up(page, "L3 1BJ")
+    note = page.locator(".postcode-note").first
+    expect(note).to_contain_text("This area also crosses into")
+    kept, ward = note.inner_text(), page.evaluate("history.state.ward")
+    assert ward not in page.url and "1BJ" not in page.url.upper()
+    page.reload()
+    expect(note).to_have_text(kept)
+    # Swapping an old link must not lose what this tab remembers.
+    page.evaluate(
+        """([ward, name]) => {
+        history.replaceState({ ...history.state, y: 0 }, "", `${ROOT}#/area/${name}${location.search}`);
+        return route();
+    }""",
+        [ward, page.url.split("/area/")[1].split("/")[0]],
+    )
+    expect(note).to_have_text(kept)
+    assert "#" not in page.url and page.evaluate("history.state.ward") == ward
+    page.locator(".with").click()
+    page.wait_for_url(re.compile(r"/web/compare/\?areas="))
+    page.get_by_role("combobox", name="Second street").fill("Lark Lane")
+    page.get_by_role("option").first.click()
+    expect(page.locator(".diff")).to_be_visible()
+    wards = page.locator(".pair section > .mute")
+    before = wards.all_inner_texts()
+    page.reload()
+    expect(page.locator(".diff")).to_be_visible()
+    assert wards.all_inner_texts() == before and page.evaluate("history.state.wards")[0] == ward
+    assert ward not in page.url

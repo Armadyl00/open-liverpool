@@ -21,6 +21,7 @@ python -m venv .venv
 .venv/bin/python pipeline/facts.py    # adds site/data/facts.js
 .venv/bin/python pipeline/about.py    # adds site/data/about.js, the summary of each ward
 .venv/bin/python pipeline/pages.py    # writes dist/web/, the copy to put on a server
+.venv/bin/python pipeline/previews.py # only if ward boundaries change: redraws the pictures for shared links
 .venv/bin/python pipeline/bundle.py   # optional: one HTML file in dist/
 ```
 
