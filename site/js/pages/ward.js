@@ -32,7 +32,7 @@ function ward(code, params) {
     const rows = keys.filter((k) => partOf(k) === part && !CHARTED.includes(k));
     const ranges = { people: "Fuel poverty and deprivation", homes: "House ages and council tax", crime: "Outdoor fires" };
     const note = ranges[part]
-      ? `<p class="src">${ranges[part]}: lowest and highest of the small areas in this ward. We found no up-to-date official figure for the whole ward.</p>`
+      ? `<p class="src">${ranges[part]}: ${w.x.areas.length === 1 ? "the figure for the one small area with homes in this ward" : "lowest and highest of the small areas in this ward"}. We found no up-to-date official figure for the whole ward.</p>`
       : "";
     $(".figures").innerHTML = wardFigures(w, rows) + note;
     $(".extra").innerHTML =
@@ -148,7 +148,7 @@ function rangeSentence(w, key) {
   const city = key === "decile" ? "" : show(key, cityGet(key));
   const SAY = {
     tax: `Average full council tax bills: ${range} a year. Across Liverpool it is ${city}.`,
-    fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range} in each area. Liverpool had ${city}.`,
+    fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range}${w.x.areas.length === 1 ? "" : " in each area"}. Liverpool had ${city}.`,
     decile: `Compared with all areas in England: ${range}.`,
     old: `Homes built before 1900: ${range}. Across Liverpool it is ${city}.`,
     fuel: `Homes in fuel poverty in 2024: ${range}. Across Liverpool it was ${city}.`,
@@ -158,6 +158,7 @@ function rangeSentence(w, key) {
 }
 
 // Some of the ward’s figures beside those for Liverpool.
+const rateName = () => `Crimes per 1,000 residents in mid-${facts.city.residentsYear}`;
 function wardFigures(w, keys) {
   const each = (key) => `${(cityGet(key) / core.wards.length).toFixed(1)} a ward`;
   const row = (key) => {
@@ -167,7 +168,7 @@ function wardFigures(w, keys) {
         fires: `${(facts.city.fires / core.areas.length).toFixed(1)} an area`,
       };
       return [
-        `${MEASURES[key].name}<small>Across ${areaCount(w)}</small>`,
+        `${MEASURES[key].name}<small>${w.x.areas.length === 1 ? "In" : "Across"} ${areaCount(w)}</small>`,
         `<b>${rangeOf(w, key)}</b>`,
         city[key] || show(key, cityGet(key)),
       ];
@@ -179,8 +180,8 @@ function wardFigures(w, keys) {
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };
   const rows = keys.map(row);
-  if (keys.includes("crime") && w.about.rate != null) {
-    rows.unshift(["Crimes per 1,000 residents counted in 2021", `<b>${number(w.about.rate)}</b>`, number(about.city)]);
+  if (keys.includes("crime")) {
+    rows.unshift([rateName(), `<b>${number(w.about.rate)}</b>`, number(about.city)]);
   }
   return rows.length ? grid(["", "Here", "Liverpool"], rows) : "";
 }

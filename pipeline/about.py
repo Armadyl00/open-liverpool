@@ -43,8 +43,6 @@ UNCLEAR = {"Arundel", "Church", "County"}  # names that need "ward" after them t
 NOCAR, PRIVATE, SOCIAL, OWNED = 2, 3, 4, 5  # positions in each place's list of figures
 NUMBER = {2: "two", 3: "three"}
 STEADY = 30  # a typical price from fewer sales than this comes with a warning
-# Don't divide a busy central district's police records by a small, older residential population.
-CENTRAL = {"City Centre North", "City Centre South", "Waterfront North", "Waterfront South"}
 BUSY = 1.5  # how far above the city's crime rate a place must be before we explain visitors
 
 
@@ -66,7 +64,7 @@ def ask(name):
     return f"What is {name}{'' if 'Liverpool' in name else ', Liverpool'} like to live in?"
 
 
-VISITORS = " That includes crimes against visitors and people who work here."
+VISITORS = " Crimes against visitors and people who work here are counted, but the population only includes residents."
 
 
 def rate(crimes, people):
@@ -85,7 +83,7 @@ def homes(figures, city):
     return f"{start} {kinds[most]}: {whole(figures[most])}%, compared with {whole(city[most])}% across Liverpool."
 
 
-def about(ward, more, core, facts, *, central=False):
+def about(ward, more, core, facts):
     city, say = core["city"], []
     price, usual = ward["sold"][0], core["citySold"][0]
     if price:
@@ -96,14 +94,12 @@ def about(ward, more, core, facts, *, central=False):
     say.append(homes(ward["v"], city))
     say.append(f"{whole(ward['v'][NOCAR])}% of homes have no car or van. Across Liverpool it is {whole(city[NOCAR])}%.")
     crime = f"Police recorded {more['crimes']:,} crimes in a year."
-    here = None
-    if central or ward["n"] in CENTRAL:
+    here, there = (rate(x["crimes"], x["residents"]) for x in (more, facts["city"]))
+    crime += (
+        f" That’s {here:,} per 1,000 residents in mid-{facts['city']['residentsYear']}, compared with {there} across Liverpool."
+    )
+    if here > BUSY * there:
         crime += VISITORS
-    else:
-        here, there = rate(more["crimes"], ward["v"][0]), rate(facts["city"]["crimes"], city[0])
-        crime += f" That’s {here} per 1,000 residents counted in 2021, compared with {there} across Liverpool."
-        if here > BUSY * there:
-            crime += VISITORS
     return {"ask": ask(ward["n"]), "say": [*say, crime], "rate": here}
 
 
@@ -123,14 +119,11 @@ def named(name, start, group, kind, counts, rates, core, facts):
     if min(x["sold"][1] for x in group) < STEADY:
         prices += " Few homes sold in some parts, so treat the prices as a guide."
     crime = f"Police recorded {sum(counts):,} crimes in a year across these {NUMBER[len(group)]} {kind}."
-    if rates is None or None in rates:
-        rates = None
+    usual = rate(facts["city"]["crimes"], facts["city"]["residents"])
+    label = f"Crimes per 1,000 residents in mid-{facts['city']['residentsYear']}"
+    crime += " " + across(label, rates, lambda v: f"{v:,}", usual)
+    if max(rates) > BUSY * usual:
         crime += VISITORS
-    else:
-        usual = rate(facts["city"]["crimes"], city[0])
-        crime += " " + across("Crimes per 1,000 residents counted in 2021", rates, lambda v: f"{v:,}", usual)
-        if max(rates) > BUSY * usual:
-            crime += VISITORS
     cars = across("Homes without a car", [x["v"][NOCAR] for x in group], lambda v: f"{whole(v)}%", city[NOCAR])
     return {"n": name, "ask": ask(name), "say": [start, prices, cars, crime], "rates": rates}
 
@@ -149,11 +142,12 @@ def quarter(name, inside, start, core, facts):
     at = {a["n"]: i for i, a in enumerate(core["areas"])}
     ids = [at[a] for a in inside]
     if len(ids) == 1:
-        told = about(core["areas"][ids[0]], facts["areas"][ids[0]], core, facts, central=True)
-        return {"n": name, "ask": ask(name), "say": [start, *told["say"]], "rates": None, "areas": ids}
+        told = about(core["areas"][ids[0]], facts["areas"][ids[0]], core, facts)
+        return {"n": name, "ask": ask(name), "say": [start, *told["say"]], "rates": [told["rate"]], "areas": ids}
     group = [core["areas"][i] | {"n": f"the {core['areas'][i]['n']} area"} for i in ids]
     counts = [facts["areas"][i]["crimes"] for i in ids]
-    return named(name, start, group, "areas", counts, None, core, facts) | {"areas": ids}
+    rates = [rate(facts["areas"][i]["crimes"], facts["areas"][i]["residents"]) for i in ids]
+    return named(name, start, group, "areas", counts, rates, core, facts) | {"areas": ids}
 
 
 def main():
@@ -162,8 +156,8 @@ def main():
     out = [about(w, more, core, facts) for w, more in zip(wards, facts["wards"])]
     dates = periods.for_site()
     data = {
-        "city": rate(facts["city"]["crimes"], core["city"][0]),
-        "dates": f"Sold prices {dates['sales']}. Crimes {dates['crimes']}. Homes, cars and residents from the 2021 Census.",
+        "city": rate(facts["city"]["crimes"], facts["city"]["residents"]),
+        "dates": f"Sold prices {dates['sales']}. Crimes {dates['crimes']}. Homes and cars from the 2021 Census.",
         "wards": out,
         "names": [split_name(name, inside, core, facts, out) for name, inside in NAMES.items()]
         + [quarter(name, inside, start, core, facts) for name, (inside, start) in QUARTERS.items()],

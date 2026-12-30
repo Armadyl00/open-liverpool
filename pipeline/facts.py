@@ -237,6 +237,15 @@ def people(city):
         city.out["city"][name] = build.in_hundred(counts(whole).tolist())
 
 
+def residents(city):
+    """How many people live in each place now, by ONS estimate. Only crime rates use this: the rest is from the Census."""
+    found = {r["code"]: r for r in rows("population.csv")}
+    city.out["city"] |= {"residents": int(found["E08000012"]["people"]), "residentsYear": int(found["E08000012"]["year"])}
+    for places in ("areas", "wards"):
+        for place, x in zip(getattr(city, places), city.out[places], strict=True):
+            x["residents"] = int(found[place["c"]]["people"])
+
+
 def police_wards(city, records):
     """Look up each anonymised map point once. Never put a point on a shared boundary in two wards."""
     features = json.loads((RAW / "wards.json").read_text())["features"]
@@ -866,6 +875,7 @@ def main():
         buy_to_let,
         sold_twice,
         people,
+        residents,
         crime,
         stops,
         fires,

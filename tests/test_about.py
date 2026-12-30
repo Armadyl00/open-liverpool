@@ -1,7 +1,9 @@
 """Checks on the summaries written by pipeline/about.py."""
 
+import csv
 import sys
 
+import pytest
 from test_data import ROOT, core, data, facts
 
 sys.path.insert(0, str(ROOT / "pipeline"))
@@ -16,28 +18,42 @@ def test_summaries_match_the_figures():
     assert about["wards"] == [step.about(w, more, core, facts) for w, more in zip(wards, facts["wards"])]
 
 
-def test_crime_rate_is_worked_out_from_residents():
-    toxteth = next(i for i, w in enumerate(wards) if w["n"] == "Toxteth")
-    assert about["wards"][toxteth]["rate"] == int(1000 * facts["wards"][toxteth]["crimes"] / wards[toxteth]["v"][0] + 0.5)
-    assert about["city"] == int(1000 * facts["city"]["crimes"] / 486088 + 0.5)
-    assert "per 1,000 residents counted in 2021" in about["wards"][toxteth]["say"][-1]
+def rate(places):
+    return int(1000 * sum(x["crimes"] for x in places) / sum(x["residents"] for x in places) + 0.5)
 
 
-def test_do_not_use_resident_rates_for_visitor_districts():
-    for w, x, summary in zip(wards, facts["wards"], about["wards"]):
-        central = w["n"] in {"City Centre North", "City Centre South", "Waterfront North", "Waterfront South"}
-        assert (summary["rate"] is None) == central
+def test_every_place_has_a_crime_rate_from_the_latest_population():
+    city = facts["city"]
+    label = f"residents in mid-{city['residentsYear']}"
+    assert about["city"] == rate([city])
+    for x, summary in zip(facts["wards"], about["wards"], strict=True):
+        assert summary["rate"] == rate([x])
         assert summary["say"][-1].startswith(f"Police recorded {x['crimes']:,} crimes")
-        if central:
-            assert "visitors" in summary["say"][-1] and "per 1,000" not in summary["say"][-1]
+        assert f"{summary['rate']:,} per 1,000 {label}" in summary["say"][-1]
+        assert ("visitors" in summary["say"][-1]) == (summary["rate"] > 1.5 * about["city"])
     for name in about["names"]:
-        central = name["n"] in {"Liverpool city centre", "Baltic Triangle", "Georgian Quarter", "Ropewalks"}
-        assert (name["rates"] is None) == central
-        assert ("per 1,000" not in name["say"][-1]) == central
         kind = "wards" if "wards" in name else "areas"
-        total = sum(facts[kind][i]["crimes"] for i in name[kind])
-        assert f"Police recorded {total:,} crimes" in name["say"][-1]
+        inside = [facts[kind][i] for i in name[kind]]
+        assert name["rates"] == [rate([x]) for x in inside]
+        assert f"Police recorded {sum(x['crimes'] for x in inside):,} crimes" in name["say"][-1]
+        assert label in name["say"][-1]
+        assert ("visitors" in name["say"][-1]) == (max(name["rates"]) > 1.5 * about["city"])
     assert f"Crimes {step.periods.for_site()['crimes']}." in about["dates"]
+
+
+def test_populations_add_up_and_match_the_source():
+    for kind in ("areas", "wards"):
+        assert sum(x["residents"] for x in facts[kind]) == facts["city"]["residents"]
+    path = ROOT / "raw" / "population.csv"
+    if not path.exists():
+        pytest.skip("raw/population.csv isn't here")
+    with path.open(encoding="utf-8") as f:
+        found = {r["code"]: (int(r["year"]), int(r["people"])) for r in csv.DictReader(f)}
+    year = facts["city"]["residentsYear"]
+    assert found["E08000012"] == (year, facts["city"]["residents"])
+    for kind in ("areas", "wards"):
+        for place, x in zip(core[kind], facts[kind], strict=True):
+            assert found[place["c"]] == (year, x["residents"]), place["n"]
 
 
 def test_every_ward_that_carries_a_split_name_is_included():

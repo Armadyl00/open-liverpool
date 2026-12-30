@@ -491,6 +491,16 @@ def test_ward_lists_split_areas_and_gives_a_range(visit, topic):
         expect(page.locator(".figures").get_by_role("row", name="Outdoor fires")).to_contain_text(f"{min(fires)} to {max(fires)}")
 
 
+def test_ward_with_one_small_area_has_no_range(visit):
+    [i] = [i for i, x in enumerate(facts["wards"]) if len(x["areas"]) == 1]
+    page = visit(f"#/ward/{core['wards'][i]['c']}?show=fires")
+    fires = facts["areas"][facts["wards"][i]["areas"][0][0]]["fires"]
+    expect(page.locator(".sentence")).to_contain_text(f"March 2026: {fires}. Liverpool had")
+    expect(page.locator(".figures")).to_contain_text("In 1 small area")
+    expect(page.locator(".figures")).to_contain_text("the figure for the one small area with homes in this ward")
+    expect(page.locator(".figures")).not_to_contain_text("lowest and highest")
+
+
 def test_every_ward_range_can_be_read(visit):
     said = visit().evaluate("core.wards.flatMap((w) => AREA_ONLY.flatMap((k) => [rangeOf(w, k), rangeSentence(w, k)]))")
     assert len(said) == 64 * 10 and not any(re.search(r"undefined|null|NaN|Infinity|Too few", s) for s in said)

@@ -42,7 +42,7 @@ function sources() {
     <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Areas with fewer than 50 crimes get no share. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at Liverpool’s average for each kind. “Court outcome listed” means the public outcome mentions court, including pending or unpublished results. It does not show how many people were convicted.</p>
     <p>A police map label such as “on or near” a street cannot give a reliable street total. We show crimes for areas and wards only. Areas use the police area code. Wards use the published map points and May 2025 boundaries. ${number(facts.city.crimesOutsideWards)} crime records count towards the city and their small area but fall outside the ward outlines, so the ward totals won’t add up to the city total.</p>
     <p>Crime and anti-social behaviour totals cover ${WHEN.crimes}. Outcomes cover ${WHEN.outcomes} so each case has at least six months to progress. Results may still change.</p>
-    <p>Where we show crimes per 1,000 residents, the population comes from the 2021 Census. We leave out this rate for the City Centre and Waterfront wards, Liverpool city centre, Baltic Triangle, Georgian Quarter and Ropewalks. Many people visit or work there, and the number who lived there in 2021 is a poor guide to how busy they are today.</p>
+    <p>Crimes per 1,000 residents use the ONS estimate of how many people lived in each place in mid-${facts.city.residentsYear}. ONS describes its ward and small area estimates as official statistics in development, so they may be revised. In the city centre, and other places many people visit or work in, the rate is high partly because crimes against them are counted while only residents are in the population. It isn’t a visitor’s or a resident’s chance of being a victim.</p>
     </details>
     <details class="more"><summary>Stop and search</summary>
     <p>Stop and search results are what police recorded at the time. “No further action” doesn’t say whether anything was found. Figures count searches, not people. Police move each location to a nearby map point. We count the points inside each official ward, so searches close to a boundary can land in the ward next door. Wards with fewer than 50 searches get no percentage. We leave out ${number(facts.city.stopsNowhere)} Merseyside searches with no location, as we can’t tell which were in Liverpool.</p>
@@ -85,6 +85,7 @@ function sources() {
     </div>
     <h2>Where it comes from</h2><table class="credits"><thead><tr><th>Used for</th><th>Source</th><th>Date</th></tr></thead><tbody>
     <tr><td>People, ages, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
+    <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
     <tr><td>Fuel poverty</td><td>${link("https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data", "Sub-regional fuel poverty statistics")}</td><td>2024</td></tr>
     <tr><td>Deprivation</td><td>${link("https://www.gov.uk/government/statistics/english-indices-of-deprivation-2025", "English indices of deprivation 2025")}</td><td>2025</td></tr>
     <tr><td>Sold prices</td><td>${link("https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads", "HM Land Registry Price Paid Data")}</td><td>To ${WHEN.salesTo}</td></tr>
@@ -137,6 +138,8 @@ const COLUMNS = {
   ward_with_most_homes: (a) => wardOf(a).n,
   postcode_district: (a) => a.pc,
   residents_2021: (a) => a.v[0],
+  residents_mid_year_estimate: (a) => a.x.residents,
+  residents_estimate_year: () => facts.city.residentsYear,
   aged_under_15_pct_2021: (a) => a.x.aged[0],
   aged_15_24_pct_2021: (a) => a.x.aged[1],
   aged_25_44_pct_2021: (a) => a.x.aged[2],
