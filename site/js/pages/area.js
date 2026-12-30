@@ -18,7 +18,8 @@ function area(code, params) {
   let part = partOf(key);
   let shaded = false;
   const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
-  const heading = postcode ? areaName(a) : street;
+  const areaOnly = params.has("areaOnly") || !!postcode;
+  const heading = areaOnly ? areaName(a) : street;
   const wardLink = `<a href="${wardUrl(w)}">${esc(w.n)} ward</a>`;
   const locationText = postcode
     ? `Includes ${spaced(postcode.code)} · ${wardLink}`
@@ -67,11 +68,12 @@ function area(code, params) {
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
     <td class="here">${lists[k] ? lists[k].length : show(k, get(place(k), k))}</td>${meter(k)}</tr>`;
 
-  header("area", postcode ? spaced(postcode.code) : street);
+  header("area", postcode ? spaced(postcode.code) : areaOnly ? "" : street);
   main.innerHTML = `<div class="hero">
       <div class="map" role="region" aria-label="Map of ${esc(street)} and nearby streets"></div>
       <div class="title"><h1 tabindex="-1">${esc(heading)}</h1><p class="mute">${locationText}</p>
         ${postcode && wardOf(a) !== w ? `<p class="postcode-note">This area also crosses into <a href="${wardUrl(wardOf(a))}">${esc(wardOf(a).n)} ward</a>. Ward figures below use your postcode.</p>` : ""}
+        ${params.has("streetOnly") ? '<p class="postcode-note">We matched the street only. Enter a full postcode to find your part of the street.</p>' : ""}
         ${unavailable ? `<p class="postcode-note">${MEASURES[requested].name} is unavailable for this area.</p>` : ""}
         <div class="summary"><strong class="scope">Area on the map</strong>
         <p>${summary(a)}</p><p class="src">Census 2021 · Sales ${WHEN.salesShort}</p></div></div>
@@ -94,9 +96,12 @@ function area(code, params) {
   locator($(".where"), a);
   copyButton($(".copy"));
   showStreets($(".streets"), a);
-  if (!postcode) onStreet($(".onstreet"), a, street);
+  if (!areaOnly) onStreet($(".onstreet"), a, street);
   areaSize($(".around .cap"), a);
 
+  $(".with").addEventListener("click", () => {
+    comparisonNotes = [postcode, null];
+  });
   const phone = innerWidth <= 760;
   const view = { kind: "area", selected: [{ i, colour: BLUE }], names: [street] };
   const pad = phone ? [24, 18] : [45, 36];
@@ -135,8 +140,8 @@ function area(code, params) {
       $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ward: w, ...lists })}
       <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
     bindTrends($(".detail"));
-    if (!postcode) roadAreas($(".parts"), a, street, key);
-    $(".with").href = compareUrl([{ a, street }, null], COMPARED.includes(key) ? key : "nocar");
+    if (!areaOnly) roadAreas($(".parts"), a, street, key);
+    $(".with").href = compareUrl([{ a, street, areaOnly }, null], COMPARED.includes(key) ? key : "nocar");
     $(".btn.shot").hidden = !PICTURED.includes(key);
     $(".shade").hidden = $(".nextdoor").hidden = Boolean(byWard());
     if (byWard()) shaded = false;
@@ -156,6 +161,8 @@ function area(code, params) {
   function open(k) {
     key = k;
     const p = new URLSearchParams(street === a.n ? {} : { street });
+    if (areaOnly) p.set("areaOnly", "1");
+    if (params.has("streetOnly")) p.set("streetOnly", "1");
     p.set("show", key);
     history.replaceState(history.state, "", `${areaUrl(a)}?${p}`);
     if (postcode) postcode.url = window.location.href;
@@ -184,7 +191,7 @@ function onStreet(el, a, street) {
       : "No residential sales matched";
     const salesText = price
       ? `<p class="value">${pounds(price)} street median</p><p>${matches}. The price uses ${number(standard)} standard sales.</p>`
-      : `<p class="value">Too few sales for a street price</p><p>${matches}. We need 10 standard sales.</p>`;
+      : `<p class="value">Too few sales for a street price</p><p>${matches}. Fewer than 10 were standard sales, the minimum needed for a street price.</p>`;
     const homes = `<div>${salesText}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
     const places = food
       ? `<div><p class="value">${number(food)} food ${food === 1 ? "business" : "businesses"}</p>

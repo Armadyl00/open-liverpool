@@ -1,7 +1,13 @@
 /* Two streets side by side. */
+// Exact postcodes stay in memory. Links only identify the surrounding areas.
+let comparisonNotes = [];
 function compareUrl(pair, key) {
   const q = new URLSearchParams();
   pair.forEach((s, k) => s && s.street !== s.a.n && q.set("ab"[k], s.street));
+  pair.forEach((s, k) => {
+    if (s?.areaOnly) q.set("area" + k, "1");
+    if (s?.numberIgnored) q.set("streetOnly" + k, "1");
+  });
   if (key !== "nocar") q.set("show", key);
   return `${HOME}compare/${pair.map((s) => (s ? s.a.c : "-")).join("/")}${q.size ? `?${q}` : ""}`;
 }
@@ -10,9 +16,23 @@ function compare(codes, params) {
   const colours = [BLUE, ORANGE];
   const pair = [0, 1].map((k) => {
     const a = core.areas.find((x) => x.c === codes[k]);
-    return a && { a, street: streetIn(a, params.get("ab"[k])) };
+    const areaOnly = params.has("area" + k);
+    const code = areaOnly && comparisonNotes[k]?.i === core.areas.indexOf(a) ? comparisonNotes[k].code : null;
+    return a && { a, areaOnly, code, numberIgnored: params.has("streetOnly" + k), street: streetIn(a, params.get("ab"[k])) };
   });
   if (pair.some((s) => s && !s.street)) return missing();
+  const duplicate =
+    pair[0] &&
+    pair[1] &&
+    pair[0].a === pair[1].a &&
+    pair[0].street === pair[1].street &&
+    pair[0].areaOnly === pair[1].areaOnly &&
+    pair[0].code === pair[1].code;
+  if (duplicate) {
+    pair[1] = null;
+    comparisonNotes[1] = null;
+    history.replaceState(history.state, "", compareUrl(pair, key));
+  }
   const both = pair[0] && pair[1];
   const names = pair.map((s) => s && streetLabel(s, pair));
   // The address with one of the two streets changed.
@@ -24,10 +44,11 @@ function compare(codes, params) {
   const side = (s, k) =>
     `<section style="--c:${colours[k]}"><div class="slot"></div>${
       s
-        ? `<h2><a href="${areaUrl(s.a, s.street)}">${esc(names[k])}</a></h2><p class="mute">${esc(areaName(s.a))} · ${esc(wardOf(s.a).n)} ward</p>
+        ? `<h2><a href="${s.areaOnly ? areaUrl(s.a) + "?areaOnly=1" : areaUrl(s.a, s.street)}">${esc(names[k])}</a></h2><p class="mute">${esc(areaName(s.a))} · ${esc(s.code ? core.wards[comparisonNotes[k].w].n : wardOf(s.a).n)} ward</p>
+         ${s.numberIgnored ? "<p>Only the street matched. Try a full postcode for a more precise area.</p>" : ""}
          <div class="map" role="region" aria-label="Map of ${esc(s.street)}"></div><p class="parts" hidden></p>`
         : pair[1 - k]
-          ? `<div class="empty"><p>Search for ${k ? "a second" : "the first"} street.</p></div>`
+          ? `<div class="empty"><p>Search for ${k ? "a second" : "the first"} street or postcode.</p></div>`
           : ""
     }</section>`;
   header("compare");
@@ -38,8 +59,18 @@ function compare(codes, params) {
     addSearch($(".slot", sides[k]), {
       wards: false,
       label: k ? "Second street or postcode" : "First street or postcode",
-      value: s ? s.street : "",
-      pick: (r) => go(swap(k, { a: core.areas[r.i], street: r.street || core.areas[r.i].n })),
+      value: s?.code ? spaced(s.code) : s && !s.areaOnly ? s.street : "",
+      pick: (r) => {
+        comparisonNotes[k] = r.code ? r : null;
+        go(
+          swap(k, {
+            a: core.areas[r.i],
+            street: r.street || core.areas[r.i].n,
+            areaOnly: !!r.code,
+            numberIgnored: r.numberIgnored,
+          }),
+        );
+      },
     });
     if (!s) return;
     const view = { kind: "area", selected: [{ i: core.areas.indexOf(s.a), colour: colours[k] }], names: [s.street] };
@@ -59,13 +90,17 @@ function compare(codes, params) {
       `<section class="lists start"><div><h2>Neighbouring areas that differ most: ${topicName(key).toLowerCase()}</h2>
       <ol>${divides(key).map(row).join("")}</ol></div></section>`;
   }
+  if (duplicate) {
+    $(".result").innerHTML =
+      '<p role="status">You selected the same place twice. Choose another street, postcode or section.</p>';
+    const first = pair[0];
+    if (!first.areaOnly) showParts($(".parts", sides[0]), first.a, first.street, (a) => swap(1, { a, street: first.street }));
+  }
   if (!both) return "Compare | Open Liverpool";
 
   const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   $(".result").innerHTML = `${
-    pair[0].a === pair[1].a
-      ? `<p class="lead">These two streets are in the same small area, so their figures are the same.</p>`
-      : ""
+    pair[0].a === pair[1].a ? `<p class="lead">These places are in the same small area, so their figures are the same.</p>` : ""
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${COMPARED.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
@@ -88,7 +123,9 @@ function compare(codes, params) {
       .map((s, k) => `<div><h3 style="color:${colours[k]}">${esc(names[k])}</h3>${chart(s, k)}</div>`)
       .join("");
     history.replaceState(history.state, "", compareUrl(pair, key));
-    pair.forEach((s, k) => showParts($(".parts", sides[k]), s.a, s.street, (x) => swap(k, { a: x, street: s.street })));
+    pair.forEach(
+      (s, k) => !s.areaOnly && showParts($(".parts", sides[k]), s.a, s.street, (x) => swap(k, { a: x, street: s.street })),
+    );
   }
   $("#show").addEventListener("change", (e) => {
     key = e.target.value;
@@ -99,8 +136,14 @@ function compare(codes, params) {
 }
 
 // Two parts of one long street need telling apart.
-const streetLabel = ({ a, street }, pair) =>
-  pair[0]?.street === pair[1]?.street && pair[0].a !== pair[1].a ? `${street}, ${areaName(a)}` : `${street} area`;
+const streetLabel = ({ a, street, code, areaOnly }, pair) =>
+  code
+    ? spaced(code)
+    : areaOnly
+      ? areaName(a)
+      : pair[0]?.street === pair[1]?.street && pair[0].a !== pair[1].a
+        ? `${street}, ${areaName(a)}`
+        : `${street} area`;
 
 // The table of figures for both streets, biggest difference first, each with the gap in words.
 function differences(pair, colours) {

@@ -720,3 +720,59 @@ def test_topic_names_wrap_between_words(visit, width, size):
     page = visit("#/", width=width)
     page.evaluate("size => document.documentElement.style.fontSize = size", size)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_partial_postcode_requires_a_choice(visit):
+    page = visit(width=375)
+    box = page.get_by_role("combobox")
+    box.fill("L1")
+    options = page.get_by_role("option")
+    expect(options.first).to_be_visible()
+    box.press("Enter")
+    expect(options.first).to_be_visible()
+    assert all(text.startswith("L1 ") for text in options.all_inner_texts())
+    box.fill("L1 1")
+    expect(options.first).to_contain_text("L1 1")
+    assert all(text.startswith("L1 1") for text in options.all_inner_texts())
+    box.press("ArrowDown")
+    box.press("Enter")
+    expect(page.locator(".title")).to_contain_text("Includes L1 ")
+
+
+def test_postcode_scope_survives_refresh_and_comparison(visit):
+    page = visit()
+    look_up(page, "L4 0TH")
+    expect(page.locator(".title")).to_contain_text("L4 0TH")
+    page.get_by_role("link", name="Compare with another street").click()
+    second = page.get_by_role("combobox", name="Second street")
+    second.fill("L18 1DG")
+    page.get_by_role("option").first.click()
+    expect(page.locator(".charts")).to_contain_text("L4 0TH")
+    expect(page.locator(".charts")).to_contain_text("L18 1DG")
+    assert "L4" not in page.url and "L18" not in page.url
+    page.locator(".pair h2 a").first.click()
+    expect(page.locator(".around")).to_contain_text("streets")
+    page.reload()
+    expect(page.locator(".around")).to_contain_text("streets")
+    expect(page.locator(".onstreet")).to_be_hidden()
+
+
+def test_numbered_street_and_duplicate_comparison(visit):
+    page = visit()
+    look_up(page, "10 Smithdown Road, Liverpool")
+    expect(page.locator(".title")).to_contain_text("matched the street only")
+    expect(page.locator(".summary")).to_contain_text("area median")
+    expect(page.locator(".onstreet")).to_contain_text("Fewer than 10 were standard sales")
+    page.get_by_role("link", name="Compare with another street").click()
+    page.get_by_role("combobox", name="Second street").fill("Smithdown Road")
+    page.get_by_role("option").first.click()
+    expect(page.locator(".result")).to_contain_text("same place twice")
+    expect(page.locator(".pair .map")).to_have_count(1)
+    expect(page.locator(".charts")).to_have_count(0)
+    page.locator(".parts a").first.click()
+    expect(page.locator(".charts")).to_be_visible()
+
+
+def test_repossessions_in_sales_headline(visit):
+    page = visit("#/?show=btl")
+    expect(page.locator("h1")).to_contain_text("repossessions")
