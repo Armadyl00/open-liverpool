@@ -241,6 +241,21 @@ const MEASURES = {
     split: [500, 1000],
     legend: ["Under 500 m", "500 m to 1 km", "Over 1 km"],
   },
+  hurt: {
+    name: "Road injuries",
+    get unit() {
+      return `People hurt on the roads, ${roadYears()}`;
+    },
+    explain: "This counts people hurt in each area or on the roads around its edge, if police recorded it.",
+    get source() {
+      return `Department for Transport, from police records, ${roadYears()}`;
+    },
+    value: (x) => x.x.hurt,
+    city: () => facts.city.hurt,
+    write: number,
+    split: [10, 20],
+    legend: ["Under 10", "10 to 20", "Over 20"],
+  },
   banks: {
     name: "Bank branches",
     unit: "Banks and building societies",
@@ -397,7 +412,7 @@ const GROUPS = [
   ["People", ["older", "young", "alone", "shared", "fuel", "decile"]],
   ["Homes", ["price", "resale", "btl", "old", "giga", "flood"]],
   ["Crime", ["crimes", "crime", "stops", "fires"]],
-  ["Local", ["market", "banks", "take", "bets", "schools", "ofsted", "gps", "stations", "sewage"]],
+  ["Local", ["market", "hurt", "banks", "take", "bets", "schools", "ofsted", "gps", "stations", "sewage"]],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const TOPICS = [...CITY_TOPICS, "tax"]; // council tax is only on the street and ward pages
@@ -414,6 +429,7 @@ const COMPARED = [
   "flood",
   "crimes",
   "crime",
+  "hurt",
   "market",
   "take",
   "fires",
@@ -421,7 +437,7 @@ const COMPARED = [
   ...PICTURED,
 ]; // known for areas as well as wards
 const AREA_ONLY = ["fuel", "decile", "old", "tax", "fires"]; // published for small areas and not for wards, so a ward shows its range
-const COUNTED = ["price", "tax", "flood", "crimes", "market", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
+const COUNTED = ["price", "tax", "flood", "crimes", "hurt", "market", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 
@@ -429,6 +445,17 @@ const get = (place, key) => MEASURES[key].value(place);
 const cityGet = (key) => MEASURES[key].city();
 const show = (key, v) => (v === null ? MEASURES[key].none || "No sales" : MEASURES[key].write(v));
 const source = (key) => MEASURES[key].source || CENSUS_SOURCE;
+const roadYears = () => `${facts.city.hurtYears[0][0]} to ${facts.city.hurtYears.at(-1)[0]}`;
+const ROAD_USERS = [
+  "In a car or taxi",
+  "Walking",
+  "Cycling",
+  "On a motorbike or moped",
+  "On an e-scooter",
+  "On a bus or minibus",
+  "In a van or lorry",
+  "Other or not known",
+];
 const bankYear = () => facts.city.banks.at(-1); // [year, banks, building societies]
 const overflows = () => facts.overflows.flatMap((place) => place.pipes);
 const mostDeprived = () => core.areas.filter((a) => get(a, "decile") === 1).length;

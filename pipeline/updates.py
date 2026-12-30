@@ -158,6 +158,12 @@ def shops():
     return load("facts")["city"]["marketDate"], month_name(newest)
 
 
+def roads():
+    page = fetch.get("https://www.gov.uk/api/content/government/statistical-data-sets/road-safety-open-data").text
+    newest = re.search(r"most recently published full year of data \((20\d\d)\)", page)
+    return f"{fetch.ROAD_YEARS[-1]}", newest[1]
+
+
 def banks():
     newest = max(r["DATE_NAME"] for r in fetch.workplaces(geography="E92000001", time="latest"))
     return f"March {load('facts')['city']['banks'][-1][0]}", f"March {newest}"
@@ -212,6 +218,7 @@ CHECKS = {
     "Broadband": broadband,
     "Flood risk": flood,
     "Supermarkets": shops,
+    "Road injuries": roads,
     "Bank branches": banks,
     "Storm overflows": spills,
     "Train stations": trains,

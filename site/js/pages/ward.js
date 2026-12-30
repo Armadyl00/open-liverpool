@@ -73,6 +73,7 @@ function ward(code, params) {
       crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across ${borough.name}.`,
       stops: `${v} of the ${city} stop and searches in ${borough.name} in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across ${borough.name}.`}`,
       take: `${v} of ${borough.name}’s ${city} takeaways.`,
+      hurt: `Police recorded ${v} people hurt on the roads in or on the edge of this ward from ${roadYears()}. ${number(w.x.hurtBadly)} were killed or seriously hurt.`,
       market: `The nearest supermarket is typically ${v} away in a straight line, compared with ${city} across ${borough.name}.`,
       bets: `${v} of the ${city} betting shop addresses on ${borough.name}’s register.`,
     };
@@ -178,6 +179,8 @@ function wardFigures(w, keys) {
     }
     if (key === "stops")
       return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalStops())} in a typical ward`];
+    if (key === "hurt")
+      return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalHurt(core.wards))} in a typical ward`];
     const counted = ["take", "bets", "flood"].includes(key);
     const name = key === "crime" ? `${MEASURES[key].name}<small>${WHEN.outcomes}</small>` : MEASURES[key].name;
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];

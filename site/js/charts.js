@@ -113,6 +113,12 @@ function resaleTable(twice) {
     }),
   );
 }
+// How badly people were hurt is only split this way for a whole borough.
+const roadTable = ({ hurtWho, hurtBadlyWho: badly }) =>
+  grid(
+    ["Who was hurt", "People", ...(badly ? ["Killed or seriously hurt"] : [])],
+    hurtWho.map((n, i) => [ROAD_USERS[i], number(n), ...(badly ? [number(badly[i])] : [])]).filter((_, i) => hurtWho[i]),
+  );
 const marketName = (j) => `${esc(facts.markets[j].n)}, ${esc(facts.markets[j].at)}`;
 const marketTable = (list, from) =>
   grid(
@@ -133,6 +139,7 @@ const stopTable = ({ stopResults, stopCount }) =>
 const WARD_TABLES = {
   resale: ({ x }) => resaleTable(x.twice),
   stops: ({ x }) => stopTable(x),
+  hurt: ({ x }) => roadTable(x),
   bets: ({ x }) => (x.bets ? bettingTable(x.betting) : ""),
 };
 const burnedTable = (burned) =>
