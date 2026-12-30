@@ -158,6 +158,18 @@ def test_partial_lookup_cannot_replace_a_good_copy(tmp_path, monkeypatch, fault)
     assert existing.read_text() == "previous lookup"
 
 
+def test_police_caches_without_points_or_neighbours_are_replaced(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates.fetch, "shapes", lambda name: [{"LSOA21CD": "ours"}])
+    path = tmp_path / "crime.csv"
+    for text, old in (
+        ("month,lsoa\n2026-10,next door\n", True),
+        ("month,lsoa,longitude\n2026-10,ours\n2026-10,\n", True),
+        ("month,lsoa,longitude\n2026-10,ours\n2026-10,next door\n", False),
+    ):
+        path.write_text(text)
+        assert updates.fetch.old_crime(path) == old
+
+
 def test_interrupted_police_download_keeps_the_existing_cache(tmp_path):
     path = tmp_path / "crime.csv"
     path.write_text("last complete download")

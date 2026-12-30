@@ -225,13 +225,16 @@ def census_wards(path):
     save(path, ["oa", "ward"], sorted(mapping.items()))
 
 
+def shapes(file):
+    return [f["properties"] for f in json.loads((RAW / file).read_text())["features"]]
+
+
 def population(path):
     """Everyone living in each borough, ward and small area, from the latest ONS mid-year estimates.
 
     ONS had no estimates for Sefton's 2026 wards in December 2026. Those wards are left out, never worked out from others.
     """
     every = {"date": "latest", "gender": 0, "c_age": 200, "measures": 20100, "select": "DATE_NAME,GEOGRAPHY_CODE,OBS_VALUE"}
-    shapes = lambda file: [f["properties"] for f in json.loads((RAW / file).read_text())["features"]]
     found = {}
     for borough in PLACES.values():
         wards = [p["WD26CD"] for p in shapes("wards.json") if p["LAD26CD"] == borough.code]
@@ -253,14 +256,23 @@ def population(path):
 
 
 def crime(path):
+    """Every Merseyside Police record. A point inside one of our wards can have an area code in the next borough."""
+
     def rows():
         z = zipfile.ZipFile(io.BufferedReader(Remote(POLICE), 1 << 20))
         for month in periods.police_months(periods.NOW["crimes"]):
             for x in csv.DictReader(io.TextIOWrapper(z.open(f"{month}/{month}-merseyside-street.csv"), "utf-8")):
-                if x["LSOA name"].rpartition(" ")[0] in NAMES:
-                    yield [x["Month"], x["LSOA code"], x["Crime type"], x["Last outcome category"], x["Longitude"], x["Latitude"]]
+                yield [x["Month"], x["LSOA code"], x["Crime type"], x["Last outcome category"], x["Longitude"], x["Latitude"]]
 
     save(path, ["month", "lsoa", "type", "outcome", "longitude", "latitude"], rows())
+
+
+def old_crime(path):
+    """Whether a cache is from before we kept the map points, or before we kept records from the boroughs next door."""
+    ours = {p["LSOA21CD"] for p in shapes("lsoa_wgs84.json")}
+    with path.open(encoding="utf-8") as f:
+        records = csv.DictReader(f)
+        return "longitude" not in records.fieldnames or all(r["lsoa"] in ours or not r["lsoa"] for r in records)
 
 
 def stops(path):
@@ -560,12 +572,7 @@ def main():
         if refresh and make is not food:
             continue
         missing_food = make is food and any(not (RAW / f"food_{a}.xml").exists() for a in NAMES)
-        # Older caches kept a police street label but no map point. Never reuse them as ward evidence.
-        old_crime = False
-        if make is crime and path.exists():
-            with path.open(encoding="utf-8") as f:
-                old_crime = "longitude" not in f.readline()
-        if refresh or missing_food or old_crime or not path.exists():
+        if refresh or missing_food or not path.exists() or (make is crime and old_crime(path)):
             if make is food:
                 log.update(food(path))
             else:

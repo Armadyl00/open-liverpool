@@ -262,8 +262,8 @@ def police_wards(city, records):
 def crime(city):
     """Count the newest year of records. Measure results for a separate year ending six months earlier.
 
-    The borough and its small areas use the police area code. Wards use the map point, so near the border between
-    Liverpool and Sefton a ward can hold a record that police give to the other borough.
+    The borough and its small areas use the police area code. Wards use the map point, so near the border a
+    ward can hold a record that police give to the borough next door.
     """
     latest = set(periods.year_to(periods.NOW["crimes"]))
     settled = set(periods.outcome_year(periods.NOW["crimes"]))
