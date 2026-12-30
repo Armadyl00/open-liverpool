@@ -77,7 +77,7 @@ def test_council_on_a_ward_page(visit, width):
     page = visit(f"#/ward/{code('Liverpool', 'Toxteth')}", width=width)
     box = page.locator(".council")
     expect(box.get_by_role("heading", name="Mentioned in Parliament")).to_be_visible()
-    expect(box).to_contain_text("We found Toxteth mentioned 28 times in debates since 2016.")
+    expect(box).to_contain_text("28 mentions of Toxteth since 2016.")
     expect(box.locator(".speeches li")).to_have_count(5)
     box.get_by_role("button", name="Show all 28").click()
     expect(box.locator(".speeches li")).to_have_count(28)

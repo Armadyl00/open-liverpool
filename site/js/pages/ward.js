@@ -31,11 +31,7 @@ function ward(code, params) {
     markTab(part);
     $(".charted").innerHTML = CHARTS_OF[part]?.(w) || "";
     const rows = keys.filter((k) => partOf(k) === part && !CHARTED.includes(k));
-    const ranges = { people: "Fuel poverty and deprivation", homes: "House ages and council tax", crime: "Outdoor fires" };
-    const note = ranges[part]
-      ? `<p class="src">${ranges[part]}: ${w.x.areas.length === 1 ? "the figure for the one small area with homes in this ward" : "lowest and highest of the small areas in this ward"}. ${borough.wardsLack}</p>`
-      : "";
-    $(".figures").innerHTML = wardFigures(w, rows) + note;
+    $(".figures").innerHTML = wardFigures(w, rows);
     $(".extra").innerHTML =
       part === "local"
         ? `${schools.length ? `<section><h2>Schools</h2>${schoolMeals(schools)}</section>${ofsted(schools)}` : ""}

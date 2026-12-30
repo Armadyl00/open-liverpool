@@ -8,7 +8,7 @@ function sources() {
     <h2>What the figures can’t tell you</h2><ul>
       <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
       <li>Postcodes use their official ward. For Census and broadband figures, we use the ONS best fit of Census output areas to wards. These are smaller than the areas on the map.</li>
-      <li>Fuel poverty, house ages, council tax, outdoor fires and deprivation are published for small areas. For wards, we show the lowest and highest small area and list them all. ${borough.wardsLack} We don’t work out a ward total.</li>
+      <li>Fuel poverty, house ages, council tax, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
       <li>A ward page lists every small area with homes in that ward, using the same ONS lookup. “Partly in this ward” means some of its homes are matched to another ward. The lookup puts each Census output area in one ward, so edges are approximate.</li>
       <li>The council’s ${link(borough.profiles, "ward profiles")} ${borough.profilesNote}</li>
       <li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li>

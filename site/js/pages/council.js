@@ -35,8 +35,7 @@ function represent(w, { people, seats }, found) {
   return `<section class="speaks"><h2>Councillors and MP${seats.length > 1 ? "s" : ""}</h2>
     <p>${esc(w.n)} has ${many}.</p>${grid(["Councillor", "Party", "Next election"], rows)}
     ${seats.length > 1 ? "<p>The ward is split between constituencies, so your MP depends on your address.</p>" : ""}
-    <ul class="mps">${mps.join("")}</ul>
-    <p class="src">Councillors after the May 2026 elections, from Open Council Data UK. Later changes aren’t shown. MPs on ${day(found.seatsDate)}, from UK Parliament. Links go to TheyWorkForYou, which has votes and speeches.</p></section>`;
+    <ul class="mps">${mps.join("")}</ul></section>`;
 }
 
 const speech = ([date, who, title, quote, link]) => `<li><blockquote>“${esc(quote)}”</blockquote>
@@ -46,10 +45,8 @@ function mentioned({ names, said }, { checked, speeches, wards }, at) {
   const name = joined(names.map(esc));
   const since = checked[0].slice(0, 4);
   const shared = wards.some((other, i) => i !== at && other.names?.some((n) => names.includes(n)));
-  const count = said.length === 1 ? "once" : said.length === 2 ? "twice" : `${said.length} times`;
-  const told = said.length
-    ? `We found ${name} mentioned ${count} in debates since ${since}.${shared ? " This counts the name, so other wards that share it show the same speeches." : ""}`
-    : `We found no mention of ${name} in debates since ${since}.`;
+  const count = said.length || "No";
+  const told = `${count} ${said.length === 1 ? "mention" : "mentions"} of ${name} since ${since}.${said.length && shared ? " Wards that share a place name share its mentions." : ""}`;
   return `<section class="speaks"><h2>Mentioned in Parliament</h2><p>${told}</p>
     ${
       said.length
@@ -60,5 +57,5 @@ function mentioned({ names, said }, { checked, speeches, wards }, at) {
         : ""
     }
     ${said.length > FIRST_SPEECHES ? `<button class="btn plain">Show all ${said.length}</button>` : ""}
-    <p class="src">Hansard, House of Commons and House of Lords, to ${day(checked[1])}. We read each one and left out football clubs, people’s titles and other places with the same name. Some may be missing.</p></section>`;
+    <p class="src">Hansard to ${day(checked[1])}.</p></section>`;
 }

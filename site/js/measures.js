@@ -21,8 +21,6 @@ const PLACES = {
       flood: "379 of the 10,618",
       schools: "Four schools with no published pupil numbers are missing here, but are in the Ofsted results. ",
     },
-    // Why some figures have no total for a ward, and how the council's own ward figures differ.
-    wardsLack: "We found no up-to-date official figure for the whole ward.",
     profilesNote:
       "have their own ward figures for council tax bands (September 2024) and fuel poverty (2022 data). Ours are newer, so the two won’t match.",
     busy: "the city centre",
@@ -38,7 +36,6 @@ const PLACES = {
     flood: { split: [150, 220], legend: ["Under 150", "150 to 220", "Over 220"] }, // more of it is low-lying
     sewage: "Sewage spills",
     lacking: { flood: "200 of the 6,713", schools: "" },
-    wardsLack: "The council’s ward profiles add up whole small areas, which don’t follow the ward’s edges, so we don’t use them.",
     profiles:
       "https://www.sefton.gov.uk/your-council/plans-policies/business-intelligence-insight-performance/sefton-ward-profiles-local-insight/",
     profilesNote: "add up the small areas that fit each ward best. We don’t, so the two won’t always match.",
