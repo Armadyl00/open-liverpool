@@ -186,6 +186,11 @@ const slowHomes = ({ online: [homes, under30, under10] }) =>
       ["10 megabits a second", number(under10)],
     ],
   );
+// The pupils and places of the schools that publish them.
+function schoolMeals(list) {
+  const counted = list.filter((s) => s.pupils);
+  return counted.length ? `${schoolTable(counted)}<p class="src">${source("schools")}</p>` : "";
+}
 const schoolTable = (list) =>
   grid(
     ["School", "Free school meals", "Pupils", "Places"],

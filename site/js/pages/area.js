@@ -5,7 +5,7 @@ function area(code, params) {
   const i = core.areas.indexOf(a);
   const w = wardOf(a);
   const street = (params.get("street") || a.n).slice(0, 60);
-  const schools = facts.schools.filter((s) => core.wards[s.w] === w);
+  const schools = inspectedSchools().filter((s) => core.wards[s.w] === w);
   const lists = { schools, gps: facts.gps.filter((s) => s.i === i) }; // rows that list places instead of giving one figure
   const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
   const known = (k) => (lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null);
@@ -319,8 +319,7 @@ const DETAILS = {
   },
   bets: (a) =>
     `<h2>${wardOf(a).x.bets || "No"} betting shop${wardOf(a).x.bets === 1 ? "" : "s"} on the register in ${esc(wardOf(a).n)}</h2>${WARD_TABLES.bets(wardOf(a))}`,
-  schools: (a, { schools }) =>
-    `<h2>Schools in ${esc(wardOf(a).n)}</h2>${schoolTable(schools)}<p class="src">${source("schools")}</p>${ofsted(schools)}`,
+  schools: (a, { schools }) => `<h2>Schools in ${esc(wardOf(a).n)}</h2>${schoolMeals(schools)}${ofsted(schools)}`,
   gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}`,
   decile: (a, { i }) => `<h2>${number(facts.rank[i])} of ${number(facts.ranked)} in England, 1 being most deprived</h2>
     ${deprivationTenths(get(a, "decile"))}`,

@@ -517,25 +517,32 @@ def inspections(city):
 
 
 def schools(city):
-    """State primary, secondary and all-through schools with published pupil numbers."""
-    out, meals, pupils = [], 0, 0
+    """State primary, secondary and all-through schools with published pupil numbers, then the others Ofsted inspects."""
+    out, others, meals, pupils = [], [], 0, 0
     inspected = inspections(city)
+    phases = {r["URN"]: r["Ofsted phase"] for r in rows("ofsted.csv")}
     for r in rows("schools.csv"):
         kind = r["PhaseOfEducation (name)"]
-        if kind not in ("Primary", "Secondary", "All-through") or r["EstablishmentTypeGroup (name)"] == "Independent schools":
-            continue
-        if not r["PercentageFSM"] or not r["NumberOfPupils"]:
+        mainstream = kind in ("Primary", "Secondary", "All-through")
+        counted = mainstream and r["EstablishmentTypeGroup (name)"] != "Independent schools" and r["PercentageFSM"]
+        counted = counted and r["NumberOfPupils"]
+        if not counted and r["URN"] not in inspected:
             continue
         area, place = city.index.get(r["LSOA (code)"]), city.find(r["Postcode"])
-        share, n = float(r["PercentageFSM"]), int(r["NumberOfPupils"])
-        meals, pupils = meals + share * n, pupils + n
         [[x, y]] = city.to_map(np.array([[int(r["Easting"]), int(r["Northing"])]], float))
-        out.append({
-            "n": r["EstablishmentName"], "k": kind, "fsm": round(share), "pupils": n, "places": int(r["SchoolCapacity"] or 0),
+        school = {
+            "n": r["EstablishmentName"], "k": kind if mainstream else phases[r["URN"]],
             "i": area, "w": place[1] if place else city.areas[area]["w"], "x": round(x), "y": round(y),
             "urn": r["URN"], "ofsted": inspected[r["URN"]],
-        })  # fmt: skip
-    city.out["schools"], city.out["city"]["fsm"] = out, round(meals / pupils)
+        }  # fmt: skip
+        if not counted:
+            others.append(school)
+            continue
+        share, n = float(r["PercentageFSM"]), int(r["NumberOfPupils"])
+        meals, pupils = meals + share * n, pupils + n
+        out.append(school | {"fsm": round(share), "pupils": n, "places": int(r["SchoolCapacity"] or 0)})
+    city.out["schools"], city.out["otherSchools"], city.out["city"]["fsm"] = out, others, round(meals / pupils)
+    assert len(out) + len(others) == len(inspected), "a school Ofsted inspects is missing"
 
 
 def flood(city):
