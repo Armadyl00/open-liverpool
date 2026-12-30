@@ -191,7 +191,7 @@ function onStreet(el, a, street) {
       : "No residential sales matched";
     const salesText = price
       ? `<p class="value">${pounds(price)} street median</p><p>${matches}. The price uses ${number(standard)} standard sales.</p>`
-      : `<p class="value">Too few sales for a street price</p><p>${matches}. Fewer than 10 were standard sales, the minimum needed for a street price.</p>`;
+      : `<p class="value">Too few sales for a street price</p><p>${matches}.${sales ? " Fewer than 10 were standard sales, the minimum needed for a street price." : ""}</p>`;
     const homes = `<div>${salesText}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
     const places = food
       ? `<div><p class="value">${number(food)} food ${food === 1 ? "business" : "businesses"}</p>
