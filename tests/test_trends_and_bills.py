@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
+pytest_plugins = ["test_site"]
 periods = pytest.importorskip("periods")
 ROOT = Path(__file__).resolve().parent.parent
 
