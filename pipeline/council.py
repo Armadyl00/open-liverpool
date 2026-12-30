@@ -1,7 +1,7 @@
 """Write council.js for each borough: every ward's councillors, its MPs, and where its name came up in Parliament.
 
-Every speech in mentions.csv was read first, as most names are also used elsewhere: Vauxhall is a car maker and a part of London, and
-Netherton is in Dudley too. hansard.py lists new speeches to check.
+Every speech in mentions.csv was read first, as most names are also used elsewhere: Vauxhall is a car maker and a part
+of London, and Netherton is in Dudley too. hansard.py lists new speeches to check.
 """
 
 import csv
