@@ -51,7 +51,7 @@ function front() {
   main.innerHTML = `<div class="front"><div class="ask">${boroughs()}<h1 tabindex="-1">Look up a street in Liverpool or Sefton</h1>
       <p class="lead">Find sold prices and food hygiene ratings on your street. Explore crime, housing, schools and the people who live in the surrounding area.</p>
       <div class="slot"></div>
-      <p class="try">Try ${borough.tries.map((s) => `<button>${s}</button>`).join(" ")}</p></div>
+      <p class="try">Try ${borough.tries.map((s) => `<button>${s}</button>`).join(" ")}</p><p class="try"><a href="${sectionUrl("compare", "view=census")}">Compare boroughs and wards</a> · Census 2001–2021</p></div>
     <div class="map" role="region" aria-label="Map of ${borough.name}’s wards. You can also find a ward with the search box."></div></div>
     <div class="w across"><h2>Or see all of ${borough.name} by topic</h2><div class="index">${GROUPS.map(topics).join("")}</div>
       <h2>Or choose an area of ${borough.name}</h2><ul class="everywhere">${everywhere()}</ul></div>`;

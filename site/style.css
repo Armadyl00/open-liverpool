@@ -691,3 +691,19 @@ dialog .actions { margin-top: 16px; }
 .mapcard .shut + p { margin-right: 36px; }
 .mapcard .shut { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; background: none; font-size: 1.5rem; }
 @media (max-width: 760px) { .mapkey { padding: 0 16px 12px; } }
+
+.census-view { max-width: 840px; padding-block: 28px; }
+.census-view h2 { margin-top: 36px; }
+.census-view h3 { margin: 24px 0 8px; }
+.census-pickers { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; margin-top: 14px; }
+.census-pickers select { display: block; width: 100%; margin-top: 5px; }
+.census-table .grid { width: 100%; table-layout: fixed; }
+.census-table .grid th { overflow-wrap: anywhere; width: auto; }
+.census-table .grid th:first-child { width: 38%; }
+.census-table .grid small { display: block; color: var(--mute); font-weight: 400; }
+.census-table .grid td { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .census-table .grid { font-size: 0.94rem; }
+  .census-table .grid th:first-child { width: 34%; }
+  .census-table .grid td, .census-table .grid th { padding-right: 4px; }
+}

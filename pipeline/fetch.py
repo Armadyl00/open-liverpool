@@ -68,7 +68,7 @@ SOURCES = {
     },
     **{
         f"{t}.zip": (f"https://www.nomisweb.co.uk/output/census/2021/census2021-{t}.zip", {})
-        for t in ("ts001", "ts003", "ts007a", "ts021", "ts030", "ts045", "ts052", "ts054")
+        for t in ("ts001", "ts003", "ts007a", "ts021", "ts024", "ts030", "ts038", "ts039", "ts045", "ts052", "ts054")
     },
     "imd.xlsx": (f"{GOV}/691dece32c6b98ecdbc500d5/File_1_IoD2025_Index_of_Multiple_Deprivation.xlsx", {}),
     "fuel.xlsx": (f"{GOV}/6a02febf81a251700a20b42a/fuel-poverty-sub-regional-2026-2024-data-tables.xlsx", {}),
@@ -87,6 +87,13 @@ SOURCES = {
         f"{ARC}/LSOA11_LSOA21_LAD22_EW_LU_v5/FeatureServer/0/query",
         {"where": f"LAD22CD IN {IN_CODES}", "outFields": "LSOA11CD,LSOA21CD", "f": "json"},
     ),
+    **{
+        f"census2001_{name}.csv": (
+            f"https://www.nomisweb.co.uk/api/v01/dataset/NM_{table}_1.data.csv",
+            {"date": "latest", "geography": ",".join(CODES), "measures": 20100, "select": f"GEOGRAPHY_CODE,{field},OBS_VALUE"},
+        )
+        for name, table, field in (("cars", 1625, "CELL_NAME"), ("tenure", 1626, "C_TENHUK11_NAME"))
+    },
     "census2011_tenure.csv": census2011("NM_619_1"),
     "census2011_cars.csv": census2011("NM_621_1"),
     "built.zip": (f"{GOV}/6aa93b422f29b388848184b8/CTSOP_4_1.zip", {}),

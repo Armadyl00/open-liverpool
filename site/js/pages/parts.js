@@ -75,7 +75,7 @@ const CHARTS_OF = {
       ${mix("Who shares a home", LIVING, x.living, facts.city.living)}
       ${mix("Ethnic group", ETHNIC, x.ethnic, facts.city.ethnic)}
       ${mix("Religion", RELIGIONS, x.religion, facts.city.religion)}</div>
-    ${ethnicTable(x)}
+    ${censusDetails(x)}${ethnicTable(x)}
     <p class="src">Census 2021. Ages, ethnic group and religion are out of 100 people, and homes are out of 100 homes.</p>`,
   crime(place) {
     const { x } = place;
@@ -144,4 +144,50 @@ function markTab(part) {
     b.tabIndex = b.dataset.part === part ? 0 : -1;
   });
   $("#part").setAttribute("aria-labelledby", `tab-${part}`);
+}
+
+const HOUSEHOLD_ROWS = [
+  ["olderAlone", "households", "One person aged 66 or over living alone"],
+  ["lone", "households", "Lone-parent family, including adult children"],
+  ["loneKids", "households", "Lone-parent family with dependent children"],
+  ["children", "households", "Households with dependent children"],
+  ["spare", "bedsBase", "At least one spare bedroom"],
+];
+const HISTORY_ROWS = [
+  ["noCar", "carsBase", "No car or van"],
+  ["twoCars", "carsBase", "Two or more cars or vans"],
+  ["owned", "tenureBase", "Owned outright or with a mortgage"],
+  ["social", "tenureBase", "Social rented"],
+  ["landlord", "tenureBase", "Rented from a private landlord or letting agency"],
+];
+const HEALTH_ROWS = [
+  ["disabled", "people", "Disabled under the Equality Act"],
+  ["carers", "overFive", "Providing unpaid care (aged 5 and over)"],
+];
+const FAITH_ROWS = [
+  "Christian",
+  "Muslim",
+  "Buddhist",
+  "Hindu",
+  "Jewish",
+  "Sikh",
+  "Other religion",
+  "No religion",
+  "Not answered",
+].map((k) => [k, "religionBase", k]);
+function censusCell(count, total) {
+  if (!total) return "No base";
+  return `<b>${tenth((100 * count) / total)}</b><small>${number(count)} of ${number(total)}</small>`;
+}
+const censusTable = (names, places, rows) =>
+  `<div class="wide census-table">${grid(
+    ["", ...names],
+    rows.map(([key, base, title]) => [title, ...places.map((d) => censusCell(d[key], d[base]))]),
+  )}</div>`;
+function censusDetails(x) {
+  const table = (rows) => censusTable(["Here", borough.name], [x.census, facts.city.census], rows);
+  return `<details class="more"><summary>Families, spare bedrooms and cars</summary>${table([...HOUSEHOLD_ROWS, ...HISTORY_ROWS])}
+ <p class="cap">Shares of households. A spare bedroom means one more than the Census bedroom standard requires. Categories overlap.</p></details>
+ <details class="more"><summary>Disability and unpaid care</summary>${table(HEALTH_ROWS)}</details>
+ <details class="more"><summary>All responses to the religion question</summary>${table(FAITH_ROWS)}</details>`;
 }

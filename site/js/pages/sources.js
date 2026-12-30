@@ -19,7 +19,9 @@ function sources() {
     <p>These come from the Census in March 2021. Student areas may look different, as some students had gone home during the pandemic. The Office for National Statistics makes small changes to the counts so nobody can be picked out, and we round to whole numbers that add up to 100.</p>
     <p>Shared or student homes are those where the people aren’t one family, such as housemates, homes where everyone is a full-time student, and unrelated people who are all 66 or over. They aren’t the same as licensed HMOs, and we found no list of those to use.</p>
     <p>Ethnic group is how people described themselves. We show the Census’s five main groups, and all ${ETHNIC_GROUPS.length} detailed groups with the number of people in each.</p>
-    <p>The religion question is voluntary. We group the smallest religions together and don’t rank areas by religion.</p>
+    <p>Household categories overlap. A lone-parent family here is a single-family household. Dependent children are under 16, or aged 16 to 18 in full-time education and living with a parent, excluding those with a partner or child in the household. Spare bedrooms use the Census bedroom standard.</p>
+    <p>Disability covers people whose day-to-day activities are limited by a long-term condition. Unpaid care includes people aged 5 and over helping someone because of illness, disability or old age. These shares are not adjusted for age. Census totals can differ slightly between tables because of disclosure controls.</p>
+    <p>The religion question is voluntary. Open the full table to see all nine responses, including people who did not answer.</p>
     </details>
     <details class="more"><summary>Home prices</summary>
     <p>Sold prices are the middle price of the homes that happened to sell. We show a price however few homes sold, and give the number of sales on each street and area page. A price from a handful of sales says more about those homes than about the area. We show every figure, but the lists of highest and lowest leave out areas with fewer than 30 sales. We leave out sales that weren’t of a single home at full price.</p>
@@ -122,7 +124,8 @@ function sources() {
     </details>
     </div>
     <h2>Where it comes from</h2><table class="credits"><thead><tr><th>Used for</th><th>Source</th><th>Date</th></tr></thead><tbody>
-    <tr><td>People, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
+    <tr><td>Cars and housing tenure</td><td>${link("https://www.nomisweb.co.uk/datasets/ks017", "ONS KS017")} and ${link("https://www.nomisweb.co.uk/datasets/ks018", "KS018")}</td><td>April 2001</td></tr>
+    <tr><td>Disability, care, main language, people, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
     <tr><td>Unemployment benefits</td><td>${link("https://www.nomisweb.co.uk/datasets/ucjsa", "Claimant Count, Office for National Statistics")}</td><td>${WHEN.claims}</td></tr>
     <tr><td>Electricity use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-electricity-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-electricity-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>2025</td></tr>
@@ -193,6 +196,33 @@ const COLUMNS = {
   ward_with_most_homes: (a) => wardOf(a).n,
   postcode_district: (a) => a.pc,
   residents_2021: (a) => a.v[0],
+  ...Object.fromEntries(
+    [
+      "households",
+      "olderAlone",
+      "lone",
+      "loneKids",
+      "children",
+      "bedsBase",
+      "spare",
+      "carsBase",
+      "twoCars",
+      "disabled",
+      "people",
+      "overFive",
+      "carers",
+      "religionBase",
+      ...FAITH_ROWS.map(([k]) => k),
+    ].map((k) => [
+      "census_" +
+        k
+          .replace(/([a-z])([A-Z])/g, "$1_$2")
+          .replaceAll(" ", "_")
+          .toLowerCase() +
+        "_2021",
+      (a) => a.x.census[k],
+    ]),
+  ),
   residents_mid_year_estimate: (a) => a.x.residents,
   residents_estimate_year: () => facts.city.residentsYear,
   aged_under_15_pct_2021: (a) => a.x.aged[0],

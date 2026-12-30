@@ -9,6 +9,7 @@ import zipfile
 from collections import Counter, defaultdict
 
 import build
+import census_detail
 import numpy as np
 import periods
 import ratings
@@ -1231,6 +1232,7 @@ def main():
         buy_to_let,
         sold_twice,
         people,
+        census_detail.detail,
         residents,
         claimants,
         energy,
