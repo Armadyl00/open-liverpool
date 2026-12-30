@@ -12,16 +12,15 @@ function home(params) {
       <div class="pick periods" role="group" aria-label="Years to compare" hidden>${Object.entries(RESALES)
         .map(([span, { label }]) => `<button data-span="${span}">${label}</button>`)
         .join("")}</div>
-      ${finderHtml()}
+      ${finderHtml()}<div class="mapkey"></div>
       <div class="map" role="region" aria-label="Map of ${borough.name}. The lists below give the highest and lowest areas."></div></div></div>
     <div class="w facts"></div>`;
 
   const plainMap = () => "#e3e7e4";
-  const view = { kind: "city", fine: true, colour: plainMap };
-  const m = addMap($(".home .map"), view, { box: () => core.box, pad: [14, 14] });
-  const legendBox = document.createElement("div");
-  legendBox.className = "maplegend";
-  $(".stage").append(legendBox);
+  const view = { kind: "city", fine: true, colour: plainMap, namesOnTop: true };
+  const mapElement = $(".home .map");
+  const m = addMap(mapElement, view, { box: () => core.box, pad: [14, 14] });
+  const legendBox = $(".mapkey");
   m.map.on("zoomend", () => {
     if (m.map.getZoom() >= OL.STREETS_FROM) addStreets(m);
   });
@@ -33,10 +32,52 @@ function home(params) {
     stations: stationDots(),
     ofsted: ofstedDots(),
   };
+  // On a phone a tap shows the figure first, with a button for the page.
+  let ring, preview;
+  const closeCard = () => {
+    preview?.remove();
+    ring?.remove();
+    preview = ring = null;
+  };
+  function card(html, url, page) {
+    closeCard();
+    preview = document.createElement("div");
+    preview.className = "mapcard";
+    preview.innerHTML = `<button class="shut" aria-label="Close">×</button>${html}${url ? `<a class="btn" href="${esc(url)}">Open ${page}</a>` : ""}`;
+    mapElement.after(preview); // outside the map, so a quick second tap doesn't zoom it
+    $(".shut", preview).addEventListener("click", closeCard);
+    preview.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  function placeCard(place) {
+    const { ward, city } = MEASURES[key];
+    const whole = city ? `${TOTALS.includes(key) ? "All of " : ""}${borough.name}: ${show(key, city())}` : "";
+    const html = `<h2>${esc(ward ? place.n : areaName(place))}</h2>
+      <p><b>${show(key, get(place, key))}</b> ${whole}</p>`;
+    card(html, placeUrl(place, key), ward ? "ward" : "area");
+    const shape = place.rings.map((r) => r.map(([x, y]) => OL.toLatLng(x, y)));
+    ring = L.polygon(shape, { color: "#22282c", weight: 3, fill: false, interactive: false }).addTo(m.map);
+  }
+  function bindDots(layer) {
+    layer.eachLayer((dot) =>
+      dot.on("click", (e) => {
+        if (tapped(e)) {
+          L.DomEvent.stopPropagation(e);
+          dot.closeTooltip();
+          card(`<p>${dot.getTooltip().getContent()}</p>`, ...(dot.page || []));
+        } else if (dot.page) {
+          L.DomEvent.stopPropagation(e);
+          go(dot.page[0]);
+        }
+      }),
+    );
+    return layer;
+  }
+  Object.values(dots).forEach(bindDots);
+  m.map.on("click", closeCard);
   pickable(
     m,
     () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
-    (place) => go(placeUrl(place, key)),
+    (place, e) => (tapped(e) ? placeCard(place) : go(placeUrl(place, key))),
     (place) => `${esc(MEASURES[key].ward ? place.n : areaName(place))} <b>${show(key, get(place, key))}</b>`,
   );
 
@@ -44,6 +85,7 @@ function home(params) {
 
   const filterable = () => !dots[key] && !MEASURES[key].ward;
   function fill() {
+    closeCard();
     main.querySelectorAll("[data-key]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.key === key));
     const [group] = GROUPS.find(([, keys]) => keys.includes(key));
     main.querySelectorAll("[data-group]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.group === group));
@@ -55,10 +97,10 @@ function home(params) {
     view.outlined = filtered ? (a) => fits(only, a) : null;
     $(".finder").hidden = !filterable();
     Object.values(dots).forEach((d) => d.remove());
-    if (dots[key]) dots[key].addTo(m.map);
+    dots[key]?.addTo(m.map);
     Object.values(marks).forEach((d) => d.remove());
     marks[key]?.addTo(m.map);
-    legendBox.innerHTML = legend(key) + (marks[key] ? `<p class="keynote">${MARKED[key]}</p>` : "");
+    legendBox.innerHTML = scaleKey(key, MARKED[key]);
     m.layer.redraw();
     $(".periods").hidden = key !== "resale";
     main.querySelectorAll("[data-span]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.span === resaleSpan));
@@ -76,7 +118,8 @@ function home(params) {
     if (key === "ofsted")
       ofstedFinder($(".chart"), (kind) => {
         dots.ofsted.remove();
-        dots.ofsted = ofstedDots(kind).addTo(m.map);
+        closeCard();
+        dots.ofsted = bindDots(ofstedDots(kind)).addTo(m.map);
       });
     if (key === "gps") gpList($(".facts"));
     if (filtered) matchList($(".facts"), key, only); // in place of the lists for the whole borough
@@ -126,6 +169,9 @@ function home(params) {
   return `${topicName(key)} in ${borough.name} | Open Liverpool`;
 }
 
+// Use the current input, including on devices that have both a touchscreen and a mouse.
+const tapped = ({ originalEvent }) => originalEvent.pointerType === "touch" || (!originalEvent.pointerType && L.Browser.mobile);
+
 function dot(key, place, v, radius, words) {
   const [low, high] = MEASURES[key].split;
   return L.circleMarker(OL.toLatLng(place.x, place.y), {
@@ -136,14 +182,16 @@ function dot(key, place, v, radius, words) {
     fillColor: v === null ? NO_FIGURE : OL.COLOURS.bands[v < low ? 0 : v <= high ? 1 : 2],
   }).bindTooltip(words, { direction: "top", className: "tip", opacity: 1 });
 }
+// A marker with a destination can show its link in the tap card.
+function linksTo(marker, url, page) {
+  marker.page = [url, page];
+  return marker;
+}
 const schoolSize = (s) => (["Secondary", "All-through"].includes(s.k) ? 9 : 6) * (narrow() ? 0.7 : 1);
 const schoolDots = () =>
   L.layerGroup(
     facts.schools.map((s) =>
-      dot("schools", s, s.fsm, schoolSize(s), `${esc(s.n)} <b>${s.fsm}%</b>`).on("click", (e) => {
-        L.DomEvent.stopPropagation(e);
-        go(schoolUrl(s));
-      }),
+      linksTo(dot("schools", s, s.fsm, schoolSize(s), `${esc(s.n)} <b>${s.fsm}%</b>`), schoolUrl(s), "school"),
     ),
   );
 const MARKED = { market: "Dots are supermarkets", hurt: "Dots are where someone was killed or seriously hurt" };
@@ -177,18 +225,21 @@ const marketMarks = () =>
 const bankDots = () =>
   L.layerGroup(
     facts.banks.map((b) =>
-      L.circleMarker(OL.toLatLng(b.x, b.y), {
-        radius: narrow() ? 5 : 7,
-        weight: 1.5,
-        color: "#fff",
-        fillOpacity: 1,
-        fillColor: BLUE,
-      })
-        .bindTooltip(`${esc(b.n)} <b>${esc(areaName(core.areas[b.i]))}</b>`, { direction: "top", className: "tip", opacity: 1 })
-        .on("click", (e) => {
-          L.DomEvent.stopPropagation(e);
-          go(placeUrl(core.areas[b.i]));
+      linksTo(
+        L.circleMarker(OL.toLatLng(b.x, b.y), {
+          radius: narrow() ? 5 : 7,
+          weight: 1.5,
+          color: "#fff",
+          fillOpacity: 1,
+          fillColor: BLUE,
+        }).bindTooltip(`${esc(b.n)} <b>${esc(areaName(core.areas[b.i]))}</b>`, {
+          direction: "top",
+          className: "tip",
+          opacity: 1,
         }),
+        placeUrl(core.areas[b.i]),
+        "area",
+      ),
     ),
   );
 // All one colour, as the kinds of result can't be compared.
@@ -197,18 +248,17 @@ const ofstedDots = (kind = "All") =>
     inspectedSchools()
       .filter(SCHOOL_KINDS[kind])
       .map((s) =>
-        L.circleMarker(OL.toLatLng(s.x, s.y), {
-          radius: schoolSize(s),
-          weight: 1.5,
-          color: "#fff",
-          fillOpacity: 1,
-          fillColor: BLUE,
-        })
-          .bindTooltip(esc(s.n), { direction: "top", className: "tip", opacity: 1 })
-          .on("click", (e) => {
-            L.DomEvent.stopPropagation(e);
-            go(schoolUrl(s));
-          }),
+        linksTo(
+          L.circleMarker(OL.toLatLng(s.x, s.y), {
+            radius: schoolSize(s),
+            weight: 1.5,
+            color: "#fff",
+            fillOpacity: 1,
+            fillColor: BLUE,
+          }).bindTooltip(esc(s.n), { direction: "top", className: "tip", opacity: 1 }),
+          schoolUrl(s),
+          "school",
+        ),
       ),
   );
 // Spill hours can overlap at a shared outlet. Colour the dot by its longest-running overflow.
@@ -227,10 +277,7 @@ function gpDots() {
     const counted = inside.filter((s) => s.each !== null);
     const each = counted.length ? sum(counted.map((s) => s.patients)) / sum(counted.map((s) => s.patients / s.each)) : null;
     const lines = inside.map((s) => `${esc(s.n)} <b>${show("gps", s.each)}</b>`);
-    return dot("gps", inside[0], each, 8, lines.join("<br>")).on("click", (e) => {
-      L.DomEvent.stopPropagation(e);
-      go(placeUrl(core.areas[inside[0].i], "gps"));
-    });
+    return linksTo(dot("gps", inside[0], each, 8, lines.join("<br>")), placeUrl(core.areas[inside[0].i], "gps"), "area");
   });
   return L.layerGroup(dots);
 }

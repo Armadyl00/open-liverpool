@@ -102,7 +102,7 @@ def test_the_city_page(visit, name, width):
         f"{city['hurtBadlyWho'][1]} of those were walking, more than any other group"
     )
     assert city["hurtBadlyWho"][1] == max(city["hurtBadlyWho"])
-    expect(page.locator(".maplegend")).to_contain_text("Dots are where someone was killed or seriously hurt")
+    expect(page.locator(".mapkey")).to_contain_text("Dots are where someone was killed or seriously hurt")
     expect(page.locator(".home .map svg path[fill='#23303a']")).to_have_count(len(FACTS[name]["roads"]))
     expect(page.locator(".lists")).to_contain_text(city["hurtSchools"][0][0])
     expect(page.locator(".chart").get_by_role("row", name="Walking")).to_contain_text(str(city["hurtBadlyWho"][1]))

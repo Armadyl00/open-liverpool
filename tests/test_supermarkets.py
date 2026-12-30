@@ -119,7 +119,7 @@ def test_the_city_map(visit):
     )
     dots = page.locator(".home .map svg path[fill='#23303a']")
     expect(dots).to_have_count(sum(s["in"] for s in SHOPS))
-    expect(page.locator(".maplegend")).to_contain_text("Dots are supermarkets")
+    expect(page.locator(".mapkey")).to_contain_text("Dots are supermarkets")
     furthest = max(range(302), key=lambda i: facts["areas"][i]["market"])
     expect(page.locator(".lists section").first).to_contain_text(core["areas"][furthest]["n"])
     pick(page, "price")

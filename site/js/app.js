@@ -32,7 +32,7 @@ function pickable(m, choices, open, label = (c) => esc(c.n)) {
   };
   m.map.on("click", (e) => {
     const c = hit(e);
-    if (c) open(c);
+    if (c) open(c, e);
   });
   if (L.Browser.mobile) return;
   m.map.on("mousemove", (e) => {

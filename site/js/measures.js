@@ -522,15 +522,39 @@ function bandWords(key, split) {
   const [low, high] = split || MEASURES[key].split || [];
   return (!split && MEASURES[key].legend) || [`Under ${low}%`, `${low}% to ${high}%`, `Over ${high}%`];
 }
+const TOTALS = ["flood", "crimes", "stops", "fires", "take", "bets"]; // the borough's figure adds up its areas
+// What the two ends of the key mean, so the colours make sense before the numbers do.
+const ENDS = {
+  price: ["Cheaper", "Dearer"],
+  resale: ["Rose less", "Rose more"],
+  market: ["Closer", "Further"],
+  stations: ["Quieter", "Busier"],
+  sewage: ["Shorter", "Longer"],
+  decile: null, // its bands already say so
+  ...Object.fromEntries([...TOTALS, "gps"].map((key) => [key, ["Fewer", "More"]])),
+};
+const hasGaps = (key) =>
+  MEASURES[key].value ? (MEASURES[key].ward ? core.wards : core.areas).some((a) => get(a, key) === null) : MEASURES[key].none;
+const swatch = (fill) => `<i style="background:${fill}"></i>`;
+// The key above a borough's map: one bar of the three colours.
+function scaleKey(key, note) {
+  if (["ofsted", "banks"].includes(key)) return legend(key);
+  const { unit, keyNote } = MEASURES[key];
+  const { [key]: ends = ["Lower", "Higher"] } = ENDS;
+  const bands = bandWords(key).map((text, i) => `<li>${swatch(OL.COLOURS.bands[i])}${text}</li>`);
+  const notes = [note, keyNote, hasGaps(key) && swatch(NO_FIGURE) + show(key, null)].filter(Boolean);
+  return `<p class="keytitle">${unit}</p>
+    ${ends ? `<p class="ends-of"><span>${ends[0]}</span><span>${ends[1]}</span></p>` : ""}
+    <ul class="scale">${bands.join("")}</ul>
+    ${notes.map((text) => `<p class="keynote">${text}</p>`).join("")}`;
+}
 function legend(key, split) {
   const swatches = ["ofsted", "banks"].includes(key)
     ? [[BLUE, MEASURES[key].legend[0]]]
     : bandWords(key, split).map((text, i) => [OL.COLOURS.bands[i], text]);
-  const { keyNote } = MEASURES[key];
-  const places = MEASURES[key].ward ? core.wards : core.areas;
-  const gaps = MEASURES[key].value ? places.some((a) => get(a, key) === null) : MEASURES[key].none;
-  if (gaps) swatches.push([NO_FIGURE, show(key, null)]);
-  return `<p class="keytitle">${MEASURES[key].unit}</p><ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>${keyNote ? `<p class="keynote">${keyNote}</p>` : ""}`;
+  const { unit, keyNote } = MEASURES[key];
+  if (hasGaps(key)) swatches.push([NO_FIGURE, show(key, null)]);
+  return `<p class="keytitle">${unit}</p><ul class="key">${swatches.map(([fill, text]) => `<li>${swatch(fill)}${text}</li>`).join("")}</ul>${keyNote ? `<p class="keynote">${keyNote}</p>` : ""}`;
 }
 
 const wardOf = (area) => area.ward;
