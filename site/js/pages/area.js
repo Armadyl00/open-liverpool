@@ -82,8 +82,11 @@ function area(code, params) {
         ${wardOf(a) !== w ? `<p class="postcode-note">This area also crosses into <a href="${wardUrl(wardOf(a))}">${esc(wardOf(a).n)} ward</a>. Ward figures below use your postcode.</p>` : ""}
         ${params.has("streetOnly") ? '<p class="postcode-note">We matched the street only. Enter a full postcode to find your part of the street.</p>' : ""}
         ${unavailable ? `<p class="postcode-note">${MEASURES[requested].name} is unavailable for this area.</p>` : ""}
-        <div class="summary"><strong class="scope">Area on the map</strong>
-        <p>${summary(a)}</p><p class="src">Census 2021 · Sales ${WHEN.salesShort}</p></div></div>
+        <div class="summary area-summary"><strong class="scope">Area on the map</strong>
+        <p>${summary(a)}</p><p class="src">Census 2021 · Sales ${WHEN.salesShort}</p></div>
+        <div class="summary deprivation-summary" hidden><strong class="scope">Area on the map · Deprivation in England</strong>
+        <p><b>${deprivationGroup(get(a, "decile"))}</b> · ${deprivationDescription(get(a, "decile"))}.</p>
+        <p class="src">${source("decile")}</p></div></div>
       <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
       <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in ${borough.name}"></svg></div>
     <section class="w onstreet" hidden></section>
@@ -136,6 +139,8 @@ function area(code, params) {
     main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
   }
   function fill() {
+    $(".area-summary").hidden = key === "decile";
+    $(".deprivation-summary").hidden = key !== "decile";
     main.querySelectorAll(".sheet tr[data-key]").forEach((r) => {
       r.classList.toggle("on", r.dataset.key === key);
       $("button", r).setAttribute("aria-pressed", r.dataset.key === key);
@@ -279,7 +284,7 @@ function nextDoor(a, street, key) {
     const name = x === a ? `<b>${esc(street)} area</b>` : `<a href="${placeUrl(x, key)}">${esc(areaName(x))}</a>`;
     const width = (Math.max(0, v) / top) * 80;
     return `<li${x === a ? ' class="me"' : ""}>${name}${
-      key === "decile" ? `<span>${depth(v)}</span>` : bar(width, x === a ? BLUE : GREY, show(key, v))
+      key === "decile" ? `<span>${show(key, v)}</span>` : bar(width, x === a ? BLUE : GREY, show(key, v))
     }</li>`;
   };
   return `<summary>${MEASURES[key].name}: next-door areas</summary><ol class="rank">${list.map(row).join("")}</ol>`;
@@ -375,6 +380,9 @@ const DETAILS = {
     `<h2>${ward.x.bets || "No"} betting shop${ward.x.bets === 1 ? "" : "s"} on the register in ${esc(ward.n)}</h2>${WARD_TABLES.bets(ward)}`,
   schools: (_, { schools, ward }) => `<h2>Schools in ${esc(ward.n)}</h2>${schoolMeals(schools)}${ofsted(schools)}`,
   gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}`,
-  decile: (a, { i }) => `<h2>${number(facts.rank[i])} of ${number(facts.ranked)} in England, 1 being most deprived</h2>
+  decile: (a, { i }) => `<h2>${deprivationGroup(get(a, "decile"))} · Deprivation in England</h2>
+    <p>${DEPRIVATION_GROUPS} ${DEPRIVATION_SCALE}</p>
+    <p>This covers the neighbourhood outlined on the map. Nearby streets can fall into different neighbourhoods, even within the same ward.</p>
+    <p class="cap">National rank ${number(facts.rank[i])} of ${number(facts.ranked)}. Rank 1 is most deprived.</p>
     ${deprivationTenths(get(a, "decile"))}`,
 };

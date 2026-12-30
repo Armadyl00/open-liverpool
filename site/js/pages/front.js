@@ -1,7 +1,7 @@
 /* The front page: find a street, pick a ward on the map, or choose a topic. */
 // The one figure beside each topic, with what it counts. Counts over a period say how long it was.
 const ANSWERS = {
-  decile: () => `${mostDeprived()} <small>of ${core.areas.length}</small>`,
+  decile: () => `${mostDeprived()} <small>of ${core.areas.length} in group 1</small>`,
   crimes: () => `${number(facts.city.crimes)} <small>a year</small>`,
   stops: () => `${number(facts.city.stopCount)} <small>a year</small>`,
   fires: () => `${number(facts.city.fires)} <small>in 3 years</small>`,

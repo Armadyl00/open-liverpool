@@ -92,7 +92,15 @@ const homesResold = (n) => (n === 1 ? "The 1 home" : `The ${number(n)} homes`);
 // What is left of a change in price once prices in general have risen.
 const afterInflation = (change, inflation) => Math.round(100 * ((100 + change) / (100 + inflation) - 1));
 const riseWords = (v) => (v ? `${Math.abs(v)}% ${v > 0 ? "more" : "less"}` : "the same price");
-const depth = (d) => (d <= 5 ? `Most deprived ${d * 10}%` : `Least deprived ${(11 - d) * 10}%`);
+const DEPRIVATION_SCALE = "Group 1 is the most deprived. Group 10 is the least deprived.";
+const DEPRIVATION_GROUPS = "England’s neighbourhoods are ranked and split into 10 equal groups.";
+const deprivationGroup = (group) => `Group ${group} of 10`;
+function deprivationDescription(group) {
+  const side = group <= 5 ? "most" : "least";
+  const order = Math.min(group, 11 - group);
+  if (order === 1) return `Among the 10% ${side} deprived neighbourhoods in England`;
+  return `In England’s ${["second", "third", "fourth", "fifth"][order - 2]}-${side} deprived group`;
+}
 const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} than 1 in 100` : `${Math.round(v)} in 100`);
 const day = (d) =>
   d ? new Date(`${d}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -369,12 +377,13 @@ const MEASURES = {
   }),
   decile: {
     name: "Deprivation",
-    unit: "Compared with all areas in England",
-    explain: "Deprivation is an official score covering income, jobs, health, education, crime, housing and surroundings.",
+    unit: "Deprivation groups in England · 2025",
+    explain: "The ranking combines income, jobs, health, education, crime, housing and living conditions.",
     source: "Indices of Deprivation, 2025",
     value: (x) => x.v[1],
-    write: depth,
-    legend: ["Less deprived", "Most deprived 10% to 30%", "Most deprived 10%"],
+    write: deprivationGroup,
+    legend: ["Groups 4–10", "Groups 2–3", "Group 1"],
+    keyNote: DEPRIVATION_SCALE,
   },
   alone: outOf("living", 0, {
     name: "People living alone",

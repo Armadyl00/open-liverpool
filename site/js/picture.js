@@ -38,8 +38,8 @@ async function picture(a, street, key) {
   );
   if (key === "decile") {
     const d = get(a, key);
-    text(`Group ${d} of 10 for deprivation`, 60, 890, 56, 700);
-    text("Group 1 is the most deprived tenth of England.", 60, 945, 34);
+    text(`${deprivationGroup(d)} · Deprivation in England`, 60, 890, 56, 700, "#22282c", W - 120);
+    text(DEPRIVATION_SCALE, 60, 945, 34, 400, "#22282c", W - 120);
     for (let i = 0; i < 10; i++) {
       x.fillStyle = i + 1 === d ? BLUE : "#dfe3e2";
       x.fillRect(60 + i * 96.5, 995, 91, 130);
