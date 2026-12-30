@@ -16,6 +16,15 @@ OUT = ROOT / "dist" / "web"
 URL = os.environ.get("SITE_URL", "").strip()
 URL = URL and URL.rstrip("/") + "/"
 
+# GitHub Pages can't send security headers, so each page carries the rules itself. nginx.conf has the same ones.
+# They aren't in site/index.html because that also opens straight from a folder, where 'self' may match nothing.
+RULES = (
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+    "object-src 'none'; base-uri 'none'; form-action 'self'"
+)
+SAFETY = f'''<meta http-equiv="Content-Security-Policy" content="{RULES}">
+<meta name="referrer" content="strict-origin-when-cross-origin">'''
+
 
 def load(name):
     text = (SITE / "data" / f"{name}.js").read_text(encoding="utf-8")
@@ -73,6 +82,7 @@ def page(path, title, description, content=None):
     html = (SITE / "index.html").read_text(encoding="utf-8")
     swaps = [
         (r"<html ", f'<html data-root="{up}" '),
+        (r'<meta charset="utf-8">', f'<meta charset="utf-8">\n{SAFETY}'),
         (r"<title>.*?</title>", f"<title>{escape(title)}</title>"),
         (r'<meta name="description"[^>]*>', "\n".join([f'<meta name="description" content="{escape(description)}">', *tags])),
         (r'href="#/', f'href="{up}#/'),

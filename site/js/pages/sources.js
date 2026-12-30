@@ -99,7 +99,7 @@ function sources() {
     <tr><td>Homes missing from OpenStreetMap</td><td>${link("https://osdatahub.os.uk/downloads/open/OpenMapLocal", "OS OpenMap Local")}</td><td>October 2026</td></tr></tbody></table>
     <p>Contains public sector information licensed under the ${link("https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "Open Government Licence v3.0")}. Source: Office for National Statistics. © Environment Agency copyright and/or database right 2025. All rights reserved. Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026.</p>
     <h2>Download the figures</h2><p><button class="btn csv">Download all 302 areas (CSV)</button></p>
-    <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. There are no cookies, adverts or tracking.</p></div>`;
+    <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. There are no cookies, adverts or tracking. The public site is hosted by GitHub, which ${link("https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection", "records visitors’ IP addresses for security")}.</p></div>`;
   $(".csv").addEventListener("click", download);
   return "Sources and limits | Open Liverpool";
 }

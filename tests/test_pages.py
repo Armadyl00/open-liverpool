@@ -39,6 +39,15 @@ def page(web, browser):
     assert not errors
 
 
+def until(page, check):
+    """Playwright's own wait_for_function runs text as code inside the page, which the page's rules forbid."""
+    for _ in range(100):
+        if page.evaluate(check):
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"never true: {check}")
+
+
 def test_every_place_has_its_own_page(web):
     pages = [p.read_text() for kind in ("area", "ward", "place") for p in WEB.glob(f"{kind}/*/index.html")]
     assert len(pages) == 379
@@ -138,12 +147,12 @@ def test_picker_shows_whole_names_on_a_phone(web, page):
 def test_back_returns_to_the_same_place(web, page):
     page.goto(web + "#/?show=take")
     page.mouse.wheel(0, 900)
-    page.wait_for_function("history.state && history.state.y === Math.round(scrollY) && scrollY > 200")
+    until(page, "history.state && history.state.y === Math.round(scrollY) && scrollY > 200")
     page.locator("nav a").first.evaluate("a => a.click()")
     expect(page.locator(".compare")).to_be_visible()
     assert page.evaluate("scrollY") == 0
     page.go_back()
-    page.wait_for_function("scrollY > 200")
+    until(page, "scrollY > 200")
 
 
 def test_front_page_reaches_every_place_without_scripts(web, browser):
@@ -167,3 +176,42 @@ def test_plain_and_live_pages_say_the_same(web, page, path):
     assert f"<p>{first}</p>" in plain
     page.reload()
     expect(page.locator(".like h2")).to_be_visible()
+
+
+def test_every_page_carries_the_same_rules_as_nginx(web):
+    sent = re.search(r'Content-Security-Policy "([^"]+)"', (ROOT / "nginx.conf").read_text())[1].split("; ")
+    pages = [WEB / "index.html", *(p for kind in ("area", "ward", "place") for p in WEB.glob(f"{kind}/*/index.html"))]
+    for p in pages:
+        html = p.read_text()
+        rules = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html)
+        assert set(sent) <= set(rules[1].split("; "))
+        assert rules.start() < html.index("<link") < html.index("<script"), "the rules only cover what comes after them"
+
+
+def test_blocks_added_code_but_keeps_pictures_and_downloads(web, browser):
+    page = browser.new_page(accept_downloads=True)
+    blocked, asked = [], []
+    page.on("console", lambda m: m.type == "error" and blocked.append(m.text))
+    page.on("request", lambda r: asked.append(r.url))
+    page.goto(web + "area/brampton-drive/?show=private")
+    expect(page.locator(".sheet")).to_be_visible()
+    page.get_by_role("button", name="Make a picture").click()
+    until(page, "document.querySelector('dialog img')?.naturalWidth > 0")
+    page.goto(web + "#/sources")
+    with page.expect_download() as got:
+        page.locator(".csv").click()
+    assert got.value.suggested_filename == "open-liverpool.csv"
+    expect(page.locator("main")).to_contain_text("records visitors’ IP addresses")
+    assert not blocked
+    page.evaluate("""() => {
+        const inline = document.createElement("script");
+        inline.textContent = "window.ran = true";
+        const outside = document.createElement("script");
+        outside.src = "https://example.com/bad.js";
+        document.body.append(inline, outside);
+        document.body.insertAdjacentHTML("beforeend", '<img src="missing.png" onerror="window.ran = true">');
+    }""")
+    page.wait_for_timeout(500)
+    assert blocked and not page.evaluate("window.ran")
+    assert all(url.startswith((web, "blob:", "data:")) for url in asked if "example.com" not in url)
+    page.close()
