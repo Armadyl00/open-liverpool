@@ -142,8 +142,8 @@ function compare(codes, params) {
     return !PICTURED.includes(key)
       ? `<div class="chart"><p>${unit(s)}</p>${bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))}</div>`
       : key === "decile"
-        ? `<div class="chart"><p><b>${deprivationGroup(v)}</b> · England, 2025</p>
-          <p>${deprivationDescription(v)}.</p>${tenBoxes(v)}${ends("1 · Most deprived", "10 · Least deprived")}</div>`
+        ? `<div class="chart"><p><b>${deprivationLevel(v)} deprivation</b> · 2025</p>
+          <p>${deprivationDescription(v)}.</p>${levelBoxes(v)}${ends("Very high", "Very low")}</div>`
         : terrace(v, 25, `<b>${inHundred(v, true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`);
   };
   function fill() {
@@ -210,9 +210,9 @@ function differences(pair, colours) {
     const scope = key === "market" ? `<small>${marketNote(pair)}</small>` : "";
     const heading = `<th scope="row">${MEASURES[key].name}${scope}</th>`;
     if (key === "decile") {
-      const groups = v.map((d, k) => `${name(k)} · ${deprivationGroup(d)}`).join(", ");
-      const answer = v[0] === v[1] ? "Same group" : `${name(v[0] < v[1] ? 0 : 1)} is in a more deprived group`;
-      return `<tr>${heading}<td>${groups} in England</td><td>${answer}</td></tr>`;
+      const levels = v.map((d, k) => `${name(k)} · ${deprivationLevel(d)}`).join(", ");
+      const answer = levelOf(v[0]) === levelOf(v[1]) ? "Same level" : `${name(v[0] < v[1] ? 0 : 1)} is more deprived`;
+      return `<tr>${heading}<td>${levels}</td><td>${answer}</td></tr>`;
     }
     const top = widest || Math.max(...v, 0.1);
     const gap = Math.round((v[0] - v[1]) * 10) / 10;

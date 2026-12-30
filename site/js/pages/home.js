@@ -418,7 +418,8 @@ const HEADLINES = {
   stations: () =>
     `People went in or out of ${borough.name}’s ${facts.stations.length} train stations ${millions(facts.city.stations).replace("m", " million")} times in a year`,
   fuel: () => `${show("fuel", cityGet("fuel"))} of ${borough.name} homes ${MEASURES.fuel.house}`,
-  decile: () => `${mostDeprived()} of ${borough.name}’s ${core.areas.length} areas are in group 1, England’s most deprived tenth`,
+  decile: () =>
+    `${mostDeprived()} of ${borough.name}’s ${core.areas.length} areas have very high deprivation, among the 20% most deprived in England`,
 };
 
 // A second line, for topics where one more figure or a plain meaning helps.
@@ -620,7 +621,7 @@ const CHARTS = {
     return line(borough.name, gps, BLUE) + line("England", gpsEngland, GREY);
   },
   fuel: () => terrace(cityGet("fuel"), 50),
-  decile: () => deprivationTenths(),
+  decile: () => deprivationChart(),
 };
 
 // ---------- the highest and lowest places ----------

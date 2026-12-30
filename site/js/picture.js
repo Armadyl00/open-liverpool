@@ -38,13 +38,16 @@ async function picture(a, street, key) {
   );
   if (key === "decile") {
     const d = get(a, key);
-    text(`${deprivationGroup(d)} · Deprivation in England`, 60, 890, 56, 700, "#22282c", W - 120);
-    text(DEPRIVATION_SCALE, 60, 945, 34, 400, "#22282c", W - 120);
-    for (let i = 0; i < 10; i++) {
-      x.fillStyle = i + 1 === d ? BLUE : "#dfe3e2";
-      x.fillRect(60 + i * 96.5, 995, 91, 130);
-      text(String(i + 1), 60 + i * 96.5 + (i === 9 ? 26 : 35), 1074, 40, 600, i + 1 === d ? "#fff" : "#22282c");
-    }
+    text(`${deprivationLevel(d)} deprivation`, 60, 890, 56, 700, "#22282c", W - 120);
+    text(`${deprivationDescription(d)}, 2025`, 60, 945, 34, 400, "#22282c", W - 120);
+    DEPRIVATION_LEVELS.forEach((level, i) => {
+      const on = i === levelOf(d);
+      x.fillStyle = on ? BLUE : "#dfe3e2";
+      x.fillRect(60 + i * 193, 995, 188, 130);
+      x.textAlign = "center";
+      text(level, 60 + i * 193 + 94, 1072, 36, 600, on ? "#fff" : "#22282c");
+      x.textAlign = "left";
+    });
   } else {
     const v = get(a, key);
     const house = (k) => (k < Math.round(v) ? brick(k) : "h");
@@ -101,7 +104,7 @@ async function openPicture(a, street, key) {
     const name = `${plain(street).replace(/ /g, "-") || "street"}.png`;
     const file = new File([blob], name, { type: "image/png" });
     const shown =
-      key === "decile" ? "deprivation group" : `houses showing ${inHundred(get(a, key))} homes that ${MEASURES[key].house}`;
+      key === "decile" ? "level of deprivation" : `houses showing ${inHundred(get(a, key))} homes that ${MEASURES[key].house}`;
     url = URL.createObjectURL(blob);
     $(".shot", d).innerHTML = `<img alt="${esc(street)} and nearby streets: map and ${shown}">`;
     $("img", d).src = url;

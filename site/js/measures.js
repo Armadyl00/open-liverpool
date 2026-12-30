@@ -92,15 +92,14 @@ const homesResold = (n) => (n === 1 ? "The 1 home" : `The ${number(n)} homes`);
 // What is left of a change in price once prices in general have risen.
 const afterInflation = (change, inflation) => Math.round(100 * ((100 + change) / (100 + inflation) - 1));
 const riseWords = (v) => (v ? `${Math.abs(v)}% ${v > 0 ? "more" : "less"}` : "the same price");
-const DEPRIVATION_SCALE = "Group 1 is the most deprived. Group 10 is the least deprived.";
-const DEPRIVATION_GROUPS = "England’s neighbourhoods are ranked and split into 10 equal groups.";
-const deprivationGroup = (group) => `Group ${group} of 10`;
-function deprivationDescription(group) {
-  const side = group <= 5 ? "most" : "least";
-  const order = Math.min(group, 11 - group);
-  if (order === 1) return `Among the 10% ${side} deprived neighbourhoods in England`;
-  return `In England’s ${["second", "third", "fourth", "fifth"][order - 2]}-${side} deprived group`;
-}
+const DEPRIVATION_SCALE =
+  "England’s neighbourhoods are ranked and split into five equal levels, from very high to very low deprivation.";
+const DEPRIVATION_LEVELS = ["Very high", "High", "Average", "Low", "Very low"];
+// The published figure is a tenth of England, where 1 is the most deprived. Each level covers two.
+const levelOf = (decile) => Math.ceil(decile / 2) - 1;
+const deprivationLevel = (decile) => DEPRIVATION_LEVELS[levelOf(decile)];
+const deprivationDescription = (decile) =>
+  `Among the ${decile <= 5 ? `${decile * 10}% most` : `${(11 - decile) * 10}% least`} deprived neighbourhoods in England`;
 const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} than 1 in 100` : `${Math.round(v)} in 100`);
 const day = (d) =>
   d ? new Date(`${d}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -377,13 +376,12 @@ const MEASURES = {
   }),
   decile: {
     name: "Deprivation",
-    unit: "Deprivation groups in England · 2025",
+    unit: "Deprivation compared with the rest of England · 2025",
     explain: "The ranking combines income, jobs, health, education, crime, housing and living conditions.",
     source: "Indices of Deprivation, 2025",
     value: (x) => x.v[1],
-    write: deprivationGroup,
-    legend: ["Groups 4–10", "Groups 2–3", "Group 1"],
-    keyNote: DEPRIVATION_SCALE,
+    write: deprivationLevel,
+    legend: ["Average or lower", "High", "Very high"],
   },
   alone: outOf("living", 0, {
     name: "People living alone",
@@ -494,7 +492,7 @@ const ROAD_USERS = [
 ];
 const bankYear = () => facts.city.banks.at(-1); // [year, banks, building societies]
 const overflows = () => facts.overflows.flatMap((place) => place.pipes);
-const mostDeprived = () => core.areas.filter((a) => get(a, "decile") === 1).length;
+const mostDeprived = () => core.areas.filter((a) => levelOf(get(a, "decile")) === 0).length;
 // Every figure is shown, however few cases are behind it. The lists of highest and lowest need this many.
 const RANKED_FROM = {
   price: [30, (place) => place.sold[1]],
@@ -511,7 +509,7 @@ const steady = (place, key) => {
 const NO_FIGURE = "#d3d7d6";
 // Which of the three map colours a figure gets.
 const bandOf = (key, v, split = MEASURES[key].split) =>
-  key === "decile" ? (v >= 4 ? 0 : v >= 2 ? 1 : 2) : v < split[0] ? 0 : v <= split[1] ? 1 : 2;
+  key === "decile" ? Math.max(0, 2 - levelOf(v)) : v < split[0] ? 0 : v <= split[1] ? 1 : 2;
 function colour(key, split) {
   return (place) => {
     const v = get(place, key);
@@ -530,7 +528,7 @@ const ENDS = {
   market: ["Closer", "Further"],
   stations: ["Quieter", "Busier"],
   sewage: ["Shorter", "Longer"],
-  decile: null, // its note says which group is most deprived
+  decile: null, // its bands already say so
   ...Object.fromEntries([...TOTALS, "gps"].map((key) => [key, ["Fewer", "More"]])),
 };
 const hasGaps = (key) =>

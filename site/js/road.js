@@ -15,7 +15,7 @@ function roadAreas(el, here, street, selected) {
       <div class="along">
         <div>
           <label>Compare by<select>${options}</select></label>
-          <p class="cap">Each figure covers the whole area around that part of ${esc(street)}.</p>
+          <p class="cap"><span class="scale-note" hidden>Compared with the rest of England. </span>Each figure covers the whole area around that part of ${esc(street)}.</p>
           <p class="src"></p>
         </div>
         <ul></ul>
@@ -49,6 +49,7 @@ function roadAreas(el, here, street, selected) {
         .sort((a, b) => order(a) - order(b))
         .map(row)
         .join("");
+      $(".scale-note", el).hidden = k !== "decile";
       $(".src", el).textContent = source(k);
     }
     select.onchange = draw;
