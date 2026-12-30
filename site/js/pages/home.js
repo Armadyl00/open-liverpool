@@ -378,9 +378,9 @@ const EXPLAINS = {
   market: () =>
     `Half are within about ${distance(cityGet("market"))}. This counts the bigger shops run by chains. Walks are longer than a straight line, and independent shops aren’t included.`,
   hurt() {
-    const { killed, hurtBadly, hurtChildren, hurtWho } = facts.city;
-    const walking = hurtWho[1][1];
-    const most = walking === Math.max(...hurtWho.map(([, badly]) => badly));
+    const { killed, hurtBadly, hurtChildren, hurtBadlyWho } = facts.city;
+    const walking = hurtBadlyWho[1];
+    const most = walking === Math.max(...hurtBadlyWho);
     return `${killed} were killed and ${number(hurtBadly - killed)} seriously hurt.${most ? ` ${number(walking)} of those were walking, more than any other group.` : ""} At least ${number(hurtChildren)} of everyone hurt were children under 16.`;
   },
   banks() {

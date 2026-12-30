@@ -29,11 +29,12 @@ def test_borough_totals_match_the_records(name):
     assert city["killed"] == sum(r["severity"] == "1" for r in found) == {"Liverpool": 17, "Sefton": 11}[name]
     assert city["hurtBadly"] == sum(r["severity"] in "12" for r in found)
     assert city["hurtChildren"] == sum(r["child"] == "1" for r in found)
-    assert city["hurtWho"][1][0] == sum(r["type"] == "0" for r in found)  # on foot
-    assert city["hurtWho"][4][0] == sum(r["escooter"] == "1" for r in found)
-    assert city["hurtWho"][7][0] < city["hurt"] / 50  # few are left unexplained
-    for shown in (city["hurtYears"], city["hurtWho"]):
-        assert sum(row[1 if shown is city["hurtYears"] else 0] for row in shown) == city["hurt"]
+    assert city["hurtWho"][1] == sum(r["type"] == "0" for r in found)  # on foot
+    assert city["hurtWho"][4] == sum(r["escooter"] == "1" for r in found)
+    assert city["hurtWho"][7] < city["hurt"] / 50  # few are left unexplained
+    assert sum(n for _, n in city["hurtYears"]) == sum(city["hurtWho"]) == city["hurt"]
+    assert sum(city["hurtBadlyWho"]) == city["hurtBadly"]
+    assert city["hurtBadlyWho"][1] == sum(r["type"] == "0" and r["severity"] in "12" for r in found)
     assert sum(city["hurtHours"]) == city["hurt"]
     assert len(FACTS[name]["roads"]) <= len({r["collision"] for r in found if r["severity"] in "12"})
 
@@ -50,7 +51,7 @@ def test_areas_count_everyone_in_them_or_on_their_edge(name):
         assert abs(x["hurt"] - len(here)) <= 1, a["n"]  # a buffered corner is drawn with short straight lines
         assert abs(x["hurtBadly"] - sum(s in "12" for s in here)) <= 1
     for x in [*FACTS[name]["areas"], *FACTS[name]["wards"]]:
-        assert sum(n for n, _ in x["hurtWho"]) == x["hurt"] and sum(n for _, n in x["hurtWho"]) == x["hurtBadly"]
+        assert sum(x["hurtWho"]) == x["hurt"]
 
 
 @pytest.mark.parametrize("name", PLACES)
@@ -81,6 +82,9 @@ def test_schools_nearby(name):
 def test_nothing_about_a_person_or_a_date_is_published():
     for facts in FACTS.values():
         assert all(len(spot) == 2 for spot in facts["roads"])
+        for x in [*facts["areas"], *facts["wards"]]:  # severity by travel could describe one person here
+            assert {k for k in x if k.startswith("hurt") or k == "killed"} == {"hurt", "hurtBadly", "hurtWho"}
+            assert all(isinstance(n, int) for n in x["hurtWho"])
         text = json.dumps(facts)
         assert not any(r["collision"] in text for r in raw("roads.csv")[::50])
 
@@ -94,12 +98,14 @@ def test_the_city_page(visit, name, width):
         f"Police recorded {city['hurt']:,} people hurt on {name}’s roads from 2023 to 2025"
     )
     expect(page.locator(".explain")).to_contain_text(f"{city['killed']} were killed")
-    expect(page.locator(".explain")).to_contain_text(f"{city['hurtWho'][1][1]} of those were walking, more than any other group")
-    assert city["hurtWho"][1][1] == max(badly for _, badly in city["hurtWho"])
+    expect(page.locator(".explain")).to_contain_text(
+        f"{city['hurtBadlyWho'][1]} of those were walking, more than any other group"
+    )
+    assert city["hurtBadlyWho"][1] == max(city["hurtBadlyWho"])
     expect(page.locator(".maplegend")).to_contain_text("Dots are where someone was killed or seriously hurt")
     expect(page.locator(".home .map svg path[fill='#23303a']")).to_have_count(len(FACTS[name]["roads"]))
     expect(page.locator(".lists")).to_contain_text(city["hurtSchools"][0][0])
-    expect(page.locator(".chart").get_by_role("row", name="Walking")).to_contain_text(str(city["hurtWho"][1][1]))
+    expect(page.locator(".chart").get_by_role("row", name="Walking")).to_contain_text(str(city["hurtBadlyWho"][1]))
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
@@ -109,5 +115,6 @@ def test_an_area_and_a_ward(visit):
     page = visit(f"#/area/{core['areas'][i]['c']}?show=hurt")
     expect(page.locator(".detail h2")).to_have_text(f"{facts['areas'][i]['hurt']} people hurt on the roads in three years")
     expect(page.locator(".detail")).to_contain_text("around its edge")
+    expect(page.locator(".detail thead")).not_to_contain_text("seriously")
     page = visit(f"#/ward/{core['wards'][5]['c']}?show=hurt")
     expect(page.locator(".sentence")).to_contain_text(f"{facts['wards'][5]['hurt']} people hurt")

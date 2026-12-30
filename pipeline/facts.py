@@ -817,7 +817,10 @@ def road_injuries(city):
         else:
             inside = shapely.dwithin(map_points, outlines[city.wards[key[1]]["c"]], ROAD_EDGE * build.METRE)
         x["hurt"], x["hurtBadly"] = int(inside.sum()), int((inside & (severity < 3)).sum())
-        x["hurtWho"] = [[int((inside & (who == i)).sum()), int((inside & (who == i) & (severity < 3)).sum())] for i in range(8)]
+        # How badly people were hurt is split by travel for the borough only. In one area it could describe one person.
+        x["hurtWho"] = [int((inside & (who == i)).sum()) for i in range(len(ROAD_USERS) + 1)]
+        if key == "city":
+            x["hurtBadlyWho"] = [int((severity[who == i] < 3).sum()) for i in range(len(ROAD_USERS) + 1)]
 
     schools = {r["URN"]: shapely.Point(int(r["Easting"]), int(r["Northing"])) for r in rows("schools.csv") if r["Easting"]}
     near = {s["urn"]: shapely.dwithin(points, schools[s["urn"]], NEAR_SCHOOL) for s in city.out["schools"]}
