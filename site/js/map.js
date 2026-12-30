@@ -120,7 +120,7 @@ const OL = (() => {
     parkText: "#48633f",
     ink: "#22282c",
     soft: "#4d575c",
-    bands: ["#dfe6d2", "#7fb3b5", "#235a78"],
+    bands: ["#ecd98c", "#7fb3b5", "#235a78"],
   };
   const mix = (hex, t) =>
     "#" +
@@ -137,9 +137,10 @@ const OL = (() => {
 
   const Layer = L.Renderer.extend({
     options: { padding: 0.3 },
-    initialize(view) {
+    initialize(view, namesOnly) {
       this.view = view;
-      L.Renderer.prototype.initialize.call(this);
+      this.namesOnly = namesOnly;
+      L.Renderer.prototype.initialize.call(this, namesOnly ? { pane: "names" } : {});
     },
     _initContainer() {
       this._container = document.createElement("canvas");
@@ -169,7 +170,7 @@ const OL = (() => {
         [ox, oy] = origin;
       const dx = ox * scale - corner.x - b.min.x,
         dy = oy * scale - corner.y - b.min.y;
-      draw(this._ctx, this.view, { zoom, scale, ratio, dx, dy, w: size.x, h: size.y });
+      draw(this._ctx, this.view, { zoom, scale, ratio, dx, dy, w: size.x, h: size.y }, this.namesOnly);
       this.fire("update");
     },
     redraw() {
@@ -177,7 +178,12 @@ const OL = (() => {
     },
   });
 
-  function draw(ctx, view, m) {
+  function draw(ctx, view, m, namesOnly) {
+    if (namesOnly) {
+      ctx.setTransform(m.ratio, 0, 0, m.ratio, 0, 0);
+      ctx.clearRect(0, 0, m.w, m.h);
+      return labels(ctx, view, m, view.kind !== "city" || m.zoom >= STREETS_FROM);
+    }
     const { core, path: from } = view.at,
       st = store[`${from}streets`],
       S = m.scale;
@@ -260,7 +266,7 @@ const OL = (() => {
       line(view.ring.path, COLOURS.ink, 2.5);
     }
     ctx.setTransform(m.ratio, 0, 0, m.ratio, 0, 0);
-    labels(ctx, view, m, near);
+    if (!view.namesOnTop) labels(ctx, view, m, near);
   }
   const homePath = (code, text) => once(`homes-${code}`, text, true);
 
@@ -429,6 +435,13 @@ const OL = (() => {
         () => {},
       );
     const layer = new Layer(view).addTo(map);
+    if (view.namesOnTop) {
+      const pane = map.createPane("names"); // place names, over any circles
+      pane.style.zIndex = 450;
+      pane.style.pointerEvents = "none";
+      const names = new Layer(view, true).addTo(map);
+      layer.on("update", () => names.redraw());
+    }
     map.on("click", () => map.scrollWheelZoom.enable());
     map.on("mouseout", () => {
       if (!wheel) map.scrollWheelZoom.disable();

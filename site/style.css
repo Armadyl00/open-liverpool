@@ -673,3 +673,23 @@ dialog .actions { margin-top: 16px; }
   .finder:has(details[open]) .seemap { display: block; margin-left: auto; padding: 7px 14px; }
   .matches :is(th, td):nth-child(n + 3) { display: none; } /* the choices above already give these */
 }
+
+/* ---------- the key above a borough's map, and the card a tap opens on phones ---------- */
+.mapkey { padding: 0 26px 12px; }
+.mapkey > * { max-width: 640px; }
+.ends-of { display: flex; justify-content: space-between; margin: 6px 0 0; font-size: 0.91rem; font-weight: 600; }
+.scale { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; margin: 3px 0 0; overflow-wrap: anywhere; font-size: 0.86rem; line-height: 1.25; }
+.scale li:nth-child(2) { text-align: center; }
+.scale li:nth-child(3) { text-align: right; }
+.scale i { display: block; height: 14px; margin-bottom: 4px; }
+.mapkey .keynote i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+.mapcard {
+  position: absolute; left: 10px; right: 10px; bottom: 32px; z-index: 1100; max-height: 70%; overflow: auto;
+  background: #fff; border: 1px solid var(--ink); padding: 12px 14px;
+}
+.mapcard h2 { margin: 0 36px 0 0; font-size: 1.13rem; }
+.mapcard p { margin: 4px 0 10px; font-size: 1rem; }
+.mapcard h2 + p b { font-size: 1.44rem; margin-right: 10px; }
+.mapcard .shut + p { margin-right: 36px; }
+.mapcard .shut { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; background: none; font-size: 1.5rem; }
+@media (max-width: 760px) { .mapkey { padding: 0 16px 12px; } }

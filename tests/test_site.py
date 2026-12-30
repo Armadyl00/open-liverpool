@@ -295,7 +295,7 @@ def test_every_map_key_says_what_it_counts(visit):
     page = visit("#/?show=price")
     for topic in CITY_TOPICS:
         pick(page, topic)
-        assert len(page.locator(".maplegend .keytitle").inner_text()) > 8, topic
+        assert len(page.locator(".mapkey .keytitle").inner_text()) > 8, topic
 
 
 def test_street_opens_on_who_lives_there(visit):
@@ -373,7 +373,7 @@ def test_every_house_drawing_exists(visit):
 @pytest.mark.parametrize("topic", ["price", "resale", "btl", "crime"])
 def test_no_place_is_left_grey_for_having_few_cases(visit, topic):
     page = visit(f"#/?show={topic}")
-    expect(page.locator(".maplegend li")).to_have_count(3)  # the three colours and no grey
+    expect(page.locator(".mapkey li")).to_have_count(3)  # the three colours and no grey
 
 
 def test_a_ward_with_few_resold_homes_shows_the_figure_and_the_count(visit):
@@ -396,11 +396,11 @@ def test_choosing_the_years_to_compare(visit):
     headline, periods = page.locator(".headline"), page.locator(".periods")
     expect(headline).to_contain_text(f"{twice['decade']['all'][0]}% more")
     expect(headline).to_contain_text(f"Inflation was {resales['decade']['inflation']}%")
-    before = page.locator(".maplegend").inner_text()
+    before = page.locator(".mapkey").inner_text()
     periods.get_by_role("button", name=resales["before"]["label"]).click()
     expect(headline).to_contain_text(f"{abs(twice['before']['all'][0])}% less")
     expect(headline).to_contain_text(f"Inflation was {resales['before']['inflation']}%")
-    assert page.locator(".maplegend").inner_text() != before
+    assert page.locator(".mapkey").inner_text() != before
     assert "period=before" in page.url
     expect(page.locator(".lists")).to_contain_text("Biggest fall")
     page.reload()
@@ -481,7 +481,7 @@ def test_schools_on_the_map(visit):
 def test_gp_surgeries(visit):
     page = visit("#/?show=gps")
     assert page.locator(".home .map path.leaflet-interactive").count() == len({(s["x"], s["y"]) for s in GPS})
-    expect(page.locator(".maplegend")).to_contain_text("No reliable figure")
+    expect(page.locator(".mapkey")).to_contain_text("No reliable figure")
     page.get_by_role("button", name=f"Show all {len(GPS)}").click()
     assert page.locator(".facts .grid tbody tr").count() == len(GPS)
     page.locator(".home .map path.leaflet-interactive").first.click(force=True)
@@ -955,3 +955,72 @@ def test_compare_shows_figures_before_maps_on_a_phone(visit):
     phone.set_viewport_size({"width": 1280, "height": 800})
     expect(phone.locator(".maps")).to_have_count(0)
     expect(phone.locator(".compare .map")).to_have_count(2)
+
+
+PHONE = dict(
+    width=390, has_touch=True, user_agent="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36"
+)
+
+
+def test_key_ends_match_the_colours(visit):
+    page = visit("#/?show=price")
+    expect(page.locator(".mapkey + .map")).to_be_visible()
+    expect(page.locator(".mapkey .ends-of span")).to_have_text(["Cheaper", "Dearer"])
+    assert page.evaluate("bandOf('price', cityGet('price') / 10)") == 0
+    pick(page, "decile")
+    expect(page.locator(".mapkey .ends-of")).to_have_count(0)
+    expect(page.locator(".mapkey li").first).to_have_text("Groups 4–10")
+    assert page.evaluate("bandOf('decile', 10)") == 0
+
+
+@pytest.mark.parametrize(
+    "route,borough,kind,figure,width",
+    [("#/?show=price", "Liverpool", "area", r"£|No sales", 390), ("#/sefton/?show=resale", "Sefton", "ward", r"%|No", 320)],
+)
+def test_tapping_the_map_on_a_phone_shows_the_figure_before_the_page(visit, route, borough, kind, figure, width):
+    page = visit(route, **(PHONE | {"width": width}))
+    card = page.locator(".mapcard")
+    map_region = page.locator(".home .map")
+    # Find an inland point near the middle. Sefton's map also covers part of the coast.
+    point = page.evaluate(
+        """kind => {
+            const { map } = maps[0];
+            const places = kind === 'area' ? core.areas : core.wards;
+            const size = map.getSize();
+            for (const y of [0.50, 0.40, 0.60, 0.30, 0.70]) {
+              for (const x of [0.50, 0.60, 0.40, 0.70, 0.30]) {
+                const point = {x: Math.round(size.x * x), y: Math.round(size.y * y)};
+                const [localX, localY] = OL.toLocal(map.containerPointToLatLng([point.x, point.y]));
+                if (places.some(place => OL.contains(place, localX, localY))) return point;
+              }
+            }
+        }""",
+        kind,
+    )
+    assert point
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+    map_region.tap(position=point)
+    expect(page).to_have_url(re.compile(re.escape(route) + "$"))
+    expect(card).to_be_in_viewport()
+    expect(card.locator("b")).to_have_text(re.compile(figure))
+    expect(card).to_contain_text(f"{borough}:")
+    card.get_by_role("button", name="Close").tap()
+    expect(card).to_have_count(0)
+    map_region.tap(position=point)
+    name = card.locator("h2").inner_text()
+    card.get_by_role("link", name=f"Open {kind}").tap()
+    expect(page.locator("h1")).to_contain_text(name.removesuffix(" area"))
+
+
+@pytest.mark.parametrize(
+    "topic, link",
+    [("schools", "Open school"), ("gps", "Open area"), ("banks", "Open area"), ("ofsted", "Open school"), ("sewage", None)],
+)
+def test_tapping_a_dot_on_a_phone_opens_a_card(visit, topic, link):
+    page = visit(f"#/?show={topic}", **PHONE)
+    page.locator(".home .map path.leaflet-interactive").last.tap()
+    expect(page.locator(".mapcard p")).not_to_be_empty()
+    expect(page.locator(".mapcard a")).to_have_count(1 if link else 0)
+    if link:
+        page.locator(".mapcard").get_by_role("link", name=link).tap()
+        expect(page.locator(".home")).to_have_count(0)

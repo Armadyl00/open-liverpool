@@ -126,7 +126,7 @@ def test_choosing_a_kind_of_school(visit):
         expect(page.locator(".ofsted li")).to_have_count(len(found))
         expect(page.locator(".home .map path.leaflet-interactive")).to_have_count(len(found))
         assert sorted(page.locator(".ofsted h3").all_text_contents()) == sorted(s["n"] for s in found)
-    expect(page.locator(".maplegend")).to_contain_text("Bigger dots are secondary schools")
+    expect(page.locator(".mapkey")).to_contain_text("Bigger dots are secondary schools")
     pick(page, "price")
     expect(page.locator(".home .map path.leaflet-interactive")).to_have_count(0)
 
