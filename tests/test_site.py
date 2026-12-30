@@ -680,3 +680,11 @@ def test_quarters_that_match_no_ward(visit, name, parts):
     expect(page.locator(".figures thead th")).to_have_count(parts + 2)
     page.locator(".figures thead a").first.click()
     page.wait_for_url(re.compile("#/area/E01"))
+
+
+def test_ward_gives_its_price_once_above_the_tabs(visit):
+    page = visit("#/ward/E05015279")
+    expect(page.locator(".side .lead")).to_contain_text("in this ward")
+    expect(page.locator(".side .lead")).not_to_contain_text("£")
+    expect(page.locator(".like")).to_contain_text("typical one sold for £")
+    expect(visit("#/area/E01006512").locator(".summary")).to_contain_text("£")

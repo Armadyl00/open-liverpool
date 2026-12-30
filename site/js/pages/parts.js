@@ -68,6 +68,7 @@ function summary(place) {
     ratio(most) >= 1.25
       ? `${place.x.aged[most]}% of people ${here} are ${words[most]}, compared with ${aged[most]}% across Liverpool.`
       : `People ${here} are a similar mix of ages to Liverpool as a whole.`;
+  if (place.w === undefined) return people; // a ward's price is in "What is it like to live in?"
   const [v, city] = [get(place, "price"), cityGet("price")];
   if (v === null) return `${people} Too few homes sold to give a typical price.`;
   const gap = v / city - 1;
