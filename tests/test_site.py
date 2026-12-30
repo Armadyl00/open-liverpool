@@ -135,6 +135,7 @@ def test_a_district_name_lists_its_page_and_wards_first(visit):
         assert kinds[: len(first)] == first and "ward" not in kinds[len(first)].lower(), kinds
 
 
+@pytest.mark.smoke
 def test_search_by_keyboard(visit):
     page = visit()
     box = page.get_by_role("combobox", name="Street or postcode")
@@ -179,6 +180,7 @@ CITY_TOPICS = [t for t in TOPICS if t != "tax"]  # council tax is only on street
 CENSUS = ["owned", "private", "social", "nocar", "crowded"]
 
 
+@pytest.mark.smoke
 def test_figures_and_shared_link(visit):
     page = visit("#/area/E01006611")
     page.get_by_role("tab", name="Homes").click()
@@ -213,6 +215,7 @@ def test_no_page_shows_a_broken_value(visit, page_hash):
         assert not re.search(r"undefined|NaN|null|\[object", page.inner_text("body")), key
 
 
+@pytest.mark.smoke
 def test_phone_picker_and_detail_under_the_row(visit):
     page = visit("#/?show=price", width=390)
     page.get_by_role("button", name="Crime", exact=True).click()
@@ -249,6 +252,7 @@ def test_front_page_has_one_figure_beside_each_topic(visit):
     expect(page.locator(".index a[href$='show=stops']")).to_contain_text(f"{facts['city']['stopCount']:,} a year")
 
 
+@pytest.mark.smoke
 def test_front_page_search_and_map(visit):
     page = visit()
     page.get_by_role("button", name="Penny Lane").click()
@@ -426,6 +430,7 @@ def test_compare_keeps_the_measure(visit):
     assert "show=decile" in page.url
 
 
+@pytest.mark.smoke
 def test_ward_from_the_map(visit):
     page = visit("#/?show=resale")
     page.locator(".home .map").click(position={"x": 400, "y": 300})

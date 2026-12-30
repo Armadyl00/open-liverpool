@@ -31,13 +31,9 @@ jobs:
 
   # The source downloads aren't in the repository, so the tests that recount from them are skipped here.
   # Run pytest with raw/ in place whenever the figures change.
-  site:
+  static:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, firefox]
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,8 +43,36 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: playwright install --with-deps ${{ matrix.browser }}
+      - run: pytest -q -rs --suite static --durations=10
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {browser: chromium, shard: "1/2"}
+          - {browser: chromium, shard: "2/2"}
+          - {browser: firefox, shard: "1/3"}
+          - {browser: firefox, shard: "2/3"}
+          - {browser: firefox, shard: "3/3"}
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ matrix.browser }}-${{ hashFiles('requirements.txt') }}
+      # Playwright checks installed revisions. System dependencies still need installing on a fresh runner.
+      - run: playwright install --with-deps "$BROWSER"
       - run: python pipeline/bundle.py
-      - run: pytest -q -rs
-        env:
-          BROWSER: ${{ matrix.browser }}
+      - run: pytest -q -rs --suite browser --shard "${{ matrix.shard }}" --durations=10

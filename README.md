@@ -42,17 +42,7 @@ For any other web server or static host, run `python pipeline/pages.py` (with `S
 | `pipeline/` | Scripts that download and build the data. See [Building and updating the data](docs/data.md) |
 | `tests/` | Checks on the data and the website |
 
-Run the tests with Python 3.12 or newer:
-
-```sh
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/playwright install chromium
-.venv/bin/python pipeline/bundle.py
-.venv/bin/pytest   # BROWSER=firefox or webkit tests another browser
-```
-
-Changes go through a pull request, which GitHub tests in Chromium and Firefox. Bring the branch up to date with `main` before merging, as `main` isn't tested again afterwards. It doesn't have the source downloads, so if you change the figures, run the tests with `raw/` in place first.
+Run `./check smoke` for a quick check. See [Contributing](CONTRIBUTING.md) for setup and the full test workflow.
 
 ## Licences
 

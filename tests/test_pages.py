@@ -4,6 +4,7 @@ import functools
 import http.server
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -13,20 +14,27 @@ from playwright.sync_api import expect
 from test_data import core, facts
 from test_site import BUNDLE, ROOT, Quiet, look_up
 
-WEB = ROOT / "dist/web"
+
+@pytest.fixture(scope="module")
+def web_dir(tmp_path_factory):
+    # Keep the generator's normal relative paths without touching a developer's preview.
+    root = tmp_path_factory.mktemp("pages")
+    shutil.copytree(ROOT / "pipeline", root / "pipeline", ignore=shutil.ignore_patterns("__pycache__"))
+    for name in ("site", "LICENSE", "DATA-LICENCES.md"):
+        (root / name).symlink_to(ROOT / name, target_is_directory=name == "site")
+    env = {**os.environ, "SITE_URL": "https://example.org/liverpool"}
+    subprocess.run([sys.executable, root / "pipeline/pages.py"], check=True, env=env)
+    return root / "dist/web"
 
 
 @pytest.fixture(scope="module")
-def web():
-    env = {**os.environ, "SITE_URL": "https://example.org/liverpool"}
-    subprocess.run([sys.executable, ROOT / "pipeline/pages.py"], check=True, env=env)
+def web(web_dir):
     # Served from inside a folder, as some hosts do.
-    handler = functools.partial(Quiet, directory=ROOT / "dist")
+    handler = functools.partial(Quiet, directory=web_dir.parent)
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{s.server_port}/web/"
     s.shutdown()
-    subprocess.run([sys.executable, ROOT / "pipeline/pages.py"], check=True, env={**os.environ, "SITE_URL": ""})
 
 
 @pytest.fixture
@@ -49,13 +57,13 @@ def until(page, check):
     raise AssertionError(f"never true: {check}")
 
 
-def test_every_place_has_its_own_page(web):
-    pages = [p.read_text() for kind in ("area", "ward", "place") for p in WEB.glob(f"{kind}/*/index.html")]
+def test_every_place_has_its_own_page(web_dir):
+    pages = [p.read_text() for kind in ("area", "ward", "place") for p in web_dir.glob(f"{kind}/*/index.html")]
     assert len(pages) == 379
     for pattern in (r"<title>(.*?)</title>", r'name="description" content="(.*?)"', r'rel="canonical" href="(.*?)"'):
         assert len({re.search(pattern, p)[1] for p in pages}) == 379
     assert not any(re.search(r"\b(None|nan|False)\b", p) for p in pages)
-    assert (WEB / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 380
+    assert (web_dir / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 380
 
 
 def test_opens_on_the_right_place(web, page):
@@ -111,8 +119,8 @@ def test_compare(web, page):
     expect(page.locator(".diff")).to_be_visible()
 
 
-def test_every_link_in_the_plain_pages_works(web):
-    for path in WEB.glob("*/*/index.html"):
+def test_every_link_in_the_plain_pages_works(web_dir):
+    for path in web_dir.glob("*/*/index.html"):
         for href in set(re.findall(r'(?:href|src)="(\.\./[^"#]*)', path.read_text())):
             target = path.parent / href
             assert (target / "index.html" if href.endswith("/") else target).exists(), (path, href)
@@ -168,8 +176,8 @@ def test_front_page_reaches_every_place_without_scripts(web, browser):
 
 
 @pytest.mark.parametrize("path", ["ward/toxteth/", "place/west-derby/", "place/ropewalks/"])
-def test_plain_and_live_pages_say_the_same(web, page, path):
-    plain = (WEB / path / "index.html").read_text()
+def test_plain_and_live_pages_say_the_same(web, web_dir, page, path):
+    plain = (web_dir / path / "index.html").read_text()
     page.goto(web + path)
     expect(page.locator(".like h2")).to_be_visible()
     assert re.search(r"<title>(.*?)</title>", plain)[1] == page.title()
@@ -179,9 +187,9 @@ def test_plain_and_live_pages_say_the_same(web, page, path):
     expect(page.locator(".like h2")).to_be_visible()
 
 
-def test_every_page_carries_the_same_rules_as_nginx(web):
+def test_every_page_carries_the_same_rules_as_nginx(web_dir):
     sent = re.search(r'Content-Security-Policy "([^"]+)"', (ROOT / "nginx.conf").read_text())[1].split("; ")
-    pages = [WEB / "index.html", *(p for kind in ("area", "ward", "place") for p in WEB.glob(f"{kind}/*/index.html"))]
+    pages = [web_dir / "index.html", *(p for kind in ("area", "ward", "place") for p in web_dir.glob(f"{kind}/*/index.html"))]
     for p in pages:
         html = p.read_text()
         rules = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html)
@@ -218,7 +226,7 @@ def test_blocks_added_code_but_keeps_pictures_and_downloads(web, browser):
     page.close()
 
 
-def test_central_places_show_counts_and_no_resident_rate(web, page):
+def test_central_places_show_counts_and_no_resident_rate(web, web_dir, page):
     for kind, name in (
         ("ward", "waterfront-north"),
         ("ward", "city-centre-south"),
@@ -226,7 +234,7 @@ def test_central_places_show_counts_and_no_resident_rate(web, page):
         ("place", "ropewalks"),
     ):
         path = f"{kind}/{name}/"
-        html = (WEB / path / "index.html").read_text()
+        html = (web_dir / path / "index.html").read_text()
         assert "Police recorded" in html and "per 1,000 residents" not in html
         page.goto(web + path)
         expect(page.locator(".like")).to_contain_text("Police recorded")
@@ -236,12 +244,12 @@ def test_central_places_show_counts_and_no_resident_rate(web, page):
         expect(page.locator("main")).not_to_contain_text("per 1,000 residents")
 
 
-def test_static_pages_match_crime_counts_and_round_half_thousands_up(web):
+def test_static_pages_match_crime_counts_and_round_half_thousands_up(web_dir):
     rounded = 0
     for kind in ("areas", "wards"):
         for place, extra in zip(core[kind], facts[kind], strict=True):
             slug = re.sub(r"[^a-z0-9]+", "-", re.sub(r"['’]", "", place["n"].lower())).strip("-")
-            html = (WEB / kind[:-1] / slug / "index.html").read_text()
+            html = (web_dir / kind[:-1] / slug / "index.html").read_text()
             if kind == "wards":
                 assert f"Police recorded {extra['crimes']:,} crimes" in html
             price = place["sold"][0]
@@ -251,14 +259,14 @@ def test_static_pages_match_crime_counts_and_round_half_thousands_up(web):
     assert rounded
 
 
-def test_release_carries_licences_and_no_source_downloads(web, page):
-    assert (WEB / ".nojekyll").is_file()
-    assert {p.name for p in WEB.iterdir() if p.is_dir()} == {"area", "ward", "place", "js", "data", "vendor"}
-    assert not any(p.suffix in {".csv", ".py", ".zip", ".env"} for p in WEB.rglob("*"))
+def test_release_carries_licences_and_no_source_downloads(web, web_dir, page):
+    assert (web_dir / ".nojekyll").is_file()
+    assert {p.name for p in web_dir.iterdir() if p.is_dir()} == {"area", "ward", "place", "js", "data", "vendor"}
+    assert not any(p.suffix in {".csv", ".py", ".zip", ".env"} for p in web_dir.rglob("*"))
     page.goto(web + "#/sources")
     link = page.get_by_role("link", name="Software licences and data credits")
     expect(link).to_have_attribute("href", re.compile(r"licences[.]txt$"))
-    notices = (WEB / "licences.txt").read_text()
+    notices = (web_dir / "licences.txt").read_text()
     for name in ("LICENSE", "DATA-LICENCES.md", "site/vendor/leaflet-LICENSE.txt", "site/vendor/cabin-OFL.txt"):
         assert (ROOT / name).read_text().strip() in notices
 
@@ -285,10 +293,10 @@ def test_search_keeps_the_postcode_out_of_requests_and_urls(web, page):
 
 
 @pytest.mark.parametrize("invalid", ["https://someone@example.org/", "https://bad.example/?private", "file:///tmp/"])
-def test_rejects_invalid_site_address_before_replacing_output(web, invalid):
-    before = (WEB / "index.html").read_bytes()
+def test_rejects_invalid_site_address_before_replacing_output(web_dir, invalid):
+    before = (web_dir / "index.html").read_bytes()
     proc = subprocess.run(
-        [sys.executable, ROOT / "pipeline/pages.py"], env={**os.environ, "SITE_URL": invalid}, capture_output=True
+        [sys.executable, web_dir.parents[1] / "pipeline/pages.py"], env={**os.environ, "SITE_URL": invalid}, capture_output=True
     )
     assert proc.returncode != 0 and b"SITE_URL" in proc.stderr
-    assert before == (WEB / "index.html").read_bytes()
+    assert before == (web_dir / "index.html").read_bytes()
