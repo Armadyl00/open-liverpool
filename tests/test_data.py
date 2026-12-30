@@ -4,12 +4,13 @@ import csv
 import io
 import json
 import re
+import statistics
 import zipfile
 from pathlib import Path
 
 import pytest
 import shapely
-from periods import SALES
+from periods import RESOLD_FROM, SALES
 from shapely.geometry import shape
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -106,11 +107,47 @@ def test_facts_line_up_with_the_areas():
     assert len(facts["areas"]) == len(facts["then"]) == len(facts["rank"]) == 302 and len(facts["wards"]) == 64
     for a, x in zip(core["areas"], facts["areas"]):
         assert sum(x["bands"]) == 100 and 1782 <= x["bill"] <= 5347
-        assert x["btlSales"] <= x["sales"] and (x["btl"] is None) == (x["sales"] < 30)
-        assert (x["crime"] is None) == (x["outcomeCrimes"] < 50) and sum(k[1] for k in x["kinds"]) == x["crimes"]
+        assert x["btlSales"] <= x["sales"] and (x["btl"] is None) == (x["sales"] == 0)
+        assert (x["crime"] is None) == (x["outcomeCrimes"] == 0) and sum(k[1] for k in x["kinds"]) == x["crimes"]
         assert len(x["shops"]) == x["take"]
         if a["sold"][0]:
             assert x["tax"] == pytest.approx(100 * x["bill"] / a["sold"][0], abs=0.02)
+
+
+@pytest.mark.parametrize("place", ["", "sefton/"])
+def test_no_figure_is_hidden_for_having_few_cases(place):
+    found = data(f"{place}facts")
+    for x in found["areas"]:
+        assert x["btl"] == round(100 * x["btlSales"] / x["sales"])
+        assert x["crime"] is not None and x["court"] is not None
+    for x in found["wards"]:
+        assert x["resale"] == x["twice"]["all"][0]
+        assert x["stops"] == round(100 * dict(x["stopResults"])["No further action"] / x["stopCount"])
+
+
+def test_repeat_sales_match_the_source():
+    """Counted again from the sales file for the wards with the fewest homes sold in both periods."""
+    path = ROOT / "raw/sales.csv"
+    if not path.exists():
+        pytest.skip("run pipeline/fetch.py first")
+    first, last = {}, {}
+    with path.open(encoding="utf-8") as f:
+        sales = sorted((r for r in csv.DictReader(f) if r["council"] == "Liverpool"), key=lambda r: r["date"])
+    for r in sales:
+        if r["category"] == "A" and r["type"] in "DSTF" and r["postcode"] and r["number"]:
+            home = r["postcode"].replace(" ", ""), r["number"], r["flat"], r["street"], r["type"] == "F"
+            if r["date"] < "2008":
+                first.setdefault(home, int(r["price"]))
+            elif RESOLD_FROM <= int(r["date"][:4]) and r["date"] < SALES[1]:
+                last[home] = int(r["price"])
+    changes = {}
+    for home in first.keys() & last.keys():
+        if place := postcodes.get(home[0]):
+            ward = place[1] if len(place) == 2 else core["areas"][place[0]]["w"]
+            changes.setdefault(ward, []).append(last[home] / first[home] - 1)
+    for i, x in enumerate(facts["wards"]):
+        expected = [round(100 * statistics.median(changes[i])), len(changes[i]), sum(c < 0 for c in changes[i])]
+        assert x["twice"]["all"] == expected, core["wards"][i]["n"]
 
 
 def test_parts_add_up_to_the_city():
@@ -164,7 +201,6 @@ def test_stop_and_search():
     results = dict(city["stopResults"])
     assert city["stopCount"] == sum(results.values()) == sum(n for _, n, _ in city["stopObjects"]) > 10000
     assert sum(w["stopCount"] for w in facts["wards"]) == city["stopCount"]
-    assert all((w["stops"] is None) == (w["stopCount"] < 50) for w in facts["wards"])
     source = ROOT / "raw/stops.csv"
     if source.exists():
         assert source.read_text().splitlines()[0] == "month,longitude,latitude,object,outcome"  # nothing about the people
@@ -282,7 +318,7 @@ def test_crime_kinds_add_up_everywhere():
         assert sum(n for _, n in x["kinds"]) == x["crimes"]
         assert sum(n for _, n, _ in x["outcomeTypes"]) == x["outcomeCrimes"]
         n = x["outcomeCrimes"]
-        assert x["crime"] == (round(100 * sum(r[2] for r in x["outcomeTypes"]) / n) if n >= 50 else None)
+        assert x["crime"] == round(100 * sum(r[2] for r in x["outcomeTypes"]) / n)
     for name in ("crimes", "antisocial", "outcomeCrimes"):
         missing, extra = (facts["city"][name + place] for place in ("OutsideWards", "FromNextDoor"))
         assert 0 <= missing < facts["city"][name] / 100
