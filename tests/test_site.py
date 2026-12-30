@@ -163,6 +163,7 @@ TOPICS = [
     "crime",
     "stops",
     "fires",
+    "hurt",
     "market",
     "banks",
     "take",
@@ -586,7 +587,7 @@ def test_falling_prices_still_draw_a_bar(visit):
 
 def test_limits_open_by_topic(visit):
     page = visit("#/sources", width=390)
-    assert page.locator(".limits details").count() == 21
+    assert page.locator(".limits details").count() == 22
     page.locator(".limits summary", has_text="Crimes").click()
     expect(page.locator(".limits")).to_contain_text("Police move each crime")
 

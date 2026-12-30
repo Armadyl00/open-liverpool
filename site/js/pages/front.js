@@ -5,6 +5,7 @@ const ANSWERS = {
   crimes: () => `${number(facts.city.crimes)} <small>a year</small>`,
   stops: () => `${number(facts.city.stopCount)} <small>a year</small>`,
   fires: () => `${number(facts.city.fires)} <small>in 3 years</small>`,
+  hurt: () => `${number(facts.city.hurt)} <small>in 3 years</small>`,
   stations: () => facts.stations.length,
   ofsted: () => `${cityGet("ofsted")} <small>schools</small>`,
   flood: () => `${number(cityGet("flood"))} <small>addresses</small>`,

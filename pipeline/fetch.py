@@ -111,6 +111,8 @@ GPS = "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
 POPULATION = "https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.data.csv"
 # UK Business Counts, workplaces by industry, each March (Nomis)
 WORKPLACES = "https://www.nomisweb.co.uk/api/v01/dataset/NM_141_1.data.csv"
+ROADS = "https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-{}-{}.csv"
+ROAD_YEARS = (2023, 2024, 2025)  # the page's words come from these, through facts.js
 BANKS = {"64191": "banks", "64192": "societies"}
 FIRES = "https://assets.publishing.service.gov.uk/media/6b15eb96aff8a57535c69824/Outdoor_fires_dataset_202324_to_present.ods"
 STATIONS = "https://dataportal.orr.gov.uk/media/{}.ods"
@@ -569,6 +571,29 @@ def branches(path):
     save(path, ["name", "lon", "lat"], sorted(found))
 
 
+def roads(path):
+    """Everyone police recorded as hurt on the roads here, one row each, with where and when. No ages except under 16."""
+    out = []
+    for year in ROAD_YEARS:
+        read = lambda kind, year=year: csv.DictReader(io.StringIO(get(ROADS.format(kind, year)).content.decode("utf-8-sig")))
+        here = {r["collision_index"]: r for r in read("collision") if r["local_authority_ons_district"] in CODES}
+        hurt = Counter()
+        for r in read("casualty"):
+            if not (c := here.get(r["collision_index"])):
+                continue
+            hurt[r["collision_index"]] += 1
+            council = NAMES[CODES.index(c["local_authority_ons_district"])]
+            child = int(0 <= int(r["age_of_casualty"]) < 16)
+            at = (c["location_easting_osgr"], c["location_northing_osgr"], c["time"][:2])
+            out.append(
+                [r["collision_index"], year, council, *at, r["casualty_severity"], r["casualty_type"], r["escooter_flag"], child]
+            )
+        if not here or any(int(c["number_of_casualties"]) != hurt[i] for i, c in here.items()):
+            raise ValueError(f"The {year} collision and casualty files disagree")
+    head = ["collision", "year", "council", "easting", "northing", "hour", "severity", "type", "escooter", "child"]
+    save(path, head, sorted(out))
+
+
 # Files made from part of a much larger source.
 PARTS = {
     "sales.csv": (sales, PRICES),
@@ -581,6 +606,7 @@ PARTS = {
     "flood.csv": (flood, FLOOD),
     "broadband.csv": (broadband, BROADBAND),
     "shops.csv": (shops, SHOPS),
+    "roads.csv": (roads, ROADS),
     "banks.csv": (banks, WORKPLACES),
     "branches.csv": (branches, OSM),
     "gps.csv": (gps, GPS),

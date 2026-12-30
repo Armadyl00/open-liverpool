@@ -162,7 +162,7 @@ def test_streets_in_different_boroughs_compare(visit):
 
 
 TOPICS = "older young alone shared fuel decile price resale btl old giga flood crimes crime stops fires".split()
-TOPICS += "market banks take bets schools ofsted gps stations sewage".split()
+TOPICS += "hurt market banks take bets schools ofsted gps stations sewage".split()
 PAGES = [f"?show={k}" for k in TOPICS] + ["", "sources", "food", "compare", "place/maghull"]
 PAGES += [f"ward/{w['c']}" for w in wards[::5]] + [f"area/{a['c']}" for a in areas[::25]]
 

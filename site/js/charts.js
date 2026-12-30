@@ -113,6 +113,11 @@ function resaleTable(twice) {
     }),
   );
 }
+const roadTable = ({ hurtWho }) =>
+  grid(
+    ["Who was hurt", "People", "Killed or seriously hurt"],
+    hurtWho.map(([n, badly], i) => [ROAD_USERS[i], number(n), number(badly)]).filter((_, i) => hurtWho[i][0]),
+  );
 const marketName = (j) => `${esc(facts.markets[j].n)}, ${esc(facts.markets[j].at)}`;
 const marketTable = (list, from) =>
   grid(
@@ -133,6 +138,7 @@ const stopTable = ({ stopResults, stopCount }) =>
 const WARD_TABLES = {
   resale: ({ x }) => resaleTable(x.twice),
   stops: ({ x }) => stopTable(x),
+  hurt: ({ x }) => roadTable(x),
   bets: ({ x }) => (x.bets ? bettingTable(x.betting) : ""),
 };
 const burnedTable = (burned) =>

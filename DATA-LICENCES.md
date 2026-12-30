@@ -26,6 +26,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Geolytix Retail Points, December 2026** ([supermarket locations](https://geolytix.com/blog/supermarket-retail-points/)). © Geolytix Ltd, under the Geolytix Open Data License of September 2021, which incorporates the Open Government Licence. The licence comes in the download. It asks for these credits: Contains public sector information licensed under the Open Government License v4.0. Contains Ordnance Survey data © Crown copyright and database right 2021. Contains Royal Mail data © Royal Mail copyright and database right 2021. Contains National Statistics data © Crown copyright and database right 2021.
 
+**[Road safety open data](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data)** (Department for Transport, road collisions and casualties, 2023 to 2025). © Crown copyright 2026. Open Government Licence v3.0.
+
 **Food Hygiene Rating Scheme** (Food Standards Agency). [Open data](https://ratings.food.gov.uk/open-data), under the Open Government Licence v3.0. The [terms of use](https://ratings.food.gov.uk/terms-and-conditions) require current ratings or a clear update date. Preserve the extract date with each copy. No rating images or agency logos are used. The street names in the lookup use the OpenStreetMap names credited above.
 
 **Fire statistics incident level datasets, outdoor fires** (Ministry of Housing, Communities and Local Government). © Crown copyright 2026. Open Government Licence v3.0.

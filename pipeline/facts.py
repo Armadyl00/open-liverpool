@@ -783,6 +783,57 @@ def supermarkets(city):
     city.points = "".join(np.base_repr(int(v), 36).zfill(3) for p in points - corner for v in p)
 
 
+# The Department for Transport's codes for who was hurt, in the order the site shows them. The rest are "other".
+ROAD_USERS = [{9, 8}, {0}, {1}, {2, 3, 4, 5, 97}, "e-scooter", {10, 11}, {19, 20, 21, 98}]
+ROAD_EDGE = 20  # metres. Many areas and wards meet in the middle of a main road
+NEAR_SCHOOL = 200  # metres, in a straight line
+
+
+def road_injuries(city):
+    """People police recorded as hurt on the roads over three years, from the Department for Transport.
+
+    The borough counts each person once. An area or ward counts everyone hurt in it or within 20 metres of its edge, so
+    someone hurt on a road between two areas is in both. Never add areas or wards up.
+    """
+    table = list(rows("roads.csv"))
+    spots = np.array([[float(r["easting"]), float(r["northing"])] for r in table])
+    on_map = city.to_map(spots)
+    points, map_points = shapely.points(spots), shapely.points(on_map)
+    outlines = {
+        f["properties"]["WD26CD"]: build.to_local(build.shape(f["geometry"])) for f in build.features("wards.json", "LAD26CD")
+    }
+
+    def user(r):
+        kind = "e-scooter" if r["escooter"] == "1" else int(r["type"])
+        return next((i for i, k in enumerate(ROAD_USERS) if k == kind or isinstance(k, set) and kind in k), len(ROAD_USERS))
+
+    who = np.array([user(r) for r in table])
+    severity = np.array([int(r["severity"]) for r in table])
+    for key, x in city.everywhere():
+        if key == "city":
+            inside = np.ones(len(table), bool)
+        elif key[0] == "area":
+            inside = shapely.dwithin(points, city.shapes[key[1]], ROAD_EDGE)
+        else:
+            inside = shapely.dwithin(map_points, outlines[city.wards[key[1]]["c"]], ROAD_EDGE * build.METRE)
+        x["hurt"], x["hurtBadly"] = int(inside.sum()), int((inside & (severity < 3)).sum())
+        x["hurtWho"] = [[int((inside & (who == i)).sum()), int((inside & (who == i) & (severity < 3)).sum())] for i in range(8)]
+
+    schools = {r["URN"]: shapely.Point(int(r["Easting"]), int(r["Northing"])) for r in rows("schools.csv") if r["Easting"]}
+    near = {s["urn"]: shapely.dwithin(points, schools[s["urn"]], NEAR_SCHOOL) for s in city.out["schools"]}
+    order = sorted(city.out["schools"], key=lambda s: (-int(near[s["urn"]].sum()), s["n"]))
+    worst = {r["collision"]: at for r, at in zip(table, on_map) if int(r["severity"]) < 3}
+    years = sorted({int(r["year"]) for r in table})
+    city.out["city"].update(
+        killed=int((severity == 1).sum()), hurtChildren=sum(int(r["child"]) for r in table),
+        hurtYears=[[y, sum(int(r["year"]) == y for r in table)] for y in years],
+        hurtHours=[sum(int(r["hour"]) // 3 == i for r in table) for i in range(8)],
+        hurtNearSchool=int(np.any(list(near.values()), 0).sum()),
+        hurtSchools=[[s["n"], s["urn"], int(near[s["urn"]].sum())] for s in order[:5]],
+    )  # fmt: skip
+    city.out["roads"] = sorted({(round(x), round(y)) for x, y in worst.values()})
+
+
 def banks(city):
     """Official yearly counts, rounded to 5 by the source, and the named branches on OpenStreetMap."""
     with (RAW / "banks.csv").open(encoding="utf-8") as f:
@@ -1027,6 +1078,7 @@ def main():
         schools,
         flood,
         broadband,
+        road_injuries,
         supermarkets,
         banks,
         gps,

@@ -58,6 +58,12 @@ function sources() {
     <details class="more"><summary>Betting shops</summary>
     <p>These are registered addresses. Betting shops come from a register the Gambling Commission keeps from council notices. It includes applications as well as granted licences, and the Commission can’t promise it is complete or up to date, so some shops may have closed or never opened. We count each address once, which turns ${facts.city.betEntries} entries into ${facts.city.bets}. Records vary too much between councils to compare them fairly.</p>
     </details>
+    <details class="more"><summary>Road injuries</summary>
+    <p>These are people hurt in collisions on public roads that police recorded, published by the Department for Transport. Many minor injuries are never reported. Someone counts as killed if they died within 30 days. Police judged how serious each injury was, and serious ranges from a broken bone to a life-changing injury.</p>
+    <p>Many areas and wards meet in the middle of a main road. We count everyone hurt inside an area or within 20 metres of its edge, so someone hurt on a boundary road counts on both sides. The ${borough.name} total counts each person once, so don’t add areas or wards together.</p>
+    <p>${number(facts.city.hurtNearSchool)} of the ${number(facts.city.hurt)} people were hurt within 200 metres of a state primary or secondary school, in a straight line. That covers every hour of every day, and doesn’t mean they were pupils or that the school had anything to do with it. A person’s age isn’t always recorded, so the number of children is a minimum.</p>
+    <p>The figures aren’t adjusted for traffic, so they can’t say how risky a road is.</p>
+    </details>
     <details class="more"><summary>Schools</summary>
     <p>School figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. ${borough.lacking.schools}A school’s official number of places can be out of date, so some have more pupils than places.</p>
     </details>
@@ -113,6 +119,7 @@ function sources() {
     <tr><td>GP patients</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/december-2026", "NHS England, Patients Registered at a GP Practice")}</td><td>1 December 2026</td></tr>
     <tr><td>GPs</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/general-and-personal-medical-services/30-november-2026", "NHS England, General Practice Workforce")}</td><td>30 November 2026</td></tr>
     <tr><td>Supermarkets</td><td>${link("https://geolytix.com/blog/supermarket-retail-points/", "Geolytix, Retail Points")}</td><td>${facts.city.marketDate}</td></tr>
+    <tr><td>Road injuries</td><td>${link("https://www.gov.uk/government/statistical-data-sets/road-safety-open-data", "Road safety open data, Department for Transport")}</td><td>${roadYears()}</td></tr>
     <tr><td>Bank branches, yearly count</td><td>${link("https://www.nomisweb.co.uk/datasets/idbrlu", "UK Business Counts, Office for National Statistics")}</td><td>March 2012 to ${bankYear()[0]}</td></tr>
     <tr><td>Betting shops</td><td>${link("https://www.gamblingcommission.gov.uk/public-register/premises", "Gambling Commission, register of gambling premises")}</td><td>${WHEN.bettingMonth}</td></tr>
     <tr><td>Storm overflows</td><td>${link("https://www.data.gov.uk/dataset/19f6064d-7356-466f-844e-d20ea10ae9fd/event-duration-monitoring-storm-overflows-annual-returns", "Environment Agency, Event Duration Monitoring annual return")}</td><td>2025</td></tr>
@@ -191,6 +198,8 @@ const COLUMNS = {
   [`crimes_no_suspect_pct_${WHEN.outcomesColumns}`]: (a) => a.x.crime,
   [`crimes_outcome_mentions_court_pct_${WHEN.outcomesColumns}`]: (a) => a.x.court,
   deliberate_outdoor_fires_apr23_mar26: (a) => a.x.fires,
+  road_injuries_in_or_on_edge_2023_2025: (a) => a.x.hurt,
+  road_killed_or_seriously_hurt_in_or_on_edge_2023_2025: (a) => a.x.hurtBadly,
   takeaways_2026: (a) => a.x.take,
   median_metres_to_supermarket_straight_line: (a) => a.x.market,
   median_metres_to_aldi_or_lidl_straight_line: (a) => a.x.discount,
