@@ -116,3 +116,57 @@ def test_no_page_types_in_a_date_that_moves():
 def test_an_update_rewrites_the_ward_summaries_last():
     steps = re.search(r"steps = \((.*)\)", (ROOT / "pipeline/updates.py").read_text(encoding="utf-8"))[1]
     assert steps.index("build.py") < steps.index("facts.py") < steps.index("about.py")
+
+
+def test_only_the_outcome_window_waits_six_months():
+    assert periods.year_to("2027-01")[::11] == ["2026-02", "2027-01"]
+    assert periods.outcome_year("2027-01")[::11] == ["2025-08", "2026-07"]
+    assert len(periods.police_months("2027-01")) == 18
+
+
+def test_empty_months_fail_even_if_the_median_is_zero(monkeypatch, tmp_path):
+    (tmp_path / "raw").mkdir()
+    monkeypatch.setattr(updates, "ROOT", tmp_path)
+    (tmp_path / "raw/crime.csv").write_text("month\n")
+    assert len(updates.thin("crime.csv", "month", periods.police_months("2026-10"))) == 18
+
+
+@pytest.mark.parametrize("fault", ["duplicate", "empty", "unknown ward"])
+def test_partial_lookup_cannot_replace_a_good_copy(tmp_path, monkeypatch, fault):
+    fetch = updates.fetch
+    monkeypatch.setattr(fetch, "RAW", tmp_path)
+    (tmp_path / "wards.json").write_text(json.dumps({"features": [{"properties": {"WD25CD": "A"}}]}))
+    existing = tmp_path / "oa_wards.csv"
+    existing.write_text("previous lookup")
+
+    class Response:
+        def __init__(self, params):
+            self.params = params
+
+        def json(self):
+            if "returnCountOnly" in self.params:
+                return {"count": 2}
+            after = self.params["resultOffset"]
+            if after and fault == "empty":
+                return {"features": []}
+            attrs = {"OA21CD": "1" if not after or fault == "duplicate" else "2", "WD25CD": "B" if after else "A"}
+            return {"features": [{"attributes": attrs}]}
+
+    monkeypatch.setattr(fetch, "get", lambda url, params: Response(params))
+    with pytest.raises(ValueError, match="ONS"):
+        fetch.census_wards(existing)
+    assert existing.read_text() == "previous lookup"
+
+
+def test_interrupted_police_download_keeps_the_existing_cache(tmp_path):
+    path = tmp_path / "crime.csv"
+    path.write_text("last complete download")
+
+    def rows():
+        yield ["first"]
+        raise OSError("lost connection")
+
+    with pytest.raises(OSError):
+        updates.fetch.save(path, ["month"], rows())
+    assert path.read_text() == "last complete download"
+    assert list(tmp_path.iterdir()) == [path]

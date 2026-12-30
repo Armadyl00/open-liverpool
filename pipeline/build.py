@@ -126,6 +126,34 @@ def census(name, level="lsoa"):
         return {r["geography code"]: r for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))}
 
 
+def output_wards():
+    with (RAW / "oa_wards.csv").open(encoding="utf-8") as f:
+        return {r["oa"]: r["ward"] for r in csv.DictReader(f)}
+
+
+def ward_census(name):
+    """Aggregate Census counts before dividing. ONS assigns each output area to one ward."""
+    mapping = output_wards()
+    totals = defaultdict(Counter)
+    seen = set()
+    with zipfile.ZipFile(RAW / f"{name}.zip") as z, z.open(f"census2021-{name}-oa.csv") as f:
+        reader = csv.reader(io.TextIOWrapper(f, "utf-8-sig"))
+        header = next(reader)
+        index = header.index("geography code")
+        numeric = [(i, k) for i, k in enumerate(header) if k not in ("date", "geography", "geography code")]
+        for row in reader:
+            code = row[index]
+            if code not in mapping:
+                continue
+            if code in seen:
+                raise ValueError(f"Duplicate {name} output area {code}")
+            seen.add(code)
+            totals[mapping[code]].update({k: int(row[i]) for i, k in numeric})
+    if seen != mapping.keys():
+        raise ValueError(f"{name} is missing {len(mapping.keys() - seen)} Liverpool output areas")
+    return dict(totals)
+
+
 def column(row, *words):
     """Find one column by its exact ending, so a changed file stops the build."""
     found = [k for k in row if k.split(";")[0].strip().endswith(words)]
@@ -134,7 +162,7 @@ def column(row, *words):
 
 
 def counts():
-    ts = {n: (census(n), census(n, "ltla")[CITY]) for n in ("ts001", "ts045", "ts052", "ts054")}
+    ts = {n: (census(n) | ward_census(n), census(n, "ltla")[CITY]) for n in ("ts001", "ts045", "ts052", "ts054")}
     c = {
         "people": ("ts001", [column(ts["ts001"][1], "Residence type: Total")]),
         "homes": ("ts045", [column(ts["ts045"][1], "Total: All households")]),
@@ -525,7 +553,9 @@ def main():
     simple = shapely.coverage_simplify(full, 7)
     ward_of = [max(wards, key=lambda w: g.intersection(wards[w]).area) for g in full]
     ward_names = sorted(wards)
-    ward_shape = shapely.coverage_simplify([wards[w] for w in ward_names], 12)  # the official outline; figures use whole areas
+    ward_shape = shapely.coverage_simplify(
+        [wards[w] for w in ward_names], 12
+    )  # Use full outlines for joins before simplifying for the screen.
 
     ward_index = {ward_code[w]: k for k, w in enumerate(ward_names)}
     area_rows = []
@@ -546,7 +576,7 @@ def main():
     for k, w in enumerate(ward_names):
         members = [c for i, c in enumerate(codes) if ward_of[i] == w]
         assert members, w
-        v = shares(add(members))
+        v = shares(add(members) | read(ward_code[w]))
         tenth = round(
             100 * sum(n[c]["decile"] == 1 for c in members) / len(members)
         )  # % of areas in England's most deprived tenth

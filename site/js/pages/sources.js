@@ -4,7 +4,13 @@ function sources() {
   const link = (u, t) => `<a href="${u}">${t}</a>`;
   main.innerHTML = `<div class="w text"><h1 tabindex="-1">Sources and limits</h1>
     <h2>What the areas are</h2><p>Figures cover 302 small areas used by the Census, each with roughly 1,000 to 3,800 people. We name each one after a street that is mostly inside it. The official name for them is Lower Layer Super Output Areas.</p>
-    <h2>What the figures can’t tell you</h2><ul><li>Most describe an area, not a single street or home. Only the figures under “On” a street’s name are for the street itself: homes sold, crimes mapped on or near it, and food businesses.</li><li>Ward prices, resold homes, landlord and company purchases, flood risk, takeaways, betting shops, stop and searches and schools use the official ward boundary. Other ward figures are approximate. We add up the small areas that mostly fall inside each ward, but some areas cross a ward boundary. Postcodes show their official ward.</li><li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li><li>2011 figures appear only where the area has the same boundary and a similar number of households, so rebuilt places don’t look like change.</li></ul>
+    <h2>What the figures can’t tell you</h2><ul>
+      <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
+      <li>Postcodes use their official ward. For Census and broadband figures, we use the ONS best fit of Census output areas to wards. These are smaller than the areas on the map.</li>
+      <li>Ward figures for fuel poverty, house ages, council tax, fires and deprivation group whole areas by the ward they overlap most. Those figures can miss parts of a ward and include neighbouring streets.</li>
+      <li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li>
+      <li>2011 figures appear only where the area has the same boundary and a similar number of households, so rebuilt places don’t look like change.</li>
+    </ul>
     <div class="limits">
     <details class="more"><summary>Ages, who shares a home, and religion</summary>
     <p>These come from the Census in March 2021. Student areas may look different, as some students had gone home during the pandemic. The Office for National Statistics makes small changes to the counts so nobody can be picked out, and we round to whole numbers that add up to 100.</p>
@@ -13,26 +19,28 @@ function sources() {
     </details>
     <details class="more"><summary>Home prices</summary>
     <p>Sold prices are the middle price of the homes that happened to sell. We leave out areas and types with fewer than 10 sales, and sales that weren’t of a single home at full price.</p>
-    <p>The number of homes sold on a street also counts those bought by landlords or companies and repossessions. It leaves out shops, offices and whole buildings, and homes sold only through a company changing hands. New sales can take months to reach the records, so the latest months are incomplete.</p>
+    <p>The median is the middle price when sales are ordered from cheapest to most expensive. For a street we count matching Land Registry sales of houses and flats. Each sale counts, so a property sold twice counts twice. This includes additional sales such as repossessions. Only standard sales count towards the median.</p>
+    <p>Shops, transactions marked “Other”, missing postcodes and ambiguous street matches are left out. A building may be registered under a side street or another spelling. Recent sales can take months to appear.</p>
     <p>Prices are not adjusted for inflation.</p>
     <p>Repeat sales match the postcode, number and street of homes sold in 2005 to 2007 and again from ${WHEN.resoldTo}. The price can also change because a home was improved or run down. A ward needs at least 10 matched homes. For inflation we use the Consumer Prices Index, comparing its average for ${WHEN.resoldTo} with 2005 to 2007.</p>
     </details>
     <details class="more"><summary>Council tax</summary>
     <p>The average is for full bills, before any discount. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.</p>
     </details>
-    <details class="more"><summary>Homes bought by landlords or companies</summary>
+    <details class="more"><summary>Buy-to-let, company sales and repossessions</summary>
     <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Landlords who paid cash are missed. Areas need at least 30 sales.</p>
     </details>
     <details class="more"><summary>Broadband</summary>
-    <p>Broadband figures are the homes where a company told Ofcom it could supply each speed in July 2026. They don’t show what people have, what it costs or how fast it runs. Gigabit broadband can download 1,000 megabits a second. Low figures are often in blocks of flats. Mobile broadband isn’t counted. Ward figures add up the small areas mostly inside each ward.</p>
+    <p>Broadband figures are the homes where a company told Ofcom it could supply each speed in July 2026. They don’t show what people have, what it costs or how fast it runs. Gigabit broadband can download 1,000 megabits a second. Low figures are often in blocks of flats. Mobile broadband isn’t counted. We group Census output areas using the ONS ward lookup.</p>
     </details>
     <details class="more"><summary>Flood risk</summary>
     <p>The Environment Agency counts the addresses, including businesses, where the land around has a high, medium or low chance of flooding from rivers, the sea or heavy rain. If there is more than one kind of risk it uses the highest. It doesn’t say whether water would get inside a building, and it leaves out flooding from sewers and drains. We show how many addresses are at risk and not a share, as the file doesn’t give the total. It has no entry for 379 of the 10,618 Liverpool postcodes we use, so some addresses may be missing. ${link("https://www.gov.uk/check-long-term-flood-risk", "Check an address on GOV.UK")}.</p>
     </details>
     <details class="more"><summary>Crimes</summary>
-    <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Areas with fewer than 50 crimes get no share. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at Liverpool’s average for each kind. “Sent to court” includes cases still waiting for a result and ones where the result isn’t published. It doesn’t mean anyone was convicted.</p>
-    <p>Crimes on a street are those police mapped “on or near” it. They cover its whole length and leave out about a quarter of crimes, which police place at somewhere like a supermarket, nightclub or car park, or which don’t match one street in our search. Police use a fixed set of map points, and many main roads, such as Seel Street and Kensington, have none in their name. We show no figure for a street with no listed crimes, as it doesn’t mean there were none. A few streets show too few sales, crimes or food businesses because the records spell their name differently.</p>
-    <p>Crimes for every 1,000 residents use the 2021 Census. Crimes against visitors and workers count too, so places with many shops, bars or offices look high.</p>
+    <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Areas with fewer than 50 crimes get no share. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at Liverpool’s average for each kind. “Court outcome listed” means the public outcome mentions court, including pending or unpublished results. It does not show how many people were convicted.</p>
+    <p>A police map label such as “on or near” a street cannot give a reliable street total. We show crimes for areas and wards only. Areas use the police area code. Wards use the published map points and May 2025 boundaries. ${number(facts.city.crimesOutsideWards)} crime records count towards the city and their small area but fall outside the ward outlines, so the ward totals won’t add up to the city total.</p>
+    <p>Crime and anti-social behaviour totals cover ${WHEN.crimes}. Outcomes cover ${WHEN.outcomes} so each case has at least six months to progress. Results may still change.</p>
+    <p>Where we show crimes per 1,000 residents, the population comes from the 2021 Census. We leave out this rate for the City Centre and Waterfront wards, Liverpool city centre, Baltic Triangle, Georgian Quarter and Ropewalks. Many people visit or work there, and the number who lived there in 2021 is a poor guide to how busy they are today.</p>
     </details>
     <details class="more"><summary>Stop and search</summary>
     <p>Stop and search results are what police recorded at the time. “No further action” doesn’t say whether anything was found. Figures count searches, not people. Police move each location to a nearby map point. We count the points inside each official ward, so searches close to a boundary can land in the ward next door. Wards with fewer than 50 searches get no percentage. We leave out ${number(facts.city.stopsNowhere)} Merseyside searches with no location, as we can’t tell which were in Liverpool.</p>
@@ -44,7 +52,7 @@ function sources() {
     <p>Takeaways include sandwich shops, as the Food Standards Agency groups them together. “Not rated yet” often means a business is new or has a new owner. It doesn’t mean it is unclean. The lists cover every food business with a published address rated 0, 1 or 2, and every one last rated over five years ago, on ${day(facts.city.foodDate)}. The <a href="${foodUrl()}">food hygiene search</a> covers every Liverpool business with a published address. It matches street names to the ends of address lines and uses postcodes for areas and wards. Businesses without a match still appear by name. An old rating doesn’t mean a check is late: lower-risk places are inspected less often. Unrated places are left out of the figures on how old ratings are. A rating can change after a new inspection, so follow the link for the latest. The council comparison covers 11 councils: Liverpool, its neighbours Sefton, Knowsley and Wirral, and seven large English cities.</p>
     </details>
     <details class="more"><summary>Betting shops</summary>
-    <p>Betting shops come from a register the Gambling Commission keeps from council notices. It includes applications as well as granted licences, and the Commission can’t promise it is complete or up to date, so some shops may have closed or never opened. We count each address once, which turns ${facts.city.betEntries} entries into ${facts.city.bets}. Records vary too much between councils to compare them fairly.</p>
+    <p>These are registered addresses. Betting shops come from a register the Gambling Commission keeps from council notices. It includes applications as well as granted licences, and the Commission can’t promise it is complete or up to date, so some shops may have closed or never opened. We count each address once, which turns ${facts.city.betEntries} entries into ${facts.city.bets}. Records vary too much between councils to compare them fairly.</p>
     </details>
     <details class="more"><summary>Schools</summary>
     <p>School figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. Four schools with no published pupil numbers are missing here, but are in the Ofsted results. A school’s official number of places can be out of date, so some have more pupils than places.</p>
@@ -79,14 +87,15 @@ function sources() {
     <tr><td>Deprivation</td><td>${link("https://www.gov.uk/government/statistics/english-indices-of-deprivation-2025", "English indices of deprivation 2025")}</td><td>2025</td></tr>
     <tr><td>Sold prices</td><td>${link("https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads", "HM Land Registry Price Paid Data")}</td><td>To ${WHEN.salesTo}</td></tr>
     <tr><td>Council tax bills</td><td>${link("https://liverpool.gov.uk/council-tax/how-much", "Liverpool City Council")}</td><td>2026/27</td></tr>
-    <tr><td>Crimes and results</td><td>${link("https://data.police.uk/data/", "data.police.uk, Merseyside Police")}</td><td>${WHEN.crimes}</td></tr>
+    <tr><td>Crimes and anti-social behaviour</td><td>${link("https://data.police.uk/data/", "data.police.uk, Merseyside Police")}</td><td>${WHEN.crimes}</td></tr>
+    <tr><td>Crime outcomes</td><td>${link("https://data.police.uk/data/", "data.police.uk, Merseyside Police")}</td><td>${WHEN.outcomes}</td></tr>
     <tr><td>Stop and search</td><td>${link("https://data.police.uk/data/", "data.police.uk, Merseyside Police")}</td><td>${WHEN.stops}</td></tr>
     <tr><td>Outdoor fires</td><td>${link("https://www.gov.uk/government/statistics/fire-statistics-incident-level-datasets", "Fire statistics incident level datasets, Ministry of Housing, Communities and Local Government")}</td><td>April 2023 to March 2026</td></tr>
     <tr><td>Takeaways and ratings</td><td>${link("https://ratings.food.gov.uk/open-data", "Food Standards Agency, Food Hygiene Rating Scheme")}</td><td>${day(facts.city.foodDate)}</td></tr>
     <tr><td>Schools</td><td>${link("https://get-information-schools.service.gov.uk/", "Department for Education, Get Information about Schools")}</td><td>January 2026</td></tr>
     <tr><td>Ofsted results</td><td>${link("https://www.gov.uk/government/statistical-data-sets/monthly-management-information-ofsteds-school-inspections-outcomes", "Ofsted, monthly management information on state-funded schools")}</td><td>${day(facts.city.ofstedDate)}</td></tr>
     <tr><td>Broadband</td><td>${link("https://www.ofcom.org.uk/phones-and-broadband/coverage-and-speeds/connected-nations-2026", "Ofcom, Connected Nations 2026")}</td><td>July 2026</td></tr>
-    <tr><td>Flood risk</td><td>${link("https://www.data.gov.uk/dataset/87b9fa90-86c8-45f1-9211-9496d66b7168", "Environment Agency, Flood risk: Postcode search tool data")}</td><td>Downloaded ${FLOOD_DATE}</td></tr>
+    <tr><td>Flood risk</td><td>${link("https://www.data.gov.uk/dataset/87b9fa90-86c8-45f1-9211-9496d66b7168/flood-risk-postcode-search-tool-data", "Environment Agency, Flood risk: Postcode search tool data")}</td><td>Downloaded ${FLOOD_DATE}</td></tr>
     <tr><td>GP patients</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/december-2026", "NHS England, Patients Registered at a GP Practice")}</td><td>1 December 2026</td></tr>
     <tr><td>GPs</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/general-and-personal-medical-services/30-november-2026", "NHS England, General Practice Workforce")}</td><td>30 November 2026</td></tr>
     <tr><td>Betting shops</td><td>${link("https://www.gamblingcommission.gov.uk/public-register/premises", "Gambling Commission, register of gambling premises")}</td><td>${WHEN.bettingMonth}</td></tr>
@@ -94,12 +103,26 @@ function sources() {
     <tr><td>Train stations</td><td>${link("https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage", "Office of Rail and Road, Estimates of station usage")}</td><td>April 2025 to March 2026</td></tr>
     <tr><td>Council tax bands and when homes were built</td><td>${link("https://www.gov.uk/government/statistics/council-tax-stock-of-properties-2026", "Council Tax: stock of properties, Valuation Office Agency")}</td><td>March 2026</td></tr>
     <tr><td>Area and ward boundaries</td><td>${link("https://geoportal.statistics.gov.uk/", "ONS Open Geography Portal")}</td><td>2021 and May 2025</td></tr>
+    <tr><td>Output areas to wards</td><td>${link("https://www.arcgis.com/home/item.html?id=fcd0beaeeb404940a24339065037fd53", "ONS best fit lookup, version 3")}</td><td>2021 to May 2025</td></tr>
     <tr><td>Postcodes</td><td>${link("https://osdatahub.os.uk/downloads/open/CodePointOpen", "OS Code-Point Open")}</td><td>2026</td></tr>
-    <tr><td>Streets, buildings, parks and place names</td><td>${link("https://www.openstreetmap.org/copyright", "© OpenStreetMap contributors")}, under the Open Database Licence</td><td>December 2026</td></tr>
+    <tr><td>Streets, buildings, parks and place names</td><td>${link("https://www.openstreetmap.org/copyright", "© OpenStreetMap contributors")}, under the ${link("https://opendatacommons.org/licenses/odbl/1-0/", "Open Database Licence")}</td><td>December 2026</td></tr>
     <tr><td>Homes missing from OpenStreetMap</td><td>${link("https://osdatahub.os.uk/downloads/open/OpenMapLocal", "OS OpenMap Local")}</td><td>October 2026</td></tr></tbody></table>
-    <p>Contains public sector information licensed under the ${link("https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "Open Government Licence v3.0")}. Source: Office for National Statistics. © Environment Agency copyright and/or database right 2025. All rights reserved. Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026.</p>
+    <p>Contains public sector information licensed under the ${link("https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "Open Government Licence v3.0")}. Source: Office for National Statistics. © Environment Agency copyright and/or database right 2025. All rights reserved. Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.</p>
+    <p>© Environment Agency copyright and/or database right 2026. Copyright © 2026 NHS England. © Crown copyright 2026. Inspection results come from Ofsted.</p>
+    <div class="notices"></div>
     <h2>Download the figures</h2><p><button class="btn csv">Download all 302 areas (CSV)</button></p>
     <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. There are no cookies, adverts or tracking. The public site is hosted by GitHub, which ${link("https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection", "records visitors’ IP addresses for security")}.</p></div>`;
+  const credits = $(".notices");
+  const embedded = $("#licences");
+  if (embedded) {
+    credits.innerHTML = '<details class="more"><summary>Software licences and data credits</summary><pre></pre></details>';
+    $("pre", credits).textContent = embedded.content.textContent;
+  } else if (ROOT) {
+    credits.innerHTML = `<p><a href="${esc(ROOT)}licences.txt">Software licences and data credits</a></p>`;
+  } else {
+    credits.innerHTML =
+      '<p>Software licences for <a href="vendor/leaflet-LICENSE.txt">Leaflet</a> and <a href="vendor/cabin-OFL.txt">Cabin</a>.</p>';
+  }
   $(".csv").addEventListener("click", download);
   return "Sources and limits | Open Liverpool";
 }
@@ -107,7 +130,7 @@ function sources() {
 const COLUMNS = {
   area_code: (a) => a.c,
   named_after: (a) => a.n,
-  ward: (a) => wardOf(a).n,
+  ward_with_largest_overlap: (a) => wardOf(a).n,
   postcode_district: (a) => a.pc,
   residents_2021: (a) => a.v[0],
   aged_under_15_pct_2021: (a) => a.x.aged[0],
@@ -143,8 +166,9 @@ const COLUMNS = {
   addresses_low_flood_risk: (a) => a.x.risk[2],
   [`crimes_${WHEN.crimesColumns}`]: (a) => a.x.crimes,
   [`antisocial_behaviour_${WHEN.crimesColumns}`]: (a) => a.x.antisocial,
-  crimes_no_suspect_pct: (a) => a.x.crime,
-  crimes_court_pct: (a) => a.x.court,
+  [`outcome_base_crimes_${WHEN.outcomesColumns}`]: (a) => a.x.outcomeCrimes,
+  [`crimes_no_suspect_pct_${WHEN.outcomesColumns}`]: (a) => a.x.crime,
+  [`crimes_outcome_mentions_court_pct_${WHEN.outcomesColumns}`]: (a) => a.x.court,
   deliberate_outdoor_fires_apr23_mar26: (a) => a.x.fires,
   takeaways_2026: (a) => a.x.take,
 };

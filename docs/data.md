@@ -16,7 +16,7 @@ You need Python 3.12 or newer.
 ```sh
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python pipeline/fetch.py    # downloads the sources into raw/ (about 300 MB kept)
+.venv/bin/python pipeline/fetch.py    # downloads the sources into raw/ (about 330 MB kept)
 .venv/bin/python pipeline/build.py    # writes site/data/
 .venv/bin/python pipeline/facts.py    # adds site/data/facts.js
 .venv/bin/python pipeline/about.py    # adds site/data/about.js, the summary of each ward
@@ -24,7 +24,9 @@ python -m venv .venv
 .venv/bin/python pipeline/bundle.py   # optional: one HTML file in dist/
 ```
 
-`fetch.py` records the address, date and checksum of every download in `raw/manifest.json`.
+Run `fetch.py` before rebuilding an older checkout. It adds `oa_wards.csv` from ONS and replaces a police cache that lacks map coordinates. It records the address, date and checksum of the cached files in `raw/manifest.json`. Keep `raw/` private. Only the built files in `dist/web/` belong on a public host.
+
+For a public build, set `SITE_URL` to the full site address when running `pages.py`. It writes the sitemap and share metadata. The web copy carries `licences.txt` and the single HTML file includes the same notices under Sources.
 
 To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.py --refresh-food` and then `.venv/bin/python pipeline/facts.py`. The download checks all the files before replacing the cached copies. Rebuild the pages or the single file if you use them.
 
@@ -38,7 +40,7 @@ To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.
 
 `--apply` handles sold prices, crimes, stop and searches, food ratings, betting shops and the inflation figure. It moves the dates in `pipeline/periods.json`, downloads, rebuilds and lists what changed. The dates on the pages come from the same file, through `site/js/dates.js`. If a step fails, or a month has under half its usual records, it puts everything back. It doesn't commit or publish anything. Anything marked `LOOK AT THIS` moved by a fifth or more and needs a reason.
 
-Crimes stop six months before the newest police file, so cases have had time to get a result. Sold prices move a quarter at a time.
+The police download covers 18 months. Counts, categories and anti-social behaviour use the latest 12 months. Outcomes use the first 12 months, giving cases six months to progress. Both dates come from `crimes` in `periods.json`. Stop and search has its own release date. Sold prices move a quarter at a time.
 
 The other sources come out about once a year, at a new address and sometimes in a new layout, so they are done by hand:
 

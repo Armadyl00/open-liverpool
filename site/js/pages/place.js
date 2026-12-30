@@ -10,17 +10,22 @@ function place(code) {
   const usual = (key) =>
     key === "take" ? `${(cityGet(key) / core[split ? "wards" : "areas"].length).toFixed(1)} each` : show(key, cityGet(key));
   const rows = KEYS.map((key) => [MEASURES[key].name, ...parts.map((p) => `<b>${show(key, get(p, key))}</b>`), usual(key)]);
-  const crimes = name.rates.map((v) => `<b>${number(v)}</b>`);
-  rows.splice(5, 0, ["Crimes in a year for every 1,000 residents", ...crimes, number(about.city)]);
+  const recorded = parts.map((p) => `<b>${number(p.x.crimes)}</b>`);
+  rows.splice(5, 0, [`Crimes recorded<small>${WHEN.crimes}</small>`, ...recorded, number(facts.city.crimes)]);
+  if (name.rates) {
+    const rates = name.rates.map((v) => `<b>${number(v)}</b>`);
+    rows.splice(6, 0, ["Crimes per 1,000 residents counted in 2021", ...rates, number(about.city)]);
+  }
   const edges = split ? "We use the wards that carry the name." : "Nobody publishes figures for this exact place.";
   header("place", name.n);
   main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(name.n)}</h1>
-      <p class="mute">${partsOf(name)}, about ${number(people)} people</p>
+      <p class="mute">${partsOf(name)}, about ${number(people)} people in 2021</p>
       <ul class="everywhere">${parts.map((p) => `<li>${link(p)}</li>`).join("")}</ul></div>
       <div class="map" role="region" aria-label="Map of ${esc(name.n)}. The table below gives the figures."></div></div>
     <div class="w">${likeToLive(name, `${edges} People may put its edges somewhere else.`)}
       <section class="figures"><h2>${parts.length > 1 ? "Side by side" : "Key figures"}</h2>
-        <div class="wide">${grid(["", ...parts.map(link), "Liverpool"], rows)}</div></section></div>`;
+        <div class="wide">${grid(["", ...parts.map(link), "Liverpool"], rows)}</div>
+        <p class="src">Crime outcomes cover ${WHEN.outcomes}.${split ? " Council tax uses whole areas and can include nearby streets." : ""}</p></section></div>`;
 
   const view = { kind: "area", fine: !split, colour: (p) => (parts.includes(p) ? BLUE : "#e3e7e4") };
   const box = OL.bounds(parts.flatMap((p) => p.rings));

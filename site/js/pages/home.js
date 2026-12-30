@@ -255,7 +255,7 @@ const HEADLINES = {
   price: () => `The typical Liverpool home sold for ${pounds(cityGet("price"))} in the three years to ${WHEN.salesTo}`,
   resale: () =>
     `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in ${WHEN.resold}. Inflation was ${PRICES_ROSE}%`,
-  btl: () => `${cityGet("btl")}% of homes sold since ${WHEN.salesFrom} were bought by landlords or companies`,
+  btl: () => `${cityGet("btl")}% of residential sales were buy-to-lets, company purchases or repossessions`,
   old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
   giga: () => `${show("giga", cityGet("giga"))} of Liverpool homes ${MEASURES.giga.house}`,
   flood: () => `${number(cityGet("flood"))} Liverpool addresses are at medium or high risk of flooding`,
@@ -269,7 +269,8 @@ const HEADLINES = {
   fires: () =>
     `${number(facts.city.fires)} outdoor fires in Liverpool were started on purpose in three years, the fire service says`,
   take: () => `Liverpool has ${facts.city.take} takeaways`,
-  bets: () => `Liverpool has ${facts.city.bets} registered betting shops. Three companies run ${facts.city.betMain} of them`,
+  bets: () =>
+    `The register lists ${facts.city.bets} betting shop addresses in Liverpool. Three companies appear at ${facts.city.betMain} of them`,
   ofsted: () => `${cityGet("ofsted")} of ${inspectedSchools().length} state schools in Liverpool have an Ofsted result`,
   schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state primary and secondary schools can get free school meals`,
   gps: () =>
@@ -343,8 +344,8 @@ const CHARTS = {
     )}<p class="cap">There were also ${number(facts.city.antisocial)} reports of anti-social behaviour, which police count separately.</p>`,
   crime: () =>
     grid(
-      ["", "Crimes", "No suspect identified", "Sent to court"],
-      [...facts.city.crimeTypes]
+      ["", "Crimes", "No suspect identified", "Court outcome listed"],
+      [...facts.city.outcomeTypes]
         .sort((a, b) => b[2] - a[2])
         .map(([name, all, none, court]) => [
           name,

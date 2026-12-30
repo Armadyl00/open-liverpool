@@ -4,10 +4,12 @@ What each figure counts, what it leaves out and what it can't tell you.
 
 ## Areas, streets and wards
 
-- Most cover 302 small areas (Lower Layer Super Output Areas), not single streets. Each area is named after a street mostly inside it.
-- Homes sold, crimes and food businesses are also counted for each street, in `onstreet.js`. Homes sold include those bought by landlords or companies and repossessions, but the typical price doesn’t. They are matched by street name, with the postcode or area deciding between streets that share one. A street needs 10 sales in three years for a typical price, and 229 of 5,802 have that many. About a quarter of crimes match no street, mostly because police place them at somewhere like a supermarket or nightclub.
-- Ward prices, repeat sales, landlord and company purchases, flood risk, takeaways, betting shops, stop and searches and schools use the official ward boundary. Other ward figures are approximate: they add up the small areas that mostly fall inside each ward.
-- "What is it like to live in?" on ward pages is written by `about.py`. Names the council splits between wards, such as Everton, are listed in `NAMES` there. Their wards stay side by side, because middle prices can't be added together. The Baltic Triangle, Georgian Quarter and Ropewalks match no ward, so `QUARTERS` lists the small areas that mostly fall inside them. Crimes per 1,000 residents use 2021 Census residents, so places with many visitors, such as the city centre, look high.
+- The map has 302 small areas (2021 Lower Layer Super Output Areas) and 64 electoral wards. A street name labels each small area. Its figures cover everything inside the outline, which may include only part of that street. Long roads can cross several areas.
+- Only residential sales and food businesses are matched to individual street names. `onstreet.js` stores the number of matching sales, the median and its sample size when at least ten sales qualify, and the number of matched food businesses. We use the postcode's small area to distinguish repeated street names where possible. Ambiguous matches are omitted. A shared street name has no food total.
+- A postcode uses its own ward code from Code-Point Open, even when most of its small area falls in another ward. Sales, repeat sales, flood risk, takeaways, gambling premises and schools use ward codes. Police records use the published map point.
+- For the Census and broadband, we group 1,624 output areas using the [ONS best-fit lookup to May 2025 wards](https://www.arcgis.com/home/item.html?id=fcd0beaeeb404940a24339065037fd53). We add counts before calculating shares. Output areas can straddle boundaries. Census disclosure controls mean that adding wards can give a slightly different result from the published city total.
+- Fuel poverty, house ages, council tax, outdoor fires and deprivation still use whole small areas, assigned to the ward with the largest overlap by area. They can include streets across a boundary or miss some streets in the ward.
+- `about.py` writes the ward summaries. Names such as Everton cover several wards, so the pages keep their prices separate. The Baltic Triangle, Georgian Quarter and Ropewalks have no matching ward. Their pages explain which nearby areas the figures cover.
 
 ## People
 
@@ -16,14 +18,18 @@ What each figure counts, what it leaves out and what it can't tell you.
 
 ## Homes
 
-- Sold prices are the middle price of standard sales in the latest three years. Fewer than 10 sales gives no price. They aren't adjusted for inflation.
+- The street count includes matched sales of houses and flats in Land Registry categories A and B over the three years shown. A home sold twice counts twice. Transactions marked “Other”, missing or unmatched postcodes and unrecognised street names are excluded. Registrations can arrive months after completion.
+- The median uses only standard sales (category A). We show it to the nearest £1,000 when at least 10 qualify. Prices are in the money of the day.
 - Repeat sales match postcode, number and street. House numbers stay in `raw/` and never reach the site.
 - The rise in general prices beside repeat sales is the Consumer Prices Index (D7BT). `updates.py --apply` works it out.
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
 
 ## Crime and fires
 
-- Police move each crime to a nearby map point, so small areas are approximate.
+- [Police move incidents to nearby map points](https://data.police.uk/about/#location-anonymisation). A street label identifies a map point and can't tell us how many crimes took place on a road. The figures show recorded incidents, including those involving visitors, and say nothing about an individual's risk.
+- Small areas use the police area code. We assign a ward only if the published point is inside its boundary. Points that miss the outlines still count for their Liverpool area and the city. Sources and limits gives the number missing from the ward totals.
+- Counts and kinds of crime use the latest 12 months. Anti-social behaviour is separate. Outcomes cover a different 12 months ending six months earlier to allow time for cases to progress. Areas with fewer than 50 crimes in that period have no outcome percentage. A court mention includes pending or unpublished results and does not establish a conviction.
+- The rate per 1,000 uses the number of residents counted in 2021. The site omits this rate in City Centre North and South, Waterfront North and South, Liverpool city centre and the three named central quarters. The residential population is a poor measure of the number of people spending time there.
 - Stop and search figures count searches, not people. The age, gender and ethnicity in the source are dropped while downloading. Searches with no location are left out. Each police map point is matched to the official ward outlines. About 7% are within 10 metres of a ward boundary, so ward totals are approximate.
 - "Deliberate" fires are the lead fire officer's judgement. Unknown causes count as accidental. The source stores identical neighbouring rows once with a repeat count, which `fetch.py` expands: ignoring it misses 100 Liverpool fires. Another 89 Merseyside fires have no known area.
 
@@ -31,7 +37,7 @@ What each figure counts, what it leaves out and what it can't tell you.
 
 - Ofsted results are each school's latest, in Ofsted's words. Three kinds are mixed: report cards since November 2025, older graded inspections, and short visits without new grades. They can't be compared, so never turn them into a score, average or ranking. Some date from before a school became an academy or changed trust, and are marked. Every school in Ofsted's file is listed. The 27 without published pupil numbers, or outside the free school meals figures, are in `otherSchools`: special schools, nurseries, alternative provision and four others.
 - Patients per GP uses full-time-equivalent GPs without trainees. A surgery gets a figure only if NHS England marks its GP records "Fully provided" and they add up to at least one full-time post. The Liverpool and England totals include every practice that reported a GP. Official names that include a doctor's name are replaced in `facts.py`.
-- The food search uses the Food Standards Agency’s Liverpool register on the date shown. It looks up businesses locally, including those awaiting inspection. The location is a matched street name and council ward where available. Businesses whose address the agency hides, often because it is someone’s home, are left out (377 on 29 December 2026). The links open the official record, where a later rating may be available.
+- The food search uses the Food Standards Agency’s Liverpool register on the date shown. It looks up businesses locally, including those awaiting inspection. The location is a matched street name and council ward where available. Listings without a published postcode are excluded from the directory, examples and street counts. The links open the official record, where a later rating may be available.
 - An old food hygiene rating isn't a late one: lower-risk places are inspected less often, and the records have no due date. Ages count back from the date of the source file.
 - The gambling register includes applications and can list shops that have closed. Each address is counted once. Coverage differs between councils, so the site doesn't compare them.
 - Broadband figures are homes that could order a speed, from Ofcom's counts for each Census output area. Ofcom publishes full fibre only for whole councils, so the site uses gigabit.

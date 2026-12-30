@@ -33,7 +33,6 @@ COVERAGE = "https://www.ofcom.org.uk/phones-and-broadband/coverage-and-speeds/in
 SPILLS = "https://www.data.gov.uk/api/action/package_show?id=19f6064d-7356-466f-844e-d20ea10ae9fd"
 LATEST_SALES = fetch.PRICES.format("monthly-update-new-version")
 CPI = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data"
-SETTLE = 6  # The crime year stops six months short of the newest file, so cases have had time to get a result.
 
 read = lambda name: (ROOT / name).read_text(encoding="utf-8")
 date = lambda text: datetime.datetime.strptime(text, "%d %B %Y").date()
@@ -65,8 +64,7 @@ def latest_sales():
 
 
 def latest_police(stops=False):
-    newest = police(fetch.get("https://data.police.uk/api/crimes-street-dates").json(), stops)
-    return newest if stops else add(newest, -SETTLE)
+    return police(fetch.get("https://data.police.uk/api/crimes-street-dates").json(), stops)
 
 
 def prices():
@@ -224,14 +222,14 @@ def thin(name, column, months):
     with (ROOT / "raw" / name).open(encoding="utf-8") as f:
         count = Counter(r[column][:7] for r in csv.DictReader(f))
     usual = statistics.median(count[m] for m in months)
-    low = [m for m in months if count[m] * 2 < usual]
+    low = [m for m in months if not count[m] or count[m] * 2 < usual]
     return [f"{name} has {count[m]:,} records for {month_name(m)}, against a usual {usual:,.0f}" for m in low]
 
 
 def check_whole(now):
     found = [
         *thin("sales.csv", "date", periods.year_to(now["sales"])),
-        *thin("crime.csv", "month", periods.year_to(now["crimes"])),
+        *thin("crime.csv", "month", periods.police_months(now["crimes"])),
         *thin("stops.csv", "month", periods.year_to(now["stops"])),
     ]
     if found:
@@ -252,9 +250,11 @@ def apply():
     stale = [file for k, file in files.items() if now[k] != periods.NOW[k]]
     raw = ROOT / "raw"
     kept = Path(tempfile.mkdtemp(prefix="kept-", dir=ROOT / "raw"))
-    saved = [*stale, *(p.name for p in raw.glob("food_*")), "manifest.json"]
+    # Fetch also upgrades caches from before the police map points and ONS ward lookup.
+    saved = {*stale, *(p.name for p in raw.glob("food_*")), "manifest.json", "crime.csv", "oa_wards.csv"}
+    absent = {name for name in saved if not (raw / name).exists()}
     try:
-        for name in saved:
+        for name in saved - absent:
             shutil.copy2(raw / name, kept)
         for name in stale:
             (raw / name).unlink()
@@ -267,7 +267,9 @@ def apply():
                 check_whole(now)
     except BaseException:
         for name in saved:
-            if (kept / name).exists():
+            if name in absent:
+                (raw / name).unlink(missing_ok=True)
+            elif (kept / name).exists():
                 (raw / name).unlink(missing_ok=True)
                 shutil.copy2(kept / name, raw)
         subprocess.run(["git", "restore", "pipeline/periods.json", "site"], cwd=ROOT, check=True)

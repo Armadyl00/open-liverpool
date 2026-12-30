@@ -23,6 +23,18 @@ def year_to(month):
     return [add(month, n) for n in range(-11, 1)]
 
 
+OUTCOME_LAG = 6  # Allow time for cases to progress. This lag applies only to outcomes.
+
+
+def outcome_year(month):
+    return year_to(add(month, -OUTCOME_LAG))
+
+
+def police_months(month):
+    """One download for the latest year of counts and an earlier year of outcomes."""
+    return sorted(set(year_to(month)) | set(outcome_year(month)))
+
+
 def three_years(month):
     """The first day of the three years that end with this month, and the first day after them."""
     return f"{add(month, -35)}-01", f"{add(month, 1)}-01"
@@ -45,6 +57,7 @@ def span(first, last, short=False):
 def for_site():
     """The same dates in words, for the pages."""
     sales, crimes, stops = NOW["sales"], year_to(NOW["crimes"]), year_to(NOW["stops"])
+    outcomes = outcome_year(NOW["crimes"])
     first = SALES[0][:7]
     before = SALES_BEFORE[0][:4], NOW["sales"][:4]
     last = datetime.date.fromisoformat(f"{sales}-01")
@@ -66,7 +79,8 @@ def for_site():
         "resoldTo": f"{RESOLD_FROM} to {words(sales)}",
         "pricesRose": round(100 * (NOW["prices"][1] / NOW["prices"][0] - 1)),
         "crimes": span(crimes[0], crimes[-1]),
-        "crimesShort": span(crimes[0], crimes[-1], True),
+        "outcomes": span(outcomes[0], outcomes[-1]),
+        "outcomesColumns": "_".join(f"{words(m, True)[:3].lower()}{m[2:4]}" for m in (outcomes[0], outcomes[-1])),
         "crimesColumns": "_".join(f"{words(m, True)[:3].lower()}{m[2:4]}" for m in (crimes[0], crimes[-1])),
         "stops": span(stops[0], stops[-1]),
         "stopsShort": span(stops[0], stops[-1], True),

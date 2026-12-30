@@ -197,42 +197,81 @@ def people(city):
         small, whole = build.census(table), build.census(table, "ltla")[CITY]
         columns = [[build.column(whole, words) for words in group] for group in groups]
         counts = lambda row, columns=columns: np.array([sum(int(row[c]) for c in group) for group in columns])
-        wards = [0] * len(city.wards)
-        for a, x in zip(city.areas, city.out["areas"]):
-            n = counts(small[a["c"]])
-            x[name] = build.in_hundred(n.tolist())
-            wards[a["w"]] += n
-        for x, n in zip(city.out["wards"], wards):
-            x[name] = build.in_hundred(n.tolist())
+        for places, source in (("areas", small), ("wards", build.ward_census(table))):
+            for place, x in zip(getattr(city, places), city.out[places], strict=True):
+                x[name] = build.in_hundred(counts(source[place["c"]]).tolist())
         city.out["city"][name] = build.in_hundred(counts(whole).tolist())
 
 
+def police_wards(city, records):
+    """Look up each anonymised map point once. Never put a point on a shared boundary in two wards."""
+    features = json.loads((RAW / "wards.json").read_text())["features"]
+    outlines = {f["properties"]["WD25CD"]: build.shape(f["geometry"]).buffer(0) for f in features}
+    tree = shapely.STRtree([outlines[w["c"]] for w in city.wards])
+    coords = sorted({(r["longitude"], r["latitude"]) for r in records if r["longitude"] and r["latitude"]})
+    if not coords:
+        raise ValueError("No police map points in download")
+    points = shapely.points([(float(x), float(y)) for x, y in coords])
+    found, ward = tree.query(points, predicate="within")
+    if len(set(found)) != len(found):
+        raise ValueError("Overlapping ward polygons would count a police record twice")
+    return {coords[i]: int(w) for i, w in zip(found, ward, strict=True)}
+
+
 def crime(city):
-    """How many crimes ended with no suspect found, and how many reached court."""
-    count, kinds, by_place, antisocial = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter), Counter()
-    for r in rows("crime.csv"):
-        area = city.index.get(r["lsoa"])
-        if area is None:
-            continue
-        places = ["city", ("area", area), ("ward", city.areas[area]["w"])]
-        if r["type"] == "Anti-social behaviour":  # not counted as a crime, and has no recorded result
-            antisocial.update(places)
-            continue
-        result = "none" if "no suspect identified" in r["outcome"] else "court" if "court" in r["outcome"].lower() else "other"
-        for tally in (kinds[r["type"]], *(count[p] for p in places), *(by_place[p, r["type"]] for p in places)):
-            tally[result] += 1
+    """Count the newest year of records. Measure results for a separate year ending six months earlier."""
+    latest = set(periods.year_to(periods.NOW["crimes"]))
+    settled = set(periods.outcome_year(periods.NOW["crimes"]))
+    records = list(rows("crime.csv"))
+    if {r["month"] for r in records} != latest | settled or "longitude" not in records[0]:
+        raise ValueError("Police cache has the wrong months or lacks map points. Run pipeline/fetch.py again.")
+    wards = police_wards(city, records)
+    counts, antisocial = defaultdict(Counter), Counter()
+    outcomes, results = defaultdict(Counter), defaultdict(Counter)
+    missing = 0
+    for r in records:
+        places = ["city", ("area", city.index[r["lsoa"]])]
+        ward = wards.get((r["longitude"], r["latitude"]))
+        if ward is not None:
+            places.append(("ward", ward))
+        else:
+            missing += 1  # The published LSOA is in Liverpool, the map point may fall just outside the ward outlines.
+        kind = r["type"]
+        if r["month"] in latest:
+            if kind == "Anti-social behaviour":
+                antisocial.update(places)
+            else:
+                for place in places:
+                    counts[place][kind] += 1
+        if r["month"] in settled and kind != "Anti-social behaviour":
+            result = (
+                "none" if "no suspect identified" in r["outcome"] else "court" if "court" in r["outcome"].lower() else "other"
+            )
+            for place in places:
+                results[place][result] += 1
+                outcomes[place, kind][result] += 1
+    if missing > len(records) / 100:
+        raise ValueError("More than 1% of Liverpool police records miss the ward outlines")
+    order = sorted(counts["city"], key=lambda k: (-counts["city"][k], k))
+    if set(order) != {k for place, k in outcomes if place == "city"}:
+        raise ValueError("Crime categories differ between counts and outcomes")
     for key, x in city.everywhere():
-        n = count[key]
-        x["crimes"], x["antisocial"] = n.total(), antisocial[key]
+        x["crimes"], x["antisocial"] = counts[key].total(), antisocial[key]
+        n = results[key]
+        x["outcomeCrimes"] = n.total()
         x["crime"], x["court"] = (percent(n[k], n.total(), 50) for k in ("none", "court"))
-    order = sorted(kinds, key=lambda k: -kinds[k].total())
-    city.out["city"]["crimeTypes"] = [
-        [k, n.total(), percent(n["none"], n.total()), percent(n["court"], n.total())] for k in order for n in [kinds[k]]
-    ]
-    for key, x in city.everywhere():
-        if key != "city":
-            found = [(j, by_place[key, k]) for j, k in enumerate(order) if (key, k) in by_place]
-            x["kinds"] = [[j, n.total(), n["none"]] for j, n in found]
+        if key == "city":
+            x["crimeTypes"] = [[k, counts[key][k]] for k in order]
+            x["outcomeTypes"] = [
+                [k, o.total(), percent(o["none"], o.total()), percent(o["court"], o.total())]
+                for k in order
+                for o in [outcomes[key, k]]
+            ]
+        else:
+            x["kinds"] = [[j, counts[key][k]] for j, k in enumerate(order) if counts[key][k]]
+            x["outcomeTypes"] = [[j, o.total(), o["none"]] for j, k in enumerate(order) if (o := outcomes.get((key, k)))]
+    for label in ("crimes", "antisocial", "outcomeCrimes"):
+        city.out["city"][label + "OutsideWards"] = city.out["city"][label] - sum(x[label] for x in city.out["wards"])
 
 
 def street_key(name):
@@ -247,9 +286,9 @@ def loose_key(name):
 
 
 def on_street(city):
-    """Figures for a street itself, in the order of the search list.
+    """[Residential sales, median, food businesses, standard sales behind the median] in street search order.
 
-    Each is [homes sold, middle price, crimes, [[kind, crimes]], food, homes sold outside the standard sales].
+    Police move incidents to anonymised map points. Their labels cannot measure crime on a named street.
     """
     named, loose = defaultdict(list), defaultdict(list)
     for i, (name, areas) in enumerate(city.streets):
@@ -264,7 +303,7 @@ def on_street(city):
         return found[0][0] if len(found) == 1 else None
 
     # Every home sold is counted, but as elsewhere only standard sales (category A) go into the price.
-    prices, others, crimes, food = defaultdict(list), Counter(), defaultdict(Counter), Counter()
+    prices, others, food = defaultdict(list), Counter(), Counter()
     for r in rows("sales.csv"):
         if r["type"] in HOMES and NOW[0] <= r["date"] < NOW[1]:
             place = city.find(r["postcode"])
@@ -273,28 +312,26 @@ def on_street(city):
                     prices[i].append(int(r["price"]))
                 else:
                     others[i] += 1
-    kinds = {k[0]: j for j, k in enumerate(city.out["city"]["crimeTypes"])}
-    for r in rows("crime.csv"):
-        if r["type"] in kinds and r["lsoa"] in city.index and (i := match(r["street"], city.index[r["lsoa"]])) is not None:
-            crimes[i][kinds[r["type"]]] += 1
     for row in city.directory["places"]:
         # The food page looks streets up by name alone, so a shared name gets no count.
         if row[7] and len(named[street_key(row[7])]) == 1:
             food[named[street_key(row[7])][0][0]] += 1
-    city.on_street, blank = [], [0, None, 0, []]
+    city.on_street = []
     for i, (name, _) in enumerate(city.streets):
         shared = len(named[street_key(name)]) > 1
         middle = round(statistics.median(prices[i])) if len(prices[i]) >= build.FEW else None
-        # On a quiet street, the kind of one crime could point at a single home.
-        many = crimes[i].total() >= build.FEW
-        top = [list(k) for k in sorted(crimes[i].items(), key=lambda k: (-k[1], k[0]))[:3]] if many else []
         sold = len(prices[i]) + others[i]
-        city.on_street.append([sold, middle, crimes[i].total(), top, None if shared else food[i], others[i]])
-    # The map can spell one street two ways. The spelling with no records takes the figures of the other.
+        city.on_street.append([sold, middle, None if shared else food[i], len(prices[i]) if middle else None])
+    # Carry sales across two spellings of the same road, without copying unrelated food links.
+    original = [r[:] for r in city.on_street]
     for i, (name, areas) in enumerate(city.streets):
-        for j, others_areas in loose[loose_key(name)]:
-            if city.on_street[i][:4] == blank and set(areas) & set(others_areas) and city.on_street[j][:4] != blank:
-                city.on_street[i] = city.on_street[j]
+        if original[i][0]:
+            continue
+        aliases = [j for j, other in loose[loose_key(name)] if set(areas) & set(other) and original[j][0]]
+        if len(aliases) == 1:
+            source = original[aliases[0]]
+            city.on_street[i][:2] = source[:2]
+            city.on_street[i][3] = source[3]
 
 
 RESULTS = {
@@ -307,19 +344,14 @@ RESULTS = {
 
 def stops(city):
     """How stop and searches ended. Only totals are kept, by ward and by what police were looking for."""
-    # Police move each search to a nearby map point, which is matched to the official ward outlines.
-    features = json.loads((RAW / "wards.json").read_text())["features"]
-    outlines = {f["properties"]["WD25CD"]: build.shape(f["geometry"]).buffer(0) for f in features}
-    wards = shapely.STRtree([outlines[w["c"]] for w in city.wards])
     everything = list(rows("stops.csv"))
-    located = [r for r in everything if r["longitude"]]
-    city.out["city"]["stopsNowhere"] = len(everything) - len(located)  # across Merseyside
-    points = shapely.points([(float(r["longitude"]), float(r["latitude"])) for r in located])
-    found, ward = wards.query(points, predicate="intersects")
-    assert len(set(found)) == len(found), "a search on a shared boundary would count twice"
+    wards = police_wards(city, everything)
+    city.out["city"]["stopsNowhere"] = sum(not (r["longitude"] and r["latitude"]) for r in everything)
     results, objects = defaultdict(Counter), defaultdict(Counter)
-    for i, w in zip(found, ward):
-        r = located[i]
+    for r in everything:
+        w = wards.get((r["longitude"], r["latitude"]))
+        if w is None:
+            continue
         result = RESULTS.get(r["outcome"], "Other or not recorded")
         for tally in (results["city"], results["ward", w], objects[r["object"] or "Not recorded"]):
             tally[result] += 1
@@ -384,7 +416,8 @@ def food(city):
     files = (ratings.records((RAW / f"food_{name}.xml").read_bytes(), name) for name in ("Liverpool", "Sefton"))
     made, (here, sefton) = zip(*files)
     city.out["city"]["foodDate"] = made[0]
-    city.out["city"]["pending"] = [int(e["FHRSID"]) for e in here if e["NewRatingPending"] == "True"]
+    shown = [e for e in here if e.get("PostCode")]
+    city.out["city"]["pending"] = [int(e["FHRSID"]) for e in shown if e["NewRatingPending"] == "True"]
     city.directory = {"date": made[0], "places": ratings.directory(here, city, FOOD_KINDS)}
     places = city.directory["places"]
     city.out["city"]["foodStreets"] = sorted({row[7] for row in places if row[7]})
@@ -410,6 +443,8 @@ def food(city):
         x["take"] = 0
     streets = Counter()
     for e in takeaways:
+        if not e.get("PostCode"):
+            continue
         address = " , ".join(e.get(f"AddressLine{i}") or "" for i in (1, 2, 3))
         street = city.street(address)
         if street:
@@ -423,7 +458,6 @@ def food(city):
     for x in city.out["areas"]:
         x["shops"].sort(key=lambda s: (s[1].replace("-", "9"), s[0].lower()))  # lowest first, unrated last
 
-    shown = [e for e in here if e.get("PostCode")]  # as in the directory, not those with a hidden address
     low = sorted((e for e in shown if rating(e) in "012"), key=lambda e: (rating(e), e["BusinessName"].strip().lower()))
     old = [e for e in shown if rating(e) != "-" and e["RatingDate"] < before(made[0], 5)]
     old.sort(key=lambda e: (e["RatingDate"], e["BusinessName"].strip().lower()))
@@ -560,12 +594,15 @@ def flood(city):
 def broadband(city):
     """Homes that could order gigabit broadband, and how many couldn't get 30 or 10 megabits a second."""
     counts = defaultdict(lambda: [0, 0, 0, 0])
+    mapping = build.output_wards()
+    ward_index = {w["c"]: i for i, w in enumerate(city.wards)}
     for r in rows("broadband.csv"):
         if r["output_area"] == "England":
             city.out["city"]["gigaEngland"] = round(100 * int(r["gigabit"]) / int(r["homes"]), 1)
             continue
         area = city.index[r["lsoa"]]
-        for key in ("city", ("area", area), ("ward", city.areas[area]["w"])):
+        ward = ward_index[mapping[r["output_area"]]]
+        for key in ("city", ("area", area), ("ward", ward)):
             for i, k in enumerate(("homes", "gigabit", "under_30", "under_10")):
                 counts[key][i] += int(r[k])
     for key, x in city.everywhere():
