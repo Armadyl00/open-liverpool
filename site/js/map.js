@@ -404,7 +404,7 @@ const OL = (() => {
     L.control
       .attribution({ position: "bottomleft", prefix: false })
       .addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors')
-      .addAttribution(`<a href="${HOME}sources">Map credits</a>`)
+      .addAttribution(`<a href="${sectionUrl("sources")}">Map credits</a>`)
       .addTo(map);
     const fit = () =>
       map.fitBounds(boxBounds(box()), {

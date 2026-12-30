@@ -1,4 +1,4 @@
-"""Give every area, ward and shared name its own address, so search engines and shared links can find them: dist/web/
+"""Give every page its own address, so search engines and shared links can find them: dist/web/
 
 Set SITE_URL to the address the site will have, such as https://example.org/, to add preview pictures and a sitemap.
 Set ANALYTICS=cloudflare to let Cloudflare Web Analytics count visits. Without it, browsers block that script.
@@ -26,6 +26,14 @@ if URL:
     if re.search(r'[\s<>"\x27&?#\\\\]', URL) or ".." in parts.path.split("/"):
         raise ValueError("Invalid characters in SITE_URL")
     URL = URL.rstrip("/") + "/"
+
+TOP = urlsplit(URL).path or "/"
+MAP = "Open Liverpool, beside a map of the wards in"
+PREVIEWS = {  # drawn by previews.py
+    "both": ("preview-both.png", f"{MAP} Liverpool and Sefton"),
+    "liverpool": ("preview-liverpool.png", f"{MAP} Liverpool"),
+    "sefton": ("preview-sefton.png", f"{MAP} Sefton"),
+}
 
 # Some hosts can't send security headers, so each page carries the rules itself. nginx.conf has the same ones.
 # They aren't in site/index.html because that also opens straight from a folder, where 'self' may match nothing.
@@ -84,31 +92,44 @@ def body(title, under, rows, lists, told=None):
     return f"{top}{table and f'<table>{table}</table>'}{more}</div>"
 
 
-def page(path, title, description, content=None):
-    up = "../" * path.count("/") or "./"
+def page(path, title, description, content=None, canonical=None):
+    """Write one page. A canonical address marks it as a copy of another page, and keeps it out of the sitemap."""
+    error = path == "404.html"
+    # A missing page can be asked for at any depth, so its links start from the top of the site.
+    up = TOP if error else "../" * path.count("/") or "./"
+    key = "sefton" if path.startswith("sefton/") else "liverpool" if re.match("(area|ward|place)/", path) else "both"
     head = {"og:type": "website", "og:site_name": "Open Liverpool", "og:title": title, "og:description": description}
-    if URL:
-        head |= {"og:url": URL + path, "og:image": f"{URL}preview.png", "og:image:width": "1200", "og:image:height": "630"}
+    if URL and not error:
+        shown, name = PREVIEWS[key]
+        head |= {"og:url": URL + (canonical or path), "og:image": f"{URL}{shown}", "og:image:alt": name}
+        head |= {"og:image:width": "1200", "og:image:height": "630"}
     tags = [f'<meta property="{name}" content="{escape(value)}">' for name, value in head.items()]
-    if URL:
-        tags += [f'<link rel="canonical" href="{URL}{path}">', '<meta name="twitter:card" content="summary_large_image">']
+    if error:
+        tags = ['<meta name="robots" content="noindex">']
+    elif URL:
+        tags += [
+            f'<link rel="canonical" href="{URL}{canonical or path}">',
+            '<meta name="twitter:card" content="summary_large_image">',
+        ]
     html = (SITE / "index.html").read_text(encoding="utf-8")
     swaps = [
         (r"<html ", f'<html data-root="{up}" '),
         (r'<meta charset="utf-8">', f'<meta charset="utf-8">\n{SAFETY}'),
         (r"<title>.*?</title>", f"<title>{escape(title)}</title>"),
         (r'<meta name="description"[^>]*>', "\n".join([f'<meta name="description" content="{escape(description)}">', *tags])),
-        (r'href="#/', f'href="{up}#/'),
+        (r'href="#/sources"', f'href="{up}{"sefton/" if key == "sefton" else ""}sources/"'),
     ]
     if content:
         swaps.append((r'<p class="w pad">Loading the figures.</p>', content))
     for old, new in swaps:
         html, count = re.subn(old, lambda _, new=new: new, html)
         assert count == 1, old
-    html = re.sub(r'(src|href)="(js/|vendor/|style\.css|icon\.svg)', rf'\1="{up}\2', html)
-    (OUT / path).mkdir(parents=True, exist_ok=True)
-    (OUT / path / "index.html").write_text(html, encoding="utf-8")
-    addresses.append(URL + path)
+    html = re.sub(r'(src|href)="(js/|vendor/|style\.css|icon\.svg|apple-touch-icon\.png)', rf'\1="{up}\2', html)
+    target = OUT / path if error else OUT / path / "index.html"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(html, encoding="utf-8")
+    if not error and not canonical:
+        addresses.append(URL + path)
 
 
 def borough(place):
@@ -132,6 +153,18 @@ def borough(place):
     lists = [(f"Areas of {place.name}", front), ("Also on this site", beside)]
     title = f"{place.name} | Open Liverpool" if place.path else "Open Liverpool"
     page(place.path, title, summary, body("Look up a street in Liverpool or Sefton", escape(summary), [], lists))
+    for name, heading, about_it in (
+        ("food", f"Food hygiene ratings in {place.name}", f"Look up the food hygiene rating of any business in {place.name}."),
+        (
+            "sources",
+            f"Sources and limits for {place.name}",
+            f"Where the figures for {place.name} come from, and what they can’t tell you.",
+        ),
+        ("compare", "Compare", "Compare two streets in Liverpool or Sefton side by side."),
+    ):
+        text = body(heading, f"{about_it} This page needs JavaScript.", [], [])
+        copy = "compare/" if name == "compare" and place.path else None  # the same page in every borough
+        page(f"{place.path}{name}/", f"{heading} | Open Liverpool", about_it, text, copy)
     sentence = lambda rows: ", ".join(f"{name[0].lower()}{name[1:]} {value}" for name, value in rows[:3])
     for i, area in enumerate(areas):
         ward = wards[area["w"]]
@@ -185,26 +218,14 @@ shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(SITE, OUT)
 (OUT / "licences.txt").write_text(licences(), encoding="utf-8")
 (OUT / ".nojekyll").touch()
-# Cloudflare reads these two. Other hosts can ignore them.
+# Only Cloudflare reads this. Other hosts can ignore it.
 (OUT / "_headers").write_text(HEADERS, encoding="utf-8")
-(OUT / "404.html").write_text(
-    f"""<!doctype html>
-<html lang="en-GB">
-<head>
-<meta charset="utf-8">
-{SAFETY}
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Page not found | Open Liverpool</title>
-</head>
-<body><h1>Page not found</h1><p><a href="{URL or "/"}">Look up a street on Open Liverpool</a></p></body>
-</html>
-""",
-    encoding="utf-8",
-)
 summary = re.search(r'name="description" content="([^"]+)"', (SITE / "index.html").read_text(encoding="utf-8"))[1]
 addresses = []
 for each in PLACES.values():
     borough(each)
+lost = f'<p>The link may be incomplete. <a href="{TOP}">Start from the map</a>.</p>'
+page("404.html", "Not found | Open Liverpool", summary, f'<div class="w text"><h1>We can’t find that page</h1>{lost}</div>')
 if URL:
     entries = "".join(f"<url><loc>{a}</loc></url>\n" for a in addresses)
     start = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
