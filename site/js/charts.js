@@ -125,6 +125,28 @@ function resaleKinds(found) {
     }),
   );
 }
+// New-build sales and their price premium, from the same three years as the sold prices above.
+function newBuilds(x) {
+  const [made, sales] = x.newBuild;
+  if (!sales) return "";
+  const share = made ? whole(Math.round((100 * made) / sales)) : "0%";
+  const kinds = [["T", "Terraced"], ["S", "Semi-detached"], ["D", "Detached"], ["F", "Flat"]].filter(([k]) => x.newTypes[k][1]);
+  const table = kinds.length
+    ? grid(
+        ["", "New build", "Existing home"],
+        kinds.map(([k, name]) => {
+          const [madePrice, madeN, oldPrice, oldN] = x.newTypes[k];
+          return [
+            name,
+            `${pounds(madePrice)} <small>${number(madeN)} ${madeN === 1 ? "sale" : "sales"}</small>`,
+            oldPrice === null ? "No sales" : `${pounds(oldPrice)} <small>${number(oldN)} ${oldN === 1 ? "sale" : "sales"}</small>`,
+          ];
+        }),
+      )
+    : "";
+  return `<h3>New builds, ${WHEN.salesYears}</h3>
+    <p class="cap">${number(made)} of ${number(sales)} standard sales were new builds (${share}). These are sales, not the homes standing, and new-build sales register later with the Land Registry, so the latest share can look low.</p>${table}`;
+}
 // How badly people were hurt is only split this way for a whole borough.
 const roadTable = ({ hurtWho, hurtBadlyWho: badly }) =>
   grid(

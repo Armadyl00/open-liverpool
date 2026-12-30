@@ -520,7 +520,7 @@ const serviceList = (kind, title) => {
     )}`;
 };
 const CHARTS = {
-  price: () => priceHistory(),
+  price: () => priceHistory() + newBuilds(facts.city),
   resale: () => resaleTables(facts.city),
   btl() {
     const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
