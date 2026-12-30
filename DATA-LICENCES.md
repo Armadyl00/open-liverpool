@@ -2,7 +2,7 @@
 
 The MIT licence covers the code only. If you reuse the data in `site/data/`, keep these credits.
 
-**OpenStreetMap** (streets, buildings, parks, water, place names: `streets.js`, `homes/`, the street names and places in `core.js`, and street matching in `search.js`, `food.js` and `onstreet.js`, and the named bank branches in `facts.js`). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/). If you publish a changed version of this data, it must stay under the same licence.
+**OpenStreetMap** (streets, buildings, parks, water, place names: `streets.js`, `homes/`, the street names and places in `core.js`, and street matching in `search.js`, `food.js` and `onstreet.js`, and the named bank branches in `facts.js`). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/). Our versions of this data, including the maps in `homes/` that add buildings from Ordnance Survey, are shared under the Open Database Licence too. If you publish a changed version, it must stay under the same licence.
 
 **Office for National Statistics** (Census 2021, Census 2011, boundaries and the [2021 output area to 2026 ward lookup](https://www.arcgis.com/home/item.html?id=2f38a8a3773f4c4ca880807a9049c6b6)). Source: Office for National Statistics, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2026.
 
@@ -12,7 +12,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **English indices of deprivation 2025** (Ministry of Housing, Communities and Local Government) and **sub-regional fuel poverty statistics, 2024 data** (Department for Energy Security and Net Zero). Open Government Licence v3.0.
 
-**HM Land Registry Price Paid Data** (sold prices). Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. The build uses addresses to match homes that sold twice, keeps them in `raw/`, and publishes only middle prices, counts and shares. Royal Mail and Ordnance Survey limit how the address data in the original files can be used, so read [the terms](https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads) before using it for something else.
+**HM Land Registry Price Paid Data** (sold prices). Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. The build uses addresses to match homes that sold twice, keeps them in `raw/`, and never publishes house numbers. The site shows middle prices, counts and shares, and the exact price where only one sale is behind it. Royal Mail and Ordnance Survey limit how the address data in the original files can be used, so read [the terms](https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads) before using it for something else.
 
 **Council Tax: stock of properties 2026** (Valuation Office Agency, council tax bands and when homes were built). Open Government Licence v3.0.
 
@@ -32,7 +32,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Fire statistics incident level datasets, outdoor fires** (Ministry of Housing, Communities and Local Government). © Crown copyright 2026. Open Government Licence v3.0.
 
-**Patients Registered at a GP Practice, December 2026** and **General Practice Workforce, 30 November 2026**. Copyright © 2026 NHS England. Open Government Licence v3.0.
+**Patients Registered at a GP Practice, December 2026** and **General Practice Workforce, 30 November 2026**. Copyright © 2026 NHS England. Contains information from NHS England, licenced under the current version of the Open Government Licence.
 
 **Event Duration Monitoring, storm overflows annual return 2025** (Environment Agency, from United Utilities' figures). © Environment Agency copyright and/or database right 2026. Open Government Licence v3.0.
 
