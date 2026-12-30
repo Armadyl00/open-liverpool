@@ -530,7 +530,7 @@ const ENDS = {
   market: ["Closer", "Further"],
   stations: ["Quieter", "Busier"],
   sewage: ["Shorter", "Longer"],
-  decile: null, // its bands already say so
+  decile: null, // its note says which group is most deprived
   ...Object.fromEntries([...TOTALS, "gps"].map((key) => [key, ["Fewer", "More"]])),
 };
 const hasGaps = (key) =>

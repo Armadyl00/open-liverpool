@@ -147,7 +147,7 @@ def test_figures_come_with_their_context(web, page):
 def test_deprivation_links_use_one_scale_on_a_phone(web, page):
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(web + "?show=decile")
-    key = page.locator(".maplegend")
+    key = page.locator(".mapkey")
     expect(key).to_contain_text("Deprivation groups in England")
     expect(key.locator("li")).to_have_text(["Groups 4–10", "Groups 2–3", "Group 1"])
     expect(key).to_contain_text("Group 1 is the most deprived. Group 10 is the least deprived.")

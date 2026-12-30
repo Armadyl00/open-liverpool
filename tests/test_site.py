@@ -969,7 +969,7 @@ def test_key_ends_match_the_colours(visit):
     assert page.evaluate("bandOf('price', cityGet('price') / 10)") == 0
     pick(page, "decile")
     expect(page.locator(".mapkey .ends-of")).to_have_count(0)
-    expect(page.locator(".mapkey li").first).to_have_text("Less deprived")
+    expect(page.locator(".mapkey li").first).to_have_text("Groups 4–10")
     assert page.evaluate("bandOf('decile', 10)") == 0
 
 
