@@ -15,7 +15,8 @@ function priceHistory(area) {
   });
 }
 
-function trend(rows, { title, write, tick, step, compare = false, note = "", counts = "Entries and exits" }) {
+const capital = (word) => word[0].toUpperCase() + word.slice(1);
+function trend(rows, { title, write, tick, step, compare = false, note = "", counts = "Entries and exits", period = "year" }) {
   const last = rows.length - 1;
   const start = Math.max(
     0,
@@ -55,13 +56,13 @@ function trend(rows, { title, write, tick, step, compare = false, note = "", cou
     }${compare ? `<td>${write(city)}</td>` : ""}</tr>`;
   const options = rows.map(([year], i) => `<option value="${i}"${i === start ? " selected" : ""}>${year}</option>`).join("");
   return `<figure class="trend">
-    <figcaption><span>${title}</span><label><span class="hide">Year for ${title.toLowerCase()}</span><select>${options}</select></label></figcaption>
+    <figcaption><span>${title}</span><label><span class="hide">${capital(period)} for ${title.toLowerCase()}</span><select>${options}</select></label></figcaption>
     <div class="readings" aria-live="polite" aria-atomic="true">${rows.map(item).join("")}</div>
     <div class="plot" aria-hidden="true">${guides}<i class="cursor"></i>${compare ? line(3, "baseline") : ""}${line(1, "primary")}
       <div class="ticks">${labels}</div></div>
     ${note ? `<p class="cap">${note}</p>` : ""}
-    <details><summary>Figures for every year</summary><table>
-      <thead><tr><th scope="col">Year</th><th scope="col">${price ? "Typical price" : counts}</th>
+    <details><summary>Figures for every ${period}</summary><table>
+      <thead><tr><th scope="col">${capital(period)}</th><th scope="col">${price ? "Typical price" : counts}</th>
         ${price ? '<th scope="col">Sales</th>' : ""}${compare ? `<th scope="col">${borough.name}</th>` : ""}</tr></thead>
       <tbody>${[...rows].reverse().map(tableRow).join("")}</tbody></table></details></figure>`;
 }

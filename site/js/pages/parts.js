@@ -1,8 +1,8 @@
 /* The four parts of every street and ward page: People, Homes, Crime and Local. */
 // The first figure in each part is the one the map starts on. People and Crime open with charts, so theirs has no row.
 const PARTS = {
-  people: ["People", ["alone", "young", "older", "shared", "nocar", "fuel", "crowded", "decile"]],
-  homes: ["Homes", ["price", "owned", "private", "social", "old", "tax", "giga", "flood", "btl", "resale"]],
+  people: ["People", ["alone", "young", "older", "shared", "claims", "nocar", "fuel", "crowded", "decile"]],
+  homes: ["Homes", ["price", "owned", "private", "social", "old", "tax", "electricity", "gas", "giga", "flood", "btl", "resale"]],
   crime: ["Crime", ["crimes", "crime", "stops", "fires"]],
   local: ["Local", ["market", "hurt", "take", "gps", "schools", "bets"]],
 };
@@ -67,6 +67,9 @@ function ethnicTable(x) {
     <div class="wide">${grid(["", "People", "Here", borough.name], rows)}</div></details>`;
 }
 
+// Three whole years, so the time of year makes no difference.
+const crimeYears = ({ crimeYears }) => crimeYears.map((n, i) => [n, `Year to ${facts.city.crimeMonths[12 * i + 11][0]}`]);
+
 const CHARTS_OF = {
   people: ({ x }) => `<div class="mixes">${agesOf(x, facts.city)}
       ${mix("Who shares a home", LIVING, x.living, facts.city.living)}
@@ -83,7 +86,8 @@ const CHARTS_OF = {
     const reports = `${number(x.antisocial)} report${x.antisocial === 1 ? "" : "s"}`;
     return `<section><h2>Crimes recorded in this ${name}</h2><p class="cap">${WHEN.crimes}</p><p class="figure"><b>${number(x.crimes)}</b>
         <span>${number(Math.round(middle(places.map((p) => p.x.crimes))))} in a typical ${borough.name} ${name}</span></p>
-        <p class="cap">There were also ${reports} of anti-social behaviour, which police count separately.</p></section>
+        <p class="cap">There were also ${reports} of anti-social behaviour, which police count separately.</p>
+        <h3>Over three years</h3>${columns(crimeYears(x), number, "Crimes in each year")}</section>
       ${mix(
         "What they were",
         rows.map(([kind]) => kind),
@@ -120,7 +124,12 @@ function bindTabs(open) {
   tabs.forEach((b, i) => {
     b.addEventListener("click", () => open(b.dataset.part));
     b.addEventListener("keydown", (e) => {
-      const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      const next = {
+        ArrowRight: i + 1,
+        ArrowLeft: i - 1,
+        Home: 0,
+        End: tabs.length - 1,
+      }[e.key];
       if (next === undefined) return;
       e.preventDefault();
       const to = tabs[(next + tabs.length) % tabs.length];

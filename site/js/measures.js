@@ -15,7 +15,7 @@ const PLACES = {
     council: "Liverpool City Council",
     bills: "https://liverpool.gov.uk/council-tax/how-much",
     profiles: "https://liverpool.gov.uk/council/key-statistics-and-data/ward-information/ward-profiles/",
-    flood: { split: [10, 40], legend: ["Under 10", "10 to 40", "Over 40"] },
+    flood: [0.5, 1.5], // the flood maps differ between the boroughs, so the colours do too
     sewage: "Sewage spills into the Mersey",
     lacking: {
       flood: "379 of the 10,618",
@@ -33,7 +33,7 @@ const PLACES = {
     council: "Sefton Council",
     bills: "https://www.sefton.gov.uk/council-tax/council-tax/my-bill/bands-and-charges",
     parishes: "Some places, such as Formby and Maghull, also pay a parish or town council charge, which isn’t included.",
-    flood: { split: [150, 220], legend: ["Under 150", "150 to 220", "Over 220"] }, // more of it is low-lying
+    flood: [5, 7],
     sewage: "Sewage spills",
     lacking: { flood: "200 of the 6,713", schools: "" },
     profiles:
@@ -61,6 +61,7 @@ const whole = (v) => `${v}%`;
 const tenth = (v) => `${v.toFixed(1)}%`;
 const share = (v) => (v < 10 ? tenth(v) : `${Math.round(v)}%`);
 const millions = (v) => `${(v / 1e6).toFixed(1)}m`;
+const kwh = (v) => `${number(v)} kWh`;
 const signed = (v) => `${v < 0 ? "−" : "+"}${Math.abs(v)}%`;
 // Rounded to 50 metres, as a postcode covers several homes.
 function distance(metres) {
@@ -99,12 +100,24 @@ const deprivationDescription = (decile) =>
   `Among the ${decile <= 5 ? `${decile * 10}% most` : `${(11 - decile) * 10}% least`} deprived neighbourhoods in England`;
 const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} than 1 in 100` : `${Math.round(v)} in 100`);
 const day = (d) =>
-  d ? new Date(`${d}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+  d
+    ? new Date(`${d}T12:00`).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
 
 const FLOOD_DATE = "30 December 2026"; // the file has no date of its own
 const CENSUS_SOURCE = "Census 2021";
 // A share of homes, stored at a position in each place's list of figures.
-const ofHomes = (at, more) => ({ value: (x) => x.v[at], city: () => core.city[at], write: share, homes: true, ...more });
+const ofHomes = (at, more) => ({
+  value: (x) => x.v[at],
+  city: () => core.city[at],
+  write: share,
+  homes: true,
+  ...more,
+});
 
 // A share of people or homes from the lists in facts.js, already rounded to whole numbers.
 const outOf = (list, at, more) => ({
@@ -189,20 +202,55 @@ const MEASURES = {
   },
   flood: {
     name: "Addresses at risk of flooding",
-    unit: "Addresses at medium or high risk of flooding",
+    unit: "Addresses at medium or high risk of flooding for each postcode",
     explain: "The risk is to the land around an address, not the building itself.",
     get source() {
       return `Environment Agency, risk from rivers, the sea and heavy rain, downloaded ${FLOOD_DATE}`;
     },
-    value: (x) => x.x.flood,
-    city: () => facts.city.flood,
-    write: number,
+    value: (x) => x.x.floodEach,
+    city: () => facts.city.floodEach,
+    write: (v) => (v > 0 && v < 0.1 ? "Under 0.1" : v.toFixed(1)),
     get split() {
-      return borough.flood.split;
+      return borough.flood;
     },
     get legend() {
-      return borough.flood.legend;
+      const [low, high] = borough.flood;
+      return [`Under ${low}`, `${low} to ${high}`, `Over ${high}`];
     },
+  },
+  electricity: {
+    name: "Electricity use",
+    unit: "Electricity used by a typical home in a year",
+    explain: "“Typical” is the middle meter: half used more and half used less.",
+    source: "Department for Energy Security and Net Zero, homes in 2025",
+    value: (x) => x.x.electricity?.[0] ?? null,
+    city: () => facts.city.electricity,
+    write: kwh,
+    split: [2100, 2500],
+    legend: ["Under 2,100 kWh", "2,100 to 2,500 kWh", "Over 2,500 kWh"],
+  },
+  gas: {
+    name: "Gas use",
+    unit: "Gas used by a typical home with gas in a year",
+    explain: "“Typical” is the middle meter: half used more and half used less. Homes without gas aren’t counted.",
+    source: "Department for Energy Security and Net Zero, homes from mid-May 2025 to mid-May 2026, adjusted for the weather",
+    value: (x) => x.x.gas?.[0] ?? null,
+    city: () => facts.city.gas,
+    write: kwh,
+    split: [8500, 11000],
+    legend: ["Under 8,500 kWh", "8,500 to 11,000 kWh", "Over 11,000 kWh"],
+  },
+  claims: {
+    name: "Claiming unemployment benefits",
+    unit: "People aged 16 to 64 claiming unemployment benefits",
+    explain:
+      "These are people on Universal Credit who have to look for work, or on Jobseeker’s Allowance. Some have low-paid jobs, so this isn’t the unemployment rate.",
+    source: `Claimant Count, Office for National Statistics, ${WHEN.claims}`,
+    value: (x) => x.x.claims,
+    city: () => facts.city.claims,
+    write: tenth,
+    split: [3, 6],
+    ward: true,
   },
   crimes: {
     name: "Crimes recorded",
@@ -440,8 +488,8 @@ const MEASURES = {
   }),
 };
 const GROUPS = [
-  ["People", ["older", "young", "alone", "shared", "fuel", "decile"]],
-  ["Homes", ["price", "resale", "btl", "old", "giga", "flood"]],
+  ["People", ["older", "young", "alone", "shared", "claims", "fuel", "decile"]],
+  ["Homes", ["price", "resale", "btl", "old", "electricity", "gas", "giga", "flood"]],
   ["Crime", ["crimes", "crime", "stops", "fires"]],
   ["Local", ["market", "hurt", "banks", "take", "bets", "schools", "ofsted", "gps", "stations", "sewage"]],
 ];
@@ -456,6 +504,8 @@ const COMPARED = [
   "tax",
   "btl",
   "old",
+  "electricity",
+  "gas",
   "giga",
   "flood",
   "crimes",
@@ -467,8 +517,8 @@ const COMPARED = [
   ...OUT_OF_100,
   ...PICTURED,
 ]; // known for areas as well as wards
-const AREA_ONLY = ["fuel", "decile", "old", "tax", "fires"]; // published for small areas and not for wards, so a ward shows its range
-const COUNTED = ["price", "tax", "flood", "crimes", "hurt", "market", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
+const AREA_ONLY = ["fuel", "decile", "old", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
+const COUNTED = ["price", "tax", "electricity", "gas", "flood", "crimes", "hurt", "market", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 
@@ -564,7 +614,11 @@ const sectionUrl = (name, query, place = borough) => `${homeOf(place)}${name}${R
 const topicQuery = (key) => `show=${key}` + (key === "resale" ? `&period=${resaleSpan}` : "");
 const topicUrl = (key, place = borough) => `${homeOf(place)}?${topicQuery(key)}`;
 const topicName = (key) =>
-  ({ decile: "Most deprived areas", stops: "Stop and search", flood: "Flood risk" })[key] || MEASURES[key].name;
+  ({
+    decile: "Most deprived areas",
+    stops: "Stop and search",
+    flood: "Flood risk",
+  })[key] || MEASURES[key].name;
 const slug = (name) =>
   name
     .toLowerCase()

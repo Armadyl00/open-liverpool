@@ -1,7 +1,7 @@
 """Say which sources have newer figures than the site, take in the ones that move during the year, and show what changed.
 
 python pipeline/updates.py                  which sources have something newer. Changes nothing
-python pipeline/updates.py --apply          take in new sold prices, crimes, stop and searches, food ratings and betting shops
+python pipeline/updates.py --apply          take in the newest of the figures that move during the year
 python pipeline/updates.py --compare main   the boroughs' figures now against another commit. Changes nothing
 
 Census and boundary files are fixed, and map files change daily, so neither is checked.
@@ -28,6 +28,7 @@ from places import PLACES
 
 ROOT = Path(__file__).resolve().parent.parent
 GOV_UK = "https://www.gov.uk/api/content/government/statistics/"
+GOV_UK_SETS = "https://www.gov.uk/api/content/government/statistical-data-sets/"
 NHS = "https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/"
 RAIL = "https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage"
 COVERAGE = "https://www.ofcom.org.uk/phones-and-broadband/coverage-and-speeds/infrastructure-research"
@@ -78,6 +79,15 @@ def crimes():
 
 def searches():
     return month_name(periods.NOW["stops"]), month_name(latest_police(stops=True))
+
+
+def latest_claims():
+    asked = dict(date="latest", geography=fetch.CLAIM_WARDS[0], gender=0, age=0, measure=1, measures=20100)
+    return next(csv.DictReader(fetch.get(fetch.CLAIMANTS, params=asked).text.splitlines()))["DATE"]
+
+
+def claims():
+    return month_name(periods.NOW["claims"]), month_name(latest_claims())
 
 
 def food():
@@ -199,6 +209,16 @@ def yearly(page, next_page, file):
     return look
 
 
+def energy(page, file, where=GOV_UK):
+    """A gov.uk page that keeps its address and swaps its files."""
+
+    def look():
+        found = fetch.SOURCES[file][0] in json.dumps(fetch.get(where + page).json())
+        return "the file we use", "the file we use" if found else "a newer file"
+
+    return look
+
+
 def bills():
     used = stated(r"Full (20\d\d)/\d\d bills")
     today = datetime.date.today()
@@ -210,6 +230,7 @@ CHECKS = {
     "Crimes": crimes,
     "Stop and search": searches,
     "Residents": residents,
+    "Benefit claimants": claims,
     "Food hygiene": food,
     "Betting shops": betting,
     "Patients per GP": patients,
@@ -226,6 +247,9 @@ CHECKS = {
     "Fuel poverty": yearly(
         "sub-regional-fuel-poverty-data-2026-2024-data", "sub-regional-fuel-poverty-data-2027-2025-data", "fuel.xlsx"
     ),
+    "Electricity use": energy("lower-and-middle-super-output-areas-electricity-consumption", "electricity_areas.xlsx"),
+    "Gas use": energy("lower-and-middle-super-output-areas-gas-consumption", "gas_areas.xlsx"),
+    "Energy bills": energy("annual-domestic-energy-price-statistics", "electricity_bills.xlsx", GOV_UK_SETS),
     "Council tax bands": yearly("council-tax-stock-of-properties-2026", "council-tax-stock-of-properties-2027", "bands.zip"),
     "Council tax bills": bills,
 }
@@ -278,12 +302,18 @@ def apply():
     if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, check=True, capture_output=True).stdout:
         raise SystemExit("Commit or undo your changes first, so a failed update can be put back.")
     # Never step back: a source that has withdrawn a month is something to look into.
-    newest = {"sales": latest_sales(), "crimes": latest_police(), "stops": latest_police(stops=True)}
+    newest = {"sales": latest_sales(), "crimes": latest_police(), "stops": latest_police(stops=True), "claims": latest_claims()}
     behind = [k for k, v in newest.items() if v < periods.NOW[k]]
     if behind:
         raise SystemExit(f"Older than the figures already used: {', '.join(behind)}. Nothing was changed.")
     now = periods.NOW | newest | {"betting": str(datetime.date.today()), "prices": inflation(newest["sales"])}
-    files = {"sales": "sales.csv", "crimes": "crime.csv", "stops": "stops.csv", "betting": "gambling.csv"}
+    files = {
+        "sales": "sales.csv",
+        "crimes": "crime.csv",
+        "stops": "stops.csv",
+        "claims": "claimants.csv",
+        "betting": "gambling.csv",
+    }
     stale = [file for k, file in files.items() if now[k] != periods.NOW[k]]
     raw = ROOT / "raw"
     kept = Path(tempfile.mkdtemp(prefix="kept-", dir=ROOT / "raw"))
@@ -294,7 +324,7 @@ def apply():
         for name in saved - absent:
             shutil.copy2(raw / name, kept)
         for name in stale:
-            (raw / name).unlink()
+            (raw / name).unlink(missing_ok=True)
         periods.FILE.write_text(json.dumps(now) + "\n", encoding="utf-8")
         steps = ("fetch.py", "fetch.py --refresh-food", "build.py", "facts.py", "about.py", "council.py")
         for step in steps:

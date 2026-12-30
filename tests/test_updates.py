@@ -84,6 +84,7 @@ def test_a_failed_update_puts_everything_back(monkeypatch, tmp_path):
     monkeypatch.setattr(updates.subprocess, "run", run)
     monkeypatch.setattr(updates, "latest_sales", lambda: "2099-12")
     monkeypatch.setattr(updates, "latest_police", lambda stops=False: "2099-12")
+    monkeypatch.setattr(updates, "latest_claims", lambda: "2099-12")
     monkeypatch.setattr(updates, "inflation", lambda sales: [1, 2, 3])
     with pytest.raises(RuntimeError):
         updates.apply()
@@ -105,7 +106,7 @@ def test_a_half_published_month_stops_the_update(monkeypatch, tmp_path):
 def test_no_page_types_in_a_date_that_moves():
     """These come from dates.js, so that one update changes them everywhere."""
     words = periods.for_site()
-    moving = [v for k, v in words.items() if k not in ("resales", "salesYear", "bettingMonth") and v]
+    moving = [v for k, v in words.items() if k not in ("resales", "salesYear", "bettingMonth", "claims") and v]
     moving += [span[k] for name, span in words["resales"].items() for k in ("label", "from", "to") if span[k] != "2005–07"]
     for path in (ROOT / "site/js").rglob("*.js"):
         # The flood file is refreshed by hand, so its date can match one of these by chance.
@@ -122,14 +123,14 @@ def test_an_update_rewrites_the_ward_summaries_last():
 def test_only_the_outcome_window_waits_six_months():
     assert periods.year_to("2027-01")[::11] == ["2026-02", "2027-01"]
     assert periods.outcome_year("2027-01")[::11] == ["2025-08", "2026-07"]
-    assert len(periods.police_months("2027-01")) == 18
+    assert len(periods.police_months("2027-01")) == 36
 
 
 def test_empty_months_fail_even_if_the_median_is_zero(monkeypatch, tmp_path):
     (tmp_path / "raw").mkdir()
     monkeypatch.setattr(updates, "ROOT", tmp_path)
     (tmp_path / "raw/crime.csv").write_text("month\n")
-    assert len(updates.thin("crime.csv", "month", periods.police_months("2026-10"))) == 18
+    assert len(updates.thin("crime.csv", "month", periods.police_months("2026-10"))) == 36
 
 
 @pytest.mark.parametrize("fault", ["duplicate", "empty", "unknown ward"])
@@ -161,10 +162,12 @@ def test_partial_lookup_cannot_replace_a_good_copy(tmp_path, monkeypatch, fault)
 
 def test_police_caches_without_points_or_neighbours_are_replaced(tmp_path, monkeypatch):
     monkeypatch.setattr(updates.fetch, "shapes", lambda name: [{"LSOA21CD": "ours"}])
+    monkeypatch.setattr(periods, "police_months", lambda month: ["2026-10"])
     path = tmp_path / "crime.csv"
     for text, old in (
         ("month,lsoa\n2026-10,next door\n", True),
         ("month,lsoa,longitude\n2026-10,ours\n2026-10,\n", True),
+        ("month,lsoa,longitude\n2026-09,ours\n2026-10,next door\n", True),
         ("month,lsoa,longitude\n2026-10,ours\n2026-10,next door\n", False),
     ):
         path.write_text(text)

@@ -1,6 +1,6 @@
 """The dates of the sources that move on during the year. updates.py --apply changes periods.json; nothing else should.
 
-sales, crimes and stops are the last month used. betting is the day the register was copied. prices is the average
+sales, crimes, stops and claims are the last month used. betting is the day the register was copied. prices is the average
 Consumer Prices Index (ONS, D7BT) in each of the three repeat sale periods, RESOLD below.
 """
 
@@ -31,8 +31,13 @@ def outcome_year(month):
 
 
 def police_months(month):
-    """One download for the latest year of counts and an earlier year of outcomes."""
-    return sorted(set(year_to(month)) | set(outcome_year(month)))
+    """Three years of counts. The year of outcomes is among them."""
+    return [add(month, n) for n in range(-35, 1)]
+
+
+def claim_months(month):
+    """The same month in each year from 2019, when Universal Credit had replaced the older benefits for new claims."""
+    return [f"{year}{month[4:]}" for year in range(2019, int(month[:4]) + 1)]
 
 
 def three_years(month):
@@ -98,6 +103,8 @@ def for_site():
         "salesYearNote": "" if whole else f"{SALES_YEAR} covers January {f'to {last:%B}' if last.month > 1 else 'only'}. ",
         "resales": resales(),
         "crimes": span(crimes[0], crimes[-1]),
+        "claims": words(NOW["claims"]),
+        "claimsColumns": f"{words(NOW['claims'], True)[:3].lower()}{NOW['claims'][2:4]}",
         "outcomes": span(outcomes[0], outcomes[-1]),
         "outcomesColumns": "_".join(f"{words(m, True)[:3].lower()}{m[2:4]}" for m in (outcomes[0], outcomes[-1])),
         "crimesColumns": "_".join(f"{words(m, True)[:3].lower()}{m[2:4]}" for m in (crimes[0], crimes[-1])),

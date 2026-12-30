@@ -18,6 +18,9 @@ from places import BLACKPOOL, CHESHIRE_WEST, FYLDE, HERE, PLACES, WIRRAL, each
 
 HOMES = "DSTF"  # detached, semi-detached, terraced, flat
 TAKEAWAY = "Takeaway/sandwich shop"
+ENERGY_YEAR = 2025
+ENERGY_REGION = "Merseyside & North Wales"  # covers both boroughs
+BILLS = {"electricity": ("2.2.3", 3400), "gas": ("2.3.3", 11200)}  # the table, and the kWh its bills are for
 FOOD_KINDS = {
     TAKEAWAY: "Takeaway",
     "Mobile caterer": "Mobile caterer",
@@ -285,6 +288,47 @@ def residents(city):
             x["residents"] = int(found[place["c"]]["people"]) if place["c"] in found or places == "areas" else None
 
 
+def claimants(city):
+    """People claiming benefits mainly because they are unemployed. Published for wards and councils, not small areas."""
+    month, found = periods.NOW["claims"], {(r["month"], r["code"]): r for r in rows("claimants.csv")}
+    of = lambda code, when=month: [float(found[when, code]["share"]), int(found[when, code]["people"])]
+    city.out["city"]["claims"], city.out["city"]["claimants"] = of(CITY)
+    city.out["city"]["claimsEngland"] = of("E92000001")[0]
+    city.out["city"]["claimYears"] = [[int(m[:4]), *of(CITY, m)] for m in periods.claim_months(month)]
+    for ward, x in zip(city.wards, city.out["wards"], strict=True):
+        x["claims"], x["claimants"] = of(ward["c"])
+
+
+def energy(city):
+    """The middle meter's use in a year, in kWh, as published for each small area and council, with the number of meters.
+
+    DESNZ says not to add small areas up, so the borough has its own published figure and wards have none. The bills are
+    its averages for the whole region, for a fixed amount of energy. We don't work out a bill for an area.
+    """
+    plain = lambda r: {" ".join(k.split()): v for k, v in r.items()}
+    for kind in ("electricity", "gas"):
+        areas = {}
+        for r in map(plain, build.table(RAW / f"{kind}_areas.xlsx", str(ENERGY_YEAR), "LSOA code")):
+            if r.get("LSOA code") in city.index:
+                areas[r["LSOA code"]] = [round(float(r["Median consumption (kWh per meter)"])), int(r["Number of meters"])]
+        for a, x in zip(city.areas, city.out["areas"], strict=True):
+            x[kind] = areas[a["c"]]
+        column = f"Median consumption (kWh per meter): {'All Domestic' if kind == 'electricity' else 'Domestic'}"
+        table = map(plain, build.table(RAW / f"{kind}_councils.xlsx", str(ENERGY_YEAR), "Code"))
+        whole = {r["Code"]: round(float(r[column])) for r in table if r.get("Code") in (CITY, "E92000001")}
+        sheet, used = BILLS[kind]
+        bills = build.table(RAW / f"{kind}_bills.xlsx", sheet, "Year")
+        bills = {
+            int(r["Year"]): float(r["Overall: Bill (Pounds)" if kind == "electricity" else "Overall: Bill (pounds)"])
+            for r in bills
+            if r.get("Region") == ENERGY_REGION
+        }
+        year = max(bills)
+        city.out["city"][kind] = whole[CITY]
+        city.out["city"][f"{kind}England"] = whole["E92000001"]
+        city.out["city"][f"{kind}Bill"] = [year, round(bills[year]), used]
+
+
 def police_wards(city, records):
     """Look up each anonymised map point once. Never put a point on a shared boundary in two wards."""
     shapes = build.features("wards.json", "LAD26CD")
@@ -309,10 +353,11 @@ def crime(city):
     latest = set(periods.year_to(periods.NOW["crimes"]))
     settled = set(periods.outcome_year(periods.NOW["crimes"]))
     records = list(rows("crime.csv"))
-    if {r["month"] for r in records} != latest | settled or "longitude" not in records[0]:
+    months = periods.police_months(periods.NOW["crimes"])
+    if {r["month"] for r in records} != set(months) or "longitude" not in records[0]:
         raise ValueError("Police cache has the wrong months or lacks map points. Run pipeline/fetch.py again.")
     wards = police_wards(city, records)
-    counts, antisocial = defaultdict(Counter), Counter()
+    counts, antisocial, monthly = defaultdict(Counter), Counter(), defaultdict(Counter)
     outcomes, results = defaultdict(Counter), defaultdict(Counter)
     ours = missing = 0
     for r in records:
@@ -326,6 +371,9 @@ def crime(city):
         ours += here
         missing += here and ward is None
         kind = r["type"]
+        if kind != "Anti-social behaviour":
+            for place in places:
+                monthly[place][r["month"]] += 1
         if r["month"] in latest:
             if kind == "Anti-social behaviour":
                 antisocial.update(places)
@@ -346,10 +394,12 @@ def crime(city):
         raise ValueError("Crime categories differ between counts and outcomes")
     for key, x in city.everywhere():
         x["crimes"], x["antisocial"] = counts[key].total(), antisocial[key]
+        x["crimeYears"] = [sum(monthly[key][m] for m in months[i : i + 12]) for i in (0, 12, 24)]
         n = results[key]
         x["outcomeCrimes"] = n.total()
         x["crime"], x["court"] = (percent(n[k], n.total()) for k in ("none", "court"))
         if key == "city":
+            x["crimeMonths"] = [[periods.words(m, True), monthly[key][m]] for m in months]
             x["crimeTypes"] = [[k, counts[key][k]] for k in order]
             x["outcomeTypes"] = [
                 [k, o.total(), percent(o["none"], o.total()), percent(o["court"], o.total())]
@@ -675,15 +725,23 @@ def schools(city):
 
 
 def flood(city):
-    """Addresses where the land around has a high, medium or low chance of flooding, from rivers, the sea or rain."""
-    risk = defaultdict(lambda: [0, 0, 0])
+    """Addresses where the land around has a high, medium or low chance of flooding, from rivers, the sea or rain.
+
+    floodrisk.js has them for each postcode in the order of the search list: 0 for none, or None if the file has no entry.
+    """
+    risk, listed, own = defaultdict(lambda: [0, 0, 0]), Counter(), {}
     for r in rows("flood.csv"):
         if place := city.find(r["Postcode"]):
+            here = [int(r[k]) for k in ("HIGH_CNT", "MED_CNT", "LOW_CNT")]
+            own[r["Postcode"].replace(" ", "")] = here if any(here) else 0
+            listed.update(("city", ("area", place[0]), ("ward", place[1])))
             for key in ("city", ("area", place[0]), ("ward", place[1])):
                 for i, k in enumerate(("HIGH_CNT", "MED_CNT", "LOW_CNT")):
                     risk[key][i] += int(r[k])
     for key, x in city.everywhere():
         x["risk"], x["flood"] = risk[key], sum(risk[key][:2])
+        x["floodEach"] = round(x["flood"] / listed[key], 2)
+    city.floods = [own.get(code) for code in city.postcodes]
 
 
 def broadband(city):
@@ -1078,6 +1136,8 @@ def main():
         sold_twice,
         people,
         residents,
+        claimants,
+        energy,
         crime,
         stops,
         fires,
@@ -1102,6 +1162,7 @@ def main():
     periods.write()
     print(f"on street: {build.write(HERE.path + 'onstreet', city.on_street) / 1e6:.2f} MB")
     print(f"points: {build.write(HERE.path + 'points', city.points) / 1e6:.2f} MB")
+    print(f"flood risk: {build.write(HERE.path + 'floodrisk', city.floods) / 1e6:.2f} MB")
     print(f"facts: {build.write(HERE.path + 'facts', city.out) / 1e6:.2f} MB")
 
 

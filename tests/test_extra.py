@@ -158,7 +158,7 @@ def test_street_page(visit, width):
 def test_every_area_and_ward_can_show_them(visit):
     page = visit()
     empty = page.evaluate("""() => [...core.areas, ...core.wards].flatMap((p) => ["giga", "flood"]
-        .filter((k) => !/^[\\d,.]+%?$|^Over 99%$/.test(show(k, get(p, k)))).map((k) => [p.n, k]))""")
+        .filter((k) => !/^[\\d,.]+%?$|^Over 99%$|^Under 0.1$/.test(show(k, get(p, k)))).map((k) => [p.n, k]))""")
     assert empty == []
 
 

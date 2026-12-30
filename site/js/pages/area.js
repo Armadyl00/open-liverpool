@@ -13,6 +13,7 @@ function area(code, params) {
   const lists = { schools, gps: facts.gps.filter((s) => s.i === i) }; // rows that list places instead of giving one figure
   const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
   const own = (k) => k === "market" && postcode?.near?.length; // measured from the postcode, not typical of the area
+  const atRisk = (k) => k === "flood" && postcode?.risk; // the postcode's own risk, not the area's
   const figure = (k) => (own(k) ? postcode.near[0][1] : get(place(k), k));
   const known = (k) => (lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null);
   const keysOf = (p) => PARTS[p][1].filter(known);
@@ -30,21 +31,26 @@ function area(code, params) {
   const requested = params.get("show");
   const unavailable = requested && key !== requested && Object.hasOwn(MEASURES, requested);
 
-  const NAMES = { decile: "Deprivation in England", schools: "Schools", gps: "GP surgeries" };
+  const NAMES = {
+    decile: "Deprivation in England",
+    schools: "Schools",
+    gps: "GP surgeries",
+  };
   const name = (k) =>
     (NAMES[k] || MEASURES[k].name) +
     (k === "crime" ? `<small>${WHEN.outcomes}</small>` : "") +
     (k === "market" ? `<small>${own(k) ? `From ${spaced(postcode.code)}` : "Typical for this area"}</small>` : "") +
+    (k === "flood" ? `<small>${atRisk(k) ? `At ${spaced(postcode.code)}` : "For each postcode in this area"}</small>` : "") +
     (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
   // The bar in the table, with a line for the borough.
   function meter(k) {
     if (k === "decile") return `<td colspan="2">${levelBoxes(get(a, k))}</td>`;
+    if (atRisk(k)) return `<td class="meter"></td><td class="city"></td>`;
     if (lists[k]) return `<td class="meter"></td><td class="city"></td>`;
     const v = figure(k);
     const average = {
       take: [core.areas.length, "an area"],
       fires: [core.areas.length, "an area"],
-      flood: [core.areas.length, "an area"],
       bets: [core.wards.length, "a ward"],
     }[k];
     // The city centre has a third of all searches, so an average would make every other ward look low.
@@ -64,7 +70,10 @@ function area(code, params) {
         market: Math.max(2000, v),
         take: Math.max(10, v),
         fires: Math.max(30, v),
-        flood: Math.max(100, v),
+        flood: Math.max(v, city) * 1.05,
+        electricity: Math.max(v, city) * 1.05,
+        gas: Math.max(v, city) * 1.05,
+        claims: Math.max(12, v),
         bets: Math.max(10, v),
         stops: Math.max(v, city) * 1.05,
       }[k] || 100;
@@ -73,7 +82,7 @@ function area(code, params) {
       <td class="city">${k === "stops" ? `${number(city)} in a typical ward` : k === "hurt" ? `${city} in a typical area` : average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
-    <td class="here">${lists[k] ? lists[k].length : show(k, figure(k))}</td>${meter(k)}</tr>`;
+    <td class="here">${lists[k] ? lists[k].length : atRisk(k) ? `${floodLevel(postcode.risk)} risk` : show(k, figure(k))}</td>${meter(k)}</tr>`;
 
   header("area", postcode ? spaced(postcode.code) : areaOnly ? "" : street);
   main.innerHTML = `<div class="hero">
@@ -113,9 +122,19 @@ function area(code, params) {
     comparisonNotes = [w === wardOf(a) ? postcode : { ...postcode, a, codeWard: w }, null];
   });
   const phone = innerWidth <= 760;
-  const view = { kind: "area", selected: [{ i, colour: BLUE }], names: [street] };
+  const view = {
+    kind: "area",
+    selected: [{ i, colour: BLUE }],
+    names: [street],
+  };
   const pad = phone ? [24, 18] : [45, 36];
-  const m = addMap($(".hero .map"), view, { box: () => a.box, low: phone ? 50 : 0, pad, padLeft: 350, max: 16.25 });
+  const m = addMap($(".hero .map"), view, {
+    box: () => a.box,
+    low: phone ? 50 : 0,
+    pad,
+    padLeft: 350,
+    max: 16.25,
+  });
   addStreets(m);
   addHomes(m, a);
   pickable(
@@ -241,17 +260,19 @@ function areaSize(el, a) {
   );
 }
 
-// Every supermarket by its distance from a postcode that was searched for. It is all worked out on this page.
+// For a postcode that was searched for: every supermarket by its distance, and its flood risk. All worked out on this page.
 async function findMarkets(found) {
   const place = found.a.at;
   found.near = [];
   try {
-    await Promise.all([loadStreets(place), OL.load(`${place.path}points`)]);
+    await Promise.all([loadStreets(place), OL.load(`${place.path}points`), OL.load(`${place.path}floodrisk`)]);
   } catch {
     return; // the page then shows what is typical of the area, and says so
   }
   const at = place.codes.findIndex(([c]) => c === found.code);
   if (at < 0) return;
+  const risk = OL.store[`${place.path}floodrisk`][at]; // 0 for no address at risk, null if the source has no entry
+  found.risk = risk === 0 ? [0, 0, 0] : risk;
   const [e, n] = [0, 3].map((k) => parseInt(OL.store[`${place.path}points`].substr(at * 6 + k, 3), 36));
   found.near = place.facts.markets.map((s, j) => [j, Math.hypot(s.e - e, s.s - n)]).sort((a, b) => a[1] - b[1]);
 }
@@ -305,6 +326,12 @@ function shareOfHomes(a, { key, then }) {
     then === null ? "" : terrace(then, 25, `2011 <b>${show(key, then)}</b>`)
   }`;
 }
+function energyDetail(key, x) {
+  const [used, meters] = x[key];
+  return `<h2>A typical home${key === "gas" ? " with gas" : ""} used ${kwh(used)}</h2>
+    <p class="cap">The middle of ${number(meters)} ${key} meters.</p>${hereAndCity(key, used)}
+    ${labelledBar("England", (facts.city[`${key}England`] / Math.max(used, cityGet(key))) * 70, GREY, kwh(facts.city[`${key}England`]))}${energyBills()}`;
+}
 const DETAILS = {
   tax(a) {
     const { bands, bills } = facts.city;
@@ -322,9 +349,12 @@ const DETAILS = {
     const [now, sales, then, thenSales, types] = a.sold;
     const line = (label, v, n) =>
       labelledBar(label, (v / Math.max(now, then || 0)) * 66, BLUE, pounds(v), `${n} standard ${n === 1 ? "sale" : "sales"}`);
-    const kinds = Object.entries({ T: "Terraced", S: "Semi-detached", D: "Detached", F: "Flat" }).filter(
-      ([k]) => types[k][0] !== null,
-    );
+    const kinds = Object.entries({
+      T: "Terraced",
+      S: "Semi-detached",
+      D: "Detached",
+      F: "Flat",
+    }).filter(([k]) => types[k][0] !== null);
     const table = grid(
       [WHEN.salesYears, "Here", "Sales here", borough.name],
       kinds.map(([k, name]) => [name, pounds(types[k][0]), number(types[k][1]), pounds(core.citySold[4][k][0])]),
@@ -343,9 +373,24 @@ const DETAILS = {
   },
   giga: ({ x }) => `<h2>${show("giga", x.giga)} of homes ${MEASURES.giga.house}</h2>${terrace(x.giga, 25)}
     <p class="cap">${MEASURES.giga.explain}</p>${slowHomes(x)}`,
-  flood: ({ x }) =>
-    `<h2>${x.flood ? number(x.flood) : "No"} address${x.flood === 1 ? "" : "es"} at medium or high risk of flooding</h2>
-    <p class="cap">${MEASURES.flood.explain} ${FLOOD_LINK}.</p>${floodTable(x)}`,
+  flood({ x }, { postcode }) {
+    const note = `<p class="cap">${MEASURES.flood.explain} ${FLOOD_LINK}.</p>`;
+    if (postcode?.risk) {
+      const some = postcode.risk.some(Boolean);
+      return `<h2>${floodLevel(postcode.risk)} risk of flooding at ${spaced(postcode.code)}</h2>${
+        some
+          ? `<p class="cap">This is the highest risk any address there has. Others can be lower.</p>${floodTable({ risk: postcode.risk })}`
+          : "<p>No address there has a yearly chance of 1 in 1,000 or more.</p>"
+      }${note}`;
+    }
+    const missing = postcode ? `<p class="cap">The Environment Agency’s file has no entry for ${spaced(postcode.code)}.</p>` : "";
+    return `<h2>${show("flood", x.floodEach)} addresses at medium or high risk of flooding for each postcode</h2>${missing}
+      <p class="cap">Search for a full postcode to see if it is at high, medium or low risk.</p>${note}<h3>In the whole area</h3>${floodTable(x)}`;
+  },
+  electricity: ({ x }) => energyDetail("electricity", x),
+  gas: ({ x }) => energyDetail("gas", x),
+  claims: (_, { ward }) =>
+    `<h2>${number(ward.x.claimants)} people claiming in ${esc(ward.n)}</h2>${WARD_TABLES.claims(ward)}<p class="cap">${MEASURES.claims.explain}</p>`,
   crime: ({ x }) =>
     `<h2>${x.crime}% closed with no suspect identified</h2>
     <p class="cap">Of ${number(x.outcomeCrimes)} crimes recorded from ${WHEN.outcomes}. We allow six months for outcomes.</p>
