@@ -21,6 +21,11 @@ function home(params) {
   const mapElement = $(".home .map");
   const m = addMap(mapElement, view, { box: () => core.box, pad: [14, 14] });
   const legendBox = $(".mapkey");
+  // WebKit can report a tap's click as a mouse event. Remember the input that started it.
+  let touchInput = false;
+  mapElement.addEventListener("pointerdown", (e) => (touchInput = e.pointerType === "touch"), true);
+  mapElement.addEventListener("touchstart", () => (touchInput = true), { passive: true });
+  const tapped = ({ originalEvent }) => touchInput || originalEvent.pointerType === "touch";
   m.map.on("zoomend", () => {
     if (m.map.getZoom() >= OL.STREETS_FROM) addStreets(m);
   });
@@ -168,9 +173,6 @@ function home(params) {
   linkBoroughs(chosen());
   return `${topicName(key)} in ${borough.name} | Open Liverpool`;
 }
-
-// Use the current input, including on devices that have both a touchscreen and a mouse.
-const tapped = ({ originalEvent }) => originalEvent.pointerType === "touch" || (!originalEvent.pointerType && L.Browser.mobile);
 
 function dot(key, place, v, radius, words) {
   const [low, high] = MEASURES[key].split;
