@@ -58,7 +58,7 @@ def test_sold_prices():
             if place := find(r):
                 prices[place[k]].append(int(r["price"]))
         for x, found in zip(level, prices):
-            assert x["sold"][:2] == [round(statistics.median(found)) if len(found) >= 10 else None, len(found)], x["n"]
+            assert x["sold"][:2] == [round(statistics.median(found)) if found else None, len(found)], x["n"]
 
 
 def test_crimes_searches_and_fires():

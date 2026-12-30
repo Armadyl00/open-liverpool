@@ -22,8 +22,8 @@ function sources() {
     <p>The religion question is voluntary. We group the smallest religions together and don’t rank areas by religion.</p>
     </details>
     <details class="more"><summary>Home prices</summary>
-    <p>Sold prices are the middle price of the homes that happened to sell. We leave out areas and types with fewer than 10 sales, and sales that weren’t of a single home at full price.</p>
-    <p>The median is the middle price when sales are ordered from cheapest to most expensive. For a street we count matching Land Registry sales of houses and flats. Each sale counts, so a property sold twice counts twice. This includes additional sales such as repossessions. Only standard sales count towards the median.</p>
+    <p>Sold prices are the middle price of the homes that happened to sell. We show a price however few homes sold, and give the number of sales on each street and area page. A price from a handful of sales says more about those homes than about the area. Areas with fewer than 30 sales aren’t ranked. We leave out sales that weren’t of a single home at full price.</p>
+    <p>The median is the middle price when sales are ordered from cheapest to most expensive. For a street we count matching Land Registry sales of houses and flats. Each sale counts, so a property sold twice counts twice. This includes additional sales such as repossessions. Only standard sales count towards the median, unless a street had none. We then use the other sales and say so. If one sale is used, we show its price.</p>
     <p>Shops, transactions marked “Other”, missing postcodes and ambiguous street matches are left out. A building may be registered under a side street or another spelling. Recent sales can take months to appear.</p>
     <p>Prices are not adjusted for inflation.</p>
     <p>Repeat sales match the postcode, number and street of homes sold in 2005 to 2007 and again from ${WHEN.resoldTo}. The price can also change because a home was improved or run down. A ward needs at least 10 matched homes. For inflation we use the Consumer Prices Index, comparing its average for ${WHEN.resoldTo} with 2005 to 2007.</p>

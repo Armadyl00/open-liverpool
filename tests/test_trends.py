@@ -13,13 +13,13 @@ from test_site import look_up
 pytest_plugins = ["test_site"]
 
 
-def test_every_year_has_a_count_and_a_clear_gap_below_ten():
+def test_every_year_has_a_count_and_a_gap_only_without_sales():
     years = facts["years"]
     assert [t[0] for t in years] == list(range(2013, SALES_YEAR + 1))
     for area in facts["areas"]:
         assert len(area["years"]) == len(years)
         for price, count in area["years"]:
-            assert count >= 0 and (price is None) == (count < 10)
+            assert count >= 0 and (price is None) == (count == 0)
             assert price is None or price > 0
 
 
@@ -44,7 +44,7 @@ def test_every_annual_price_matches_the_source():
 
     def expected(prices):
         return [
-            None if len(prices) < 10 else round(statistics.median(prices)),
+            round(statistics.median(prices)) if prices else None,
             len(prices),
         ]
 
@@ -91,7 +91,7 @@ def test_no_line_joins_up_across_missing_prices(visit):
     assert trace.count("M") == sum(visible and (not j or not known[j - 1]) for j, visible in enumerate(known))
     expect(page.locator(".primary .point")).to_have_count(sum(known))
     page.locator(".trend select").select_option(str(known.index(False)))
-    expect(page.locator(".reading:visible")).to_contain_text("Too few sales")
+    expect(page.locator(".reading:visible")).to_contain_text("No sales")
     expect(page.locator(".primary .point.chosen")).to_have_count(0)
 
 

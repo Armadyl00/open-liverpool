@@ -105,8 +105,8 @@ function summary(place) {
       : `People ${here} are a similar mix of ages to ${borough.name} as a whole.`;
   if (place.w === undefined) return people; // a ward's price is in "What is it like to live in?"
   const [v, sales] = place.sold;
-  if (v === null) return `${people} Too few standard sales for an area price.`;
-  return `${people} The area median was ${pounds(v)} across ${number(sales)} standard sales.`;
+  if (v === null) return `${people} No standard sales were recorded.`;
+  return `${people} The area median was ${pounds(v)} across ${number(sales)} standard ${sales === 1 ? "sale" : "sales"}.`;
 }
 
 const partTabs = () =>

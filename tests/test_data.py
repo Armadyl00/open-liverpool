@@ -55,7 +55,7 @@ def test_house_ages_and_prices():
     assert sum(core["cityAge"]) == 100 and core["cityAge"][0] == 26  # 62,510 of about 243,000 homes
     for item in core["areas"] + core["wards"]:
         now, sales, then, before, types = item["sold"]
-        assert (now is None) == (sales < 10) and (then is None) == (before < 10)
+        assert (now is None) == (sales == 0) and (then is None) == (before == 0)
         assert now is None or 40_000 < now < 1_500_000
         assert sum(n for _, n in types.values()) == sales
     for places in ("areas", "wards"):  # a few sales have postcodes with no known location
