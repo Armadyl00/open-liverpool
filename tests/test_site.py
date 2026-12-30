@@ -173,6 +173,9 @@ TOPICS = [
     "young",
     "alone",
     "shared",
+    "claims",
+    "electricity",
+    "gas",
     "crimes",
     "resale",
     "giga",
@@ -270,7 +273,7 @@ def test_front_page_has_one_figure_beside_each_topic(visit):
             topic
         )
     shares = [b for b in page.locator(".index b").all_inner_texts() if "%" in b]
-    assert len(shares) == 11 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
+    assert len(shares) == 12 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
     expect(page.locator(".index a[href$='show=stops']")).to_contain_text(f"{facts['city']['stopCount']:,} a year")
 
 
@@ -590,7 +593,7 @@ def test_ward_with_one_small_area_has_no_range(visit):
 
 def test_every_ward_range_can_be_read(visit):
     said = visit().evaluate("core.wards.flatMap((w) => AREA_ONLY.flatMap((k) => [rangeOf(w, k), rangeSentence(w, k)]))")
-    assert len(said) == 64 * 10 and not any(re.search(r"undefined|null|NaN|Infinity|Too few", s) for s in said)
+    assert len(said) == 64 * 7 * 2 and not any(re.search(r"undefined|null|NaN|Infinity|Too few", s) for s in said)
 
 
 def test_downloads(visit):
@@ -655,7 +658,7 @@ def test_a_small_price_change_still_draws_a_bar(visit):
 
 def test_limits_open_by_topic(visit):
     page = visit("#/sources", width=390)
-    assert page.locator(".limits details").count() == 23
+    assert page.locator(".limits details").count() == 25
     expect(page.locator(".limits summary", has_text="Road injuries")).to_be_visible()
     page.locator(".limits summary", has_text="Crimes").click()
     expect(page.locator(".limits")).to_contain_text("Police move each crime")

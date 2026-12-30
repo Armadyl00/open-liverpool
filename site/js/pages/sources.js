@@ -29,9 +29,6 @@ function sources() {
     <p>Repeat sales match the postcode, number and street of the same home sold in two periods: ${RESALES.whole.from}, ${RESALES.decade.from} and ${RESALES.decade.to}. We group three years because few homes sell in two exact years, and name each group by its middle year. The first group is just before the 2008 crash and the last runs to ${WHEN.salesTo}. The price can also change because a home was improved or run down. We show how many homes matched. With only a few, one unusual sale can change the figure a lot, so the lists of highest and lowest leave out wards with fewer than 10.</p>
     <p>Inflation is the change in the average Consumer Prices Index between the same periods. “After inflation” is the change in price once that is taken off, so a minus means the home lost value in real terms.</p>
     </details>
-    <details class="more"><summary>Buy-to-let and company sales</summary>
-    <p>These sales take longer to reach the Land Registry’s files than others, so the share for the latest months is too low at first and rises as they arrive.</p>
-    </details>
     <details class="more"><summary>Gas and electricity</summary>
     <p>These are government figures from meter readings. We show the middle meter in each area, with the number of meters. Gas is adjusted for how warm or cold the year was. The gas figures count some small businesses as homes. Homes without gas aren’t in the gas figures, so in some areas they come from only a few homes, such as flats by the docks. An area can use more electricity because its homes are heated by it.</p>
     <p>${borough.name}’s figure is the government’s own. It says not to add small areas up, so wards show the lowest and highest.</p>
@@ -44,7 +41,7 @@ function sources() {
     <p>The average is for full bills, before any discount. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
     </details>
     <details class="more"><summary>Buy-to-let, company sales and repossessions</summary>
-    <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Landlords who paid cash are missed. Each area shows the number of sales behind its share. The lists of highest and lowest leave out areas with fewer than 30.</p>
+    <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Cash purchases by landlords are missing. Category B sales take longer to register, so the latest share can rise as more records arrive. Each area shows the number of sales behind its share. The lists of highest and lowest leave out areas with fewer than 30.</p>
     </details>
     <details class="more"><summary>Broadband</summary>
     <p>Broadband figures are the homes where a company told Ofcom it could supply each speed in July 2026. They don’t show what people have, what it costs or how fast it runs. Gigabit broadband can download 1,000 megabits a second. Low figures are often in blocks of flats. Mobile broadband isn’t counted. We group Census output areas using the ONS ward lookup.</p>

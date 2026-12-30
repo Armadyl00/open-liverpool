@@ -403,7 +403,7 @@ dialog .actions { margin-top: 16px; }
   .front .map { height: 340px; }
   .across { padding-top: 26px; }
   .index { columns: 1; }
-  .index a { padding: 11px 0; }
+  .index a { padding: 11px 0; flex-wrap: wrap; row-gap: 4px; }
 
   .home { display: block; }
   .home .side { padding: 14px 16px 8px; }

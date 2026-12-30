@@ -68,7 +68,7 @@ function ethnicTable(x) {
 }
 
 // Three whole years, so the time of year makes no difference.
-const crimeYears = ({ crimeYears }) => crimeYears.map((n, i) => [n, `Year to ${facts.city.crimeMonths[12 * i + 11][0]}`]);
+const crimeYears = ({ crimeYears }) => crimeYears.map((n, i) => [n, facts.city.crimeMonths[12 * i + 11][0].slice(-4)]);
 
 const CHARTS_OF = {
   people: ({ x }) => `<div class="mixes">${agesOf(x, facts.city)}
@@ -87,7 +87,7 @@ const CHARTS_OF = {
     return `<section><h2>Crimes recorded in this ${name}</h2><p class="cap">${WHEN.crimes}</p><p class="figure"><b>${number(x.crimes)}</b>
         <span>${number(Math.round(middle(places.map((p) => p.x.crimes))))} in a typical ${borough.name} ${name}</span></p>
         <p class="cap">There were also ${reports} of anti-social behaviour, which police count separately.</p>
-        <h3>Over three years</h3>${columns(crimeYears(x), number, "Crimes in each year")}</section>
+        <h3>Years ending in ${WHEN.crimes.split(" ").at(-2)}</h3>${columns(crimeYears(x), number, "Crimes in each year")}</section>
       ${mix(
         "What they were",
         rows.map(([kind]) => kind),
