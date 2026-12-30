@@ -201,7 +201,7 @@ def test_figures_and_shared_link(visit):
 @pytest.mark.parametrize("topic", CITY_TOPICS)
 def test_every_topic_opens_from_the_front_page(visit, topic):
     page = visit()
-    page.locator(f".index a[href$='show={topic}']").click()
+    page.locator(f".index a:is([href$='?show={topic}'], [href*='?show={topic}&'])").click()
     expect(page.locator(f"[data-key={topic}]")).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".headline")).to_contain_text(re.compile(r"\d"))
     assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps", "stations", "ofsted", "banks")
@@ -248,7 +248,9 @@ def test_low_hygiene_ratings(visit):
 def test_front_page_has_one_figure_beside_each_topic(visit):
     page = visit()
     for topic in CITY_TOPICS:
-        assert re.search(r"\d", page.locator(f".index a[href$='show={topic}'] b").inner_text()), topic
+        assert re.search(r"\d", page.locator(f".index a:is([href$='?show={topic}'], [href*='?show={topic}&']) b").inner_text()), (
+            topic
+        )
     shares = [b for b in page.locator(".index b").all_inner_texts() if "%" in b]
     assert len(shares) == 11 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
     expect(page.locator(".index a[href$='show=stops']")).to_contain_text(f"{facts['city']['stopCount']:,} a year")
