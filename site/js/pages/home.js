@@ -365,7 +365,7 @@ const CHARTS = {
   fires() {
     const bars = facts.city.fireMonths.map((n, i) => [n, "JFMAMJJASOND"[i]]);
     if (!narrow()) bars.forEach((b, i) => (b[1] = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[i]));
-    return `<div class="tables">${burnedTable(facts.city.burned)}
+    return `<div class="tables"><div>${burnedTable(facts.city.burned)}</div>
       <div>${columns(bars, String, "Deliberate outdoor fires by month")}<p class="axis">By month, three years added together</p></div></div>`;
   },
   take() {
