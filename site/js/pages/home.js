@@ -400,7 +400,7 @@ const CHARTS = {
   ofsted: () =>
     `<p class="pick">${Object.keys(SCHOOL_KINDS)
       .map((k) => `<button>${k}</button>`)
-      .join("")}</p><div class="found"></div>`,
+      .join("")}</p><h2 class="hide">Schools and their results</h2><div class="found"></div>`,
   older: () => shareBars(`Ages in ${borough.name}`, AGES, facts.city.aged),
   young: () => shareBars(`Ages in ${borough.name}`, AGES, facts.city.aged),
   alone: () => shareBars("Who shares a home", LIVING, facts.city.living),

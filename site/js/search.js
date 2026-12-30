@@ -231,7 +231,7 @@ function find(text) {
 let boxes = 0;
 function addSearch(el, { pick, wards = true, value = "", label = "Street or postcode" }) {
   const id = `s${boxes++}`;
-  el.innerHTML = `<form class="find" role="search" autocomplete="off"><label class="hide" for="${id}">${label}</label>
+  el.innerHTML = `<form class="find" role="search" aria-label="${label}" autocomplete="off"><label class="hide" for="${id}">${label}</label>
     <input id="${id}" type="text" role="combobox" aria-expanded="false" aria-controls="${id}l" aria-autocomplete="list"
       placeholder="${label}" value="${esc(value)}" spellcheck="false" autocapitalize="words"><button>Search</button>
     <ul id="${id}l" role="listbox" aria-label="Results" hidden></ul><p class="none" role="status" hidden></p></form>`;

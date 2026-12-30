@@ -35,6 +35,12 @@ RULES = (
 )
 if os.environ.get("ANALYTICS") == "cloudflare":
     RULES += "; script-src 'self' https://static.cloudflareinsights.com"
+# Only a real header can stop other sites from showing these pages inside their own.
+HEADERS = f"""/*
+  Content-Security-Policy: {RULES}; frame-ancestors 'none'
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+"""
 SAFETY = f"""<meta http-equiv="Content-Security-Policy" content="{RULES}">
 <meta name="referrer" content="strict-origin-when-cross-origin">"""
 
@@ -180,7 +186,7 @@ shutil.copytree(SITE, OUT)
 (OUT / "licences.txt").write_text(licences(), encoding="utf-8")
 (OUT / ".nojekyll").touch()
 # Cloudflare reads these two. Other hosts can ignore them.
-(OUT / "_headers").write_text("/*\n  X-Content-Type-Options: nosniff\n", encoding="utf-8")
+(OUT / "_headers").write_text(HEADERS, encoding="utf-8")
 (OUT / "404.html").write_text(
     f"""<!doctype html>
 <html lang="en-GB">

@@ -189,12 +189,20 @@ def test_plain_and_live_pages_say_the_same(web, web_dir, page, path):
 
 def test_every_page_carries_the_same_rules_as_nginx(web_dir):
     sent = re.search(r'Content-Security-Policy "([^"]+)"', (ROOT / "nginx.conf").read_text())[1].split("; ")
+    sent.remove("frame-ancestors 'none'")  # browsers only accept this one as a header
     pages = [web_dir / "index.html", *(p for kind in ("area", "ward", "place") for p in web_dir.glob(f"{kind}/*/index.html"))]
     for p in pages:
         html = p.read_text()
         rules = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html)
         assert set(sent) <= set(rules[1].split("; "))
         assert rules.start() < html.index("<link") < html.index("<script"), "the rules only cover what comes after them"
+
+
+def test_cloudflare_sends_the_same_headers_as_nginx(web_dir):
+    ours = dict(re.findall(r"^  ([\w-]+): (.+)$", (web_dir / "_headers").read_text(), re.M))
+    nginx = dict(re.findall(r'add_header ([\w-]+) "([^"]+)"', (ROOT / "nginx.conf").read_text()))
+    nginx.pop("Cache-Control")
+    assert ours == nginx
 
 
 def test_blocks_added_code_but_keeps_pictures_and_downloads(web, browser):
