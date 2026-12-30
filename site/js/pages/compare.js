@@ -289,6 +289,10 @@ function compareCensus(params) {
  <h2>Census 2021</h2><div class="census-pickers">${selected.map(picker).join("")}</div>
  <h3>Households</h3>${table([...HOUSEHOLD_ROWS, ...HISTORY_ROWS])}
  <p class="cap">Categories overlap. A spare bedroom is one above the Census bedroom standard. Ward figures use the ONS best fit of Census output areas.</p>
+ <h3>General health</h3><p class="cap">Self-reported in 2021, not a diagnosis. Older populations tend to report worse health.</p>${table(GENERAL_HEALTH_ROWS)}
+ <details class="more"><summary>Age-standardised general health in both boroughs</summary>
+ ${healthPercentages(EVERYWHERE.map((p) => p.name), EVERYWHERE.map((p) => p.facts.city.healthStandardised))}
+ <p class="cap">Adjusted to allow for each population’s age profile. ONS publishes these percentages for boroughs, not small areas or wards.</p></details>
  <h3>Disability and unpaid care</h3>${table(HEALTH_ROWS)}
  <details class="more"><summary>Religion</summary>${table(FAITH_ROWS)}</details>
  <h2 id="history" tabindex="-1">How the boroughs changed, 2001–2021</h2>

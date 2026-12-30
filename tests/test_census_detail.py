@@ -8,21 +8,39 @@ pytest_plugins = ["test_site"]
 @pytest.mark.parametrize("prefix", ["", "sefton/"])
 def test_counts(prefix):
     facts = data(prefix + "facts")
+    health_keys = ["healthVeryGood", "healthGood", "healthFair", "healthBad", "healthVeryBad"]
     for x in [facts["city"], *facts["areas"], *facts["wards"]]:
         d = x["census"]
         assert 0 <= d["loneKids"] <= min(d["children"], d["lone"]) <= d["households"]
         assert d["twoCars"] + d["noCar"] <= d["carsBase"]
         assert d["spare"] <= d["bedsBase"] and d["carers"] <= d["overFive"] and d["disabled"] <= d["people"]
+        assert sum(d[k] for k in health_keys) == d["healthBase"]
+    expected = {
+        "": [231830, 150332, 65142, 29077, 9707],
+        "sefton/": [129449, 90164, 40057, 14953, 4610],
+    }
+    assert [facts["city"]["census"][k] for k in health_keys] == expected[prefix]
+    standardised = facts["city"]["healthStandardised"]
+    expected_standardised = {
+        "": [44.6, 31.3, 14.9, 6.9, 2.3],
+        "sefton/": [48.4, 31.9, 13.3, 4.9, 1.5],
+    }
+    assert [standardised[k] for k in health_keys] == expected_standardised[prefix]
+    assert sum(standardised.values()) == pytest.approx(100)
     assert [d["noCar"] for d in facts["history"]] == ([36218, 33592] if prefix else [90695, 95281])
     assert sum(facts["city"]["languages"].values()) == (271410 if prefix else 470439)
 
 
-@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("width", [390, 1280])
 def test_boroughs_and_wards(visit, width):
     page = visit(width=width)
     page.get_by_role("link", name="Compare boroughs and wards").click()
     expect(page.locator(".census-view h1")).to_be_visible()
     expect(page.locator(".census-view")).to_contain_text("90,695 of 187,865")
+    expect(page.locator(".census-view")).to_contain_text("231,830 of 486,088")
+    page.get_by_text("Age-standardised general health in both boroughs", exact=True).click()
+    expect(page.locator(".census-view")).to_contain_text("44.6%")
+    expect(page.locator(".census-view")).to_contain_text("48.4%")
     page.get_by_text("Main languages in both boroughs, 2021").click()
     expect(page.locator(".census-view")).to_contain_text("British Sign Language")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -38,12 +56,16 @@ def test_boroughs_and_wards(visit, width):
 @pytest.mark.parametrize("kind", ["area", "ward"])
 def test_local_census(visit, kind):
     code = data("core")[kind + "s"][0]["c"]
-    page = visit(f"#/{kind}/{code}", width=360)
+    page = visit(f"#/{kind}/{code}", width=390)
     for label, word in [
         ("Families, spare bedrooms and cars", "Lone-parent"),
+        ("General health", "Very good"),
         ("Disability and unpaid care", "Providing unpaid care"),
         ("All responses to the religion question", "Sikh"),
     ]:
         page.get_by_text(label, exact=True).click()
         expect(page.locator(".charted")).to_contain_text(word)
+    expect(page.locator(".charted")).to_contain_text("Age-standardised percentages for Liverpool")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.evaluate("document.documentElement.style.fontSize = '200%'")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")

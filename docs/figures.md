@@ -19,6 +19,7 @@ What each figure counts, what it leaves out and what it can't tell you.
 
 - Census figures are from March 2021, during the pandemic. Fuel poverty is a modelled estimate for 2024. Deprivation groups are from 2025.
 - Shared or student homes are the Census group for people who aren't one family. It isn't a count of licensed HMOs. Ethnic group (Census table TS021) shows the five main groups out of 100, then the number of people in each of the 19 detailed groups. Religion and ethnic group are only shown as breakdowns: they aren't mapped, ranked, compared or used in filters.
+- General health is self-reported in Census 2021 table TS037, not a diagnosis. Show all five answers with their counts and the total from that table. Older populations tend to report worse health. TS037ASP supplies age-standardised percentages only for boroughs and larger geographies, not small areas or wards; show them separately and never invent counts from them. General health is a breakdown, not a map, ranking or overall score.
 
 ## Homes
 
@@ -74,6 +75,6 @@ What each figure counts, what it leaves out and what it can't tell you.
 
 ## Census comparisons
 
-The Compare page uses ONS Census 2021 tables TS003 (households), TS045 (vehicles), TS052 (bedrooms), TS054 (tenure), TS038 (disability), TS039 (unpaid care) and TS030 (religion). Each percentage uses the total from the same table. Unpaid care covers people aged five and over. TS024 covers main languages from age three. Only borough figures are available in that download, and the table excludes subtotals to avoid double counting.
+The Compare page uses ONS Census 2021 tables TS003 (households), TS045 (vehicles), TS052 (bedrooms), TS054 (tenure), TS037 (general health), TS037ASP (borough age-standardised general health percentages), TS038 (disability), TS039 (unpaid care) and TS030 (religion). Each percentage uses the total from the same table. Unpaid care covers people aged five and over. TS024 covers main languages from age three. Only borough figures are available in that download, and the table excludes subtotals to avoid double counting.
 
 The 2001, 2011 and 2021 history uses published borough totals. KS017 and KS018 supply 2001. Add outright and mortgaged ownership, excluding shared ownership. Social renting combines council and housing association tenants. Private landlord or letting agency is the narrower category available across all three years. Avoid extrapolating historical results to today's wards.
