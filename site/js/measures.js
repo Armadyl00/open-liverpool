@@ -475,11 +475,13 @@ const PRICES_ROSE = WHEN.pricesRose;
 
 const wardOf = (area) => area.ward;
 const areaName = (a) => `${a.n} area`; // named after one street, but covers several
-// pipeline/pages.py gives every area and ward its own address, and marks its pages with data-root, the way back to the
-// front page. Without it, such as when opened from disk, everything lives after the # of one page.
+// pipeline/pages.py gives every page its own address, and marks it with data-root, the way back to the front page.
+// Without it, such as when opened from disk, everything lives after the # of one page.
 const ROOT = document.documentElement.dataset.root && new URL(document.documentElement.dataset.root, location.href).pathname;
-const homeOf = (place) => `${ROOT || ""}#/${place.path}`;
+const homeOf = (place) => `${ROOT || "#/"}${place.path}`;
 let HOME = homeOf(borough);
+// The food, compare and sources pages.
+const sectionUrl = (name, query, place = borough) => `${homeOf(place)}${name}${ROOT ? "/" : ""}${query ? `?${query}` : ""}`;
 const topicUrl = (key, place = borough) => `${homeOf(place)}?show=${key}`;
 const topicName = (key) =>
   ({ decile: "Most deprived areas", stops: "Stop and search", flood: "Flood risk" })[key] || MEASURES[key].name;

@@ -33,7 +33,7 @@ Then open http://localhost:8080. The container only serves files, so there is no
 
 To look around without Docker, open `site/index.html` from the downloaded folder.
 
-For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for each area, ward and everyday name such as Everton, so search engines can find them. Those pages also tell browsers to run only the site's own code, as some hosts can't send that rule themselves. The public site is on Cloudflare: see [Publishing](docs/publishing.md).
+For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for everything, including each area, ward and everyday name such as Everton, so search engines can find them. It also has a `404.html` for wrong addresses, and older links with a `#` still open the right page. Those pages also tell browsers to run only the site's own code, as some hosts can't send that rule themselves. The public site is on Cloudflare: see [Publishing](docs/publishing.md).
 
 ## Work on it
 
