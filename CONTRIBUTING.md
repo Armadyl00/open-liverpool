@@ -1,24 +1,28 @@
 # Developing Open Liverpool
 
-Use Python 3.12 or newer and a POSIX shell.
+Use Python 3.12 or newer and a POSIX shell. Set up the primary checkout once.
 
 ```sh
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt ruff==0.17.8
 .venv/bin/playwright install chromium
-./check smoke
 ```
 
-Run `./check full` for a full local run including the single-file build. Install Firefox with Playwright before using `BROWSER=firefox ./check full`. Prettier runs locally when npx is available and always in CI.
+## Working on a change
 
-GitHub runs browser-independent tests once and divides the browser tests between parallel jobs for each engine. Each test job reports its ten slowest timings.
+1. Run `./check status` to fetch branches and see work in progress. Start a focused branch with `git worktree add -b my-change ../my-change origin/main`. Work in the new directory. Status reports overlapping files in linked worktrees and pushed branches. Check the open pull requests for related work too.
+2. Run `./check changed` for focused checks against the last fetched main, including uncommitted and new files. It combines smoke checks with tests selected by filename. Add a specific pytest test when a change crosses features. Use `./check smoke` for a quick browser check.
+3. Run `./check prepush` for the final diff. It refreshes status, stops if main moved, checks formatting and runs the focused checks. Prettier runs locally when npx is installed and always in CI. Avoid repeating unchanged checks.
+4. Open a pull request and review the diff while GitHub runs the tests. Update from main before merging and wait for the latest revision to pass. Publishing is separate.
 
-## Workflow
+## Worktrees and data
 
-- Start from current main and keep related changes together in one focused pull request. Preserve other work in progress.
-- Reuse the local virtual environment, Playwright downloads and raw source files when available. Build data only when its inputs or generator change.
-- While editing, run the relevant pytest file or individual test with `.venv/bin/pytest`. Use `./check smoke` for a quick Chromium check of search, figures, maps, navigation and mobile layout. Rebuild with `./check bundle` before testing single-file behaviour.
-- Before pushing, run the affected checks and `./check prepush`. Reuse passing results for unchanged inputs. For changes to figures or their calculation, also run `./check static` with the relevant downloads in raw/ and investigate skips. CI lacks those downloads.
-- Push when ready and review the diff while CI runs. Leave full cross-browser testing to CI unless reproducing a problem. Run the failing test directly or reproduce its shard with `BROWSER=firefox ./check browser 2/3`, for example.
-- Browser tests must use the browser fixture directly or through another fixture so both engines exercise them. Keep parameter IDs deterministic across runners. Write test builds to temporary directories.
-- Bring the branch up to date with main and require passing checks on the latest revision before merging. Publishing is separate. After an authorised deployment, check the live homepage, a direct place link and search.
+Checks reuse the primary checkout’s virtual environment when requirements match. Run `./check setup` to link it before using pytest directly. Playwright reuses its user cache. To change dependencies, remove only the worktree’s symlink with `unlink .venv` and create a private environment.
+
+Run `./check data` before editing downloads. It copies the primary checkout’s current raw files once, leaving existing downloads alone. Refresh stale inputs using [the data guide](docs/data.md). Rebuild only affected datasets. Changes to data or its generators automatically run `./check static` as part of focused checks. Check skips carefully because GitHub lacks the source downloads.
+
+## Reproducing failures
+
+Use `.venv/bin/python -m pytest tests/test_food.py -x` to stop on the first failure. Use `./check bundle` before direct single-file tests. For a full local run use `./check full`. Install Firefox with Playwright before reproducing a job such as `BROWSER=firefox ./check browser 2/3`.
+
+CI runs browser-independent checks once and splits browser tests across Chromium and Firefox. Use the browser fixture directly or indirectly, deterministic parameter IDs and temporary build directories. The `required` job checks all results. Only documentation changes can skip the test groups.

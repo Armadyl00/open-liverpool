@@ -1,13 +1,19 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+case "${1:-smoke}" in
+    status|data|setup) exec python3 dev.py "$1" ;;
+    prepush) python3 dev.py prepush ;;
+esac
+python3 dev.py setup
 PATH="$PWD/.venv/bin:$PATH"
 run_tests() {
-    .venv/bin/python -m pytest -q -rs --durations=10 "$@"
+    .venv/bin/python -m pytest -q -rs --tb=short "$@"
 }
 case "${1:-smoke}" in
     smoke) run_tests -m smoke ;;
-    static) run_tests --suite static ;;
+    static) python3 dev.py data; run_tests --suite static ;;
+    changed) exec .venv/bin/python dev.py changed ;;
     prepush)
         ruff check .
         ruff format --check .
@@ -16,12 +22,12 @@ case "${1:-smoke}" in
         else
             echo "npx unavailable. CI will check JavaScript formatting." >&2
         fi
-        run_tests -m smoke ;;
+        exec .venv/bin/python dev.py changed ;;
     bundle|browser|full)
         .venv/bin/python pipeline/bundle.py
         case "$1" in
             browser) run_tests --suite browser --shard "${2:-1/1}" ;;
             full) run_tests ;;
         esac ;;
-    *) echo "Usage: ./check [smoke|static|prepush|bundle|browser [INDEX/TOTAL]|full]" >&2; exit 2 ;;
+    *) echo "Usage: ./check [setup|data|status|changed|smoke|static|prepush|bundle|browser [INDEX/TOTAL]|full]" >&2; exit 2 ;;
 esac

@@ -2,7 +2,6 @@ name: Tests
 
 on:
   pull_request:
-    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
@@ -14,6 +13,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      docs: ${{ steps.diff.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # The first parent of the pull request merge commit is the tested base.
+      # Only skip tests for a known documentation diff. Licence credits ship with the site.
+      - id: diff
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet --no-renames HEAD^1 HEAD -- . ':!docs/**' ':!README.md' ':!AGENTS.md' ':!CONTRIBUTING.md'; then
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+          fi
+
   style:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -32,6 +50,8 @@ jobs:
   # The source downloads aren't in the repository, so the tests that recount from them are skipped here.
   # Run pytest with raw/ in place whenever the figures change.
   static:
+    needs: changes
+    if: needs.changes.outputs.docs != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -46,6 +66,8 @@ jobs:
       - run: pytest -q -rs --suite static --durations=10
 
   site:
+    needs: changes
+    if: needs.changes.outputs.docs != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -76,3 +98,25 @@ jobs:
       - run: playwright install --with-deps "$BROWSER"
       - run: python pipeline/bundle.py
       - run: pytest -q -rs --suite browser --shard "${{ matrix.shard }}" --durations=10
+
+  # Keep this name stable for branch protection, independent of the browser matrix.
+  required:
+    needs: [changes, style, static, site]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify expected jobs
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          STYLE: ${{ needs.style.result }}
+          DOCS: ${{ needs.changes.outputs.docs }}
+          STATIC: ${{ needs.static.result }}
+          SITE: ${{ needs.site.result }}
+        run: |
+          test "$CHANGES" = success
+          test "$STYLE" = success
+          expected=success
+          if [ "$DOCS" = true ]; then expected=skipped; fi
+          test "$STATIC" = "$expected"
+          test "$SITE" = "$expected"
