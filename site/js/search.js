@@ -44,7 +44,13 @@ async function loadStreets(place) {
 let index = null;
 async function loadSearch() {
   await Promise.all(EVERYWHERE.map(loadStreets));
-  index ||= { streets: EVERYWHERE.flatMap((place) => place.streets), codes: EVERYWHERE.flatMap((place) => place.codes) };
+  if (index) return;
+  const streets = EVERYWHERE.flatMap((place) => place.streets);
+  const localities = EVERYWHERE.flatMap((b) => [
+    { name: plain(b.name), council: b },
+    ...[...b.about.names, ...b.core.wards].map((town) => ({ name: plain(town.n), town })),
+  ]).sort((a, b) => b.name.length - a.name.length);
+  index = { streets, codes: EVERYWHERE.flatMap((place) => place.codes), localities, names: new Set(streets.map((s) => s.p)) };
 }
 
 // Shared links can only label the map with a street that actually crosses that area.
@@ -72,28 +78,43 @@ function addressParts(text) {
   let street = text
     .replace(/^((flat|apartment|apt|unit)( \w+)?( |$))?(\d+[a-z]?( |$))*/, "")
     .replace(/( (merseyside|england|uk))+$/, "");
-  const district = street.match(/ ((?:l|pr)\d{1,2})$/)?.[1].toUpperCase();
+  const district = street.match(/ ((?:l|pr?)\d{0,2})$/)?.[1].toUpperCase();
   if (district) street = street.slice(0, -district.length - 1).replace(/( (merseyside|england|uk))+$/, "");
   const council = EVERYWHERE.find((b) => street.endsWith(" " + plain(b.name)));
   if (council) street = street.slice(0, -council.name.length - 1);
-  const local = EVERYWHERE.flatMap((b) => [...b.about.names, ...b.core.wards])
-    .map((place) => ({ place, suffix: " " + plain(place.n) }))
-    .filter(({ suffix }) => street.endsWith(suffix))
-    .sort((a, b) => b.suffix.length - a.suffix.length)[0];
-  const town = local?.place;
-  if (local) street = street.slice(0, -local.suffix.length);
+
+  const local = index.localities.find((p) => p.town && street.endsWith(" " + p.name));
+  if (local) street = street.slice(0, -local.name.length - 1);
   const crosby = street.endsWith(" crosby");
   if (crosby) street = street.replace(/ crosby$/, "");
+
+  // Keep the street visible while someone types e.g. "Lord Street, Southp".
+  // A single matching suggestion still needs confirmation until the town is complete.
+  let pending = false;
+  let places = local ? [local] : [];
+  if (!local && !crosby && !index.names.has(street)) {
+    for (let cut = street.lastIndexOf(" "); cut > 0; cut = street.lastIndexOf(" ", cut - 1)) {
+      if (!index.names.has(street.slice(0, cut))) continue;
+      const prefix = street.slice(cut + 1);
+      places = index.localities.filter((p) => p.name.startsWith(prefix));
+      if (places.length) {
+        street = street.slice(0, cut);
+        pending = true;
+      }
+      break;
+    }
+  }
   const matches = (a) => {
-    // Use the main districts displayed for this area. A few outlying postcodes can cross its edge.
-    if (district && !a.pc.split(" and ").includes(district)) return false;
     if (council && council !== a.at) return false;
     if (crosby && a.ward.n !== "Great Crosby") return false;
-    if (!town) return true;
-    if (town.at !== a.at) return false;
-    return town === a.ward || town.wards?.includes(a.w) || town.areas?.includes(a.at.core.areas.indexOf(a));
+    if (!places.length) return true;
+    return places.some(({ council, town }) => {
+      if (council) return council === a.at;
+      if (town.at !== a.at) return false;
+      return town === a.ward || town.wards?.includes(a.w) || town.areas?.includes(a.at.core.areas.indexOf(a));
+    });
   };
-  return { street, matches, council, streetOnly: !!(district || town || crosby) };
+  return { street, matches, council, district, pending, streetOnly: !!(district || places.length || crosby) };
 }
 const spaced = (c) => `${c.slice(0, -3)} ${c.slice(-3)}`;
 function find(text) {
@@ -167,19 +188,27 @@ function find(text) {
       );
   let exact = places(score, wardScore);
   if (!exact.length) {
-    const { street, matches, council, streetOnly } = addressParts(q);
+    const { street, matches, council, district, pending, streetOnly } = addressParts(q);
     if (street !== q) {
       q = street;
       if (q.length < 2) return { none: "" };
       exact = places(score, wardScore);
       if ((council || streetOnly) && exact.length) {
         const nearby = [];
+        let typing = pending || (district && !/\d/.test(district));
         for (const r of exact) {
           if (!streetOnly && !r.street && r.at === council) nearby.push(r);
-          const a = r.areas?.find(matches);
+          // Use the main districts shown for the area. L1 can still become L18 or L19.
+          const sections = r.areas?.filter(matches) || [];
+          const districts = (a) => a.pc.split(" and ");
+          const exactDistrict = (a) => districts(a).includes(district);
+          const prefix = (a) => districts(a).some((d) => d !== district && d.startsWith(district));
+          if (district && sections.some(prefix)) typing = true;
+          const a = district ? sections.find(exactDistrict) || sections.find(prefix) : sections[0];
           if (a) nearby.push(a === r.a ? r : { ...r, a, sub: `${a.ward.n}, ${a.at.name}, ${r.areas.length} parts` });
         }
         // Never silently substitute another town when we cannot verify the requested area.
+        if (typing) return { list: (nearby.length ? nearby : exact).slice(0, 8), unfinished: true };
         if (!nearby.length) return { list: exact.slice(0, 8), close: true };
         exact = nearby;
       }
@@ -239,7 +268,8 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     if (text !== input.value) return;
     const found = find(text);
     results = (found.list || []).filter((r) => wards || r.a);
-    needsChoice = !!(found.close || found.partial);
+    needsChoice = !!(found.close || found.partial || found.unfinished);
+    list.classList.toggle("unfinished", !!found.unfinished);
     list.classList.toggle("partial", !!found.partial);
     list.classList.toggle("guess", !!found.close);
     at = -1;

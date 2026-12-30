@@ -272,3 +272,45 @@ def test_uncertain_locality_requires_a_choice(visit, text, option):
     look_up(page, text)
     expect(page.get_by_role("option").first).to_contain_text(option)
     expect(page.locator(".front")).to_be_visible()
+
+
+@pytest.mark.parametrize(
+    "street, suffix, expected",
+    [
+        ("Penny Lane", ", Liverpool L18", "ward, Liverpool"),
+        ("Lord Street", ", Southport", "Duke's ward, Sefton"),
+    ],
+)
+def test_keep_matches_while_typing_an_address(visit, street, suffix, expected):
+    page = visit(width=390)
+    box = page.get_by_role("combobox", name="Street or postcode")
+    box.fill(street)
+    expect(page.get_by_role("option").first).to_contain_text(street)
+    for char in suffix:
+        box.press_sequentially(char)
+        expect(page.get_by_role("option").first).to_contain_text(street)
+        expect(page.locator(".none")).to_be_hidden()
+        assert not page.evaluate("find(document.querySelector('[role=combobox]').value).none")
+    box.press("Enter")
+    expect(page.locator(".title")).to_contain_text(expected)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Penny Lane, Liv",
+        "Penny Lane Liverpool L",
+        "Penny Lane Liverpool L1",
+        "Stanley Road, Boot",
+        "Lord Street, Southp",
+        "Lord Street, PR",
+    ],
+)
+def test_incomplete_address_waits_for_confirmation(visit, query):
+    page = visit()
+    box = page.get_by_role("combobox", name="Street or postcode")
+    box.fill(query)
+    expect(page.locator(".unfinished")).to_be_visible()
+    box.press("Enter")
+    expect(page.locator(".front")).to_be_visible()
+    expect(page.get_by_role("option").first).to_be_visible()
