@@ -602,9 +602,9 @@ def test_downloads(visit):
         assert len(table) == rows and not any("undefined" in r.values() or None in r for r in table)
     assert not [k for k in table[0] if re.search("fuel|depriv|built|tax|fire", k)]
     assert [int(r["residents_2021"]) for r in table] == [w["v"][0] for w in core["wards"]]
-    assert [int(r[k]) for r in table for k in r if k.startswith("crimes_") and "pct" not in k] == [
-        x["crimes"] for x in facts["wards"]
-    ]
+    columns = ["crimes_two_years_earlier", "crimes_one_year_earlier", f"crimes_{for_site()['crimesColumns']}"]
+    assert [[int(r[k]) for k in columns] for r in table] == [x["crimeYears"] for x in facts["wards"]]
+    assert [int(r[columns[-1]]) for r in table] == [x["crimes"] for x in facts["wards"]]
 
 
 def test_school_links_lead_to_that_school(visit):
