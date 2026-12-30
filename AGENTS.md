@@ -1,1 +1,1 @@
-Follow the [contributor workflow](CONTRIBUTING.md) for development, testing and pull requests.
+Run `./check status` before editing. Use one worktree per task and coordinate overlapping files. Run `./check prepush` once for the final diff. Use focused tests during edits and leave full browser runs to CI. Read [Contributing](CONTRIBUTING.md) for setup, data changes and failures.
