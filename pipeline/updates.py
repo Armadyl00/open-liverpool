@@ -179,6 +179,16 @@ def banks():
     return f"March {load('facts')['city']['banks'][-1][0]}", f"March {newest}"
 
 
+def post_offices():
+    newest = re.search(r"/(20\d\d)-(\w+)-network-numbers", fetch.get(fetch.POST_OFFICES).text)
+    month = datetime.datetime.strptime(f"{newest[2][:3]} {newest[1]}", "%b %Y")
+    return load("facts")["city"]["postDate"], f"{month:%B %Y}"
+
+
+def pharmacies():
+    return load("facts")["city"]["pharmacyDate"], month_name(fetch.quarter_end(fetch.newest_file(*fetch.OPEN_PHARMACIES)[0]))
+
+
 def spills():
     years = re.findall(r"EDM_(20\d\d)_Storm_Overflow_Annual_Return", fetch.get(SPILLS).text)
     return re.search(r"EDM_(20\d\d)", str(fetch.SOURCES["overflows.zip"]))[1], max(years)
@@ -241,6 +251,8 @@ CHECKS = {
     "Supermarkets": shops,
     "Road injuries": roads,
     "Bank branches": banks,
+    "Post Offices": post_offices,
+    "Pharmacies": pharmacies,
     "Storm overflows": spills,
     "Train stations": trains,
     "Outdoor fires": fires,

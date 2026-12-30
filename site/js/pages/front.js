@@ -28,6 +28,9 @@ const OF = {
   electricity: "typically",
   gas: "typically",
   market: "typically",
+  post: "typically",
+  pharmacy: "typically",
+  library: "typically",
 };
 const answer = (key) => (ANSWERS[key] ? ANSWERS[key]() : show(key, cityGet(key)) + (OF[key] ? ` <small>${OF[key]}</small>` : ""));
 // Links to the same page for each borough.

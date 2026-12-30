@@ -30,6 +30,12 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Geolytix Retail Points, December 2026** ([supermarket locations](https://geolytix.com/blog/supermarket-retail-points/)). © Geolytix Ltd, under the Geolytix Open Data License of September 2021, which incorporates the Open Government Licence. The licence comes in the download. It asks for these credits: Contains public sector information licensed under the Open Government License v4.0. Contains Ordnance Survey data © Crown copyright and database right 2021. Contains Royal Mail data © Royal Mail copyright and database right 2021. Contains National Statistics data © Crown copyright and database right 2021.
 
+**Post Office branches, October 2026** ([Post Office](https://corporate.postoffice.co.uk/en/governance/key-reports-statements/network-report), the Post Offices in `facts.js` and the distances to them). Contains information licensed under the [Non-Commercial Government Licence v2.0](https://www.nationalarchives.gov.uk/doc/non-commercial-government-licence/version/2/). **You can't use this part of the data to make money.** The information may not be entirely up to date. The latest is on [Post Office Branch Finder](https://www.postoffice.co.uk/branch-finder).
+
+**[Consolidated Pharmaceutical List](https://opendata.nhsbsa.net/dataset/consolidated-pharmaceutical-list)** and **[Contractor Details](https://opendata.nhsbsa.net/dataset/contractor-details)** (NHS Business Services Authority, pharmacies). Open Government Licence v3.0.
+
+**Council libraries** are the names and postcodes published by [Liverpool City Council](https://liverpool.gov.uk/libraries/branch-libraries/) and [Sefton Council](https://www.sefton.gov.uk/libraries).
+
 **[Road safety open data](https://www.gov.uk/government/statistical-data-sets/road-safety-open-data)** (Department for Transport, road collisions and casualties, 2023 to 2025). © Crown copyright 2026. Open Government Licence v3.0.
 
 **Food Hygiene Rating Scheme** (Food Standards Agency). [Open data](https://ratings.food.gov.uk/open-data), under the Open Government Licence v3.0. The [terms of use](https://ratings.food.gov.uk/terms-and-conditions) require current ratings or a clear update date. Preserve the extract date with each copy. No rating images or agency logos are used. The street names in the lookup use the OpenStreetMap names credited above.

@@ -137,6 +137,21 @@ const marketTable = (list, from) =>
     ["Supermarket", from],
     list.map(([j, metres]) => [marketName(j), distance(metres)]),
   );
+const serviceName = (kind, j) => {
+  const { n, at } = facts.services[kind][j];
+  return kind === "bank" ? `${esc(n)}, near ${spaced(at)}` : `${esc(n)}, ${spaced(at)}`;
+};
+const serviceTable = (kind, list, from) =>
+  grid(
+    [SERVICE_WORDS[kind][0], from],
+    list.map(([j, metres]) => [serviceName(kind, j), distance(metres)]),
+  );
+const SERVICE_WORDS = {
+  bank: ["Bank or building society", "bank or building society"],
+  post: ["Post Office", "Post Office"],
+  pharmacy: ["Pharmacy", "pharmacy"],
+  library: ["Library", "council library"],
+};
 const bettingTable = (shops) =>
   grid(
     ["", "Address"],

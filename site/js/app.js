@@ -229,11 +229,11 @@ function draw(page, codes, query) {
     );
     return;
   }
-  // A postcode has its own distances to supermarkets, so work them out before showing the page.
+  // A postcode has its own distances to supermarkets and other services, so work them out before showing the page.
   const near = (page === "area" ? [note] : page === "compare" ? comparisonNotes : []).filter((n) => n?.code && !n.near);
   if (near.length) {
     const current = turn;
-    Promise.all(near.map(findMarkets)).then(() => turn === current && route());
+    Promise.all(near.map(findNearest)).then(() => turn === current && route());
     return;
   }
   const pages = {
