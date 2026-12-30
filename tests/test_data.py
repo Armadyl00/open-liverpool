@@ -71,7 +71,13 @@ def test_ward_prices_use_the_official_ward():
     with sales.open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
             place = postcodes.get(r["postcode"].replace(" ", ""))
-            if place and r["category"] == "A" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]:
+            if (
+                r["council"] == "Liverpool"
+                and place
+                and r["category"] == "A"
+                and r["type"] in "DSTF"
+                and SALES[0] <= r["date"] < SALES[1]
+            ):
                 counts[place[1] if len(place) > 1 else core["areas"][place[0]]["w"]] += 1
     assert counts == [w["sold"][1] for w in core["wards"]]
 
@@ -171,7 +177,7 @@ def test_stop_and_search_uses_official_wards():
     with source.open(encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if r["longitude"]]
     x, y = zip(*((float(r["longitude"]), float(r["latitude"])) for r in rows))
-    shapes = {f["properties"]["WD25CD"]: shape(f["geometry"]) for f in json.loads(outlines.read_text())["features"]}
+    shapes = {f["properties"]["WD26CD"]: shape(f["geometry"]) for f in json.loads(outlines.read_text())["features"]}
     for ward, built in zip(core["wards"], facts["wards"], strict=True):
         inside = shapely.contains_xy(shapes[ward["c"]], x, y).nonzero()[0]
         none = sum(rows[i]["outcome"] == "A no further action disposal" for i in inside)
@@ -278,7 +284,7 @@ def test_crime_kinds_add_up_everywhere():
         n = x["outcomeCrimes"]
         assert x["crime"] == (round(100 * sum(r[2] for r in x["outcomeTypes"]) / n) if n >= 50 else None)
     for name in ("crimes", "antisocial", "outcomeCrimes"):
-        missing = facts["city"][name + "OutsideWards"]
+        missing, extra = (facts["city"][name + place] for place in ("OutsideWards", "FromNextDoor"))
         assert 0 <= missing < facts["city"][name] / 100
         assert sum(x[name] for x in facts["areas"]) == facts["city"][name]
-        assert sum(x[name] for x in facts["wards"]) + missing == facts["city"][name]
+        assert sum(x[name] for x in facts["wards"]) + missing - extra == facts["city"][name]

@@ -30,7 +30,12 @@ def test_every_annual_price_matches_the_source():
     groups = defaultdict(list)
     with path.open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            if r["category"] != "A" or r["type"] not in ("D", "S", "T", "F") or not "2013-01-01" <= r["date"] < SALES[1]:
+            if (
+                r["council"] != "Liverpool"
+                or r["category"] != "A"
+                or r["type"] not in ("D", "S", "T", "F")
+                or not "2013-01-01" <= r["date"] < SALES[1]
+            ):
                 continue
             year = int(r["date"][:4])
             groups[year].append(int(r["price"]))

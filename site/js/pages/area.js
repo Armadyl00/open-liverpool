@@ -5,7 +5,7 @@ function area(code, params) {
   const i = core.areas.indexOf(a);
   const postcode = note && isHere(note.url) ? note : null;
   note = postcode;
-  const w = postcode ? core.wards[postcode.w] : wardOf(a);
+  const w = postcode ? postcode.codeWard : wardOf(a);
   const street = streetIn(a, params.get("street"));
   if (!street) return missing();
   const schools = inspectedSchools().filter((s) => core.wards[s.w] === w);
@@ -20,7 +20,7 @@ function area(code, params) {
   const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
   const areaOnly = params.has("areaOnly") || !!postcode;
   const heading = areaOnly ? areaName(a) : street;
-  const wardLink = `<a href="${wardUrl(w)}">${esc(w.n)} ward</a>`;
+  const wardLink = `<a href="${wardUrl(w)}">${esc(w.n)} ward</a>, ${borough.name}`;
   const locationText = postcode
     ? `Includes ${spaced(postcode.code)} · ${wardLink}`
     : `${a.n === street ? "Local area" : esc(areaName(a))} · ${wardLink}`;
@@ -32,7 +32,7 @@ function area(code, params) {
     (NAMES[k] || MEASURES[k].name) +
     (k === "crime" ? `<small>${WHEN.outcomes}</small>` : "") +
     (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
-  // The bar in the table, with a line for Liverpool.
+  // The bar in the table, with a line for the borough.
   function meter(k) {
     if (k === "decile") return `<td colspan="2">${tenBoxes(get(a, k))}</td>`;
     if (lists[k]) return `<td class="meter"></td><td class="city"></td>`;
@@ -79,7 +79,7 @@ function area(code, params) {
         <div class="summary"><strong class="scope">Area on the map</strong>
         <p>${summary(a)}</p><p class="src">Census 2021 · Sales ${WHEN.salesShort}</p></div></div>
       <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
-      <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in Liverpool"></svg></div>
+      <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in ${borough.name}"></svg></div>
     <section class="w onstreet" hidden></section>
     <div class="w around"><h2>${esc(areaName(a))}</h2>
       <p class="cap">These figures cover the area outlined on the map.</p>
@@ -88,7 +88,7 @@ function area(code, params) {
     <div id="part" role="tabpanel" tabindex="-1"><div class="w charted"></div>
       <div class="w split"><div><table class="sheet">
         <thead><tr><th><span class="hide">Figure</span></th><th>Here</th><td class="meter"></td>
-          <th><span class="mark">Liverpool</span></th></tr></thead>
+          <th><span class="mark">${borough.name}</span></th></tr></thead>
         <tbody></tbody></table><div class="extra"></div></div>
       <section class="detail" aria-live="polite"></section></div></div>
     <div class="w"><p class="actions"><a class="btn with">Compare with another street</a>
@@ -177,17 +177,16 @@ function area(code, params) {
   });
   openPart();
   fill();
-  return `${heading}, Liverpool | Open Liverpool`;
+  return `${heading}, ${borough.name} | Open Liverpool`;
 }
 
 // What is known about the street itself, along its whole length, rather than the areas it runs through.
 function onStreet(el, a, street) {
   const mine = turn;
   const fill = () => {
-    const i = core.areas.indexOf(a);
-    const at = index.streets.findIndex((s) => s.n === street && s.areas.includes(i));
-    if (mine !== turn || at < 0) return;
-    const [sales, price, food, standard] = OL.store.onstreet[at];
+    const found = a.at.streets.find((s) => s.n === street && s.areas.includes(a));
+    if (mine !== turn || !found) return;
+    const [sales, price, food, standard] = OL.store[`${a.at.path}onstreet`][found.row];
     const matches = sales
       ? `${number(sales)} residential ${sales === 1 ? "sale" : "sales"} matched`
       : "No residential sales matched";
@@ -201,18 +200,17 @@ function onStreet(el, a, street) {
       <p class="src">Food Standards Agency, ${day(facts.city.foodDate)}</p></div>`
       : "";
     el.innerHTML = `<h2>On ${esc(street)}</h2><div class="cards">${homes}${places}</div>
-      <p class="cap">Matched by street name across Liverpool. Recent sales can take months to appear.</p>`;
+      <p class="cap">Matched by street name across ${borough.name}. Recent sales can take months to appear.</p>`;
     el.hidden = false;
   };
-  Promise.all([loadSearch(), OL.load("onstreet")]).then(fill, () => {});
+  Promise.all([loadStreets(a.at), OL.load(`${a.at.path}onstreet`)]).then(fill, () => {});
 }
 // Says how much ground the area covers, as its name alone can suggest a single street.
 function areaSize(el, a) {
   const mine = turn;
-  loadSearch().then(
+  loadStreets(a.at).then(
     () => {
-      const i = core.areas.indexOf(a);
-      const n = index.streets.filter((s) => s.areas.includes(i)).length;
+      const n = a.at.streets.filter((s) => s.areas.includes(a)).length;
       if (mine !== turn || n < 2) return;
       $(".scope").textContent = `Map area · ${number(n)} streets`;
       el.textContent = `These figures cover the outline on the map, which takes in all or part of ${n} streets.`;
@@ -223,12 +221,13 @@ function areaSize(el, a) {
 
 // The distances from the postcode that was searched for, in place of those for the area. It is all worked out on this page.
 function marketsFrom(el, code) {
+  const place = borough;
   const mine = turn;
-  Promise.all([loadSearch(), OL.load("points")]).then(
+  Promise.all([loadSearch(), OL.load(`${borough.path}points`)]).then(
     () => {
-      const at = [...index.codes.keys()].indexOf(code);
+      const at = place.codes.findIndex(([c]) => c === code);
       if (mine !== turn || !el.isConnected || at < 0) return;
-      const [e, n] = [0, 3].map((k) => parseInt(OL.store.points.substr(at * 6 + k, 3), 36));
+      const [e, n] = [0, 3].map((k) => parseInt(OL.store[`${place.path}points`].substr(at * 6 + k, 3), 36));
       const near = facts.markets.map((s, j) => [j, Math.hypot(s.e - e, s.s - n)]).sort((a, b) => a[1] - b[1]);
       const discount = near.find(([j]) => facts.markets[j].cheap);
       el.innerHTML = `<h2>${distance(near[0][1])} from ${spaced(code)} to ${marketName(near[0][0])}</h2>
@@ -271,7 +270,7 @@ function nextDoor(a, street, key) {
 function hereAndCity(key, here) {
   const city = cityGet(key);
   const width = (v) => (v / Math.max(here, city)) * 70;
-  return labelledBar("Here", width(here), BLUE, show(key, here)) + labelledBar("Liverpool", width(city), GREY, show(key, city));
+  return labelledBar("Here", width(here), BLUE, show(key, here)) + labelledBar(borough.name, width(city), GREY, show(key, city));
 }
 // Shoplifting is rarely solved and drug crimes usually are, so this is the figure the area's own mix of crimes would give.
 const usualCrime = ({ outcomeTypes, outcomeCrimes }) =>
@@ -287,10 +286,11 @@ const DETAILS = {
     const { bands, bills } = facts.city;
     const rows = bills.map((bill, i) => ["ABCDEFGH"[i], money(Math.round(bill)), whole(a.x.bands[i]), whole(bands[i])]);
     const share = a.x.tax
-      ? `<p class="cap">That is ${tenth(a.x.tax)} of what a typical home here sells for. Across Liverpool it is ${tenth(facts.city.tax)}.</p>`
+      ? `<p class="cap">That is ${tenth(a.x.tax)} of what a typical home here sells for. Across ${borough.name} it is ${tenth(facts.city.tax)}.</p>`
       : "";
-    return `<h2>${money(a.x.bill)} average bill</h2>${hereAndCity("tax", a.x.bill)}${share}${grid(
-      ["Band", "2026/27 bill", "Homes here", "Liverpool"],
+    const parishes = borough.parishes ? `<p class="cap">${borough.parishes}</p>` : "";
+    return `<h2>${money(a.x.bill)} average bill</h2>${hereAndCity("tax", a.x.bill)}${share}${parishes}${grid(
+      ["Band", "2026/27 bill", "Homes here", borough.name],
       rows.filter((_, i) => a.x.bands[i] || bands[i]),
     )}`;
   },
@@ -301,7 +301,7 @@ const DETAILS = {
       ([k]) => types[k][0] !== null,
     );
     const table = grid(
-      [WHEN.salesYears, "Here", "Liverpool"],
+      [WHEN.salesYears, "Here", borough.name],
       kinds.map(([k, name]) => [name, pounds(types[k][0]), pounds(core.citySold[4][k][0])]),
     );
     return `<h2>${pounds(now)} typical sold price</h2>${then ? line(WHEN.salesYearsBefore, then, thenSales) : ""}${line(WHEN.salesYears, now, sales)}
@@ -325,7 +325,7 @@ const DETAILS = {
   crime: ({ x }) =>
     `<h2>${x.crime}% closed with no suspect identified</h2>
     <p class="cap">Of ${number(x.outcomeCrimes)} crimes recorded from ${WHEN.outcomes}. We allow six months for outcomes.</p>
-    <p class="cap">The same mix of crimes across Liverpool would give ${usualCrime(x)}%.</p>${grid(
+    <p class="cap">The same mix of crimes across ${borough.name} would give ${usualCrime(x)}%.</p>${grid(
       ["", "Crimes", "No suspect identified"],
       [...x.outcomeTypes].sort((p, q) => q[1] - p[1]).map(([kind, all, none]) => [facts.city.outcomeTypes[kind][0], all, none]),
     )}`,
@@ -334,7 +334,7 @@ const DETAILS = {
   market: ({ x }) => `<div class="nearest"><h2>${distance(x.market)} to the nearest supermarket</h2>
       ${hereAndCity("market", x.market)}
       ${marketTable(x.markets, "Typical distance")}
-      <p class="cap">The nearest Aldi or Lidl is typically ${distance(x.discount)} away. Across Liverpool it is ${distance(facts.city.discount)}.</p></div>
+      <p class="cap">The nearest Aldi or Lidl is typically ${distance(x.discount)} away. Across ${borough.name} it is ${distance(facts.city.discount)}.</p></div>
     <p class="cap">${MEASURES.market.explain} Independent shops and smaller branches aren’t included.</p>`,
   take({ x }) {
     if (!x.take) return "<h2>No takeaways</h2>";

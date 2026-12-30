@@ -1,4 +1,4 @@
-"""Write site/data/about.js: "What is it like to live in?" for every ward, and for names shared by several wards.
+"""Write about.js for each borough: "What is it like to live in?" for every ward, and for names shared by several wards.
 
 It only reads core.js and facts.js, so run it after build.py and facts.py.
 """
@@ -7,47 +7,59 @@ import json
 
 import build
 import periods
+from places import HERE, each
 
 # Everyday names that the council splits between wards. Each gets a page with its wards side by side.
 NAMES = {
-    "Clubmoor": ["Clubmoor East", "Clubmoor West"],
-    "Everton": ["Everton East", "Everton North", "Everton West"],
-    "Fazakerley": ["Fazakerley East", "Fazakerley North", "Fazakerley West"],
-    "Kirkdale": ["Kirkdale East", "Kirkdale West"],
-    "Liverpool city centre": ["City Centre North", "City Centre South"],
-    "Old Swan": ["Old Swan East", "Old Swan West"],
-    "Tuebrook": ["Tuebrook Breckside Park", "Tuebrook Larkhill"],
-    "Wavertree": ["Wavertree Garden Suburb", "Wavertree Village"],
-    "West Derby": ["West Derby Deysbrook", "West Derby Leyfield", "West Derby Muirhead"],
-    "Woolton": ["Much Woolton & Hunts Cross", "Woolton Village"],
+    "Liverpool": {
+        "Clubmoor": ["Clubmoor East", "Clubmoor West"],
+        "Everton": ["Everton East", "Everton North", "Everton West"],
+        "Fazakerley": ["Fazakerley East", "Fazakerley North", "Fazakerley West"],
+        "Kirkdale": ["Kirkdale East", "Kirkdale West"],
+        "Liverpool city centre": ["City Centre North", "City Centre South"],
+        "Old Swan": ["Old Swan East", "Old Swan West"],
+        "Tuebrook": ["Tuebrook Breckside Park", "Tuebrook Larkhill"],
+        "Wavertree": ["Wavertree Garden Suburb", "Wavertree Village"],
+        "West Derby": ["West Derby Deysbrook", "West Derby Leyfield", "West Derby Muirhead"],
+        "Woolton": ["Much Woolton & Hunts Cross", "Woolton Village"],
+    },
+    "Sefton": {
+        "Bootle": ["Bootle East", "Bootle West"],
+        "Formby": ["Formby East", "Formby West"],
+        "Maghull": ["Aintree & Maghull South", "Lydiate & Maghull West", "Maghull East"],
+        "Netherton": ["Netherton North", "Netherton South & Orrell"],
+        "Southport": ["Ainsdale", "Birkdale", "Cambridge", "Duke's", "Kew", "Meols", "Norwood"],
+    },
 }
 # Well-known quarters that match no ward, made from the small areas that mostly fall inside them. Overlaps were measured
 # on 29 December 2026 against the streets around each quarter, and the Canning Street conservation area (CA002).
 QUARTERS = {
-    "Baltic Triangle": (
-        ["Cornhill", "Newhall Street", "Upper Frederick Street"],
-        "No council ward matches the Baltic Triangle. These three small areas cover most of it and some streets around it.",
-    ),
-    "Georgian Quarter": (
-        ["Cathedral Gate", "Falkner Street", "Huskisson Street"],
-        "No council ward matches the Georgian Quarter. These three small areas cover most of the council’s "
-        "Canning Street conservation area and some streets around it.",
-    ),
-    "Ropewalks": (
-        ["Seel Street"],
-        "No council ward matches Ropewalks. This small area covers about half of it, around Seel Street. "
-        "We leave out the rest because its figures are mixed with those for Liverpool ONE and Rodney Street.",
-    ),
+    "Liverpool": {
+        "Baltic Triangle": (
+            ["Cornhill", "Newhall Street", "Upper Frederick Street"],
+            "No council ward matches the Baltic Triangle. These three small areas cover most of it and some streets around it.",
+        ),
+        "Georgian Quarter": (
+            ["Cathedral Gate", "Falkner Street", "Huskisson Street"],
+            "No council ward matches the Georgian Quarter. These three small areas cover most of the council’s "
+            "Canning Street conservation area and some streets around it.",
+        ),
+        "Ropewalks": (
+            ["Seel Street"],
+            "No council ward matches Ropewalks. This small area covers about half of it, around Seel Street. "
+            "We leave out the rest because its figures are mixed with those for Liverpool ONE and Rodney Street.",
+        ),
+    },
 }
-UNCLEAR = {"Arundel", "Church", "County"}  # names that need "ward" after them to make sense
+UNCLEAR = {"Arundel", "Cambridge", "Church", "County", "Duke's", "Ford"}  # names that need "ward" after them to make sense
 NOCAR, PRIVATE, SOCIAL, OWNED = 2, 3, 4, 5  # positions in each place's list of figures
-NUMBER = {2: "two", 3: "three"}
+NUMBER = {2: "two", 3: "three", 7: "seven"}
 STEADY = 30  # a typical price from fewer sales than this comes with a warning
 BUSY = 1.5  # how far above the city's crime rate a place must be before we explain visitors
 
 
 def load(name):
-    text = (build.ROOT / "site" / "data" / f"{name}.js").read_text(encoding="utf-8")
+    text = (build.OUT / f"{name}.js").read_text(encoding="utf-8")
     return json.JSONDecoder().raw_decode(text, text.index(",") + 1)[0]
 
 
@@ -61,7 +73,8 @@ def ask(name):
         name += " ward"
     if name.endswith(("Triangle", "Quarter")):
         name = f"the {name}"
-    return f"What is {name}{'' if 'Liverpool' in name else ', Liverpool'} like to live in?"
+    known = HERE.name in name or name in NAMES["Sefton"]  # Southport and Bootle are known by name alone
+    return f"What is {name}{'' if known else f', {HERE.name}'} like to live in?"
 
 
 VISITORS = " Crimes against visitors and people who work here are counted, but the population only includes residents."
@@ -80,7 +93,7 @@ def homes(figures, city):
     }
     most = max(kinds, key=lambda k: figures[k])
     start = "Most homes are" if figures[most] > 50 else "The largest group of homes is"
-    return f"{start} {kinds[most]}: {whole(figures[most])}%, compared with {whole(city[most])}% across Liverpool."
+    return f"{start} {kinds[most]}: {whole(figures[most])}%, compared with {whole(city[most])}% across {HERE.name}."
 
 
 def about(ward, more, core, facts):
@@ -90,16 +103,16 @@ def about(ward, more, core, facts):
         gap = price / usual - 1
         words = "cost about the same as" if abs(gap) < 0.05 else "are cheaper than" if gap < 0 else "cost more than"
         typical = f"A typical one sold for {pounds(price)}, compared with {pounds(usual)}."
-        say.append(f"Homes {words} in Liverpool overall. {typical}")
+        say.append(f"Homes {words} in {HERE.name} overall. {typical}")
     say.append(homes(ward["v"], city))
-    say.append(f"{whole(ward['v'][NOCAR])}% of homes have no car or van. Across Liverpool it is {whole(city[NOCAR])}%.")
-    crime = f"Police recorded {more['crimes']:,} crimes in a year."
-    here, there = (rate(x["crimes"], x["residents"]) for x in (more, facts["city"]))
-    crime += (
-        f" That’s {here:,} per 1,000 residents in mid-{facts['city']['residentsYear']}, compared with {there} across Liverpool."
-    )
-    if here > BUSY * there:
-        crime += VISITORS
+    say.append(f"{whole(ward['v'][NOCAR])}% of homes have no car or van. Across {HERE.name} it is {whole(city[NOCAR])}%.")
+    crime, here = f"Police recorded {more['crimes']:,} crimes in a year.", None
+    if more["residents"]:  # ONS has no estimates yet for wards as new as Sefton's
+        here, there = (rate(x["crimes"], x["residents"]) for x in (more, facts["city"]))
+        year = facts["city"]["residentsYear"]
+        crime += f" That’s {here:,} per 1,000 residents in mid-{year}, compared with {there} across {HERE.name}."
+        if here > BUSY * there:
+            crime += VISITORS
     return {"ask": ask(ward["n"]), "say": [*say, crime], "rate": here}
 
 
@@ -108,10 +121,10 @@ def named(name, start, group, kind, counts, rates, core, facts):
     city = core["city"]
 
     def across(what, values, write, overall):
-        there = f"Across Liverpool it is {write(overall)}."
+        there = f"Across {HERE.name} it is {write(overall)}."
         low, high = min(values), max(values)
         if write(low) == write(high):
-            return f"{what} are {write(low)} in {'both' if len(values) == 2 else 'all three'}. {there}"
+            return f"{what} are {write(low)} in {'both' if len(values) == 2 else f'all {NUMBER[len(values)]}'}. {there}"
         at = lambda v: group[values.index(v)]["n"]
         return f"{what} run from {write(low)} in {at(low)} to {write(high)} in {at(high)}. {there}"
 
@@ -119,11 +132,12 @@ def named(name, start, group, kind, counts, rates, core, facts):
     if min(x["sold"][1] for x in group) < STEADY:
         prices += " Few homes sold in some parts, so treat the prices as a guide."
     crime = f"Police recorded {sum(counts):,} crimes in a year across these {NUMBER[len(group)]} {kind}."
-    usual = rate(facts["city"]["crimes"], facts["city"]["residents"])
-    label = f"Crimes per 1,000 residents in mid-{facts['city']['residentsYear']}"
-    crime += " " + across(label, rates, lambda v: f"{v:,}", usual)
-    if max(rates) > BUSY * usual:
-        crime += VISITORS
+    if all(rates):
+        usual = rate(facts["city"]["crimes"], facts["city"]["residents"])
+        label = f"Crimes per 1,000 residents in mid-{facts['city']['residentsYear']}"
+        crime += " " + across(label, rates, lambda v: f"{v:,}", usual)
+        if max(rates) > BUSY * usual:
+            crime += VISITORS
     cars = across("Homes without a car", [x["v"][NOCAR] for x in group], lambda v: f"{whole(v)}%", city[NOCAR])
     return {"n": name, "ask": ask(name), "say": [start, prices, cars, crime], "rates": rates}
 
@@ -132,7 +146,7 @@ def split_name(name, inside, core, facts, out):
     at = {w["n"]: i for i, w in enumerate(core["wards"])}
     ids = [at[w] for w in inside]
     many = NUMBER[len(ids)]
-    start = f"The council splits this part of the city into {many} wards: {listed(inside)}."
+    start = f"The council splits this part of {HERE.region} into {many} wards: {listed(inside)}."
     group, rates = [core["wards"][i] for i in ids], [out[i]["rate"] for i in ids]
     counts = [facts["wards"][i]["crimes"] for i in ids]
     return named(name, start, group, "wards", counts, rates, core, facts) | {"wards": ids}
@@ -159,11 +173,11 @@ def main():
         "city": rate(facts["city"]["crimes"], facts["city"]["residents"]),
         "dates": f"Sold prices {dates['sales']}. Crimes {dates['crimes']}. Homes and cars from the 2021 Census.",
         "wards": out,
-        "names": [split_name(name, inside, core, facts, out) for name, inside in NAMES.items()]
-        + [quarter(name, inside, start, core, facts) for name, (inside, start) in QUARTERS.items()],
+        "names": [split_name(name, inside, core, facts, out) for name, inside in NAMES[HERE.name].items()]
+        + [quarter(name, inside, start, core, facts) for name, (inside, start) in QUARTERS.get(HERE.name, {}).items()],
     }
-    print(f"about: {build.write('about', data) / 1e3:.0f} KB")
+    print(f"about: {build.write(HERE.path + 'about', data) / 1e3:.0f} KB")
 
 
 if __name__ == "__main__":
-    main()
+    each(main)

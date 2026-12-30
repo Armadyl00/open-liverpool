@@ -24,7 +24,7 @@ def raw(name):
     if not path.exists():
         pytest.skip("run pipeline/fetch.py first")
     with path.open(encoding="utf-8") as f:
-        yield from csv.DictReader(f)
+        yield from (r for r in csv.DictReader(f) if r.get("council", "Liverpool") == "Liverpool")
 
 
 def test_every_street_has_a_row():

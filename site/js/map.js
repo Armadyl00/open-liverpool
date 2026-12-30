@@ -2,6 +2,7 @@
 const OL = (() => {
   const store = {},
     waiting = {};
+  let origin; // where the shapes are measured from. It is the same for every borough
   // Found from this script's own address, as pages sit in different folders. The single-file copy has no address.
   const from = document.currentScript.src;
   const base = from ? new URL("../data/", from).href : "data/";
@@ -9,6 +10,7 @@ const OL = (() => {
   // Data files call OL.data(name, value). This also works when the page is opened straight from disk.
   function data(name, value) {
     store[name] = value;
+    if (value.origin) origin = value.origin;
     (waiting[name] || []).forEach((w) => w.done(value));
     delete waiting[name];
   }
@@ -102,10 +104,10 @@ const OL = (() => {
     item.path = path(item.rings, true);
     item.box = bounds(item.rings);
   };
-  const toLatLng = (x, y) => L.CRS.EPSG3857.pointToLatLng(L.point(x + store.core.origin[0], y + store.core.origin[1]), 18);
+  const toLatLng = (x, y) => L.CRS.EPSG3857.pointToLatLng(L.point(x + origin[0], y + origin[1]), 18);
   const toLocal = (latlng) => {
     const p = L.CRS.EPSG3857.latLngToPoint(latlng, 18);
-    return [p.x - store.core.origin[0], p.y - store.core.origin[1]];
+    return [p.x - origin[0], p.y - origin[1]];
   };
   const boxBounds = ([a, b, c, d]) => L.latLngBounds(toLatLng(a, b), toLatLng(c, d));
 
@@ -163,10 +165,10 @@ const OL = (() => {
       c.style.height = `${size.y}px`;
       const zoom = this._map.getZoom(),
         scale = 2 ** (zoom - 18),
-        origin = this._map.getPixelOrigin(),
-        [ox, oy] = store.core.origin;
-      const dx = ox * scale - origin.x - b.min.x,
-        dy = oy * scale - origin.y - b.min.y;
+        corner = this._map.getPixelOrigin(),
+        [ox, oy] = origin;
+      const dx = ox * scale - corner.x - b.min.x,
+        dy = oy * scale - corner.y - b.min.y;
       draw(this._ctx, this.view, { zoom, scale, ratio, dx, dy, w: size.x, h: size.y });
       this.fire("update");
     },
@@ -176,8 +178,8 @@ const OL = (() => {
   });
 
   function draw(ctx, view, m) {
-    const core = store.core,
-      st = store.streets,
+    const { core, path: from } = view.at,
+      st = store[`${from}streets`],
       S = m.scale;
     const near = view.kind !== "city" || m.zoom >= STREETS_FROM;
     ctx.setTransform(m.ratio, 0, 0, m.ratio, 0, 0);
@@ -197,7 +199,7 @@ const OL = (() => {
       ctx.globalAlpha = 1;
     };
     const visible = ([a, b, c, d]) => c * S + m.dx > 0 && a * S + m.dx < m.w && d * S + m.dy > 0 && b * S + m.dy < m.h;
-    fill(once("land", core.land, true), view.kind === "city" ? COLOURS.cityLand : COLOURS.land);
+    fill(once(`${from}land`, core.land, true), view.kind === "city" ? COLOURS.cityLand : COLOURS.land);
 
     if (view.kind === "city" && !near) {
       if (view.fine)
@@ -227,16 +229,16 @@ const OL = (() => {
       const tint = view.colour ? 0.55 : 1;
       if (view.kind !== "city") {
         ctx.globalAlpha = tint;
-        fill(once("parks", st.parks, true), COLOURS.park);
+        fill(once(`${from}parks`, st.parks, true), COLOURS.park);
         ctx.globalAlpha = 1;
       }
-      fill(once("lakes", st.water, true), COLOURS.water);
+      fill(once(`${from}lakes`, st.water, true), COLOURS.water);
       if (!view.colour) chosen.forEach((s) => fill(s.area.path, mix(s.colour, 0.74)));
       const z = m.zoom,
         wide = Math.max(0.4, 2 ** ((z - 15.5) * 0.8));
-      if (z >= 14) line(once("minor", st.minor), "#fff", 5 * wide, 0.8);
-      line(once("mid", st.mid), "#fff", 9 * wide);
-      line(once("main", st.main), "#fff", 13 * wide);
+      if (z >= 14) line(once(`${from}minor`, st.minor), "#fff", 5 * wide, 0.8);
+      line(once(`${from}mid`, st.mid), "#fff", 9 * wide);
+      line(once(`${from}main`, st.main), "#fff", 13 * wide);
       if (z >= 16.4) {
         core.areas.forEach((a, i) => {
           if (visible(a.box) && !chosen.some((s) => s.i === i)) {
@@ -263,8 +265,8 @@ const OL = (() => {
   const homePath = (code, text) => once(`homes-${code}`, text, true);
 
   function labels(ctx, view, m, near) {
-    const core = store.core,
-      st = store.streets,
+    const { core } = view.at,
+      st = store[`${view.at.path}streets`],
       taken = [],
       S = m.scale;
     ctx.textAlign = "center";
@@ -316,6 +318,15 @@ const OL = (() => {
         "Kirkdale",
         "Norris Green",
         "Aigburth",
+        "Southport",
+        "Bootle",
+        "Formby",
+        "Maghull",
+        "Crosby",
+        "Ainsdale",
+        "Netherton",
+        "Churchtown",
+        "Hightown",
       ];
       const most = m.zoom < 11.2 ? 6 : m.zoom < 12.2 ? 9 : 99;
       const order = [...core.places]
@@ -385,7 +396,7 @@ const OL = (() => {
       maxZoom: 18,
       scrollWheelZoom: wheel,
       dragging: !L.Browser.mobile,
-      maxBounds: boxBounds(store.core.box).pad(0.6),
+      maxBounds: boxBounds(view.at.core.box).pad(0.6),
       maxBoundsViscosity: 0.8,
       zoomAnimation: !matchMedia("(prefers-reduced-motion: reduce)").matches,
     });

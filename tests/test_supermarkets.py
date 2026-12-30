@@ -17,11 +17,26 @@ CODES = list(postcodes)
 POINTS = data("points")
 
 
-def distances(code):
+def sefton_postcodes():
+    found = {}
+    for entry in data("sefton/search")["postcodes"].split():
+        code, *where = entry.split(":")
+        found[code] = [int(v) for v in where]
+    return found
+
+
+# What to check for each borough: its data, postcodes, files of postcodes and the shops on the far side of its rivers.
+BOROUGHS = {
+    "Liverpool": (core, facts, postcodes, POINTS, "l", ("CH",)),
+    "Sefton": (data("sefton/core"), data("sefton/facts"), sefton_postcodes(), data("sefton/points"), "lpr", ("CH", "FY")),
+}
+
+
+def distances(code, codes=CODES, points=POINTS, shops=SHOPS):
     """From a postcode to every shop on the site, using only the site's own data."""
-    at = CODES.index(code) * 6
-    e, n = (int(POINTS[at + k : at + k + 3], 36) for k in (0, 3))
-    return [math.hypot(s["e"] - e, s["s"] - n) for s in SHOPS]
+    at = codes.index(code) * 6
+    e, n = (int(points[at + k : at + k + 3], 36) for k in (0, 3))
+    return [math.hypot(s["e"] - e, s["s"] - n) for s in shops]
 
 
 def said(metres):
@@ -29,25 +44,36 @@ def said(metres):
     return "Under 50 m" if near < 50 else f"{near} m" if near < 1000 else f"{metres / 1000:.1f} km"
 
 
-def test_every_postcode_has_the_right_place():
+def postcode_rows(z, files):
+    for name in {"l": ["l"], "lpr": ["l", "pr"]}[files]:
+        yield from csv.reader(io.TextIOWrapper(z.open(f"Data/CSV/{name}.csv"), "utf-8"))
+
+
+@pytest.mark.parametrize("name", BOROUGHS)
+def test_every_postcode_has_the_right_place(name):
+    core, facts, postcodes, points, files, across = BOROUGHS[name]
+    codes = list(postcodes)
     source = ROOT / "raw/codepo.zip"
     if not source.exists():
         pytest.skip("run pipeline/fetch.py first")
     with zipfile.ZipFile(source) as z:
-        rows = {r[0].replace(" ", ""): r for r in csv.reader(io.TextIOWrapper(z.open("Data/CSV/l.csv"), "utf-8"))}
-    assert len(POINTS) == 6 * len(CODES)
-    corner = [min(int(rows[c][k]) for c in CODES) for k in (2, 3)]
-    for i, c in enumerate(CODES):
+        rows = {r[0].replace(" ", ""): r for r in postcode_rows(z, files)}
+    assert len(points) == 6 * len(codes)
+    corner = [min(int(rows[c][k]) for c in codes) for k in (2, 3)]
+    for i, c in enumerate(codes):
         for k in (0, 1):
-            assert int(POINTS[6 * i + 3 * k : 6 * i + 3 * k + 3], 36) == int(rows[c][2 + k]) - corner[k], c
+            assert int(points[6 * i + 3 * k : 6 * i + 3 * k + 3], 36) == int(rows[c][2 + k]) - corner[k], c
 
 
-def test_figures_are_the_middle_postcode():
-    away = [min(distances(c)) for c in CODES]
+@pytest.mark.parametrize("name", BOROUGHS)
+def test_figures_are_the_middle_postcode(name):
+    core, facts, postcodes, points, files, across = BOROUGHS[name]
+    codes, shops = list(postcodes), facts["markets"]
+    away = [min(distances(c, codes, points, shops)) for c in codes]
     assert facts["city"]["market"] == pytest.approx(statistics.median(away), abs=1)
     assert facts["city"]["marketFar"] == round(100 * sum(d > 1000 for d in away) / len(away))
     each, wards = [[] for _ in core["areas"]], [[] for _ in core["wards"]]
-    for c, d in zip(CODES, away):
+    for c, d in zip(codes, away):
         area, *ward = postcodes[c]
         each[area].append(d)
         wards[ward[0] if ward else core["areas"][area]["w"]].append(d)
@@ -56,7 +82,10 @@ def test_figures_are_the_middle_postcode():
         assert x["discount"] >= x["market"]
 
 
-def test_which_shops_count():
+@pytest.mark.parametrize("name", BOROUGHS)
+def test_which_shops_count(name):
+    core, facts, postcodes, points, files, across = BOROUGHS[name]
+    shops = facts["markets"]
     path = ROOT / "raw/shops.csv"
     if not path.exists():
         pytest.skip("run pipeline/fetch.py first")
@@ -65,22 +94,20 @@ def test_which_shops_count():
     here = lambda r: r["postcode"].replace(" ", "") in postcodes
     left_out = ("Costco", "Makro", "Asda Living", "Marks and Spencer Outlet")
     big = [r for r in rows if here(r) and not r["size_band"].startswith("< 3,013") and r["fascia"] not in left_out]
-    # A straight line must not cross the Mersey to Birkenhead or Ellesmere Port.
+    # A straight line must not cross the Mersey to Birkenhead or Ellesmere Port, or the Ribble to Lytham.
     with zipfile.ZipFile(ROOT / "raw/codepo.zip") as z:
-        places = [
-            r for r in csv.reader(io.TextIOWrapper(z.open("Data/CSV/l.csv"), "utf-8")) if r[0].replace(" ", "") in postcodes
-        ]
+        places = [r for r in postcode_rows(z, files) if r[0].replace(" ", "") in postcodes]
     e, n = (min(int(r[k]) for r in places) for k in (2, 3))
     inside = unlisted = 0
-    for s in SHOPS:
+    for s in shops:
         found = [r for r in rows if math.hypot(float(r["bng_e"]) - e - s["e"], float(r["bng_n"]) - n - s["s"]) < 2]
-        assert len(found) == 1 and not found[0]["postcode"].startswith("CH"), s
+        assert len(found) == 1 and not found[0]["postcode"].startswith(across), s
         # A new postcode can be missing from the Ordnance Survey list, so the city's outline decides.
         inside += s["in"]
         unlisted += s["in"] and not here(found[0])
     assert inside == len(big) + unlisted and unlisted <= 1
-    assert not any(any(ch.isdigit() for ch in s["at"]) for s in SHOPS)
-    names = [(s["n"], s["at"]) for s in SHOPS]
+    assert not any(any(ch.isdigit() for ch in s["at"].replace("Central 12", "")) for s in shops)
+    names = [(s["n"], s["at"]) for s in shops]
     assert len(set(names)) == len(names)
 
 

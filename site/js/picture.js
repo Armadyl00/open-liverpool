@@ -19,13 +19,18 @@ async function picture(a, street, key) {
     x.fillText(s, px, py);
     return x.measureText(s).width;
   };
-  await Promise.all([OL.load("streets"), OL.load(a.c, "homes/")]);
+  await Promise.all([OL.load(`${a.at.path}streets`), OL.load(a.c, "homes/")]);
   x.fillStyle = "#fff";
   x.fillRect(0, 0, W, H);
   text(street, 60, 118, 84, 700);
-  text(`and nearby streets, mostly in ${wardOf(a).n} ward`, 60, 176, 36, 400, "#566066");
+  text(`and nearby streets, mostly in ${wardOf(a).n} ward, ${a.at.name}`, 60, 176, 36, 400, "#566066");
   x.drawImage(
-    OL.picture({ kind: "area", selected: [{ i: core.areas.indexOf(a), colour: BLUE }], names: [street] }, a.box, W / 2, 290),
+    OL.picture(
+      { kind: "area", at: a.at, selected: [{ i: core.areas.indexOf(a), colour: BLUE }], names: [street] },
+      a.box,
+      W / 2,
+      290,
+    ),
     0,
     216,
     W,
@@ -50,7 +55,7 @@ async function picture(a, street, key) {
       `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="301" viewBox="0 0 600 188">${SYMBOLS}${rows}</svg>`,
     );
     x.drawImage(img, 60, 908, 960, 301);
-    text(`Across Liverpool it was ${inHundred(cityGet(key))}.`, 60, 1250, 34);
+    text(`Across ${borough.name} it was ${inHundred(cityGet(key))}.`, 60, 1250, 34);
   }
   const mark = await drawing(LOGO.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="72" height="88" '));
   x.drawImage(mark, 60, 1282, 34, 42);
@@ -93,7 +98,7 @@ async function openPicture(a, street, key) {
   d.showModal();
   try {
     const blob = await picture(a, street, key);
-    const name = `${plain(street).replace(/ /g, "-") || "liverpool"}.png`;
+    const name = `${plain(street).replace(/ /g, "-") || "street"}.png`;
     const file = new File([blob], name, { type: "image/png" });
     const shown =
       key === "decile" ? "deprivation group" : `houses showing ${inHundred(get(a, key))} homes that ${MEASURES[key].house}`;
@@ -101,7 +106,7 @@ async function openPicture(a, street, key) {
     $(".shot", d).innerHTML = `<img alt="${esc(street)} and nearby streets: map and ${shown}">`;
     $("img", d).src = url;
     if (navigator.canShare && navigator.canShare({ files: [file] }))
-      add("Share", () => navigator.share({ files: [file], title: `${street}, Liverpool` }).catch(() => {}));
+      add("Share", () => navigator.share({ files: [file], title: `${street}, ${a.at.name}` }).catch(() => {}));
     add("Save picture", () => save(url, name));
   } catch (e) {
     console.error(e);

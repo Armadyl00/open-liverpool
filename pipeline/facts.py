@@ -1,4 +1,4 @@
-"""Work out the figures that build.py doesn't, and write site/data/facts.js. Run it after build.py."""
+"""Work out the figures that build.py doesn't, and write facts.js for each borough. Run it after build.py."""
 
 import csv
 import io
@@ -13,10 +13,10 @@ import numpy as np
 import periods
 import ratings
 import shapely
-from build import CITY, NOW, RAW
+from build import CITY, NOW, RAW, rows
+from places import BLACKPOOL, CHESHIRE_WEST, FYLDE, HERE, PLACES, WIRRAL, each
 
 HOMES = "DSTF"  # detached, semi-detached, terraced, flat
-BILLS = [1782.39, 2079.46, 2376.52, 2673.59, 3267.72, 3861.85, 4455.98, 5347.18]  # Liverpool 2026/27, bands A to H
 TAKEAWAY = "Takeaway/sandwich shop"
 FOOD_KINDS = {
     TAKEAWAY: "Takeaway",
@@ -31,11 +31,6 @@ FOOD_KINDS = {
 def built(name):
     text = (build.OUT / f"{name}.js").read_text(encoding="utf-8")
     return json.loads(text[text.index(",") + 1 : text.rindex(")")])
-
-
-def rows(name):
-    with (RAW / name).open(encoding="utf-8") as f:
-        yield from csv.DictReader(f)
 
 
 def percent(part, whole, few=1):
@@ -59,8 +54,8 @@ class City:
         self.out = {"city": {}, "areas": [{} for _ in self.areas], "wards": [{} for _ in self.wards]}
         outlines = {}
         for grid in ("wgs84", "bng"):
-            features = json.loads((RAW / f"lsoa_{grid}.json").read_text())["features"]
-            outlines[grid] = {f["properties"]["LSOA21CD"]: build.shape(f["geometry"]) for f in features}
+            shapes = build.features(f"lsoa_{grid}.json")
+            outlines[grid] = {f["properties"]["LSOA21CD"]: build.shape(f["geometry"]) for f in shapes}
         codes = sorted(outlines["bng"])
         self.to_map = build.grid_to_local(
             [build.to_local(outlines["wgs84"][c]) for c in codes], [outlines["bng"][c] for c in codes]
@@ -73,7 +68,7 @@ class City:
         return self.postcodes.get((postcode or "").replace(" ", ""))
 
     def street(self, address):
-        """The longest Liverpool street name found in an address, or None."""
+        """The longest street name here found in an address, or None."""
         address = " , ".join(" ".join(ratings.words(part)) for part in address.split(","))  # St Marys is Saint Mary's
         found = [name for name, pattern in self.patterns.items() if pattern.search(address)]
         return max(found, key=len, default=None)
@@ -81,7 +76,7 @@ class City:
     def busiest(self, addresses):
         """The five streets most often found in a list of (address, postcode), as [name, count] or [name, count, ward].
 
-        Different streets can share a name, such as the Allerton Roads in Mossley Hill and Woolton. They are counted
+        Different streets can share a name, such as the Liverpool Roads in Birkdale, Crosby and Maghull. They are counted
         apart, by the small area the postcode is in or else the ones that touch it, and listed with the ward most are in.
         """
         counts, wards = Counter(), defaultdict(Counter)
@@ -119,7 +114,7 @@ def ward_areas(city):
     ward_index = {w["c"]: i for i, w in enumerate(city.wards)}
     mapping, wards_of = build.output_wards(), defaultdict(set)
     for r in rows("broadband.csv"):
-        if r["lsoa"]:
+        if r["lsoa"] in city.index:
             wards_of[city.index[r["lsoa"]]].add(ward_index[mapping[r["output_area"]]])
     for i, x in enumerate(city.out["wards"]):
         x["areas"] = [[a, int(len(found) > 1)] for a, found in sorted(wards_of.items()) if i in found]
@@ -134,14 +129,14 @@ def council_tax(city):
         bands = {r["ecode"]: [number(r[f"band_{b}"]) for b in "abcdefgh"] for r in table}
 
     def add(x, homes, price):
-        bill = sum(n * b for n, b in zip(homes, BILLS)) / sum(homes)
+        bill = sum(n * b for n, b in zip(homes, HERE.bills)) / sum(homes)
         x["bill"], x["bands"] = round(bill), build.in_hundred(homes)
         x["tax"] = round(100 * bill / price, 2) if price else None
 
     add(city.out["city"], bands[CITY], city.price)
     for a, x in zip(city.areas, city.out["areas"]):
         add(x, bands[a["c"]], a["sold"][0])
-    city.out["city"]["bills"] = BILLS
+    city.out["city"]["bills"] = HERE.bills
 
 
 def buy_to_let(city):
@@ -238,18 +233,21 @@ def people(city):
 
 
 def residents(city):
-    """How many people live in each place now, by ONS estimate. Only crime rates use this: the rest is from the Census."""
+    """How many people live in each place now, by ONS estimate. Only crime rates use this: the rest is from the Census.
+
+    A ward has None until ONS publishes an estimate for it, as with those Sefton elected its council by in May 2026.
+    """
     found = {r["code"]: r for r in rows("population.csv")}
-    city.out["city"] |= {"residents": int(found["E08000012"]["people"]), "residentsYear": int(found["E08000012"]["year"])}
+    city.out["city"] |= {"residents": int(found[CITY]["people"]), "residentsYear": int(found[CITY]["year"])}
     for places in ("areas", "wards"):
         for place, x in zip(getattr(city, places), city.out[places], strict=True):
-            x["residents"] = int(found[place["c"]]["people"])
+            x["residents"] = int(found[place["c"]]["people"]) if place["c"] in found or places == "areas" else None
 
 
 def police_wards(city, records):
     """Look up each anonymised map point once. Never put a point on a shared boundary in two wards."""
-    features = json.loads((RAW / "wards.json").read_text())["features"]
-    outlines = {f["properties"]["WD25CD"]: build.shape(f["geometry"]).buffer(0) for f in features}
+    shapes = build.features("wards.json", "LAD26CD")
+    outlines = {f["properties"]["WD26CD"]: build.shape(f["geometry"]).buffer(0) for f in shapes}
     tree = shapely.STRtree([outlines[w["c"]] for w in city.wards])
     coords = sorted({(r["longitude"], r["latitude"]) for r in records if r["longitude"] and r["latitude"]})
     if not coords:
@@ -262,7 +260,11 @@ def police_wards(city, records):
 
 
 def crime(city):
-    """Count the newest year of records. Measure results for a separate year ending six months earlier."""
+    """Count the newest year of records. Measure results for a separate year ending six months earlier.
+
+    The borough and its small areas use the police area code. Wards use the map point, so near the border a
+    ward can hold a record that police give to the borough next door.
+    """
     latest = set(periods.year_to(periods.NOW["crimes"]))
     settled = set(periods.outcome_year(periods.NOW["crimes"]))
     records = list(rows("crime.csv"))
@@ -271,14 +273,17 @@ def crime(city):
     wards = police_wards(city, records)
     counts, antisocial = defaultdict(Counter), Counter()
     outcomes, results = defaultdict(Counter), defaultdict(Counter)
-    missing = 0
+    ours = missing = 0
     for r in records:
-        places = ["city", ("area", city.index[r["lsoa"]])]
+        here = r["lsoa"] in city.index
+        places = ["city", ("area", city.index[r["lsoa"]])] if here else []
         ward = wards.get((r["longitude"], r["latitude"]))
         if ward is not None:
             places.append(("ward", ward))
-        else:
-            missing += 1  # The published LSOA is in Liverpool, the map point may fall just outside the ward outlines.
+        if here != (ward is not None):
+            places.append("OutsideWards" if here else "FromNextDoor")
+        ours += here
+        missing += here and ward is None
         kind = r["type"]
         if r["month"] in latest:
             if kind == "Anti-social behaviour":
@@ -293,8 +298,8 @@ def crime(city):
             for place in places:
                 results[place][result] += 1
                 outcomes[place, kind][result] += 1
-    if missing > len(records) / 100:
-        raise ValueError("More than 1% of Liverpool police records miss the ward outlines")
+    if missing > ours / 100:
+        raise ValueError("More than 1% of police records miss the ward outlines")
     order = sorted(counts["city"], key=lambda k: (-counts["city"][k], k))
     if set(order) != {k for place, k in outcomes if place == "city"}:
         raise ValueError("Crime categories differ between counts and outcomes")
@@ -313,8 +318,12 @@ def crime(city):
         else:
             x["kinds"] = [[j, counts[key][k]] for j, k in enumerate(order) if counts[key][k]]
             x["outcomeTypes"] = [[j, o.total(), o["none"]] for j, k in enumerate(order) if (o := outcomes.get((key, k)))]
-    for label in ("crimes", "antisocial", "outcomeCrimes"):
-        city.out["city"][label + "OutsideWards"] = city.out["city"][label] - sum(x[label] for x in city.out["wards"])
+    for place in ("OutsideWards", "FromNextDoor"):
+        city.out["city"] |= {
+            "crimes" + place: counts[place].total(),
+            "antisocial" + place: antisocial[place],
+            "outcomeCrimes" + place: results[place].total(),
+        }
 
 
 def street_key(name):
@@ -422,6 +431,7 @@ BURNED = {
     "Post box or Telephone box": "Outdoor structures and equipment",
     "Other Outdoors": "Other outdoors",
     "Other outdoors (including land)": "Other outdoors",
+    "Road Vehicle": "Vehicles",
     "Other Building": "Small building fires",
     "Dwelling": "Small building fires",
 }
@@ -458,8 +468,9 @@ def fires(city):
 
 def food(city):
     """Takeaways and their hygiene ratings, and the food businesses with the lowest and oldest ratings."""
-    files = (ratings.records((RAW / f"food_{name}.xml").read_bytes(), name) for name in ("Liverpool", "Sefton"))
-    made, (here, sefton) = zip(*files)
+    names = [HERE.name, *(p.name for p in PLACES.values() if p is not HERE)]
+    files = (ratings.records((RAW / f"food_{name}.xml").read_bytes(), name) for name in names)
+    made, (here, beside) = zip(*files)
     city.out["city"]["foodDate"] = made[0]
     shown = [e for e in here if e.get("PostCode")]
     city.out["city"]["pending"] = [int(e["FHRSID"]) for e in shown if e["NewRatingPending"] == "True"]
@@ -474,7 +485,7 @@ def food(city):
     before = lambda date, years: f"{int(date[:4]) - years}{date[4:]}"
     rating = lambda e: e["RatingValue"] if e["RatingValue"].isdigit() else "-"
     record = lambda e: [e["BusinessName"].strip(), rating(e), e["RatingDate"], int(e["FHRSID"])]
-    takeaways, theirs = ([e for e in v if e["BusinessType"] == TAKEAWAY] for v in (here, sefton))
+    takeaways, theirs = ([e for e in v if e["BusinessType"] == TAKEAWAY] for v in (here, beside))
 
     def ages(list, date):
         """Rated takeaways by time since the rating: under 1 year, 1 to 3, 3 to 5, and over 5."""
@@ -511,10 +522,8 @@ def food(city):
         takeStreets=city.busiest(
             (" , ".join(e.get(f"AddressLine{i}") or "" for i in (1, 2, 3)), e["PostCode"]) for e in takeaways if e.get("PostCode")
         ),
-        ratings={
-            name: [Counter(map(rating, v))[r] for r in "543210-"] for name, v in (("Liverpool", takeaways), ("Sefton", theirs))
-        },
-        ages={"Liverpool": ages(takeaways, made[0]), "Sefton": ages(theirs, made[1])},
+        ratings={name: [Counter(map(rating, v))[r] for r in "543210-"] for name, v in zip(names, (takeaways, theirs))},
+        ages={name: ages(v, date) for name, v, date in zip(names, (takeaways, theirs), made)},
         low=[listed(e) for e in low],
         old=[listed(e) for e in old],
         unrated=sorted(([name, percent(*n)] for name, n in unrated.items()), key=lambda x: -x[1]),
@@ -545,7 +554,9 @@ VISITS = {
     "School remains Good": "Remains good",
     "School remains Outstanding": "Remains outstanding",
     "School remains Good (Concerns) - S5 Next": "Remains good, with concerns",
+    "School remains Outstanding (Concerns) - S5 Next": "Remains outstanding, with concerns",
     "Standards maintained": "Standards maintained",
+    "Improved significantly": "Improved significantly",
     "Some aspects not as strong": "Some aspects not as strong",
 }
 CONCERNS = {"": None, "SM": "In special measures", "RSI": "Requires significant improvement", "SWK": "Serious weaknesses"}
@@ -642,7 +653,9 @@ def broadband(city):
         if r["output_area"] == "England":
             city.out["city"]["gigaEngland"] = round(100 * int(r["gigabit"]) / int(r["homes"]), 1)
             continue
-        area = city.index[r["lsoa"]]
+        area = city.index.get(r["lsoa"])
+        if area is None:
+            continue
         ward = ward_index[mapping[r["output_area"]]]
         for key in ("city", ("area", area), ("ward", ward)):
             for i, k in enumerate(("homes", "gigabit", "under_30", "under_10")):
@@ -656,7 +669,7 @@ def broadband(city):
 
 # Not open to everyone, or mostly clothes.
 NOT_FOOD_SHOPS = {"Costco", "Makro", "Asda Living", "Marks and Spencer Outlet", "Marks and Spencer Clothing"}
-ACROSS_THE_RIVER = ("E08000015", "E06000050")  # Wirral, and Cheshire West and Chester
+ACROSS_THE_RIVER = {WIRRAL, CHESHIRE_WEST, FYLDE, BLACKPOOL}  # the first two over the Mersey, the others over the Ribble
 CHAINS = {"The Co-operative Group": "Co-op", "Marks and Spencer": "M&S", "Sainsburys": "Sainsbury’s"}
 SMALL_SHOP = "< 3,013 ft2 (280m2)"
 DISCOUNT = {"Aldi", "Lidl"}
@@ -669,6 +682,11 @@ SHOP_STREETS = {
     "Regent House": "Prescot Road",
     "Sainsburys Centre": "Woolton",
     "Mark Rake Lane": "Mark Rake",
+    "Meol Cop Centre": "Meols Cop Centre",
+    "Southport, Meols Cop": "Meols Cop",
+    "St .Georges Place": "St Georges Place",
+    "Marine Dr, Southport": "Marine Drive",
+    "Pendle Dr, Litherland, Liverpool L21 0JN": "Pendle Drive",
 }
 
 
@@ -677,7 +695,7 @@ def supermarkets(city):
 
     Under 280 square metres is a convenience shop, which the trading laws and the source both treat separately.
     """
-    lands = [json.loads((RAW / f"land_{c}.json").read_text())["features"] for c in ACROSS_THE_RIVER]
+    lands = [json.loads((RAW / f"land_{c}.json").read_text())["features"] for c in HERE.beside if c in ACROSS_THE_RIVER]
     across = shapely.union_all([build.to_local(build.shape(f["geometry"])).buffer(0) for land in lands for f in land])
     found = [r for r in rows("shops.csv") if r["size_band"] != SMALL_SHOP and r["fascia"] not in NOT_FOOD_SHOPS]
     on_map = city.to_map(np.array([[float(r["bng_e"]), float(r["bng_n"])] for r in found]))
@@ -728,30 +746,16 @@ def supermarkets(city):
     city.points = "".join(np.base_repr(int(v), 36).zfill(3) for p in points - corner for v in p)
 
 
-# Official names that include a doctor's name are replaced with the building's.
-GP_NAMES = {
-    "N82077": "Bousfield Surgery (N82077)",
-    "N82078": "Bousfield Surgery (N82078)",
-    "N82091": "Riverside (N82091)",
-    "N82646": "Riverside (N82646)",
-    "N82650": "Speke Health Centre (N82650)",
-    "N82109": "Speke Health Centre (N82109)",
-    "N83030": "Practice at L14 0JE",
-}
-
-
 def gp_name(code, name):
     for short, full in {r"MED\b": "MEDICAL", r"CTRE?\b": "CENTRE", "@": "AT"}.items():
         name = re.sub(short, full, name)
-    return GP_NAMES.get(code) or name.title().replace("Gp ", "GP ").replace(" At ", " at ")
+    return HERE.gp_names.get(code) or name.title().replace("Gp ", "GP ").replace(" At ", " at ")
 
 
 def gps(city):
     """Patients for each full-time GP. GPs in training aren't counted."""
     everyone, here, out = [], [], []
-    with zipfile.ZipFile(RAW / "codepo.zip") as z:
-        places = csv.reader(io.TextIOWrapper(z.open("Data/CSV/l.csv"), "utf-8"))
-        grid = {r[0].replace(" ", ""): [int(r[2]), int(r[3])] for r in places}
+    grid = {r[0].replace(" ", ""): [int(r[2]), int(r[3])] for r in build.code_point()}
     for r in rows("gps.csv"):
         place, patients = city.find(r["postcode"]), int(r["patients"])
         posts = float(r["gps"]) if r["gps"] != "NA" else 0
@@ -792,7 +796,7 @@ def betting(city):
     shops, listed, entries = {}, {}, 0
     with (RAW / "gambling.csv").open(encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
-            if r["Local Authority"] != "Liverpool City Council" or r["Premises Activity"] != "Betting Shop":
+            if r["Local Authority"] != HERE.council or r["Premises Activity"] != "Betting Shop":
                 continue
             entries += 1
             company = COMPANIES[r["Account Name"]]
@@ -829,8 +833,19 @@ def betting(city):
     )
 
 
+def overflow_name(name):
+    """The water company's name for an overflow, without its reference numbers and abbreviations."""
+    name = re.sub(r"\s*\((Site ID|SEF|\d|in |[^)]*Emergency)[^()]*(\)|$)", "", name).strip()
+    name = re.sub(r" (CSO|SO|Storm Sewer overflow|(OPC )?Combined Sewer Overflow)$", "", name)
+    name = re.sub(r"^O/[Ss] ", "Outside ", name).removesuffix(" in Footpath")
+    if works := re.fullmatch(r"(.+) WwTW", name):
+        return f"{works[1].title()} sewage works"
+    name = re.sub(r" (PS|(Sewage )?[Pp]umping [Ss]tation)$", " pumping station", name)
+    return name.title() if name.isupper() else name
+
+
 def sewage(city):
-    """Storm overflows inside the city boundary that empty into the Mersey, grouped by where they come out."""
+    """Storm overflows inside the boundary that empty into the borough's chosen waters, grouped by where they come out."""
     with zipfile.ZipFile(RAW / "overflows.zip") as z:
         name = next(n for n in z.namelist() if n.endswith("all water and sewerage companies.xlsx"))
         table = list(build.table(io.BytesIO(z.read(name)), "United Utilities", "Unique ID"))
@@ -850,14 +865,15 @@ def sewage(city):
     kinds = {"Inlet SO at WwTW": ", inlet", "Storm tank at WwTW": ", storm tank"}
     found = defaultdict(list)
     for r in table:
-        grid = re.fullmatch(r"SJ(\d{5})(\d{5})", r.get(outlet, "").replace(" ", ""))
-        if not grid or "MERSEY" not in r.get(water, "").upper():
+        grid = re.fullmatch(r"S([JD])(\d{5})(\d{5})", r.get(outlet, "").replace(" ", ""))
+        if not grid or HERE.water not in r.get(water, "").upper():
             continue
-        place = 300000 + int(grid[1]), 300000 + int(grid[2])
+        place = 300000 + int(grid[2]), {"J": 300000, "D": 400000}[grid[1]] + int(grid[3])
         if city.outline.contains(shapely.Point(place)):
-            assert float(r[watched]) >= 90, r  # the return treats less than this as incomplete
-            label = re.sub(r" (CSO|SO|Storm Sewer overflow)$", "", r[title]).replace("LIVERPOOL WwTW", "Liverpool sewage works")
-            found[place].append([label + kinds.get(r[kind], ""), int(r[spills]), round(float(r[hours]) * 24, 1)])
+            label = overflow_name(r[title]) + kinds.get(r[kind], "")
+            if float(r[watched]) < 90:  # the return treats this as incomplete, so the true figures could be higher
+                label += f" (monitored {float(r[watched]):.0f}% of the year)"
+            found[place].append([label, int(r[spills]), round(float(r[hours]) * 24, 1)])
     found = dict(sorted(found.items(), key=lambda f: sum(p[2] for p in f[1])))  # the longest are drawn on top
     points = city.to_map(np.array(list(found), float))
     city.out["overflows"] = [
@@ -866,24 +882,22 @@ def sewage(city):
     ]
 
 
-CENTRE = ["Liverpool Central", "Liverpool Lime Street", "Moorfields", "Liverpool James Street"]
-
-
 def stations(city):
     """Estimated entries and exits at each station. Local tickets are only included from 2008/09."""
     table = list(rows("stations.csv"))
     years = [y for y in table[0] if "/" in y and y >= "2008"]
-    latest = lambda some: sum(int(r[years[-1]]) for r in some)
+    used = lambda r, year: 0 if r[year] == "[z]" else int(r[year])  # [z] is before the station opened
+    latest = lambda some: sum(used(r, years[-1]) for r in some)
     # The source shares one city centre estimate between four stations in fixed proportions, so they stay together.
-    centre = latest(r for r in table if r["station"] in CENTRE)
+    centre = latest(r for r in table if r["station"] in HERE.centre)
     points = city.to_map(np.array([[int(r["easting"]), int(r["northing"])] for r in table], float))
     city.out["stations"] = [
-        {"n": r["station"].replace(" (Merseyside)", ""), "used": None if r["station"] in CENTRE else latest([r])}
+        {"n": r["station"].replace(" (Merseyside)", ""), "used": None if r["station"] in HERE.centre else latest([r])}
         | {"x": round(x), "y": round(y)}
         for r, (x, y) in zip(table, points)
     ]
     city.out["city"].update(
-        stations=latest(table), centre=centre, stationYears=[[y, sum(int(r[y]) for r in table)] for y in years]
+        stations=latest(table), centre=centre, stationYears=[[y, sum(used(r, y) for r in table)] for y in years]
     )
 
 
@@ -926,7 +940,7 @@ def ranks_and_years(city):
         if r["category"] != "A" or r["type"] not in HOMES or not "2013" <= r["date"] < NOW[1]:
             continue
         year, price = int(r["date"][:4]), int(r["price"])
-        years[year].append(price)  # All Liverpool sales, including postcodes we cannot map.
+        years[year].append(price)  # All sales here, including postcodes we cannot map.
         place = city.find(r["postcode"])
         if place:
             local[place[0], year].append(price)
@@ -968,12 +982,12 @@ def main():
     ):
         step(city)
         print(step.__name__.replace("_", " "))
-    print(f"food: {build.write('food', city.directory) / 1e6:.2f} MB")
+    print(f"food: {build.write(HERE.path + 'food', city.directory) / 1e6:.2f} MB")
     periods.write()
-    print(f"on street: {build.write('onstreet', city.on_street) / 1e6:.2f} MB")
-    print(f"points: {build.write('points', city.points) / 1e6:.2f} MB")
-    print(f"facts: {build.write('facts', city.out) / 1e6:.2f} MB")
+    print(f"on street: {build.write(HERE.path + 'onstreet', city.on_street) / 1e6:.2f} MB")
+    print(f"points: {build.write(HERE.path + 'points', city.points) / 1e6:.2f} MB")
+    print(f"facts: {build.write(HERE.path + 'facts', city.out) / 1e6:.2f} MB")
 
 
 if __name__ == "__main__":
-    main()
+    each(main)

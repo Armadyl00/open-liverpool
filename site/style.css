@@ -178,6 +178,11 @@ th { font-weight: 600; }
 .ask .find input, .ask .find button { font-size: 1.19rem; padding-top: 14px; padding-bottom: 14px; }
 .ask .find input { padding-left: 15px; }
 .ask .find button { background: var(--ink); color: #fff; font-weight: 600; padding-left: 20px; padding-right: 20px; }
+.boroughs { display: inline-flex; margin-bottom: 16px; border: 1px solid var(--ink); font-size: 1rem; }
+.boroughs a { padding: 7px 16px; text-decoration: none; color: var(--ink); }
+.boroughs a:hover { text-decoration: underline; }
+.boroughs a[aria-current] { background: var(--ink); color: #fff; }
+.side > .boroughs { margin: 18px 0 0 17px; }
 .try { margin-top: 13px; color: var(--mute); font-size: 1rem; }
 .try button {
   border: 0; background: none; color: var(--ink); padding: 4px 0; margin-left: 10px;
@@ -393,6 +398,7 @@ dialog .actions { margin-top: 16px; }
 
   .home { display: block; }
   .home .side { padding: 14px 16px 8px; }
+  .side > .boroughs { margin: 0 0 6px; }
   .home .map { flex: none; height: 400px; min-height: 0; }
   .topics .tabs { display: flex; margin: 0; }
   .topics section, .topics h2 { display: none; }

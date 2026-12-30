@@ -18,11 +18,12 @@ def raw(name):
     if not path.exists():
         pytest.skip("run pipeline/fetch.py first")
     with path.open(encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+        return [r for r in csv.DictReader(f) if r.get("Local authority", "Liverpool") == "Liverpool"]
 
 
 def test_broadband_matches_ofcoms_total_for_liverpool():
-    rows = [r for r in raw("broadband.csv") if r["lsoa"]]
+    codes = {a["c"] for a in core["areas"]}
+    rows = [r for r in raw("broadband.csv") if r["lsoa"] in codes]
     assert len(rows) == 1624
     homes, gigabit = (sum(int(r[k]) for r in rows) for k in ("homes", "gigabit"))
     city = facts["city"]
@@ -53,8 +54,8 @@ def test_flood_risk_uses_official_wards():
     assert [x["risk"] for x in facts["areas"]] == areas and [x["risk"] for x in facts["wards"]] == wards
     assert facts["city"]["risk"] == [sum(x) for x in zip(*areas)]
     assert all(x["flood"] == sum(x["risk"][:2]) for x in [facts["city"], *facts["areas"], *facts["wards"]])
-    missing = f"{len(postcodes) - found} of the {len(postcodes):,} Liverpool postcodes"
-    assert missing in (ROOT / "site/js/pages/sources.js").read_text(encoding="utf-8")
+    missing = f"{len(postcodes) - found} of the {len(postcodes):,}"
+    assert missing in (ROOT / "site/js/measures.js").read_text(encoding="utf-8")
 
 
 def test_each_school_has_its_latest_inspection():

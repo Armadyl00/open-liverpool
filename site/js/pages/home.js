@@ -1,16 +1,16 @@
-/* The whole city, one topic at a time. */
+/* A whole borough, one topic at a time. */
 function home(params) {
   let key = CITY_TOPICS.includes(params.get("show")) ? params.get("show") : "price";
   const only = readFilters(params.get("only"));
   const button = (k) => `<button data-key="${k}">${topicName(k)}</button>`;
   header("home", "");
-  main.innerHTML = `<div class="home"><div class="side">
+  main.innerHTML = `<div class="home"><div class="side">${boroughs()}
       <div class="topics">
         <div class="tabs">${GROUPS.map(([g]) => `<button data-group="${g}">${g}</button>`).join("")}</div>
         ${GROUPS.map(([g, keys]) => `<section data-in="${g}"><h2>${g}</h2><div>${keys.map(button).join("")}</div></section>`).join("")}</div></div>
     <div class="stage"><div class="finding" aria-live="polite"><h1 tabindex="-1" class="headline"></h1><p class="explain"></p></div>
       ${finderHtml()}
-      <div class="map" role="region" aria-label="Map of Liverpool. The lists below give the highest and lowest areas."></div></div></div>
+      <div class="map" role="region" aria-label="Map of ${borough.name}. The lists below give the highest and lowest areas."></div></div></div>
     <div class="w facts"></div>`;
 
   const plainMap = () => "#e3e7e4";
@@ -67,7 +67,7 @@ function home(params) {
         dots.ofsted = ofstedDots(kind).addTo(m.map);
       });
     if (key === "gps") gpList($(".facts"));
-    if (filtered) matchList($(".facts"), key, only); // in place of the lists for the whole city
+    if (filtered) matchList($(".facts"), key, only); // in place of the lists for the whole borough
     bindTrends($(".facts"));
     main.querySelectorAll(".facts .chart .grid").forEach(shorten);
   }
@@ -75,11 +75,17 @@ function home(params) {
     key = k;
     fill();
     remember();
-    document.title = `${topicName(key)} | Open Liverpool`;
+    document.title = `${topicName(key)} in ${borough.name} | Open Liverpool`;
   };
   function remember() {
     const filters = filterable() && writeFilters(only);
-    history.replaceState(history.state, "", topicUrl(key) + (filters ? `&only=${filters}` : ""));
+    const query = filters ? `&only=${filters}` : "";
+    history.replaceState(history.state, "", topicUrl(key) + query);
+    linkBoroughs(query);
+  }
+  // Changing borough keeps the topic and the filters.
+  function linkBoroughs(query) {
+    main.querySelectorAll(".boroughs a").forEach((a, i) => (a.href = topicUrl(key, EVERYWHERE[i]) + query));
   }
   finder($(".finder"), only, () => {
     fill();
@@ -94,7 +100,8 @@ function home(params) {
     }),
   );
   fill();
-  return `${topicName(key)} | Open Liverpool`;
+  linkBoroughs(only.size ? `&only=${writeFilters(only)}` : "");
+  return `${topicName(key)} in ${borough.name} | Open Liverpool`;
 }
 
 function dot(key, place, v, radius, words) {
@@ -271,42 +278,52 @@ function shortenList(list) {
 const percent = (part, all) => Math.round((100 * part) / all);
 const sum = (list) => list.reduce((x, y) => x + y);
 const HEADLINES = {
-  price: () => `The typical Liverpool home sold for ${pounds(cityGet("price"))} in the three years to ${WHEN.salesTo}`,
+  price: () => `The typical ${borough.name} home sold for ${pounds(cityGet("price"))} in the three years to ${WHEN.salesTo}`,
   resale: () =>
     `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in ${WHEN.resold}. Inflation was ${PRICES_ROSE}%`,
   btl: () => `${cityGet("btl")}% of residential sales were buy-to-lets, company purchases or repossessions`,
-  old: () => `${show("old", cityGet("old"))} of Liverpool homes ${MEASURES.old.house}`,
-  giga: () => `${show("giga", cityGet("giga"))} of Liverpool homes ${MEASURES.giga.house}`,
-  flood: () => `${number(cityGet("flood"))} Liverpool addresses are at medium or high risk of flooding`,
-  older: () => `${cityGet("older")}% of people in Liverpool are aged 65 or over`,
-  young: () => `${cityGet("young")}% of people in Liverpool are aged 15 to 24`,
-  alone: () => `${cityGet("alone")}% of homes in Liverpool have one person living alone`,
-  shared: () => `${cityGet("shared")}% of homes in Liverpool are shared or student homes`,
-  crimes: () => `Police recorded ${number(facts.city.crimes)} crimes in Liverpool in a year`,
+  old: () => `${show("old", cityGet("old"))} of ${borough.name} homes ${MEASURES.old.house}`,
+  giga: () => `${show("giga", cityGet("giga"))} of ${borough.name} homes ${MEASURES.giga.house}`,
+  flood: () => `${number(cityGet("flood"))} ${borough.name} addresses are at medium or high risk of flooding`,
+  older: () => `${cityGet("older")}% of people in ${borough.name} are aged 65 or over`,
+  young: () => `${cityGet("young")}% of people in ${borough.name} are aged 15 to 24`,
+  alone: () => `${cityGet("alone")}% of homes in ${borough.name} have one person living alone`,
+  shared: () => `${cityGet("shared")}% of homes in ${borough.name} are shared or student homes`,
+  crimes: () => `Police recorded ${number(facts.city.crimes)} crimes in ${borough.name} in a year`,
   crime: () => `Police closed ${facts.city.crime}% of crimes without identifying a suspect`,
-  stops: () => `Police carried out at least ${number(facts.city.stopCount)} stop and searches in Liverpool in a year`,
+  stops: () => `Police carried out at least ${number(facts.city.stopCount)} stop and searches in ${borough.name} in a year`,
   fires: () =>
-    `${number(facts.city.fires)} outdoor fires in Liverpool were started on purpose in three years, the fire service says`,
-  take: () => `Liverpool has ${facts.city.take} takeaways`,
-  market: () => `${100 - facts.city.marketFar}% of Liverpool postcodes are within 1 km of a supermarket, in a straight line`,
+    `${number(facts.city.fires)} outdoor fires in ${borough.name} were started on purpose in three years, the fire service says`,
+  take: () => `${borough.name} has ${facts.city.take} takeaways`,
+  market: () =>
+    `${100 - facts.city.marketFar}% of ${borough.name} postcodes are within 1 km of a supermarket, in a straight line`,
   bets: () =>
-    `The register lists ${facts.city.bets} betting shop addresses in Liverpool. Three companies appear at ${facts.city.betMain} of them`,
-  ofsted: () => `${cityGet("ofsted")} of ${inspectedSchools().length} state schools in Liverpool have an Ofsted result`,
-  schools: () => `${facts.city.fsm}% of pupils in Liverpool’s state primary and secondary schools can get free school meals`,
+    `The register lists ${facts.city.bets} betting shop addresses in ${borough.name}. Three companies appear at ${facts.city.betMain} of them`,
+  ofsted() {
+    const [rated, all] = [cityGet("ofsted"), inspectedSchools().length];
+    return `${rated === all ? `All ${all}` : `${rated} of ${all}`} state schools in ${borough.name} have an Ofsted result`;
+  },
+  schools: () =>
+    `${facts.city.fsm}% of pupils in ${borough.name}’s state primary and secondary schools can get free school meals`,
   gps: () =>
-    `Liverpool has ${number(facts.city.gps)} patients for each full-time GP. England has ${number(facts.city.gpsEngland)}`,
+    `${borough.name} has ${number(facts.city.gps)} patients for each full-time GP. England has ${number(facts.city.gpsEngland)}`,
   sewage: () =>
-    `Storm overflows into the Mersey had ${sum(overflows().map(([, n]) => n))} spills in 2025, by the regulator’s count`,
+    `Storm overflows ${borough === PLACES.liverpool ? "into the Mersey" : `in ${borough.name}`} had ${number(sum(overflows().map(([, n]) => n)))} spills in 2025, by the regulator’s count`,
   stations: () =>
-    `People went in or out of Liverpool’s ${facts.stations.length} train stations ${millions(facts.city.stations).replace("m", " million")} times in a year`,
-  fuel: () => `${show("fuel", cityGet("fuel"))} of Liverpool homes ${MEASURES.fuel.house}`,
-  decile: () => `${mostDeprived()} of Liverpool’s ${core.areas.length} areas are among the most deprived 10% in England`,
+    `People went in or out of ${borough.name}’s ${facts.stations.length} train stations ${millions(facts.city.stations).replace("m", " million")} times in a year`,
+  fuel: () => `${show("fuel", cityGet("fuel"))} of ${borough.name} homes ${MEASURES.fuel.house}`,
+  decile: () => `${mostDeprived()} of ${borough.name}’s ${core.areas.length} areas are among the most deprived 10% in England`,
 };
 
 // A second line, for topics where one more figure or a plain meaning helps.
 const EXPLAINS = {
   stations: () =>
-    `${percent(facts.city.centre, facts.city.stations)}% of that was in the city centre. Going in and coming out count separately.`,
+    `${facts.city.centre ? `${percent(facts.city.centre, facts.city.stations)}% of that was in the city centre. ` : ""}Going in and coming out count separately.`,
+  sewage() {
+    if (borough === PLACES.liverpool) return "";
+    const part = overflows().filter(([name]) => name.includes("(monitored")).length;
+    return `${MEASURES.sewage.explain} These empty into the Mersey, the sea, the River Alt and other local waterways. ${part} weren’t monitored all year, so they may have spilled more.`;
+  },
   resale() {
     const [, homes, less] = facts.city.twice.new;
     return `Of ${homes} flats bought new, ${percent(less, homes)}% sold for less than they cost.`;
@@ -322,7 +339,7 @@ const EXPLAINS = {
     const counts = core.areas.map((a) => get(a, "take")).sort((a, b) => b - a);
     let [half, areas] = [0, 0];
     while (half < cityGet("take") / 2) half += counts[areas++];
-    return `Half of them are in ${areas} of the city’s ${core.areas.length} areas.`;
+    return `Half of them are in ${areas} of ${borough.region}’s ${core.areas.length} areas.`;
   },
 };
 
@@ -344,7 +361,7 @@ const CHARTS = {
   old: () => houseAges(core.cityAge),
   giga() {
     const { giga, gigaEngland } = facts.city;
-    return `${labelledBar("Liverpool", giga * 0.7, BLUE, show("giga", giga))}${labelledBar("England", gigaEngland * 0.7, GREY, show("giga", gigaEngland))}
+    return `${labelledBar(borough.name, giga * 0.7, BLUE, show("giga", giga))}${labelledBar("England", gigaEngland * 0.7, GREY, show("giga", gigaEngland))}
       ${slowHomes(facts.city)}`;
   },
   flood: () => floodTable(facts.city),
@@ -352,8 +369,8 @@ const CHARTS = {
     `<p class="pick">${Object.keys(SCHOOL_KINDS)
       .map((k) => `<button>${k}</button>`)
       .join("")}</p><div class="found"></div>`,
-  older: () => shareBars("Ages in Liverpool", AGES, facts.city.aged),
-  young: () => shareBars("Ages in Liverpool", AGES, facts.city.aged),
+  older: () => shareBars(`Ages in ${borough.name}`, AGES, facts.city.aged),
+  young: () => shareBars(`Ages in ${borough.name}`, AGES, facts.city.aged),
   alone: () => shareBars("Who shares a home", LIVING, facts.city.living),
   shared: () => shareBars("Who shares a home", LIVING, facts.city.living),
   crimes: () =>
@@ -392,10 +409,11 @@ const CHARTS = {
   },
   take() {
     const cell = (counts, i, fill) => bar(percent(counts[i], sum(counts)) * 0.8, fill, whole(percent(counts[i], sum(counts))));
-    const table = (title, names, { Liverpool, Sefton }) =>
+    const other = EVERYWHERE.find((place) => place !== borough).name;
+    const table = (title, names, counts) =>
       grid(
-        [title, "Liverpool", "Sefton"],
-        names.map((name, i) => [name, cell(Liverpool, i, BLUE), cell(Sefton, i, GREY)]),
+        [title, borough.name, other],
+        names.map((name, i) => [name, cell(counts[borough.name], i, BLUE), cell(counts[other], i, GREY)]),
       );
     return `<div class="tables">${table("Hygiene rating", [5, 4, 3, 2, 1, 0, "Not rated yet"], facts.city.ratings)}
       ${table("Last rated", ["Under 1 year ago", "1 to 3 years", "3 to 5 years", "Over 5 years"], facts.city.ages)}</div>`;
@@ -404,7 +422,7 @@ const CHARTS = {
     const chains = new Map();
     facts.markets.filter((s) => s.in).forEach((s) => chains.set(s.n, (chains.get(s.n) || 0) + 1));
     const rows = [...chains].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    return `<h2>Bigger supermarkets in Liverpool</h2>${grid(
+    return `<h2>Bigger supermarkets in ${borough.name}</h2>${grid(
       ["", "Shops"],
       rows.map(([name, n]) => [esc(name), bar((n / rows[0][1]) * 70, BLUE, n)]),
     )}`;
@@ -453,7 +471,7 @@ const CHARTS = {
     return `${line}${grid(
       ["", "Entries and exits"],
       [
-        [`City centre <small>${CENTRE_STATIONS}</small>`, `<b>${number(facts.city.centre)}</b>`],
+        ...(facts.city.centre ? [[`City centre <small>${CENTRE_STATIONS}</small>`, `<b>${number(facts.city.centre)}</b>`]] : []),
         ...others.map((s) => [esc(s.n), bar((s.used / others[0].used) * (narrow() ? 34 : 70), BLUE, number(s.used))]),
       ],
     )}`;
@@ -461,7 +479,7 @@ const CHARTS = {
   gps() {
     const { gps, gpsEngland } = facts.city;
     const line = (name, v, fill) => labelledBar(name, (v / Math.max(gps, gpsEngland)) * 70, fill, number(v));
-    return line("Liverpool", gps, BLUE) + line("England", gpsEngland, GREY);
+    return line(borough.name, gps, BLUE) + line("England", gpsEngland, GREY);
   },
   fuel: () => terrace(cityGet("fuel"), 50),
   decile: () => deprivationTenths(),
@@ -488,6 +506,9 @@ const highAndLow = (key) => list("Highest", ranked(key, 1)) + list("Lowest", ran
 
 // Two streets can share a name, so those come with a ward.
 const busiest = (streets) => streets.map(([name, n, ward]) => [esc(name) + (ward ? ` <small>${esc(ward)} ward</small>` : ""), n]);
+// The five councils with the most food businesses still to rate, and this one if it isn't among them.
+const unratedCouncils = () => facts.city.unrated.filter(([council], i) => i < 5 || council === borough.name);
+
 const LISTS = {
   resale(key) {
     const lost = ({ x }) => x.twice.all[2] / x.twice.all[1];
@@ -536,7 +557,7 @@ const LISTS = {
     list("Most on one street", busiest(facts.city.takeStreets)) +
     list(
       "Food businesses not rated yet",
-      facts.city.unrated.slice(0, 5).map(([council, v]) => [council.replace(" City", ""), whole(v)]),
+      unratedCouncils().map(([council, v]) => [council.replace(" City", ""), whole(v)]),
     ),
   schools() {
     const link = (s) => `<a href="${schoolUrl(s)}">${esc(s.n)}</a> <small>${s.k}, ${esc(core.wards[s.w].n)}</small>`;

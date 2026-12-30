@@ -11,9 +11,17 @@ import numpy as np
 import periods
 import pytest
 import shapely
-from test_data import ROOT, core, facts
+from test_data import ROOT, data
 
 RAW = ROOT / "raw"
+BOROUGHS = {"Liverpool": "", "Sefton": "sefton/"}
+
+
+@pytest.fixture(params=BOROUGHS)
+def borough(request):
+    """The name of a borough, and its core.js and facts.js."""
+    path = BOROUGHS[request.param]
+    return request.param, data(path + "core"), data(path + "facts")
 
 
 def source(name):
@@ -22,12 +30,15 @@ def source(name):
     return RAW / name
 
 
-def test_every_ward_tally_matches_the_police_points():
+def test_every_ward_tally_matches_the_police_points(borough):
+    name, core, facts = borough
     # Query each polygon separately, independent of the spatial index and deduplication in facts.py.
     features = json.loads(source("wards.json").read_text())["features"]
-    outlines = {f["properties"]["WD25CD"]: shapely.geometry.shape(f["geometry"]).buffer(0) for f in features}
+    outlines = {f["properties"]["WD26CD"]: shapely.geometry.shape(f["geometry"]).buffer(0) for f in features}
     with source("crime.csv").open(encoding="utf-8") as f:
+        areas = {a["c"] for a in core["areas"]}
         records = list(csv.DictReader(f))
+    ours = np.array([r["lsoa"] in areas for r in records])
     end = periods.NOW["crimes"]
     assert sorted({r["month"] for r in records}) == [periods.add(end, n) for n in range(-17, 1)]
     lon, lat = (np.array([float(r[k] or "nan") for r in records]) for k in ("longitude", "latitude"))
@@ -53,16 +64,21 @@ def test_every_ward_tally_matches_the_police_points():
         assert not (inside & used).any()
         used |= inside
         check(built, inside)
-    check(facts["city"], np.ones(len(records), dtype=bool))
-    assert facts["city"]["crimesOutsideWards"] == np.count_nonzero(~used & recent & ~asb)
+    check(facts["city"], ours)
+    for place, rows in (("OutsideWards", ours & ~used), ("FromNextDoor", used & ~ours)):
+        assert facts["city"]["crimes" + place] == np.count_nonzero(rows & recent & ~asb)
+        assert facts["city"]["antisocial" + place] == np.count_nonzero(rows & recent & asb)
+        assert facts["city"]["outcomeCrimes" + place] == np.count_nonzero(rows & older & ~asb)
 
 
-def test_ward_population_tenure_and_broadband_use_census_output_areas():
+def test_ward_population_tenure_and_broadband_use_census_output_areas(borough):
+    name, core, facts = borough
     with source("oa_wards.csv").open() as f:
-        links = list(csv.DictReader(f))
+        codes = {w["c"] for w in core["wards"]}
+        links = [r for r in csv.DictReader(f) if r["ward"] in codes]
     wards = {r["oa"]: r["ward"] for r in links}
-    assert len(wards) == len(links) == 1624
-    assert set(wards.values()) == {w["c"] for w in core["wards"]}
+    assert len(wards) == len(links) == {"Liverpool": 1624, "Sefton": 942}[name]
+    assert set(wards.values()) == codes
 
     def sum_column(name, *terms):
         totals = [Counter() for _ in terms]
@@ -82,7 +98,7 @@ def test_ward_population_tenure_and_broadband_use_census_output_areas():
     addresses = Counter()
     with source("broadband.csv").open() as f:
         for r in csv.DictReader(f):
-            if r["lsoa"]:
+            if r["output_area"] in wards:
                 addresses[wards[r["output_area"]]] += int(r["homes"])
     for ward, extra in zip(core["wards"], facts["wards"], strict=True):
         code = ward["c"]
@@ -91,20 +107,23 @@ def test_ward_population_tenure_and_broadband_use_census_output_areas():
         assert extra["online"][0] == addresses[code]
 
 
-def test_ward_pages_list_every_area_with_homes_in_the_ward():
+def test_ward_pages_list_every_area_with_homes_in_the_ward(borough):
+    name, core, facts = borough
     with source("oa_wards.csv").open() as f:
         ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
     with source("broadband.csv").open() as f:
-        pairs = {(r["lsoa"], ward_of[r["output_area"]]) for r in csv.DictReader(f) if r["lsoa"]}
+        areas = {a["c"] for a in core["areas"]}
+        pairs = {(r["lsoa"], ward_of[r["output_area"]]) for r in csv.DictReader(f) if r["lsoa"] in areas}
     wards_each = Counter(area for area, _ in pairs)
-    assert len(wards_each) == 302 and len(pairs) == 436
+    assert (len(wards_each), len(pairs)) == {"Liverpool": (302, 436), "Sefton": (191, 214)}[name]
     for ward, built in zip(core["wards"], facts["wards"], strict=True):
         expected = {area: int(wards_each[area] > 1) for area, code in pairs if code == ward["c"]}
         assert {core["areas"][i]["c"]: partly for i, partly in built["areas"]} == expected
 
 
-def test_area_only_figures_match_the_published_files():
+def test_area_only_figures_match_the_published_files(borough):
     """The ward ranges are read from these, so count them again from the sources with none of the pipeline's code."""
+    name, core, facts = borough
     codes = [a["c"] for a in core["areas"]]
     fires = Counter()
     with source("fires.csv").open(encoding="utf-8") as f:
@@ -127,8 +146,8 @@ def test_area_only_figures_match_the_published_files():
         known = sum(number(v) for k, v in ages.items() if k.startswith("bp_") and k != "bp_unkw")
         assert abs(area["age"][0] - 100 * number(ages["bp_pre_1900"]) / known) < 1
 
-    for name, sheet, key, at in (("imd.xlsx", "IoD2025 IMD", "LSOA code", 1), ("fuel.xlsx", "Table 4", "LSOA Code", 6)):
-        found = {next((v for k, v in r.items() if k.startswith(key)), None): r for r in build.table(source(name), sheet, key)}
+    for file, sheet, key, at in (("imd.xlsx", "IoD2025 IMD", "LSOA code", 1), ("fuel.xlsx", "Table 4", "LSOA Code", 6)):
+        found = {next((v for k, v in r.items() if k.startswith(key)), None): r for r in build.table(source(file), sheet, key)}
         for area in core["areas"]:
             row = found[area["c"]]
             if at == 1:
@@ -139,7 +158,8 @@ def test_area_only_figures_match_the_published_files():
             assert area["v"][at] == expected
 
 
-def test_an_area_belongs_to_the_ward_with_most_of_its_homes():
+def test_an_area_belongs_to_the_ward_with_most_of_its_homes(borough):
+    name, core, facts = borough
     with source("oa_wards.csv").open() as f:
         ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
     with source("broadband.csv").open() as f:

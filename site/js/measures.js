@@ -5,7 +5,52 @@ const BLUE = "#2b7393";
 const ORANGE = "#b5531f";
 const GREY = "#a9b2b5";
 
-// The main data files, set in app.js once they load.
+// The boroughs on the site. path starts a borough's addresses and names its folder in data/.
+// lacking: what its sources leave out, as said on the sources page. tests/test_places.py counts them again.
+const PLACES = {
+  liverpool: {
+    name: "Liverpool",
+    path: "",
+    region: "the city",
+    council: "Liverpool City Council",
+    bills: "https://liverpool.gov.uk/council-tax/how-much",
+    profiles: "https://liverpool.gov.uk/council/key-statistics-and-data/ward-information/ward-profiles/",
+    flood: { split: [10, 40], legend: ["Under 10", "10 to 40", "Over 40"] },
+    sewage: "Sewage spills into the Mersey",
+    lacking: {
+      flood: "379 of the 10,618",
+      schools: "Four schools with no published pupil numbers are missing here, but are in the Ofsted results. ",
+    },
+    // Why some figures have no total for a ward, and how the council's own ward figures differ.
+    wardsLack: "We found no up-to-date official figure for the whole ward.",
+    profilesNote:
+      "have their own ward figures for council tax bands (September 2024) and fuel poverty (2022 data). Ours are newer, so the two won’t match.",
+    busy: "the city centre",
+    tries: ["Aigburth Road", "Penny Lane", "Smithdown Road"],
+  },
+  sefton: {
+    name: "Sefton",
+    path: "sefton/",
+    region: "the borough",
+    council: "Sefton Council",
+    bills: "https://www.sefton.gov.uk/council-tax/council-tax/my-bill/bands-and-charges",
+    parishes: "Some places, such as Formby and Maghull, also pay a parish or town council charge, which isn’t included.",
+    flood: { split: [150, 220], legend: ["Under 150", "150 to 220", "Over 220"] }, // more of it is low-lying
+    sewage: "Sewage spills",
+    lacking: { flood: "200 of the 6,713", schools: "" },
+    wardsLack: "The council’s ward profiles add up whole small areas, which don’t follow the ward’s edges, so we don’t use them.",
+    profiles:
+      "https://www.sefton.gov.uk/your-council/plans-policies/business-intelligence-insight-performance/sefton-ward-profiles-local-insight/",
+    profilesNote: "add up the small areas that fit each ward best. We don’t, so the two won’t always match.",
+    residents: "ONS has no estimates yet for Sefton’s wards, which changed in May 2026, so those have no rate. ",
+    busy: "the middle of Southport",
+    tries: ["Lord Street", "South Road", "Chapel Lane"],
+  },
+};
+const EVERYWHERE = Object.values(PLACES);
+
+// The borough the page is about, and its main data files. use() in app.js changes them all together.
+let borough = PLACES.liverpool;
 let core;
 let facts;
 let about;
@@ -120,13 +165,17 @@ const MEASURES = {
     value: (x) => x.x.flood,
     city: () => facts.city.flood,
     write: number,
-    split: [10, 40],
-    legend: ["Under 10", "10 to 40", "Over 40"],
+    get split() {
+      return borough.flood.split;
+    },
+    get legend() {
+      return borough.flood.legend;
+    },
   },
   crimes: {
     name: "Crimes recorded",
     unit: "Crimes recorded in a year",
-    explain: "Busy places such as the city centre have more crime partly because so many people pass through.",
+    explain: "Busy places such as city and town centres have more crime partly because so many people pass through.",
     source: `Merseyside Police, ${WHEN.crimes}, without anti-social behaviour`,
     value: (x) => x.x.crimes,
     city: () => facts.city.crimes,
@@ -237,7 +286,9 @@ const MEASURES = {
     legend: ["Under 1,500", "1,500 to 2,500", "Over 2,500"],
   },
   sewage: {
-    name: "Sewage spills into the Mersey",
+    get name() {
+      return borough.sewage;
+    },
     unit: "Hours spilling in 2025",
     explain: "Storm overflows are pipes that let out rainwater mixed with sewage when the sewers are full.",
     source: "Environment Agency, 2025. Spills are the Agency’s counted spills. Hours are for each overflow and can overlap",
@@ -399,13 +450,14 @@ function legend(key, split) {
 // How far prices in general rose between the two repeat sale periods, from the Consumer Prices Index (ONS, D7BT).
 const PRICES_ROSE = WHEN.pricesRose;
 
-const wardOf = (area) => core.wards[area.w];
+const wardOf = (area) => area.ward;
 const areaName = (a) => `${a.n} area`; // named after one street, but covers several
 // pipeline/pages.py gives every area and ward its own address, and marks its pages with data-root, the way back to the
 // front page. Without it, such as when opened from disk, everything lives after the # of one page.
 const ROOT = document.documentElement.dataset.root && new URL(document.documentElement.dataset.root, location.href).pathname;
-const HOME = `${ROOT || ""}#/`;
-const topicUrl = (key) => `${HOME}?show=${key}`;
+const homeOf = (place) => `${ROOT || ""}#/${place.path}`;
+let HOME = homeOf(borough);
+const topicUrl = (key, place = borough) => `${homeOf(place)}?show=${key}`;
 const topicName = (key) =>
   ({ decile: "Most deprived areas", stops: "Stop and search", flood: "Flood risk" })[key] || MEASURES[key].name;
 const slug = (name) =>
@@ -414,7 +466,8 @@ const slug = (name) =>
     .replace(/['’]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-const pageUrl = (kind, place) => (ROOT ? `${ROOT}${kind}/${slug(place.n)}/` : `#/${kind}/${place.c}`);
+const pageUrl = (kind, place) =>
+  ROOT ? `${ROOT}${place.at.path}${kind}/${slug(place.n)}/` : `#/${place.at.path}${kind}/${place.c}`;
 const areaUrl = (a, street) => pageUrl("area", a) + (street && street !== a.n ? `?street=${encodeURIComponent(street)}` : "");
 const wardUrl = (w) => pageUrl("ward", w);
 const nameUrl = (name) => pageUrl("place", name); // an everyday name made of several wards or small areas
@@ -429,15 +482,14 @@ const schoolUrl = (s) =>
 const inspectedSchools = () => [...facts.schools, ...facts.otherSchools];
 
 // Areas that share an edge, as pairs. A shared corner doesn't count.
-let pairs = null;
 function borders() {
-  if (pairs) return pairs;
+  if (borough.pairs) return borough.pairs;
   const at = new Map();
   core.areas.forEach((a, i) => new Set(a.rings.flat().map(String)).forEach((p) => at.set(p, [...(at.get(p) || []), i])));
   const shared = new Map();
   at.forEach((l) => l.forEach((i) => l.forEach((j) => i < j && shared.set(`${i},${j}`, (shared.get(`${i},${j}`) || 0) + 1))));
-  pairs = [...shared].filter(([, points]) => points > 2).map(([pair]) => pair.split(",").map((i) => core.areas[i]));
-  return pairs;
+  borough.pairs = [...shared].filter(([, points]) => points > 2).map(([pair]) => pair.split(",").map((i) => core.areas[i]));
+  return borough.pairs;
 }
 function neighbours(area) {
   const corners = new Set(area.rings.flat().map(String));

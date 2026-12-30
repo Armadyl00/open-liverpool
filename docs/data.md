@@ -16,13 +16,15 @@ You need Python 3.12 or newer.
 ```sh
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python pipeline/fetch.py    # downloads the sources into raw/ (about 330 MB kept)
+.venv/bin/python pipeline/fetch.py    # downloads the sources into raw/ (about 450 MB kept)
 .venv/bin/python pipeline/build.py    # writes site/data/
 .venv/bin/python pipeline/facts.py    # adds site/data/facts.js
 .venv/bin/python pipeline/about.py    # adds site/data/about.js, the summary of each ward
 .venv/bin/python pipeline/pages.py    # writes dist/web/, the copy to put on a server
 .venv/bin/python pipeline/bundle.py   # optional: one HTML file in dist/
 ```
+
+`pipeline/places.py` lists the boroughs and everything that differs between them. The downloads hold both. `build.py`, `facts.py` and `about.py` run once for each: Liverpool goes in `site/data/` and Sefton in `site/data/sefton/`. Set `PLACE=sefton` to run one of them for Sefton only. The website's own settings for each borough are in `PLACES` in `measures.js`.
 
 Run `fetch.py` before rebuilding an older checkout. It adds `oa_wards.csv` from ONS and replaces a police cache that lacks map coordinates. It records the address, date and checksum of the cached files in `raw/manifest.json`. Keep `raw/` private. Only the built files in `dist/web/` belong on a public host.
 
@@ -35,7 +37,7 @@ To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.
 ```sh
 .venv/bin/python pipeline/updates.py                  # lists the sources that have newer figures
 .venv/bin/python pipeline/updates.py --apply          # takes in the ones that change during the year
-.venv/bin/python pipeline/updates.py --compare main   # how the city's figures differ from another commit
+.venv/bin/python pipeline/updates.py --compare main   # how both boroughs' figures differ from another commit
 ```
 
 `--apply` handles sold prices, crimes, stop and searches, food ratings, betting shops and the inflation figure. It moves the dates in `pipeline/periods.json`, downloads, rebuilds and lists what changed. The dates on the pages come from the same file, through `site/js/dates.js`. If a step fails, or a month has under half its usual records, it puts everything back. It doesn't commit or publish anything. Anything marked `LOOK AT THIS` moved by a fifth or more and needs a reason.
@@ -44,7 +46,7 @@ The police download covers 18 months. Counts, categories and anti-social behavio
 
 The other sources come out about once a year, at a new address and sometimes in a new layout, so they are done by hand:
 
-1. Change the address in `fetch.py`, or `BILLS` in `facts.py` for council tax.
+1. Change the address in `fetch.py`, or `bills` in `places.py` for council tax.
 2. Delete its file from `raw/`, then run `fetch.py`, `build.py`, `facts.py` and `about.py`.
 3. Change its dates on the site. Search `site/js/` and these docs for the old one.
 

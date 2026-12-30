@@ -16,7 +16,7 @@ function ward(code, params) {
   const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   header("ward", w.n);
   main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(w.n)}</h1>
-      <p class="mute">Council ward, about ${number(Math.round(w.v[0] / 100) * 100)} people in 2021${shared}</p><p class="lead">${summary(w)}</p>
+      <p class="mute">Council ward in ${borough.name}, about ${number(Math.round(w.v[0] / 100) * 100)} people in 2021${shared}</p><p class="lead">${summary(w)}</p>
       <div class="show"><label for="show">Colour the map by</label> <select id="show">${keys.map(option).join("")}</select>
         <div class="legend"></div></div></div>
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
@@ -24,7 +24,7 @@ function ward(code, params) {
     ${partTabs()}
     <div id="part" role="tabpanel" tabindex="-1" class="w"><div class="charted"></div><div class="figures"></div><div class="extra"></div></div>
     <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><div class="inside"></div></section>
-      <section><p class="cap">Health and more: the council’s <a href="https://liverpool.gov.uk/council/key-statistics-and-data/ward-information/ward-profiles/">ward profiles</a>.</p></section></div>`;
+      <section><p class="cap">Health and more: the council’s <a href="${borough.profiles}">ward profiles</a>.</p></section></div>`;
 
   function openPart() {
     markTab(part);
@@ -32,7 +32,7 @@ function ward(code, params) {
     const rows = keys.filter((k) => partOf(k) === part && !CHARTED.includes(k));
     const ranges = { people: "Fuel poverty and deprivation", homes: "House ages and council tax", crime: "Outdoor fires" };
     const note = ranges[part]
-      ? `<p class="src">${ranges[part]}: ${w.x.areas.length === 1 ? "the figure for the one small area with homes in this ward" : "lowest and highest of the small areas in this ward"}. We found no up-to-date official figure for the whole ward.</p>`
+      ? `<p class="src">${ranges[part]}: ${w.x.areas.length === 1 ? "the figure for the one small area with homes in this ward" : "lowest and highest of the small areas in this ward"}. ${borough.wardsLack}</p>`
       : "";
     $(".figures").innerHTML = wardFigures(w, rows) + note;
     $(".extra").innerHTML =
@@ -61,22 +61,22 @@ function ward(code, params) {
     const v = show(key, get(w, key));
     const city = show(key, cityGet(key));
     const SENTENCES = {
-      young: `${v} of people are aged 15 to 24, compared with ${city} across Liverpool.`,
-      older: `${v} of people are aged 65 or over, compared with ${city} across Liverpool.`,
-      crimes: `${v} of the ${city} crimes police recorded in Liverpool from ${WHEN.crimes}.`,
-      price: `A typical home sold for ${v}, compared with ${city} across Liverpool, from ${WHEN.sales}.`,
-      resale: `Homes sold in 2005–07 and again in ${WHEN.resold} typically sold for ${riseWords(w.x.resale)}. Across Liverpool it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
-      btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across Liverpool.`,
-      giga: `${v} of homes could get gigabit broadband, compared with ${city} across Liverpool.`,
-      flood: `${v} of the ${city} Liverpool addresses at medium or high risk of flooding. ${MEASURES.flood.explain}`,
-      crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across Liverpool.`,
-      stops: `${v} of the ${city} stop and searches in Liverpool in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across Liverpool.`}`,
-      take: `${v} of Liverpool’s ${city} takeaways.`,
-      market: `The nearest supermarket is typically ${v} away in a straight line, compared with ${city} across Liverpool.`,
-      bets: `${v} of the ${city} betting shop addresses on Liverpool’s register.`,
+      young: `${v} of people are aged 15 to 24, compared with ${city} across ${borough.name}.`,
+      older: `${v} of people are aged 65 or over, compared with ${city} across ${borough.name}.`,
+      crimes: `${v} of the ${city} crimes police recorded in ${borough.name} from ${WHEN.crimes}.`,
+      price: `A typical home sold for ${v}, compared with ${city} across ${borough.name}, from ${WHEN.sales}.`,
+      resale: `Homes sold in 2005–07 and again in ${WHEN.resold} typically sold for ${riseWords(w.x.resale)}. Across ${borough.name} it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
+      btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
+      giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
+      flood: `${v} of the ${city} ${borough.name} addresses at medium or high risk of flooding. ${MEASURES.flood.explain}`,
+      crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across ${borough.name}.`,
+      stops: `${v} of the ${city} stop and searches in ${borough.name} in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across ${borough.name}.`}`,
+      take: `${v} of ${borough.name}’s ${city} takeaways.`,
+      market: `The nearest supermarket is typically ${v} away in a straight line, compared with ${city} across ${borough.name}.`,
+      bets: `${v} of the ${city} betting shop addresses on ${borough.name}’s register.`,
     };
     if (SENTENCES[key]) return SENTENCES[key];
-    return `${inHundred(get(w, key), true)} homes ${MEASURES[key].house}, compared with ${Math.round(cityGet(key))} in 100 across Liverpool.`;
+    return `${inHundred(get(w, key), true)} homes ${MEASURES[key].house}, compared with ${Math.round(cityGet(key))} in 100 across ${borough.name}.`;
   }
   function list() {
     const partly = (a) => (isPartly(w, a) ? " <small>partly in this ward</small>" : "");
@@ -148,17 +148,17 @@ function rangeSentence(w, key) {
   const range = rangeOf(w, key);
   const city = key === "decile" ? "" : show(key, cityGet(key));
   const SAY = {
-    tax: `Average full council tax bills: ${range} a year. Across Liverpool it is ${city}.`,
-    fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range}${w.x.areas.length === 1 ? "" : " in each area"}. Liverpool had ${city}.`,
+    tax: `Average full council tax bills: ${range} a year. Across ${borough.name} it is ${city}.`,
+    fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range}${w.x.areas.length === 1 ? "" : " in each area"}. ${borough.name} had ${city}.`,
     decile: `Compared with all areas in England: ${range}.`,
-    old: `Homes built before 1900: ${range}. Across Liverpool it is ${city}.`,
-    fuel: `Homes in fuel poverty in 2024: ${range}. Across Liverpool it was ${city}.`,
+    old: `Homes built before 1900: ${range}. Across ${borough.name} it is ${city}.`,
+    fuel: `Homes in fuel poverty in 2024: ${range}. Across ${borough.name} it was ${city}.`,
   };
   const listed = w.x.areas.length === 1 ? "The one small area" : `The ${areaCount(w)}`;
   return `${SAY[key]} ${listed} below ${w.x.areas.length === 1 ? "has" : "have"} homes in this ward.`;
 }
 
-// Some of the ward’s figures beside those for Liverpool.
+// Some of the ward’s figures beside those for ${borough.name}.
 const rateName = () => `Crimes per 1,000 residents in mid-${facts.city.residentsYear}`;
 function wardFigures(w, keys) {
   const each = (key) => `${(cityGet(key) / core.wards.length).toFixed(1)} a ward`;
@@ -181,8 +181,8 @@ function wardFigures(w, keys) {
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };
   const rows = keys.map(row);
-  if (keys.includes("crime")) {
+  if (keys.includes("crime") && w.about.rate) {
     rows.unshift([rateName(), `<b>${number(w.about.rate)}</b>`, number(about.city)]);
   }
-  return rows.length ? grid(["", "Here", "Liverpool"], rows) : "";
+  return rows.length ? grid(["", "Here", borough.name], rows) : "";
 }

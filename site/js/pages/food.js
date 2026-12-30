@@ -1,4 +1,4 @@
-/* Liverpool's food hygiene register. Only this page needs the full directory. */
+/* The borough's food hygiene register. Only this page needs the full directory. */
 function foodUrl(place) {
   if (!place) return HOME + "food";
   return HOME + "food?" + new URLSearchParams(place.c ? { place: place.c } : { street: place });
@@ -18,15 +18,15 @@ function food(params) {
   const place = [...core.areas, ...core.wards].find((x) => x.c === code);
   if ((code && !place) || (street && !facts.city.foodStreets.includes(street))) return missing();
   const ward = place && place.w === undefined;
-  const title = place ? place.n + (ward ? " ward" : " area") : street || "Liverpool";
+  const title = place ? place.n + (ward ? " ward" : " area") : street || borough.name;
   header("food");
   main.innerHTML = `<div class="w food"><h1 tabindex="-1">Food hygiene ratings</h1>
-    ${place || street ? `<p class="lead">${esc(title)} <a href="${foodUrl()}">Search all Liverpool</a></p>` : ""}
-    <p class="cap">Liverpool · Food Standards Agency · ${day(facts.city.foodDate)}. Select a business for its latest record.</p>
+    ${place || street ? `<p class="lead">${esc(title)} <a href="${foodUrl()}">Search all of ${borough.name}</a></p>` : ""}
+    <p class="cap">${borough.name} · Food Standards Agency · ${day(facts.city.foodDate)}. Select a business for its latest record.</p>
     <div class="directory"><p class="pad" role="status">Loading ratings…</p></div></div>`;
   const box = $(".directory");
   function load() {
-    OL.load("food").then(
+    OL.load(`${borough.path}food`).then(
       (data) => {
         if (mine !== turn) return;
         if (data.date !== facts.city.foodDate) {
@@ -58,7 +58,7 @@ function foodTable(box, rows) {
   const options = (names) => names.map((s) => `<option>${esc(s)}</option>`).join("");
   const kinds = [...new Set(rows.map((s) => s[4]))].sort();
   box.innerHTML = `<form role="search" autocomplete="off">
-    <label>Business, street or ward<input type="search" placeholder="${rows.length > 1000 ? "Try Lark Lane" : "Search these businesses"}" maxlength="100"></label>
+    <label>Business, street or ward<input type="search" placeholder="${rows.length > 1000 ? `Try ${borough.tries[1]}` : "Search these businesses"}" maxlength="100"></label>
     <label>Type<select name="kind"><option value="">All types</option>${options(kinds)}</select></label>
     <label>Rating<select name="rating"><option value="">All ratings</option>${options([5, 4, 3, 2, 1, 0])}
       <option value="AwaitingInspection">Awaiting</option><option>Exempt</option></select></label>

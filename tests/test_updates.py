@@ -135,7 +135,7 @@ def test_empty_months_fail_even_if_the_median_is_zero(monkeypatch, tmp_path):
 def test_partial_lookup_cannot_replace_a_good_copy(tmp_path, monkeypatch, fault):
     fetch = updates.fetch
     monkeypatch.setattr(fetch, "RAW", tmp_path)
-    (tmp_path / "wards.json").write_text(json.dumps({"features": [{"properties": {"WD25CD": "A"}}]}))
+    (tmp_path / "wards.json").write_text(json.dumps({"features": [{"properties": {"WD26CD": "A"}}]}))
     existing = tmp_path / "oa_wards.csv"
     existing.write_text("previous lookup")
 
@@ -149,13 +149,25 @@ def test_partial_lookup_cannot_replace_a_good_copy(tmp_path, monkeypatch, fault)
             after = self.params["resultOffset"]
             if after and fault == "empty":
                 return {"features": []}
-            attrs = {"OA21CD": "1" if not after or fault == "duplicate" else "2", "WD25CD": "B" if after else "A"}
+            attrs = {"OA21CD": "1" if not after or fault == "duplicate" else "2", "WD26CD": "B" if after else "A"}
             return {"features": [{"attributes": attrs}]}
 
     monkeypatch.setattr(fetch, "get", lambda url, params: Response(params))
     with pytest.raises(ValueError, match="ONS"):
         fetch.census_wards(existing)
     assert existing.read_text() == "previous lookup"
+
+
+def test_police_caches_without_points_or_neighbours_are_replaced(tmp_path, monkeypatch):
+    monkeypatch.setattr(updates.fetch, "shapes", lambda name: [{"LSOA21CD": "ours"}])
+    path = tmp_path / "crime.csv"
+    for text, old in (
+        ("month,lsoa\n2026-10,next door\n", True),
+        ("month,lsoa,longitude\n2026-10,ours\n2026-10,\n", True),
+        ("month,lsoa,longitude\n2026-10,ours\n2026-10,next door\n", False),
+    ):
+        path.write_text(text)
+        assert updates.fetch.old_crime(path) == old
 
 
 def test_interrupted_police_download_keeps_the_existing_cache(tmp_path):

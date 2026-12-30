@@ -58,12 +58,12 @@ def until(page, check):
 
 
 def test_every_place_has_its_own_page(web_dir):
-    pages = [p.read_text() for kind in ("area", "ward", "place") for p in web_dir.glob(f"{kind}/*/index.html")]
-    assert len(pages) == 379
+    pages = [p.read_text() for kind in ("area", "ward", "place") for p in web_dir.glob(f"**/{kind}/*/index.html")]
+    assert len(pages) == 379 + 218
     for pattern in (r"<title>(.*?)</title>", r'name="description" content="(.*?)"', r'rel="canonical" href="(.*?)"'):
-        assert len({re.search(pattern, p)[1] for p in pages}) == 379
+        assert len({re.search(pattern, p)[1] for p in pages}) == len(pages)
     assert not any(re.search(r"\b(None|nan|False)\b", p) for p in pages)
-    assert (web_dir / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 380
+    assert (web_dir / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == len(pages) + 2
 
 
 def test_opens_on_the_right_place(web, page):
@@ -167,7 +167,7 @@ def test_back_returns_to_the_same_place(web, page):
 def test_front_page_reaches_every_place_without_scripts(web, browser):
     page = browser.new_context(java_script_enabled=False).new_page()
     page.goto(web)
-    expect(page.locator("main li a")).to_have_count(77)
+    expect(page.locator("main li a")).to_have_count(78)  # with a link to Sefton
     page.get_by_role("link", name="Everton", exact=True).click()
     expect(page.locator("main")).to_contain_text("What is Everton, Liverpool like to live in?")
     page.get_by_role("link", name="Everton West").click()
@@ -261,7 +261,7 @@ def test_static_pages_match_crime_counts_and_round_half_thousands_up(web_dir):
 
 def test_release_carries_licences_and_no_source_downloads(web, web_dir, page):
     assert (web_dir / ".nojekyll").is_file()
-    assert {p.name for p in web_dir.iterdir() if p.is_dir()} == {"area", "ward", "place", "js", "data", "vendor"}
+    assert {p.name for p in web_dir.iterdir() if p.is_dir()} == {"area", "ward", "place", "sefton", "js", "data", "vendor"}
     assert not any(p.suffix in {".csv", ".py", ".zip", ".env"} for p in web_dir.rglob("*"))
     page.goto(web + "#/sources")
     link = page.get_by_role("link", name="Software licences and data credits")

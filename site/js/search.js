@@ -28,26 +28,29 @@ const plain = (s) => {
   return words.map((w, i) => (w === "st" && i === 0 ? w : SHORT[w] || w)).join(" ");
 };
 
+// The streets and postcodes of one borough. row is the street's place in onstreet.js.
+async function loadStreets(place) {
+  if (place.streets) return;
+  const [s] = await Promise.all([OL.load(`${place.path}search`), ready(place)]);
+  const { areas, wards } = place.core;
+  // A postcode carries its own ward when that differs from most of its small area.
+  place.codes = s.postcodes.split(" ").map((entry) => {
+    const [code, area, ward] = entry.split(":");
+    return [code, areas[area], ward === undefined ? areas[area].ward : wards[ward]];
+  });
+  place.streets = s.streets.map(([n, at], row) => ({ n, p: plain(n), areas: at.map((i) => areas[i]), row }));
+}
+// Search always covers every borough.
 let index = null;
 async function loadSearch() {
-  if (index) return index;
-  const s = await OL.load("search");
-  // A postcode carries its own ward when that differs from most of its small area.
-  const codes = new Map(
-    s.postcodes.split(" ").map((entry) => {
-      const [code, area, ward] = entry.split(":");
-      return [code, [+area, ward === undefined ? core.areas[area].w : +ward]];
-    }),
-  );
-  index = { streets: s.streets.map(([n, areas]) => ({ n, p: plain(n), areas })), codes };
-  return index;
+  await Promise.all(EVERYWHERE.map(loadStreets));
+  index ||= { streets: EVERYWHERE.flatMap((place) => place.streets), codes: EVERYWHERE.flatMap((place) => place.codes) };
 }
 
 // Shared links can only label the map with a street that actually crosses that area.
 function streetIn(area, name) {
   if (!name || name === area.n) return area.n;
-  const i = core.areas.indexOf(area);
-  return index?.streets.find((s) => s.n === name && s.areas.includes(i))?.n;
+  return area.at.streets?.find((s) => s.n === name && s.areas.includes(area))?.n;
 }
 
 // How many letters are wrong, missing, extra or swapped with the next one.
@@ -63,11 +66,11 @@ function slips(a, b) {
   }
   return last[b.length];
 }
-// People often type a whole address. House and flat numbers, the city and the postcode district aren't in street names.
+// People often type a whole address. House and flat numbers, the town and the postcode district aren't in street names.
 const streetOnly = (q) =>
   q
     .replace(/^((flat|apartment|apt|unit)( \w+)?( |$))?(\d+[a-z]?( |$))*/, "")
-    .replace(/( (liv[a-z]*|merseyside|england|uk|l\d{0,2}))+$/, "");
+    .replace(/( (liv[a-z]*|sefton|bootle|crosby|formby|maghull|southport|merseyside|england|uk|(l|pr)\d{0,2}))+$/, "");
 const spaced = (c) => `${c.slice(0, -3)} ${c.slice(-3)}`;
 function find(text) {
   const within = text.toUpperCase().match(/\b[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}\s*$/);
@@ -77,20 +80,24 @@ function find(text) {
     const district = text
       .trim()
       .toUpperCase()
-      .match(/^(L\d{1,2})(?:\s|$)/)?.[1];
+      .match(/^((?:L|PR)\d{1,2})(?:\s|$)/)?.[1];
     const hits = [];
-    for (const [c, [i, w]] of index.codes)
-      if (c === code) hits.unshift([c, i, w]);
-      else if (c.startsWith(code) && (!district || c.slice(0, -3) === district) && hits.length < 8) hits.push([c, i, w]);
+    for (const entry of index.codes) {
+      const [c] = entry;
+      if (c === code) hits.unshift(entry);
+      else if (c.startsWith(code) && (!district || c.slice(0, -3) === district) && hits.length < 8) hits.push(entry);
+    }
     if (hits.length)
       return {
         partial: hits[0][0] !== code,
-        list: hits.slice(0, 8).map(([c, i, w]) => ({ title: spaced(c), sub: `${core.wards[w].n} ward`, code: c, i, w })),
+        list: hits
+          .slice(0, 8)
+          .map(([c, a, ward]) => ({ title: spaced(c), sub: `${ward.n} ward, ${a.at.name}`, code: c, a, codeWard: ward })),
       };
     return {
       none: /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(code)
-        ? `${spaced(code)} isn’t in our Liverpool postcodes. It may be outside the council area or very new.`
-        : "No Liverpool postcodes start with that.",
+        ? `${spaced(code)} isn’t in our Liverpool or Sefton postcodes. It may be outside both council areas or very new.`
+        : "No Liverpool or Sefton postcodes start with that.",
     };
   }
   let q = plain(text);
@@ -100,18 +107,38 @@ function find(text) {
   const wardScore = (p) => (score(p) === 1 ? 0.6 : score(p) + 0.5);
   const places = (score, wardScore) =>
     [
-      ...about.names.map((name) => ({ title: name.n, sub: partsOf(name), name, s: wardScore(plain(name.n)) - 0.1 })),
-      ...core.wards.map((w, i) => ({ title: w.n, sub: "Ward", ward: i, s: wardScore(plain(w.n)) })),
-      ...index.streets.map((s) => ({
-        title: s.n,
-        sub: wardOf(core.areas[s.areas[0]]).n + (s.areas.length > 1 ? `, ${s.areas.length} parts` : ""),
-        i: s.areas[0],
-        street: s.n,
-        s: score(s.p),
+      ...EVERYWHERE.flatMap(({ about }) => about.names).map((name) => ({
+        title: name.n,
+        sub: `${partsOf(name)} in ${name.at.name}`,
+        name,
+        at: name.at,
+        s: wardScore(plain(name.n)) - 0.1,
+      })),
+      ...EVERYWHERE.flatMap(({ core }) => core.wards).map((ward) => ({
+        title: ward.n,
+        sub: `Ward in ${ward.at.name}`,
+        ward,
+        at: ward.at,
+        s: wardScore(plain(ward.n)),
+      })),
+      ...index.streets.map(({ n, p, areas }) => ({
+        title: n,
+        sub: `${areas[0].ward.n}, ${areas[0].at.name}${areas.length > 1 ? `, ${areas.length} parts` : ""}`,
+        a: areas[0],
+        street: n,
+        at: areas[0].at,
+        s: score(p),
       })),
     ]
       .filter((r) => r.s < 9)
-      .sort((a, b) => a.s - b.s || a.title.length - b.title.length || a.title.localeCompare(b.title));
+      // Both boroughs have an Albert Road. The one in the borough on the page comes first.
+      .sort(
+        (a, b) =>
+          a.s - b.s ||
+          a.title.length - b.title.length ||
+          a.title.localeCompare(b.title) ||
+          (b.at === borough) - (a.at === borough),
+      );
   let exact = places(score, wardScore);
   if (!exact.length && streetOnly(q) !== q) {
     q = streetOnly(q);
@@ -128,7 +155,7 @@ function find(text) {
   const close = places(near, (p) => near(p) + 0.5);
   return close.length
     ? { list: close.slice(0, 5), close: true }
-    : { none: `We can’t find “${text.trim()}” in the Liverpool council area. Try another spelling or a postcode.` };
+    : { none: `We can’t find “${text.trim()}” in Liverpool or Sefton. Try another spelling or a postcode.` };
 }
 
 let boxes = 0;
@@ -170,7 +197,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     }
     if (text !== input.value) return;
     const found = find(text);
-    results = (found.list || []).filter((r) => wards || r.i !== undefined);
+    results = (found.list || []).filter((r) => wards || r.a);
     needsChoice = !!(found.close || found.partial);
     list.classList.toggle("partial", !!found.partial);
     list.classList.toggle("guess", !!found.close);
@@ -224,14 +251,11 @@ function openResult(r) {
   const requested = new URLSearchParams(address().split("?")[1]).get("show");
   const key = TOPICS.includes(requested) || CENSUS.includes(requested) ? requested : null;
   if (r.name) return go(nameUrl(r.name));
-  if (r.ward !== undefined) {
-    const w = core.wards[r.ward];
-    return go(key && MEASURES[key].value ? placeUrl(w, key) : wardUrl(w));
-  }
-  let url = areaUrl(core.areas[r.i], r.street);
+  if (r.ward) return go(key && MEASURES[key].value ? placeUrl(r.ward, key) : wardUrl(r.ward));
+  let url = areaUrl(r.a, r.street);
   if (r.code) url += "?areaOnly=1";
   if (r.numberIgnored) url += (url.includes("?") ? "&" : "?") + "streetOnly=1";
   if (key) url += (url.includes("?") ? "&" : "?") + "show=" + key;
-  note = r.code ? { url, code: r.code, w: r.w, i: r.i } : null;
+  note = r.code ? { url, code: r.code, a: r.a, codeWard: r.codeWard } : null;
   go(url);
 }

@@ -79,11 +79,11 @@ function columns(bars, write, say, on = null) {
 const tenBoxes = (on) =>
   `<div class="ten" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i${i + 1 === on ? ' class="on"' : ""}>${i + 1}</i>`).join("")}</div>`;
 const ends = (left, right) => `<div class="ends"><span>${left}</span><span>${right}</span></div>`;
-// How many Liverpool areas are in each tenth of England.
+// How many of the areas are in each tenth of England.
 function deprivationTenths(on) {
   const bars = Array.from({ length: 10 }, (_, i) => [core.areas.filter((a) => get(a, "decile") === i + 1).length]);
   return (
-    columns(bars, String, "Liverpool areas in each tenth of England, most deprived first", on ? on - 1 : null) +
+    columns(bars, String, `${borough.name} areas in each tenth of England, most deprived first`, on ? on - 1 : null) +
     ends("Most deprived 10% in England", "Least deprived 10%")
   );
 }

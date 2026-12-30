@@ -17,29 +17,33 @@ from pathlib import Path
 import periods
 import ratings
 import requests
+from places import PLACES
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
 ARC = "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services"
 LSOA = f"{ARC}/LSOA_2021_EW_BFE_V10_RUC/FeatureServer/3/query"
-OA_WARDS = f"{ARC}/OA21_WD25_LAD25_EW_LU_v3/FeatureServer/0/query"
-WARD = f"{ARC}/WD_MAY_2025_UK_BFC_V2/FeatureServer/0/query"
+OA_WARDS = f"{ARC}/OA21_WD26_LAD26_EW_LU/FeatureServer/0/query"
+WARD = f"{ARC}/WD_DEC_2026_UK_BFC/FeatureServer/0/query"
 GOV = "https://assets.publishing.service.gov.uk/media"
-# Sefton, Knowsley, St Helens, Wirral, Halton, Cheshire West and Chester
-NEIGHBOURS = "E08000014 E08000011 E08000013 E08000015 E06000006 E06000050".split()
+NAMES = [p.name for p in PLACES.values()]
+CODES = [p.code for p in PLACES.values()]
+# Every file holds all the boroughs. build.py and facts.py pick out the one they are working on.
+IN_LSOA = " OR ".join(f"LSOA21NM LIKE '{name} %'" for name in NAMES)
+IN_CODES = "('" + "','".join(CODES) + "')"
 
 
 def lsoa(sr):
-    return LSOA, {"where": "LSOA21NM LIKE 'Liverpool %'", "outFields": "LSOA21CD,LSOA21NM", "outSR": sr, "f": "geojson"}
+    return LSOA, {"where": IN_LSOA, "outFields": "LSOA21CD,LSOA21NM", "outSR": sr, "f": "geojson"}
 
 
-def wards(code, **extra):
-    return WARD, {"where": f"LAD25CD='{code}'", "outFields": "WD25CD,WD25NM", "outSR": 4326, "f": "geojson", **extra}
+def wards(where, **extra):
+    return WARD, {"where": where, "outFields": "WD26CD,WD26NM,LAD26CD", "outSR": 4326, "f": "geojson", **extra}
 
 
 def census2011(table):
     return f"https://www.nomisweb.co.uk/api/v01/dataset/{table}.data.csv", {
         "date": "latest",
-        "geography": "E08000012,E08000012TYPE298",
+        "geography": ",".join(f"{c},{c}TYPE298" for c in CODES),
         "measures": 20100,
         "rural_urban": 0,
         "select": "GEOGRAPHY_CODE,CELL_NAME,OBS_VALUE",
@@ -49,8 +53,11 @@ def census2011(table):
 SOURCES = {
     "lsoa_wgs84.json": lsoa(4326),
     "lsoa_bng.json": lsoa(27700),
-    "wards.json": wards("E08000012"),
-    **{f"land_{c}.json": wards(c, maxAllowableOffset=0.0002) for c in NEIGHBOURS},
+    "wards.json": wards(f"LAD26CD IN {IN_CODES}"),
+    **{
+        f"land_{c}.json": wards(f"LAD26CD='{c}'", maxAllowableOffset=0.0002)
+        for c in sorted({c for p in PLACES.values() for c in p.beside})
+    },
     **{
         f"{t}.zip": (f"https://www.nomisweb.co.uk/output/census/2021/census2021-{t}.zip", {})
         for t in ("ts001", "ts003", "ts007a", "ts030", "ts045", "ts052", "ts054")
@@ -60,15 +67,18 @@ SOURCES = {
     "bands.zip": (f"{GOV}/6ab25147a9c3d267bcccecc1/CTSOP_1_1.zip", {}),
     "lsoa_changes.json": (
         f"{ARC}/LSOA11_LSOA21_LAD22_EW_LU_v5/FeatureServer/0/query",
-        {"where": "LAD22CD='E08000012'", "outFields": "LSOA11CD,LSOA21CD", "f": "json"},
+        {"where": f"LAD22CD IN {IN_CODES}", "outFields": "LSOA11CD,LSOA21CD", "f": "json"},
     ),
     "census2011_tenure.csv": census2011("NM_619_1"),
     "census2011_cars.csv": census2011("NM_621_1"),
     "built.zip": (f"{GOV}/6aa93b422f29b388848184b8/CTSOP_4_1.zip", {}),
-    "buildings.zip": (
-        "https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads",
-        {"area": "SJ", "format": "ESRI® Shapefile", "redirect": ""},
-    ),
+    **{
+        f"buildings_{square}.zip": (
+            "https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads",
+            {"area": square, "format": "ESRI® Shapefile", "redirect": ""},
+        )
+        for square in ("SJ", "SD")
+    },
     "codepo.zip": (
         "https://api.os.uk/downloads/v1/products/CodePointOpen/downloads",
         {"area": "GB", "format": "CSV", "redirect": ""},
@@ -95,7 +105,7 @@ STOP_MONTHS = periods.year_to(periods.NOW["stops"])
 SCHOOLS = "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata{}.csv"
 PATIENTS = "https://files.digital.nhs.uk/99/E328BB/gp-reg-pat-prac-all.zip"
 GPS = "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
-# Mid-year population estimates for 2021 small areas and May 2025 wards, by single year of age (Nomis)
+# Mid-year population estimates for 2021 small areas and wards, by single year of age (Nomis)
 POPULATION = "https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.data.csv"
 FIRES = "https://assets.publishing.service.gov.uk/media/6b15eb96aff8a57535c69824/Outdoor_fires_dataset_202324_to_present.ods"
 STATIONS = "https://dataportal.orr.gov.uk/media/{}.ods"
@@ -114,8 +124,7 @@ FLOOD = (
 OUTPUT_AREAS = f"{ARC}/OA_LSOA_MSOA_EW_DEC_2021_LU_v3/FeatureServer/0/query"
 SHOPS = "https://geolytix.com/blog/supermarket-retail-points/"
 FOOD = "https://api.ratings.food.gov.uk/Authorities"
-FOOD_HERE = ["Liverpool", "Sefton"]
-FOOD_COMPARED = FOOD_HERE + [
+FOOD_COMPARED = NAMES + [
     "Birmingham",
     "Bristol",
     "Knowsley",
@@ -180,25 +189,25 @@ def save(path, head, rows):
 
 
 def sales(path):
-    """Liverpool's sales. House numbers are only used to find homes that sold twice, and never reach the site."""
+    """Sales in each borough. House numbers are only used to find homes that sold twice, and never reach the site."""
 
     def rows():
         for year in PRICE_YEARS:
             with get(PRICES.format(year), stream=True) as r:
                 r.encoding = "utf-8"
                 for x in csv.reader(r.iter_lines(chunk_size=1 << 20, decode_unicode=True)):
-                    if x[12] == "LIVERPOOL":
-                        yield [x[1], x[2][:10], x[3], x[4], x[14], x[5], x[7], x[8], x[9]]
+                    if (council := x[12].title()) in NAMES:
+                        yield [x[1], x[2][:10], x[3], x[4], x[14], x[5], x[7], x[8], x[9], council]
             print("sold prices", year)
 
-    save(path, ["price", "date", "postcode", "type", "category", "new", "number", "flat", "street"], rows())
+    save(path, ["price", "date", "postcode", "type", "category", "new", "number", "flat", "street", "council"], rows())
 
 
 def census_wards(path):
-    """ONS assigns each Census output area to one May 2025 ward. The service caps each page at 1,000."""
-    query = {"where": "LAD25CD='E08000012'", "f": "json"}
+    """ONS assigns each Census output area to one ward, as they were in 2026. The service caps each page at 1,000."""
+    query = {"where": f"LAD26CD IN {IN_CODES}", "f": "json"}
     total = get(OA_WARDS, params=query | {"returnCountOnly": "true"}).json()["count"]
-    params = query | {"outFields": "OA21CD,WD25CD", "returnGeometry": "false", "orderByFields": "OA21CD"}
+    params = query | {"outFields": "OA21CD,WD26CD", "returnGeometry": "false", "orderByFields": "OA21CD"}
     mapping = {}
     while len(mapping) < total:
         page = get(OA_WARDS, params=params | {"resultOffset": len(mapping), "resultRecordCount": 1000}).json()
@@ -207,42 +216,63 @@ def census_wards(path):
         for feature in page["features"]:
             row = feature["attributes"]
             code = row["OA21CD"]
-            if not code or code in mapping or not row["WD25CD"]:
+            if not code or code in mapping or not row["WD26CD"]:
                 raise ValueError(f"Duplicate or incomplete output area in ONS ward lookup: {code}")
-            mapping[code] = row["WD25CD"]
-    expected = {f["properties"]["WD25CD"] for f in json.loads((RAW / "wards.json").read_text())["features"]}
+            mapping[code] = row["WD26CD"]
+    expected = {f["properties"]["WD26CD"] for f in json.loads((RAW / "wards.json").read_text())["features"]}
     if len(mapping) != total or set(mapping.values()) != expected:
         raise ValueError("ONS Census lookup and ward boundaries disagree")
     save(path, ["oa", "ward"], sorted(mapping.items()))
 
 
+def shapes(file):
+    return [f["properties"] for f in json.loads((RAW / file).read_text())["features"]]
+
+
 def population(path):
-    """Everyone living in Liverpool, each ward and each small area, from the latest ONS mid-year estimates."""
+    """Everyone living in each borough, ward and small area, from the latest ONS mid-year estimates.
+
+    ONS had no estimates for Sefton's 2026 wards in December 2026. Those wards are left out, never worked out from others.
+    """
     every = {"date": "latest", "gender": 0, "c_age": 200, "measures": 20100, "select": "DATE_NAME,GEOGRAPHY_CODE,OBS_VALUE"}
-    codes = lambda file, key: [f["properties"][key] for f in json.loads((RAW / file).read_text())["features"]]
-    wards, areas = codes("wards.json", "WD25CD"), codes("lsoa_wgs84.json", "LSOA21CD")
     found = {}
-    for places in (["E08000012"], wards, areas):
-        sent = csv.DictReader(io.StringIO(get(POPULATION, params=every | {"geography": ",".join(places)}).text))
-        rows = {r["GEOGRAPHY_CODE"]: (r["DATE_NAME"], int(r["OBS_VALUE"])) for r in sent}
-        if set(rows) != set(places):
-            raise ValueError("ONS population estimates don't cover every place")
-        found |= rows
-    total = found["E08000012"][1]
-    if len({year for year, _ in found.values()}) != 1 or any(sum(found[c][1] for c in p) != total for p in (wards, areas)):
-        raise ValueError("ONS population estimates disagree with each other")
+    for borough in PLACES.values():
+        wards = [p["WD26CD"] for p in shapes("wards.json") if p["LAD26CD"] == borough.code]
+        areas = [p["LSOA21CD"] for p in shapes("lsoa_wgs84.json") if p["LSOA21NM"].startswith(f"{borough.name} ")]
+        for places in ([borough.code], wards, areas):
+            sent = csv.DictReader(io.StringIO(get(POPULATION, params=every | {"geography": ",".join(places)}).text))
+            rows = {r["GEOGRAPHY_CODE"]: (r["DATE_NAME"], int(r["OBS_VALUE"])) for r in sent}
+            if places is wards and not rows:
+                print(f"ONS has no population estimates yet for the wards of {borough.name}")
+                continue
+            if set(rows) != set(places):
+                raise ValueError("ONS population estimates don't cover every place")
+            found |= rows
+            if sum(people for _, people in rows.values()) != found[borough.code][1]:
+                raise ValueError("ONS population estimates disagree with each other")
+    if len({year for year, _ in found.values()}) != 1:
+        raise ValueError("ONS population estimates are for different years")
     save(path, ["code", "year", "people"], ([code, *row] for code, row in found.items()))
 
 
 def crime(path):
+    """Every Merseyside Police record. A point inside one of our wards can have an area code in the next borough."""
+
     def rows():
         z = zipfile.ZipFile(io.BufferedReader(Remote(POLICE), 1 << 20))
         for month in periods.police_months(periods.NOW["crimes"]):
             for x in csv.DictReader(io.TextIOWrapper(z.open(f"{month}/{month}-merseyside-street.csv"), "utf-8")):
-                if x["LSOA name"].startswith("Liverpool "):
-                    yield [x["Month"], x["LSOA code"], x["Crime type"], x["Last outcome category"], x["Longitude"], x["Latitude"]]
+                yield [x["Month"], x["LSOA code"], x["Crime type"], x["Last outcome category"], x["Longitude"], x["Latitude"]]
 
     save(path, ["month", "lsoa", "type", "outcome", "longitude", "latitude"], rows())
+
+
+def old_crime(path):
+    """Whether a cache is from before we kept the map points, or before we kept records from the boroughs next door."""
+    ours = {p["LSOA21CD"] for p in shapes("lsoa_wgs84.json")}
+    with path.open(encoding="utf-8") as f:
+        records = csv.DictReader(f)
+        return "longitude" not in records.fieldnames or all(r["lsoa"] in ours or not r["lsoa"] for r in records)
 
 
 def stops(path):
@@ -280,11 +310,11 @@ def schools(path):
     ]
     save(
         path,
-        keep,
+        [*keep, "council"],
         (
-            [x[k] for k in keep]
+            [*(x[k] for k in keep), x["LA (name)"]]
             for x in csv.DictReader(io.StringIO(r.content.decode("cp1252")))
-            if x["LA (name)"] == "Liverpool" and x["EstablishmentStatus (name)"].startswith("Open")
+            if x["LA (name)"] in NAMES and x["EstablishmentStatus (name)"].startswith("Open")
         ),
     )
 
@@ -300,29 +330,30 @@ def latest_inspections():
 
 
 def ofsted(path):
-    """The latest inspection of every state school in Liverpool, under whichever rules applied at the time."""
+    """The latest inspection of every state school here, under whichever rules applied at the time."""
     as_at, url = latest_inspections()
     drop = ("Region", "Ofsted region", "Parliamentary constituency", "Web Link (opens in new window)")
-    here = [x for x in csv.DictReader(io.StringIO(get(url).content.decode("utf-8-sig"))) if x["Local authority"] == "Liverpool"]
+    found = csv.DictReader(io.StringIO(get(url).content.decode("utf-8-sig")))
+    here = [x for x in found if x["Local authority"] in NAMES]
     keep = [k for k in here[0] if k not in drop]
     save(path, ["As at", *keep], ([as_at, *("" if x[k] == "NULL" else x[k] for k in keep)] for x in here))
 
 
 def flood(path):
-    """Addresses at risk of flooding in each L postcode. facts.py keeps the ones in Liverpool."""
+    """Addresses at risk of flooding in each L, PR8 and PR9 postcode. facts.py keeps the ones in each borough."""
     keep = ["Postcode", "HIGH_CNT", "MED_CNT", "LOW_CNT", "GWTR_RISK"]
     found = csv.DictReader(io.StringIO(get(FLOOD).content.decode("utf-8-sig")))
-    save(path, keep, ([x[k] for k in keep] for x in found if re.match(r"L\d", x["Postcode"])))
+    save(path, keep, ([x[k] for k in keep] for x in found if re.match(r"L\d|PR[89]", x["Postcode"])))
 
 
 def output_areas():
-    """The small area each of Liverpool's Census output areas is in. The service sends 1,000 at a time."""
+    """The small area each borough's Census output areas is in. The service sends 1,000 at a time."""
     found, more = {}, True
     while more:
         r = get(
             OUTPUT_AREAS,
             params={
-                "where": "LSOA21NM LIKE 'Liverpool %'",
+                "where": IN_LSOA,
                 "outFields": "OA21CD,LSOA21CD",
                 "orderByFields": "OA21CD",
                 "resultOffset": len(found),
@@ -362,7 +393,7 @@ def broadband(path):
 
 
 def shops(path):
-    """Geolytix's list of chain food shops, in and around Liverpool. The page links to the newest list on Google Drive."""
+    """Geolytix's list of chain food shops, in and around both boroughs. The page links to the newest list on Google Drive."""
     link = re.search(r"drive\.google\.com/file/d/([\w-]+)", get(SHOPS).text)[1]
     params = {"id": link, "export": "download", "confirm": "t"}
     z = zipfile.ZipFile(io.BytesIO(get("https://drive.usercontent.google.com/download", params=params).content))
@@ -370,9 +401,9 @@ def shops(path):
     date = re.search(r"_(\d{4})(\d\d)\.csv$", name)
     keep = ["id", "retailer", "fascia", "store_name", "add_one", "postcode", "bng_e", "bng_n", "open_date", "size_band"]
     found = csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig"))
-    near = [r for r in found if 325000 < float(r["bng_e"]) < 360000 and 372000 < float(r["bng_n"]) < 412000]
+    near = [r for r in found if 325000 < float(r["bng_e"]) < 360000 and 372000 < float(r["bng_n"]) < 432000]
     if len(near) < 300:
-        raise ValueError("Too few shops around Liverpool")
+        raise ValueError("Too few shops around the boroughs")
     save(path, ["as_at", *keep], ([f"{date[1]}-{date[2]}", *(r[k] for k in keep)] for r in near))
 
 
@@ -433,7 +464,7 @@ def fires(path):
 
 
 def stations(path):
-    """Entries and exits at each of Liverpool's stations since 1997, with where the station is."""
+    """Entries and exits at each station since 1997, with where the station is."""
 
     def table(name, sheet):
         found = sheet_rows(io.BytesIO(get(STATIONS.format(name)).content), sheet)
@@ -442,14 +473,15 @@ def stations(path):
 
     usage = "1908/table-1415-time-series-of-passenger-entries-and-exits-and-interchanges-by-station"
     where = "ootlf0cn/table-6329-station-attributes-for-all-mainline-stations"
-    here = lambda rows: [x for x in rows if x.get("Local authority: district or unitary") == "Liverpool"]
+    council = "Local authority: district or unitary"
+    here = lambda rows: [x for x in rows if x.get(council) in NAMES]
     grid = {x["Station name"]: [v for k, v in x.items() if "grid" in k] for x in here(table(where, "6329_station_attributes"))}
     found = here(table(usage, "1415a_Entries_and_Exits"))
     years = [k for k in found[0] if k.startswith("Apr ")]
     save(
         path,
-        ["station", "easting", "northing", *(f"{a}/{b[2:]}" for a, b in (re.findall(r"\d{4}", y) for y in years))],
-        ([x["Station name"], *grid[x["Station name"]], *(x[y].replace(",", "") for y in years)] for x in found),
+        ["station", "council", "easting", "northing", *(f"{a}/{b[2:]}" for a, b in (re.findall(r"\d{4}", y) for y in years))],
+        ([x["Station name"], x[council], *grid[x["Station name"]], *(x[y].replace(",", "") for y in years)] for x in found),
     )
 
 
@@ -468,7 +500,7 @@ def food(path):
         if not count or header.findtext("ReturnCode") != "Success" or int(header.findtext("ItemCount")) != count:
             raise ValueError(f"Incomplete food hygiene file for {name}")
         unrated[name] = [len(re.findall(rb"<RatingValue>Awaiting ?Inspection", body)), count]
-        if name in FOOD_HERE:
+        if name in NAMES:
             made, _ = ratings.records(body, name)
             target = RAW / f"food_{name}.xml"
             if target.exists() and made < ET.parse(target).findtext("Header/ExtractDate"):
@@ -539,13 +571,8 @@ def main():
         path = RAW / name
         if refresh and make is not food:
             continue
-        missing_food = make is food and any(not (RAW / f"food_{a}.xml").exists() for a in FOOD_HERE)
-        # Older caches kept a police street label but no map point. Never reuse them as ward evidence.
-        old_crime = False
-        if make is crime and path.exists():
-            with path.open(encoding="utf-8") as f:
-                old_crime = "longitude" not in f.readline()
-        if refresh or missing_food or old_crime or not path.exists():
+        missing_food = make is food and any(not (RAW / f"food_{a}.xml").exists() for a in NAMES)
+        if refresh or missing_food or not path.exists() or (make is crime and old_crime(path)):
             if make is food:
                 log.update(food(path))
             else:

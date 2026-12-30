@@ -102,9 +102,7 @@ def test_postcode_search_stays_out_of_the_link(visit, text):
     assert code not in page.url.upper().replace("%20", "").replace("+", "")
 
 
-@pytest.mark.parametrize(
-    "text,answer", [("CH41 1AA", "outside the council area"), ("zzzz street", "in the Liverpool council area")]
-)
+@pytest.mark.parametrize("text,answer", [("CH41 1AA", "outside both council areas"), ("zzzz street", "in Liverpool or Sefton")])
 def test_search_says_when_nothing_matches(visit, text, answer):
     page = visit()
     look_up(page, text)
@@ -132,7 +130,7 @@ def test_a_district_name_lists_its_page_and_wards_first(visit):
         box.fill(name)
         expect(page.get_by_role("option").first).to_contain_text(name)
         kinds = page.get_by_role("option").locator("span").all_inner_texts()
-        first = [f"{wards} wards"] + ["Ward"] * wards if wards else []
+        first = [f"{wards} wards in Liverpool"] + ["Ward in Liverpool"] * wards if wards else []
         assert kinds[: len(first)] == first and "ward" not in kinds[len(first)].lower(), kinds
 
 
@@ -260,7 +258,7 @@ def test_front_page_search_and_map(visit):
     page.get_by_role("button", name="Penny Lane").click()
     expect(page.locator("h1")).to_have_text("Penny Lane")
     page.go_back()
-    expect(page.locator("h1")).to_have_text("Look up a street in Liverpool")
+    expect(page.locator("h1")).to_have_text("Look up a street in Liverpool or Sefton")
     page.locator(".front .map").click(position={"x": 330, "y": 300})
     page.wait_for_url(re.compile("#/ward/E05"))
 
@@ -462,7 +460,7 @@ def test_search_suggests_close_spellings_but_never_picks_one(visit):
     box.press("Enter")
     expect(page.locator("h1")).to_have_text("Smithdown Road")
     box.fill("Xyzzyplugh Road")
-    expect(page.locator(".find .none")).to_contain_text("in the Liverpool council area")
+    expect(page.locator(".find .none")).to_contain_text("in Liverpool or Sefton")
 
 
 def test_compare_starts_with_neighbours(visit):
@@ -509,7 +507,7 @@ def test_every_ward_range_can_be_read(visit):
 
 def test_downloads(visit):
     page = visit("#/sources")
-    for button, rows in (("302 areas", 302), ("64 wards", 64)):
+    for button, rows in (("302 Liverpool areas", 302), ("64 Liverpool wards", 64)):
         with page.expect_download() as got:
             page.get_by_role("button", name=button).click()
         table = list(csv.DictReader(got.value.path().read_text(encoding="utf-8").splitlines()))
@@ -577,7 +575,7 @@ def test_limits_open_by_topic(visit):
 def test_download(visit):
     page = visit("#/sources")
     with page.expect_download() as d:
-        page.get_by_role("button", name="Download all 302 areas").click()
+        page.get_by_role("button", name="Download all 302 Liverpool areas").click()
     lines = Path(d.value.path()).read_text().splitlines()
     assert len(lines) == 303 and lines[1].startswith("E01")
 
