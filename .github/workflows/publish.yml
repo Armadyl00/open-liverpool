@@ -1,0 +1,53 @@
+name: Publish
+
+# Started by hand from the Actions tab. It does nothing until the PUBLISH variable is "on": see docs/publishing.md.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+# Let a deployment finish rather than stopping it halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && vars.PUBLISH == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build the pages
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          case "$SITE_URL" in
+            https://*) ;;
+            *) echo "::error::Set the SITE_URL variable to the site's https:// address"; exit 1 ;;
+          esac
+          python pipeline/pages.py
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
