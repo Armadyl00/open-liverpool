@@ -1,6 +1,6 @@
 # Publishing on Cloudflare
 
-The [Publish workflow](../.github/workflows/publish.yml) builds the site from `main` and sends it to Cloudflare as static files. [wrangler.jsonc](../wrangler.jsonc) holds the hosting settings. The workflow only runs when someone starts it, and it does nothing until `PUBLISH` is set.
+The [Publish workflow](../.github/workflows/publish.yml) builds the site from `main` and sends it to Cloudflare as static files. [wrangler.jsonc](../wrangler.jsonc) holds the hosting settings. It runs after every merge to `main`, and it does nothing until `PUBLISH` is set.
 
 ## Set it up
 
@@ -16,6 +16,6 @@ Cloudflare Web Analytics is turned on in the Cloudflare dashboard. The workflow 
 
 ## Publish
 
-Open **Actions → Publish → Run workflow** and choose `main`. The workflow doesn't run the tests, so only merge changes that have passed them.
+Merging a pull request publishes it. The workflow doesn't run the tests, so protect `main` and require them to pass before merging. To publish again without a change, open **Actions → Publish → Run workflow** and choose `main`.
 
 To go back to an earlier version, open the Worker's **Deployments** in Cloudflare and roll back. To stop publishing, delete `PUBLISH`. That leaves the current site up.
