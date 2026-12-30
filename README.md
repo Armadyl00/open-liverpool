@@ -1,5 +1,7 @@
 # Open Liverpool
 
+**Use it now at [openliverpool.org](https://openliverpool.org/).** It's free and there's nothing to install.
+
 Explore Liverpool and Sefton by street, postcode or ward. Search for a road to see matching home sales and food businesses, then use the map to explore the surrounding area. Police records cover an area or a ward and can't give a reliable count for a single street.
 
 ![Aigburth Road with the Minehead Road area outlined on the map. The street and the surrounding area each have their own sold price.](docs/street.png)
@@ -19,17 +21,17 @@ The site runs in your browser. It has no accounts. Postcode searches stay on you
 
 Many figures are for a small area rather than one street, and some are estimates. [About the figures](docs/figures.md) explains what each one counts and leaves out.
 
-## Try it
-
-Open `site/index.html` in a browser. That's it.
-
-## Host it yourself
+## Run your own copy
 
 ```sh
+git clone https://github.com/Armadyl00/open-liverpool.git
+cd open-liverpool
 docker compose up -d
 ```
 
 Then open http://localhost:8080. The container only serves files, so there is nothing to configure or back up. To use another port, set `PORT`, for example `PORT=9000 docker compose up -d`. When the site has a public address, set it too, for example `SITE_URL=https://example.org/ docker compose up -d --build`. That adds a sitemap, and a picture and summary when someone shares a link.
+
+To look around without Docker, open `site/index.html` from the downloaded folder.
 
 For any other web server or static host, run `python pipeline/pages.py` (with `SITE_URL` set) and point it at `dist/web/`. That copy has a real page for each area, ward and everyday name such as Everton, so search engines can find them. Those pages also tell browsers to run only the site's own code, as some hosts can't send that rule themselves. The public site is on Cloudflare: see [Publishing](docs/publishing.md).
 
