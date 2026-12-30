@@ -2,9 +2,11 @@
 
 The MIT licence covers the code only. If you reuse the data in `site/data/`, keep these credits.
 
-**OpenStreetMap** (streets, buildings, parks, water, place names: `streets.js`, `homes/`, the street names and places in `core.js`, and street matching in `search.js`, `food.js` and `onstreet.js`). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/). If you publish a changed version of this data, it must stay under the same licence.
+**OpenStreetMap** (streets, buildings, parks, water, place names: `streets.js`, `homes/`, the street names and places in `core.js`, and street matching in `search.js`, `food.js` and `onstreet.js`, and the named bank branches in `facts.js`). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/). If you publish a changed version of this data, it must stay under the same licence.
 
 **Office for National Statistics** (Census 2021, Census 2011, boundaries and the [2021 output area to 2026 ward lookup](https://www.arcgis.com/home/item.html?id=2f38a8a3773f4c4ca880807a9049c6b6)). Source: Office for National Statistics, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2026.
+
+**UK Business Counts** (banks and building societies each March, from [Nomis](https://www.nomisweb.co.uk/datasets/idbrlu)). Source: Office for National Statistics, Open Government Licence v3.0.
 
 **Consumer Prices Index** (D7BT, released 16 December 2026). Source: Office for National Statistics, Open Government Licence v3.0.
 

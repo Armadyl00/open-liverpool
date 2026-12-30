@@ -11,9 +11,10 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 import zipfile
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
+import osmium
 import periods
 import ratings
 import requests
@@ -24,6 +25,7 @@ ARC = "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services"
 LSOA = f"{ARC}/LSOA_2021_EW_BFE_V10_RUC/FeatureServer/3/query"
 OA_WARDS = f"{ARC}/OA21_WD26_LAD26_EW_LU/FeatureServer/0/query"
 WARD = f"{ARC}/WD_DEC_2026_UK_BFC/FeatureServer/0/query"
+OSM = "https://download.geofabrik.de/europe/united-kingdom/england/merseyside-latest.osm.pbf"
 GOV = "https://assets.publishing.service.gov.uk/media"
 NAMES = [p.name for p in PLACES.values()]
 CODES = [p.code for p in PLACES.values()]
@@ -91,7 +93,7 @@ SOURCES = {
         },
     ),
     "gambling.csv": ("https://www.gamblingcommission.gov.uk/downloads/premises-licence-register.csv", {}),
-    "merseyside.osm.pbf": ("https://download.geofabrik.de/europe/united-kingdom/england/merseyside-latest.osm.pbf", {}),
+    "merseyside.osm.pbf": (OSM, {}),
 }
 
 PRICES = "https://price-paid-data.publicdata.landregistry.gov.uk/pp-{}.csv"
@@ -107,6 +109,9 @@ PATIENTS = "https://files.digital.nhs.uk/99/E328BB/gp-reg-pat-prac-all.zip"
 GPS = "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
 # Mid-year population estimates for 2021 small areas and wards, by single year of age (Nomis)
 POPULATION = "https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.data.csv"
+# UK Business Counts, workplaces by industry, each March (Nomis)
+WORKPLACES = "https://www.nomisweb.co.uk/api/v01/dataset/NM_141_1.data.csv"
+BANKS = {"64191": "banks", "64192": "societies"}
 FIRES = "https://assets.publishing.service.gov.uk/media/6b15eb96aff8a57535c69824/Outdoor_fires_dataset_202324_to_present.ods"
 STATIONS = "https://dataportal.orr.gov.uk/media/{}.ods"
 INSPECTIONS = (
@@ -527,6 +532,43 @@ def food(path):
     }
 
 
+def workplaces(**extra):
+    """Bank and building society workplaces, as rows from Nomis."""
+    every = {"industry": "134281919,134281920", "employment_sizeband": 0, "legal_status": 0, "measures": 20100}
+    return list(csv.DictReader(io.StringIO(get(WORKPLACES, params=every | extra).text)))
+
+
+def banks(path):
+    """Banks and building societies in each borough and in England, by year.
+
+    Earlier counts have drops we couldn't explain: Sefton's from 160 to 50 in one year, and England's by a fifth in another.
+    """
+    found = defaultdict(dict)
+    for r in workplaces(geography=",".join([*CODES, "E92000001"]), time="2012-latest"):
+        found[r["DATE_NAME"], r["GEOGRAPHY_NAME"]][BANKS[r["INDUSTRY_CODE"]]] = int(r["OBS_VALUE"])
+    years = {int(year) for year, _ in found}
+    if len(found) != len(years) * (len(NAMES) + 1) or years != set(range(2012, max(years) + 1)):
+        raise ValueError("The bank counts are missing a year or a place")
+    save(path, ["year", "place", *BANKS.values()], ([*k, *(v[b] for b in BANKS.values())] for k, v in sorted(found.items())))
+
+
+def branches(path):
+    """Named banks and building societies on OpenStreetMap. Credit unions are tagged as banks too, and are left out."""
+    found = []
+    for o in osmium.FileProcessor(str(RAW / "merseyside.osm.pbf")).with_locations().with_areas():
+        name = o.tags.get("name", "")
+        if o.tags.get("amenity") != "bank" or not name or "credit union" in name.lower():
+            continue
+        if o.is_node():
+            at = [(o.lon, o.lat)]
+        elif o.is_area():
+            at = [(n.lon, n.lat) for ring in o.outer_rings() for n in ring]
+        else:
+            continue
+        found.append([name, *(round(sum(v) / len(at), 6) for v in zip(*at))])
+    save(path, ["name", "lon", "lat"], sorted(found))
+
+
 # Files made from part of a much larger source.
 PARTS = {
     "sales.csv": (sales, PRICES),
@@ -539,6 +581,8 @@ PARTS = {
     "flood.csv": (flood, FLOOD),
     "broadband.csv": (broadband, BROADBAND),
     "shops.csv": (shops, SHOPS),
+    "banks.csv": (banks, WORKPLACES),
+    "branches.csv": (branches, OSM),
     "gps.csv": (gps, GPS),
     "fires.csv": (fires, FIRES),
     "stations.csv": (stations, STATIONS),

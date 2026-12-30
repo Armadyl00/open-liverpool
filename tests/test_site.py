@@ -164,6 +164,7 @@ TOPICS = [
     "stops",
     "fires",
     "market",
+    "banks",
     "take",
     "bets",
     "schools",
@@ -202,7 +203,7 @@ def test_every_topic_opens_from_the_front_page(visit, topic):
     page.locator(f".index a[href$='show={topic}']").click()
     expect(page.locator(f"[data-key={topic}]")).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".headline")).to_contain_text(re.compile(r"\d"))
-    assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps", "stations", "ofsted")
+    assert page.locator(".lists li").count() >= 10 or topic in ("sewage", "bets", "gps", "stations", "ofsted", "banks")
     assert f"show={topic}" in page.url
 
 
@@ -585,7 +586,7 @@ def test_falling_prices_still_draw_a_bar(visit):
 
 def test_limits_open_by_topic(visit):
     page = visit("#/sources", width=390)
-    assert page.locator(".limits details").count() == 20
+    assert page.locator(".limits details").count() == 21
     page.locator(".limits summary", has_text="Crimes").click()
     expect(page.locator(".limits")).to_contain_text("Police move each crime")
 
@@ -615,6 +616,7 @@ def test_link_text_cannot_add_markup(visit):
         "#/",
         "#/?show=btl",
         "#/?show=take",
+        "#/?show=banks",
         "#/?show=schools",
         "#/?show=gps",
         "#/?show=sewage",

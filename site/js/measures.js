@@ -241,6 +241,16 @@ const MEASURES = {
     split: [500, 1000],
     legend: ["Under 500 m", "500 m to 1 km", "Over 1 km"],
   },
+  banks: {
+    name: "Bank branches",
+    unit: "Banks and building societies",
+    get source() {
+      return `Count from the Office for National Statistics, March ${bankYear()[0]}. Map and list © OpenStreetMap contributors, December 2026`;
+    },
+    city: () => bankYear()[1],
+    write: (v) => `About ${number(v)}`,
+    legend: ["One dot for each branch on OpenStreetMap"],
+  },
   bets: {
     name: "Betting shop addresses",
     unit: "Betting shop addresses on the register in each ward",
@@ -387,7 +397,7 @@ const GROUPS = [
   ["People", ["older", "young", "alone", "shared", "fuel", "decile"]],
   ["Homes", ["price", "resale", "btl", "old", "giga", "flood"]],
   ["Crime", ["crimes", "crime", "stops", "fires"]],
-  ["Local", ["market", "take", "bets", "schools", "ofsted", "gps", "stations", "sewage"]],
+  ["Local", ["market", "banks", "take", "bets", "schools", "ofsted", "gps", "stations", "sewage"]],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const TOPICS = [...CITY_TOPICS, "tax"]; // council tax is only on the street and ward pages
@@ -419,6 +429,7 @@ const get = (place, key) => MEASURES[key].value(place);
 const cityGet = (key) => MEASURES[key].city();
 const show = (key, v) => (v === null ? MEASURES[key].none || "Too few sales" : MEASURES[key].write(v));
 const source = (key) => MEASURES[key].source || CENSUS_SOURCE;
+const bankYear = () => facts.city.banks.at(-1); // [year, banks, building societies]
 const overflows = () => facts.overflows.flatMap((place) => place.pipes);
 const mostDeprived = () => core.areas.filter((a) => get(a, "decile") === 1).length;
 // A typical price from fewer than 30 sales is shown, but not ranked.
@@ -439,8 +450,9 @@ function bandWords(key, split) {
   return (!split && MEASURES[key].legend) || [`Under ${low}%`, `${low}% to ${high}%`, `Over ${high}%`];
 }
 function legend(key, split) {
-  const swatches =
-    key === "ofsted" ? [[BLUE, MEASURES.ofsted.legend[0]]] : bandWords(key, split).map((text, i) => [OL.COLOURS.bands[i], text]);
+  const swatches = ["ofsted", "banks"].includes(key)
+    ? [[BLUE, MEASURES[key].legend[0]]]
+    : bandWords(key, split).map((text, i) => [OL.COLOURS.bands[i], text]);
   const { keyNote } = MEASURES[key];
   const places = MEASURES[key].ward ? core.wards : core.areas;
   const gaps = MEASURES[key].value ? places.some((a) => get(a, key) === null) : MEASURES[key].none;

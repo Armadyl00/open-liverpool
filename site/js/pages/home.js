@@ -22,7 +22,14 @@ function home(params) {
   m.map.on("zoomend", () => {
     if (m.map.getZoom() >= OL.STREETS_FROM) addStreets(m);
   });
-  const dots = { schools: schoolDots(), sewage: overflowDots(), gps: gpDots(), stations: stationDots(), ofsted: ofstedDots() };
+  const dots = {
+    banks: bankDots(),
+    schools: schoolDots(),
+    sewage: overflowDots(),
+    gps: gpDots(),
+    stations: stationDots(),
+    ofsted: ofstedDots(),
+  };
   pickable(
     m,
     () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
@@ -138,6 +145,23 @@ const marketMarks = () =>
           interactive: false,
         }),
       ),
+  );
+const bankDots = () =>
+  L.layerGroup(
+    facts.banks.map((b) =>
+      L.circleMarker(OL.toLatLng(b.x, b.y), {
+        radius: narrow() ? 5 : 7,
+        weight: 1.5,
+        color: "#fff",
+        fillOpacity: 1,
+        fillColor: BLUE,
+      })
+        .bindTooltip(`${esc(b.n)} <b>${esc(areaName(core.areas[b.i]))}</b>`, { direction: "top", className: "tip", opacity: 1 })
+        .on("click", (e) => {
+          L.DomEvent.stopPropagation(e);
+          go(placeUrl(core.areas[b.i]));
+        }),
+    ),
   );
 // All one colour, as the kinds of result can't be compared.
 const ofstedDots = (kind = "All") =>
@@ -297,6 +321,10 @@ const HEADLINES = {
   take: () => `${borough.name} has ${facts.city.take} takeaways`,
   market: () =>
     `${100 - facts.city.marketFar}% of ${borough.name} postcodes are within 1 km of a supermarket, in a straight line`,
+  banks() {
+    const [[from, before], [to, now]] = [facts.city.banks[0], bankYear()];
+    return `${borough.name} had about ${now} banks in ${to}, down from about ${before} in ${from}`;
+  },
   bets: () =>
     `The register lists ${facts.city.bets} betting shop addresses in ${borough.name}. Three companies appear at ${facts.city.betMain} of them`,
   ofsted() {
@@ -335,6 +363,10 @@ const EXPLAINS = {
     `That is ${facts.city.fireShare}% of all outdoor fires, compared with ${facts.city.fireShareEngland}% across England.`,
   market: () =>
     `Half are within about ${distance(cityGet("market"))}. This counts the bigger shops run by chains. Walks are longer than a straight line, and independent shops aren’t included.`,
+  banks() {
+    const [[from, before], [to, now]] = [facts.city.banksEngland[0], facts.city.banksEngland.at(-1)];
+    return `Across England the number went from ${number(before)} in ${from} to ${number(now)} in ${to}. ${borough.name} also had about ${bankYear()[2]} building societies.`;
+  },
   take() {
     const counts = core.areas.map((a) => get(a, "take")).sort((a, b) => b - a);
     let [half, areas] = [0, 0];
@@ -426,6 +458,23 @@ const CHARTS = {
       ["", "Shops"],
       rows.map(([name, n]) => [esc(name), bar((n / rows[0][1]) * 70, BLUE, n)]),
     )}`;
+  },
+  banks() {
+    const line = trend(
+      facts.city.banks.map(([year, n]) => [String(year), n]),
+      {
+        title: `Banks in ${borough.name} each March`,
+        write: (n) => `About ${n}`,
+        tick: String,
+        step: 5,
+        counts: "Banks",
+        note: "Rounded to the nearest 5. Building societies aren’t included, and some may be offices rather than branches.",
+      },
+    );
+    const rows = facts.banks.map((b) => [esc(b.n), placeLink(core.areas[b.i])]);
+    return `${line}<h2>Branches on the map</h2>
+      <p class="cap">These include building societies. Volunteers keep the map up to date, so it can miss a branch or show one that has closed. Check with the bank before you go.</p>
+      ${grid(["", "Area"], rows)}`;
   },
   bets() {
     const companies = facts.city.betCompanies;
@@ -578,6 +627,7 @@ const LISTS = {
   stops: (key) => list("Most in one ward", ranked(key, 1)) + list("Fewest", ranked(key, -1)),
   bets: (key) => list("Most in one ward", ranked(key, 1)) + list("Most on one street", busiest(facts.city.betStreets)),
   fires: (key) => list("Most in one area", ranked(key, 1)) + list("Most on one date, over three years", facts.city.fireDates),
+  banks: () => "",
   gps: () => "",
   ofsted: () => "",
   sewage: () => "",
