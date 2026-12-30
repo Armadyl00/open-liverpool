@@ -22,8 +22,8 @@ RULES = (
     "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
     "object-src 'none'; base-uri 'none'; form-action 'self'"
 )
-SAFETY = f'''<meta http-equiv="Content-Security-Policy" content="{RULES}">
-<meta name="referrer" content="strict-origin-when-cross-origin">'''
+SAFETY = f"""<meta http-equiv="Content-Security-Policy" content="{RULES}">
+<meta name="referrer" content="strict-origin-when-cross-origin">"""
 
 
 def load(name):
