@@ -141,7 +141,7 @@ addEventListener("scroll", () => {
   scrolled = setTimeout(() => {
     const y = Math.round(scrollY);
     // Safari can already be going back by now, and would save this page's place as the other one's.
-    if (location.href === page && y !== (history.state?.y || 0)) history.replaceState({ y }, "", page);
+    if (location.href === page && y !== (history.state?.y || 0)) history.replaceState({ ...history.state, y }, "", page);
   }, 150);
 });
 
@@ -164,6 +164,8 @@ function use(place) {
   HOME = homeOf(place);
   $("footer a").href = `${HOME}sources`;
 }
+// The ward of a postcode someone searched for. It stays in this tab's history, never in the address, so a refresh keeps it.
+const wardKept = (a, code) => a.at.core.wards.find((w) => w.c === code) || a.ward;
 const areaIn = (code) => EVERYWHERE.flatMap((place) => place.core?.areas || []).find((a) => a.c === code);
 
 let started = false;
@@ -205,6 +207,13 @@ function draw(page, codes, query) {
           '<div class="w text"><h1 tabindex="-1">Street names couldn’t load</h1><p>Check your connection and reload the page.</p></div>';
       },
     );
+    return;
+  }
+  // A postcode has its own distances to supermarkets, so work them out before showing the page.
+  const near = (page === "area" ? [note] : page === "compare" ? comparisonNotes : []).filter((n) => n?.code && !n.near);
+  if (near.length) {
+    const current = turn;
+    Promise.all(near.map(findMarkets)).then(() => turn === current && route());
     return;
   }
   const pages = {

@@ -352,6 +352,7 @@ dialog .actions { margin-top: 16px; }
 .charts .ten .on { color: #fff; }
 .diff { margin-top: 12px; }
 .diff th { width: 200px; }
+.diff th small { display: block; font-weight: 400; }
 .diff td:last-child { width: 300px; padding-right: 0; }
 
 /* ---------- sources ---------- */
@@ -449,7 +450,9 @@ dialog .actions { margin-top: 16px; }
   .built, .detail .built { display: grid; grid-template-columns: 1fr; gap: 4px; font-size: 1rem; }
 
   .pair { display: block; }
-  .pair .map { height: 300px; }
+  .maps .map { height: 300px; margin-top: 8px; }
+  .maps h3 { margin-top: 28px; }
+  .maps .parts { margin-top: 8px; }
   .empty { height: 120px; }
   .diff tr { display: block; border-top: 1px solid var(--line); padding: 9px 0; }
   .diff .bar { padding-right: 50px; }
