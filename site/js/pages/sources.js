@@ -134,7 +134,7 @@ function sources() {
 const COLUMNS = {
   area_code: (a) => a.c,
   named_after: (a) => a.n,
-  ward_with_largest_overlap: (a) => wardOf(a).n,
+  ward_with_most_homes: (a) => wardOf(a).n,
   postcode_district: (a) => a.pc,
   residents_2021: (a) => a.v[0],
   aged_under_15_pct_2021: (a) => a.x.aged[0],

@@ -137,3 +137,19 @@ def test_area_only_figures_match_the_published_files():
                 poor, all_homes = (int(row[k]) for k in ("Number of households in fuel poverty", "Number of households"))
                 expected = round(100 * poor / all_homes, 1)
             assert area["v"][at] == expected
+
+
+def test_an_area_belongs_to_the_ward_with_most_of_its_homes():
+    with source("oa_wards.csv").open() as f:
+        ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
+    with source("broadband.csv").open() as f:
+        area_of = {r["output_area"]: r["lsoa"] for r in csv.DictReader(f) if r["lsoa"]}
+    homes = Counter()
+    with zipfile.ZipFile(source("ts045.zip")) as z, z.open("census2021-ts045-oa.csv") as f:
+        for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")):
+            if r["geography code"] in area_of:
+                total = next(int(v) for k, v in r.items() if k.split(";")[0].endswith("Total: All households"))
+                homes[area_of[r["geography code"]], ward_of[r["geography code"]]] += total
+    for area in core["areas"]:
+        shares = {ward: n for (code, ward), n in homes.items() if code == area["c"]}
+        assert shares[core["wards"][area["w"]]["c"]] == max(shares.values()), area["n"]

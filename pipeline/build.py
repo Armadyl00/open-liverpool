@@ -131,6 +131,18 @@ def output_wards():
         return {r["oa"]: r["ward"] for r in csv.DictReader(f)}
 
 
+def main_wards():
+    """The ward with most of each small area's Census households. The ward covering most land can have none of its homes."""
+    mapping, households = output_wards(), census("ts045", "oa")
+    total = column(next(iter(households.values())), "Total: All households")
+    homes = defaultdict(Counter)
+    with (RAW / "broadband.csv").open(encoding="utf-8") as f:  # each output area with the small area it is part of
+        for r in csv.DictReader(f):
+            if r["lsoa"]:
+                homes[r["lsoa"]][mapping[r["output_area"]]] += int(households[r["output_area"]][total])
+    return {area: max(sorted(found), key=found.get) for area, found in homes.items()}
+
+
 def ward_census(name):
     """Aggregate Census counts before dividing. ONS assigns each output area to one ward."""
     mapping = output_wards()
@@ -550,7 +562,8 @@ def main():
             outcode[i][p[:-3]] += 1
 
     simple = shapely.coverage_simplify(full, 7)
-    ward_of = [max(wards, key=lambda w: g.intersection(wards[w]).area) for g in full]
+    main_ward, ward_name = main_wards(), {code: name for name, code in ward_code.items()}
+    ward_of = [ward_name[main_ward[c]] for c in codes]
     ward_names = sorted(wards)
     ward_shape = shapely.coverage_simplify(
         [wards[w] for w in ward_names], 12
