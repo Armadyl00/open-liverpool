@@ -26,7 +26,7 @@ const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} 
 const day = (d) =>
   d ? new Date(`${d}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 
-const FLOOD_DATE = "29 December 2026"; // the file has no date of its own
+const FLOOD_DATE = "30 December 2026"; // the file has no date of its own
 const CENSUS_SOURCE = "Census 2021";
 // A share of homes, stored at a position in each place's list of figures.
 const ofHomes = (at, more) => ({ value: (x) => x.v[at], city: () => core.city[at], write: share, homes: true, ...more });
@@ -46,7 +46,7 @@ const MEASURES = {
     name: "Average council tax bill",
     unit: "Average full council tax bill, 2026/27",
     source: "Full 2026/27 bills without discounts, and Council Tax records",
-    value: (x) => x.x.bill,
+    value: (x) => x.x.bill ?? null,
     city: () => facts.city.bill,
     write: money,
     split: [1850, 2150],
@@ -89,7 +89,7 @@ const MEASURES = {
     unit: "Homes built before 1900",
     house: "were built before 1900",
     source: "Council Tax records, 2026",
-    value: (x) => x.age[0],
+    value: (x) => x.age?.[0] ?? null,
     city: () => core.cityAge[0],
     write: (v) => (v > 95 ? "Over 95%" : v < 5 ? "Under 5%" : whole(v)),
     split: [10, 50],
@@ -154,7 +154,7 @@ const MEASURES = {
     name: "Outdoor fires started on purpose",
     unit: "Fires started on purpose, April 2023 to March 2026",
     source: "MHCLG fire statistics, April 2023 to March 2026. “Deliberate” is the lead fire officer’s judgement",
-    value: (x) => x.x.fires,
+    value: (x) => x.x.fires ?? null,
     city: () => facts.city.fires,
     write: number,
     split: [4, 12],
@@ -249,7 +249,7 @@ const MEASURES = {
     unit: "Compared with all areas in England",
     explain: "Deprivation is an official score covering income, jobs, health, education, crime, housing and surroundings.",
     source: "Indices of Deprivation, 2025",
-    value: (x) => x.v[1] ?? x.tenth, // a ward has no group of its own, only its share of areas in the first
+    value: (x) => x.v[1],
     write: depth,
     legend: ["Less deprived", "Most deprived 10% to 30%", "Most deprived 10%"],
   },
@@ -325,6 +325,7 @@ const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
 const PICTURED = ["nocar", "owned", "private", "decile", "social", "fuel", "crowded"]; // can be compared and shared
 const OUT_OF_100 = ["older", "young", "alone", "shared"];
 const COMPARED = ["price", "tax", "btl", "old", "giga", "flood", "crimes", "crime", "take", "fires", ...OUT_OF_100, ...PICTURED]; // known for areas as well as wards
+const AREA_ONLY = ["fuel", "decile", "old", "tax", "fires"]; // published for small areas and not for wards, so a ward shows its range
 const COUNTED = ["price", "tax", "flood", "crimes", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];

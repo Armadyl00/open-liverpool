@@ -131,6 +131,18 @@ def output_wards():
         return {r["oa"]: r["ward"] for r in csv.DictReader(f)}
 
 
+def main_wards():
+    """The ward with most of each small area's Census households. The ward covering most land can have none of its homes."""
+    mapping, households = output_wards(), census("ts045", "oa")
+    total = column(next(iter(households.values())), "Total: All households")
+    homes = defaultdict(Counter)
+    with (RAW / "broadband.csv").open(encoding="utf-8") as f:  # each output area with the small area it is part of
+        for r in csv.DictReader(f):
+            if r["lsoa"]:
+                homes[r["lsoa"]][mapping[r["output_area"]]] += int(households[r["output_area"]][total])
+    return {area: max(sorted(found), key=found.get) for area, found in homes.items()}
+
+
 def ward_census(name):
     """Aggregate Census counts before dividing. ONS assigns each output area to one ward."""
     mapping = output_wards()
@@ -196,7 +208,7 @@ def shares(n):
         pct("private", "ten_homes"),
         pct("social", "ten_homes"),
         pct("owned", "ten_homes"),
-        pct("fuel_poor", "fuel_homes"),
+        pct("fuel_poor", "fuel_homes") if "fuel_homes" in n else None,  # not published for wards
         pct("crowded", "bed_homes"),
     ]
 
@@ -523,8 +535,7 @@ def main():
             "fuel_homes": int(fuel[c]["Number of households"]),
             "fuel_poor": int(fuel[c]["Number of households in fuel poverty"]),
         }
-    add = lambda cs: {k: sum(n[c][k] for c in cs) for k in n[codes[0]] if k != "decile"}
-    everyone = add(codes)
+    everyone = {k: sum(n[c][k] for c in codes) for k in n[codes[0]] if k != "decile"}
     city_figures = shares(read() | {k: everyone[k] for k in ("fuel_homes", "fuel_poor")})
 
     # map
@@ -551,7 +562,8 @@ def main():
             outcode[i][p[:-3]] += 1
 
     simple = shapely.coverage_simplify(full, 7)
-    ward_of = [max(wards, key=lambda w: g.intersection(wards[w]).area) for g in full]
+    main_ward, ward_name = main_wards(), {code: name for name, code in ward_code.items()}
+    ward_of = [ward_name[main_ward[c]] for c in codes]
     ward_names = sorted(wards)
     ward_shape = shapely.coverage_simplify(
         [wards[w] for w in ward_names], 12
@@ -574,19 +586,11 @@ def main():
         )
     ward_rows = []
     for k, w in enumerate(ward_names):
-        members = [c for i, c in enumerate(codes) if ward_of[i] == w]
-        assert members, w
-        v = shares(add(members) | read(ward_code[w]))
-        tenth = round(
-            100 * sum(n[c]["decile"] == 1 for c in members) / len(members)
-        )  # % of areas in England's most deprived tenth
         ward_rows.append(
             {
                 "c": ward_code[w],
                 "n": w,
-                "v": v,
-                "tenth": tenth,
-                "age": in_hundred([sum(x) for x in zip(*(ages[c] for c in members))]),
+                "v": shares(read(ward_code[w])),
                 "sold": typical([s for s in sales if s[4] == ward_code[w]]),
                 "g": encode(rings(ward_shape[k])),
             }

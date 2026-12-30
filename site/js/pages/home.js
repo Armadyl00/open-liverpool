@@ -455,6 +455,8 @@ function divideList(key, write, title = "Biggest gaps between next-door areas") 
 const writeFor = (key) => (place) => show(key, get(place, key));
 const highAndLow = (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)) + divideList(key, writeFor(key));
 
+// Two streets can share a name, so those come with a ward.
+const busiest = (streets) => streets.map(([name, n, ward]) => [esc(name) + (ward ? ` <small>${esc(ward)} ward</small>` : ""), n]);
 const LISTS = {
   resale(key) {
     const lost = ({ x }) => x.twice.all[2] / x.twice.all[1];
@@ -490,7 +492,7 @@ const LISTS = {
     ),
   take: (key) =>
     list("Most in one area", ranked(key, 1)) +
-    list("Most on one street", facts.city.takeStreets) +
+    list("Most on one street", busiest(facts.city.takeStreets)) +
     list(
       "Food businesses not rated yet",
       facts.city.unrated.slice(0, 5).map(([council, v]) => [council.replace(" City", ""), whole(v)]),
@@ -512,7 +514,7 @@ const LISTS = {
     );
   },
   stops: (key) => list("Most in one ward", ranked(key, 1)) + list("Fewest", ranked(key, -1)),
-  bets: (key) => list("Most in one ward", ranked(key, 1)) + list("Most on one street", facts.city.betStreets),
+  bets: (key) => list("Most in one ward", ranked(key, 1)) + list("Most on one street", busiest(facts.city.betStreets)),
   fires: (key) => list("Most in one area", ranked(key, 1)) + list("Most on one date, over three years", facts.city.fireDates),
   gps: () => "",
   ofsted: () => "",

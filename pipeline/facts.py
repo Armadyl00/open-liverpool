@@ -65,7 +65,8 @@ class City:
         self.to_map = build.grid_to_local(
             [build.to_local(outlines["wgs84"][c]) for c in codes], [outlines["bng"][c] for c in codes]
         )
-        self.outline = shapely.union_all([g.buffer(0) for g in outlines["bng"].values()])  # reaches into the river
+        self.shapes = [outlines["bng"][a["c"]].buffer(0) for a in self.areas]
+        self.outline = shapely.union_all(self.shapes)  # reaches into the river
 
     def find(self, postcode):
         """(area, ward) for a postcode, or None."""
@@ -77,6 +78,30 @@ class City:
         found = [name for name, pattern in self.patterns.items() if pattern.search(address)]
         return max(found, key=len, default=None)
 
+    def busiest(self, addresses):
+        """The five streets most often found in a list of (address, postcode), as [name, count] or [name, count, ward].
+
+        Different streets can share a name, such as the Allerton Roads in Mossley Hill and Woolton. They are counted
+        apart, by the small area the postcode is in or else the ones that touch it, and listed with the ward most are in.
+        """
+        counts, wards = Counter(), defaultdict(Counter)
+        for address, postcode in addresses:
+            name, place = self.street(address), self.find(postcode)
+            same = [i for i, s in enumerate(self.streets) if s[0] == name]
+            if len(same) > 1:
+                through = [i for i in same if place and place[0] in self.streets[i][1]]
+                if place and not through:
+                    here = self.shapes[place[0]]
+                    through = [i for i in same if any(here.distance(self.shapes[a]) < 1 for a in self.streets[i][1])]
+                if len(through) != 1:
+                    continue
+                same = through
+                wards[same[0]][self.wards[place[1]]["n"]] += 1
+            if same:
+                counts[same[0]] += 1
+        top = counts.most_common(5)
+        return [[self.streets[i][0], n, *(w for w, _ in wards[i].most_common(1))] for i, n in top]
+
     def everywhere(self):
         """Each set of figures with its key: "city", ("area", i) or ("ward", i)."""
         yield "city", self.out["city"]
@@ -86,8 +111,22 @@ class City:
             yield ("ward", i), x
 
 
+def ward_areas(city):
+    """[area, 1 if only partly in the ward] for every small area with homes in each ward, by the ONS output area lookup.
+
+    Some sources only publish figures for small areas. The site lists those and never adds them up into a ward figure.
+    """
+    ward_index = {w["c"]: i for i, w in enumerate(city.wards)}
+    mapping, wards_of = build.output_wards(), defaultdict(set)
+    for r in rows("broadband.csv"):
+        if r["lsoa"]:
+            wards_of[city.index[r["lsoa"]]].add(ward_index[mapping[r["output_area"]]])
+    for i, x in enumerate(city.out["wards"]):
+        x["areas"] = [[a, int(len(found) > 1)] for a, found in sorted(wards_of.items()) if i in found]
+
+
 def council_tax(city):
-    """The average full bill, and what share of the typical sold price it is."""
+    """The average full bill, and what share of the typical sold price it is. Not published for wards."""
     number = lambda v: int(v) if v.isdigit() else 0  # the source hides counts under 5
     with zipfile.ZipFile(RAW / "bands.zip") as z:
         name = next(n for n in z.namelist() if n.endswith("2026_03_31.csv"))
@@ -99,14 +138,9 @@ def council_tax(city):
         x["bill"], x["bands"] = round(bill), build.in_hundred(homes)
         x["tax"] = round(100 * bill / price, 2) if price else None
 
-    areas = city.out["areas"]
     add(city.out["city"], bands[CITY], city.price)
-    for a, x in zip(city.areas, areas):
+    for a, x in zip(city.areas, city.out["areas"]):
         add(x, bands[a["c"]], a["sold"][0])
-    for i, (w, x) in enumerate(zip(city.wards, city.out["wards"])):
-        members = [bands[a["c"]] for a in city.areas if a["w"] == i]
-        add(x, [sum(v) for v in zip(*members)], w["sold"][0])
-
     city.out["city"]["bills"] = BILLS
 
 
@@ -386,7 +420,7 @@ MONTHS = "January February March April May June July August September October No
 
 
 def fires(city):
-    """Outdoor fires over three years, and how many the fire service recorded as deliberate."""
+    """Outdoor fires over three years, and how many the fire service recorded as deliberate. Not published for wards."""
     england, count, burned = Counter(), defaultdict(Counter), defaultdict(Counter)
     months, dates = Counter(), Counter()
     for r in rows("fires.csv"):
@@ -395,13 +429,15 @@ def fires(city):
         area = city.index.get(r["lsoa"])
         if area is None:
             continue
-        for key in ("city", ("area", area), ("ward", city.areas[area]["w"])):
+        for key in ("city", ("area", area)):
             count[key][cause] += n
             burned[key][BURNED[r["place"]]] += n if cause == "Deliberate" else 0
         if cause == "Deliberate":
             months[r["month"]] += n
             dates[f"{r['day']} {r['month']}"] += n
     for key, x in city.everywhere():
+        if key[0] == "ward":
+            continue
         x["fires"] = count[key]["Deliberate"]
         x["burned"] = [[k, n] for k, n in sorted(burned[key].items(), key=lambda b: (-b[1], b[0])) if n]
     share = lambda c: percent(c["Deliberate"], c.total())
@@ -441,14 +477,9 @@ def food(city):
         x["take"], x["shops"] = 0, []
     for x in city.out["wards"]:
         x["take"] = 0
-    streets = Counter()
     for e in takeaways:
         if not e.get("PostCode"):
             continue
-        address = " , ".join(e.get(f"AddressLine{i}") or "" for i in (1, 2, 3))
-        street = city.street(address)
-        if street:
-            streets[street] += 1
         place = city.find(e.get("PostCode"))
         if place:
             area = city.out["areas"][place[0]]
@@ -468,7 +499,9 @@ def food(city):
     unrated = json.loads((RAW / "food_cities.json").read_text())
     city.out["city"].update(
         take=len(takeaways),
-        takeStreets=streets.most_common(5),
+        takeStreets=city.busiest(
+            (" , ".join(e.get(f"AddressLine{i}") or "" for i in (1, 2, 3)), e["PostCode"]) for e in takeaways if e.get("PostCode")
+        ),
         ratings={
             name: [Counter(map(rating, v))[r] for r in "543210-"] for name, v in (("Liverpool", takeaways), ("Sefton", theirs))
         },
@@ -673,7 +706,7 @@ COMPANIES = {
 
 def betting(city):
     """Betting shops on the Gambling Commission's register. Some addresses are listed more than once."""
-    shops, entries = {}, 0
+    shops, listed, entries = {}, {}, 0
     with (RAW / "gambling.csv").open(encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             if r["Local Authority"] != "Liverpool City Council" or r["Premises Activity"] != "Betting Shop":
@@ -686,6 +719,8 @@ def betting(city):
             address = address.title() if address.isupper() else address
             number = re.search(r"\d+", address)
             key = r["Postcode"].upper(), number[0] if number else address.lower()
+            if number:  # one shop can be listed again under a second postcode
+                key = listed.setdefault((company, number[0], address.lower()), key)
             brand = company if "and" not in company else "Coral" if "Coral" in name else "Ladbrokes"
             shops.setdefault(key, {"address": address, "names": [], "companies": set()})
             shops[key]["names"] += [brand] if brand not in shops[key]["names"] else []
@@ -693,23 +728,21 @@ def betting(city):
 
     for x in city.out["wards"]:
         x["betting"] = []
-    streets, companies = Counter(), Counter()
+    companies = Counter()
     for (postcode, _), shop in shops.items():
         ward = city.find(postcode)[1]
         city.out["wards"][ward]["betting"].append([" and ".join(shop["names"]), shop["address"]])
-        streets[city.street(shop["address"])] += 1
         companies.update(shop["companies"])
     for x in city.out["wards"]:
         x["betting"].sort()
         x["bets"] = len(x["betting"])
-    streets.pop(None, None)
     main = set(sorted(companies, key=companies.get)[-3:])
     city.out["city"].update(
         bets=len(shops),
         betEntries=entries,
         betCompanies=companies.most_common(),
         betMain=sum(bool(shop["companies"] & main) for shop in shops.values()),
-        betStreets=streets.most_common(5),
+        betStreets=city.busiest((shop["address"], postcode) for (postcode, _), shop in shops.items()),
     )
 
 
@@ -828,6 +861,7 @@ def ranks_and_years(city):
 def main():
     city = City()
     for step in (
+        ward_areas,
         council_tax,
         buy_to_let,
         sold_twice,

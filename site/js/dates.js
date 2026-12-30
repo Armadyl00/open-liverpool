@@ -20,6 +20,7 @@ const WHEN = {
   "crimesColumns": "nov25_oct26",
   "stops": "November 2025 to October 2026",
   "stopsShort": "Nov 2025 to Oct 2026",
+  "stopsColumns": "nov25_oct26",
   "betting": "29 December 2026",
   "bettingMonth": "December 2026"
 };

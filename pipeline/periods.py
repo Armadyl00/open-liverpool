@@ -84,6 +84,7 @@ def for_site():
         "crimesColumns": "_".join(f"{words(m, True)[:3].lower()}{m[2:4]}" for m in (crimes[0], crimes[-1])),
         "stops": span(stops[0], stops[-1]),
         "stopsShort": span(stops[0], stops[-1], True),
+        "stopsColumns": "_".join(f"{words(m, True)[:3].lower()}{m[2:4]}" for m in (stops[0], stops[-1])),
         "betting": f"{day.day} {day:%B %Y}",
         "bettingMonth": f"{day:%B %Y}",
     }
