@@ -146,17 +146,16 @@ function rangeOf(w, key) {
   const values = areasOf(w).map((a) => get(a, key));
   const low = Math.min(...values);
   const high = Math.max(...values);
-  if (key === "decile" && low !== high) return `Groups ${low}–${high} of 10`;
   const [first, last] = [low, high].map((v) => show(key, v));
-  return first === last ? first : `${first} to ${last}`;
+  return first === last ? first : `${first} to ${key === "decile" ? last.toLowerCase() : last}`;
 }
 const areaCount = (w) => `${w.x.areas.length} small area${w.x.areas.length === 1 ? "" : "s"}`;
 function rangeSentence(w, key) {
   const range = rangeOf(w, key);
   if (key === "decile") {
     const subject =
-      w.x.areas.length === 1 ? "The neighbourhood with homes in this ward falls" : "Neighbourhoods with homes in this ward fall";
-    return `${subject} in ${range.toLowerCase()} in England.`;
+      w.x.areas.length === 1 ? "The neighbourhood with homes in this ward has" : "Neighbourhoods with homes in this ward have";
+    return `${subject} ${range.toLowerCase()} deprivation compared with the rest of England.`;
   }
   const city = show(key, cityGet(key));
   const SAY = {
@@ -176,7 +175,7 @@ function wardFigures(w, keys) {
   const row = (key) => {
     if (AREA_ONLY.includes(key)) {
       const city = {
-        decile: `${mostDeprived()} of ${core.areas.length} areas in group 1`,
+        decile: `${mostDeprived()} of ${core.areas.length} areas are very high`,
         fires: `${(facts.city.fires / core.areas.length).toFixed(1)} an area`,
       };
       return [

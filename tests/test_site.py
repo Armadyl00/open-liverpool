@@ -962,6 +962,18 @@ PHONE = dict(
 )
 
 
+def test_street_areas_say_what_deprivation_is_compared_with(visit):
+    page = visit("#/area/E01034404?show=price", width=390)
+    along = page.locator("details:has(.along)")
+    along.locator("summary").click()
+    note = along.get_by_text("Compared with the rest of England.")
+    along.locator("select").select_option("price")
+    expect(note).to_be_hidden()
+    along.locator("select").select_option("decile")
+    expect(note).to_be_visible()
+    expect(along.locator("strong")).to_have_text(["Very low", "Average", "Average"])
+
+
 def test_key_ends_match_the_colours(visit):
     page = visit("#/?show=price")
     expect(page.locator(".mapkey + .map")).to_be_visible()
@@ -969,8 +981,10 @@ def test_key_ends_match_the_colours(visit):
     assert page.evaluate("bandOf('price', cityGet('price') / 10)") == 0
     pick(page, "decile")
     expect(page.locator(".mapkey .ends-of")).to_have_count(0)
-    expect(page.locator(".mapkey li").first).to_have_text("Groups 4–10")
-    assert page.evaluate("bandOf('decile', 10)") == 0
+    expect(page.locator(".mapkey li").first).to_have_text("Average or lower")
+    assert page.evaluate("[1, 2, 3, 4, 5, 10].map(d => bandOf('decile', d))") == [2, 2, 1, 1, 0, 0]
+    levels = ["Very high", "High", "Average", "Low", "Very low"]
+    assert page.evaluate("[...Array(10).keys()].map(i => deprivationLevel(i + 1))") == [x for x in levels for _ in range(2)]
 
 
 @pytest.mark.parametrize(

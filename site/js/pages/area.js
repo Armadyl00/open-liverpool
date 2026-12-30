@@ -38,7 +38,7 @@ function area(code, params) {
     (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
   // The bar in the table, with a line for the borough.
   function meter(k) {
-    if (k === "decile") return `<td colspan="2">${tenBoxes(get(a, k))}</td>`;
+    if (k === "decile") return `<td colspan="2">${levelBoxes(get(a, k))}</td>`;
     if (lists[k]) return `<td class="meter"></td><td class="city"></td>`;
     const v = figure(k);
     const average = {
@@ -84,8 +84,8 @@ function area(code, params) {
         ${unavailable ? `<p class="postcode-note">${MEASURES[requested].name} is unavailable for this area.</p>` : ""}
         <div class="summary area-summary"><strong class="scope">Area on the map</strong>
         <p>${summary(a)}</p><p class="src">Census 2021 · Sales ${WHEN.salesShort}</p></div>
-        <div class="summary deprivation-summary" hidden><strong class="scope">Area on the map · Deprivation in England</strong>
-        <p><b>${deprivationGroup(get(a, "decile"))}</b> · ${deprivationDescription(get(a, "decile"))}.</p>
+        <div class="summary deprivation-summary" hidden><strong class="scope">Area on the map</strong>
+        <p><b>${deprivationLevel(get(a, "decile"))} deprivation.</b> ${deprivationDescription(get(a, "decile"))}.</p>
         <p class="src">${source("decile")}</p></div></div>
       <button class="shade" aria-pressed="false">Colour nearby areas</button><div class="shadekey" hidden></div>
       <svg class="where" viewBox="0 0 100 100" role="img" aria-label="Where this is in ${borough.name}"></svg></div>
@@ -380,9 +380,9 @@ const DETAILS = {
     `<h2>${ward.x.bets || "No"} betting shop${ward.x.bets === 1 ? "" : "s"} on the register in ${esc(ward.n)}</h2>${WARD_TABLES.bets(ward)}`,
   schools: (_, { schools, ward }) => `<h2>Schools in ${esc(ward.n)}</h2>${schoolMeals(schools)}${ofsted(schools)}`,
   gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}`,
-  decile: (a, { i }) => `<h2>${deprivationGroup(get(a, "decile"))} · Deprivation in England</h2>
-    <p>${DEPRIVATION_GROUPS} ${DEPRIVATION_SCALE}</p>
-    <p>This covers the neighbourhood outlined on the map. Nearby streets can fall into different neighbourhoods, even within the same ward.</p>
+  decile: (a, { i }) => `<h2>${deprivationLevel(get(a, "decile"))} deprivation</h2>
+    <p>${deprivationDescription(get(a, "decile"))}. This covers the neighbourhood outlined on the map. Nearby streets can fall into different neighbourhoods, even within the same ward.</p>
     <p class="cap">National rank ${number(facts.rank[i])} of ${number(facts.ranked)}. Rank 1 is most deprived.</p>
-    ${deprivationTenths(get(a, "decile"))}`,
+    <p><b>${borough.name}’s areas at each level</b></p>
+    ${deprivationChart(get(a, "decile"))}`,
 };

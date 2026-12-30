@@ -76,16 +76,13 @@ function columns(bars, write, say, on = null) {
   const words = bars.map(([v, label]) => `${label ? `${label} ` : ""}${write(v)}`).join(", ");
   return `<div class="columns" role="img" aria-label="${say}: ${words}">${bars.map(draw).join("")}</div>`;
 }
-const tenBoxes = (on) =>
-  `<div class="ten" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i${i + 1 === on ? ' class="on"' : ""}>${i + 1}</i>`).join("")}</div>`;
+const levelBoxes = (decile) =>
+  `<div class="levels" aria-hidden="true">${DEPRIVATION_LEVELS.map((_, i) => `<i${i === levelOf(decile) ? ' class="on"' : ""}></i>`).join("")}</div>`;
 const ends = (left, right) => `<div class="ends"><span>${left}</span><span>${right}</span></div>`;
-// How many of the areas are in each tenth of England.
-function deprivationTenths(on) {
-  const bars = Array.from({ length: 10 }, (_, i) => [core.areas.filter((a) => get(a, "decile") === i + 1).length, String(i + 1)]);
-  return (
-    columns(bars, String, `${borough.name} neighbourhoods by deprivation group in England`, on ? on - 1 : null) +
-    ends("Most deprived", "Least deprived")
-  );
+// How many of the areas are at each level of deprivation.
+function deprivationChart(on) {
+  const bars = DEPRIVATION_LEVELS.map((level, i) => [core.areas.filter((a) => levelOf(get(a, "decile")) === i).length, level]);
+  return columns(bars, String, `${borough.name} neighbourhoods by level of deprivation`, on ? levelOf(on) : null);
 }
 // Tables used on more than one page.
 const business = ([name, , , id]) =>
