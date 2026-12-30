@@ -426,11 +426,7 @@ const CHARTS = {
         ]),
     ),
   stops() {
-    const objects = facts.city.stopObjects.map(([name, all, none]) => [
-      name,
-      number(all),
-      none === null ? "Too few" : bar(none * 0.65, BLUE, whole(none)),
-    ]);
+    const objects = facts.city.stopObjects.map(([name, all, none]) => [name, number(all), bar(none * 0.65, BLUE, whole(none))]);
     return `<div class="tables">${stopTable(facts.city)}${grid(["Police were looking for", "Searches", "No further action"], objects)}</div>`;
   },
   fires() {
@@ -561,7 +557,7 @@ const unratedCouncils = () => facts.city.unrated.filter(([council], i) => i < 5 
 const LISTS = {
   resale(key) {
     const lost = ({ x }) => x.twice.all[2] / x.twice.all[1];
-    const wards = core.wards.filter((w) => w.x.twice.all);
+    const wards = placesIn(key);
     return (
       list("Biggest rise", ranked(key, 1)) +
       list("Smallest rise", ranked(key, -1)) +

@@ -22,17 +22,17 @@ function sources() {
     <p>The religion question is voluntary. We group the smallest religions together and don’t rank areas by religion.</p>
     </details>
     <details class="more"><summary>Home prices</summary>
-    <p>Sold prices are the middle price of the homes that happened to sell. We show a price however few homes sold, and give the number of sales on each street and area page. A price from a handful of sales says more about those homes than about the area. Areas with fewer than 30 sales aren’t ranked. We leave out sales that weren’t of a single home at full price.</p>
+    <p>Sold prices are the middle price of the homes that happened to sell. We show a price however few homes sold, and give the number of sales on each street and area page. A price from a handful of sales says more about those homes than about the area. We show every figure, but the lists of highest and lowest leave out areas with fewer than 30 sales. We leave out sales that weren’t of a single home at full price.</p>
     <p>The median is the middle price when sales are ordered from cheapest to most expensive. For a street we count matching Land Registry sales of houses and flats. Each sale counts, so a property sold twice counts twice. This includes additional sales such as repossessions. Only standard sales count towards the median, unless a street had none. We then use the other sales and say so. If one sale is used, we show its price.</p>
     <p>Shops, transactions marked “Other”, missing postcodes and ambiguous street matches are left out. A building may be registered under a side street or another spelling. Recent sales can take months to appear.</p>
     <p>Prices are not adjusted for inflation.</p>
-    <p>Repeat sales match the postcode, number and street of homes sold in 2005 to 2007 and again from ${WHEN.resoldTo}. The price can also change because a home was improved or run down. A ward needs at least 10 matched homes. For inflation we use the Consumer Prices Index, comparing its average for ${WHEN.resoldTo} with 2005 to 2007.</p>
+    <p>Repeat sales match the postcode, number and street of homes sold in 2005 to 2007 and again from ${WHEN.resoldTo}. The price can also change because a home was improved or run down. Each ward shows how many homes matched. With only a few, one unusual sale can change the figure a lot, so the lists of highest and lowest leave out wards with fewer than 10. For inflation we use the Consumer Prices Index, comparing its average for ${WHEN.resoldTo} with 2005 to 2007.</p>
     </details>
     <details class="more"><summary>Council tax</summary>
     <p>The average is for full bills, before any discount. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
     </details>
     <details class="more"><summary>Buy-to-let, company sales and repossessions</summary>
-    <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Landlords who paid cash are missed. Areas need at least 30 sales.</p>
+    <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Landlords who paid cash are missed. Each area shows the number of sales behind its share. The lists of highest and lowest leave out areas with fewer than 30.</p>
     </details>
     <details class="more"><summary>Broadband</summary>
     <p>Broadband figures are the homes where a company told Ofcom it could supply each speed in July 2026. They don’t show what people have, what it costs or how fast it runs. Gigabit broadband can download 1,000 megabits a second. Low figures are often in blocks of flats. Mobile broadband isn’t counted. We group Census output areas using the ONS ward lookup.</p>
@@ -41,13 +41,13 @@ function sources() {
     <p>The Environment Agency counts the addresses, including businesses, where the land around has a high, medium or low chance of flooding from rivers, the sea or heavy rain. If there is more than one kind of risk it uses the highest. It doesn’t say whether water would get inside a building, and it leaves out flooding from sewers and drains. We show how many addresses are at risk and not a share, as the file doesn’t give the total. It has no entry for ${borough.lacking.flood} ${borough.name} postcodes we use, so some addresses may be missing. ${link("https://www.gov.uk/check-long-term-flood-risk", "Check an address on GOV.UK")}.</p>
     </details>
     <details class="more"><summary>Crimes</summary>
-    <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Areas with fewer than 50 crimes get no share. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at ${borough.name}’s average for each kind. “Court outcome listed” means the public outcome mentions court, including pending or unpublished results. It does not show how many people were convicted.</p>
+    <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Each area shows the number of crimes behind its share. The lists of highest and lowest leave out areas with fewer than 50. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at ${borough.name}’s average for each kind. “Court outcome listed” means the public outcome mentions court, including pending or unpublished results. It does not show how many people were convicted.</p>
     <p>A police map label such as “on or near” a street cannot give a reliable street total. We show crimes for areas and wards only. Areas use the police area code. Wards use the published map points and the ward boundaries of December 2026, whatever the police area code. ${number(facts.city.crimesOutsideWards)} crime records count towards ${borough.region} and their small area but have a map point outside ${borough.name}’s wards. ${number(facts.city.crimesFromNextDoor)} with an area code in a neighbouring borough have a map point inside them, so they count in the ward only. The ward totals won’t add up to the total for ${borough.region}. We use Merseyside Police’s records only, so the few crimes here that other forces recorded aren’t counted.</p>
     <p>Crime and anti-social behaviour totals cover ${WHEN.crimes}. Outcomes cover ${WHEN.outcomes} so each case has at least six months to progress. Results may still change.</p>
     <p>Crimes per 1,000 residents use the ONS estimate of how many people lived in each place in mid-${facts.city.residentsYear}. ${borough.residents || ""}ONS describes its ward and small area estimates as official statistics in development, so they may be revised. In places many people visit or work in, such as ${borough.busy}, the rate is high partly because crimes against them are counted while only residents are in the population. It isn’t a visitor’s or a resident’s chance of being a victim.</p>
     </details>
     <details class="more"><summary>Stop and search</summary>
-    <p>Stop and search results are what police recorded at the time. “No further action” doesn’t say whether anything was found. Figures count searches, not people. Police move each location to a nearby map point. We count the points inside each official ward, so searches close to a boundary can land in the ward next door. Wards with fewer than 50 searches get no percentage. We leave out ${number(facts.city.stopsNowhere)} Merseyside searches with no location, as we can’t tell which were in ${borough.name}.</p>
+    <p>Stop and search results are what police recorded at the time. “No further action” doesn’t say whether anything was found. Figures count searches, not people. Police move each location to a nearby map point. We count the points inside each official ward, so searches close to a boundary can land in the ward next door. A percentage from only a few searches can change a lot from year to year. We leave out ${number(facts.city.stopsNowhere)} Merseyside searches with no location, as we can’t tell which were in ${borough.name}.</p>
     </details>
     <details class="more"><summary>Outdoor fires</summary>
     <p>Outdoor fires are those attended by the fire service from April 2023 to March 2026. Deliberate is the lead officer’s judgement on the day, not a proven crime, and an unknown cause counts as accidental. The list includes small fires in buildings, such as derelict ones. Larger building fires and most vehicle fires are recorded elsewhere, so this isn’t all arson. Areas with parks or open land can have more fires whoever lives there. Another 89 Merseyside outdoor fires have no known area, so some may be missing.</p>
@@ -179,6 +179,7 @@ const COLUMNS = {
   built_2000_on_pct: (a) => a.age[4],
   average_council_tax_bill_2026_27: (a) => a.x.bill,
   council_tax_pct_of_price: (a) => a.x.tax,
+  residential_sales_all_kinds: (a) => a.x.sales,
   buy_to_let_company_repossession_sales_pct: (a) => a.x.btl,
   gigabit_broadband_pct_jul26: (a) => a.x.giga,
   homes_unable_to_get_30mbps_jul26: (a) => a.x.online[1],
@@ -204,6 +205,7 @@ const WARD_COLUMNS = {
   ...Object.fromEntries(Object.entries(COLUMNS).filter(([name]) => !NOT_FOR_WARDS.test(name))),
   [`stop_and_searches_${WHEN.stopsColumns}`]: (w) => w.x.stopCount,
   [`stop_and_searches_no_further_action_pct_${WHEN.stopsColumns}`]: (w) => w.x.stops,
+  repeat_sales_homes: (w) => w.x.twice.all[1],
   repeat_sales_price_change_pct: (w) => w.x.resale,
   registered_betting_shop_addresses: (w) => w.x.bets,
 };
