@@ -1,0 +1,154 @@
+"""Three years of crime, unemployment benefits, energy use and each postcode's flood risk, checked against the sources."""
+
+import csv
+import json
+from collections import Counter
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect
+
+pytest_plugins = ["test_site"]
+periods = pytest.importorskip("periods")
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def data(name):
+    text = (ROOT / f"site/data/{name}.js").read_text(encoding="utf-8")
+    return json.JSONDecoder().raw_decode(text, text.index(",") + 1)[0]
+
+
+def raw(name):
+    if not (ROOT / "raw" / name).exists():
+        pytest.skip("run pipeline/fetch.py first")
+    with (ROOT / "raw" / name).open(encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+@pytest.fixture(params=["", "sefton/"], ids=["Liverpool", "Sefton"])
+def borough(request):
+    return {name: data(request.param + name) for name in ("core", "facts", "search", "floodrisk")}
+
+
+def test_three_years_of_crimes(borough):
+    city, areas = borough["facts"]["city"], borough["facts"]["areas"]
+    assert len(city["crimeMonths"]) == 36
+    totals = [sum(n for _, n in city["crimeMonths"][i : i + 12]) for i in (0, 12, 24)]
+    assert city["crimeYears"] == totals == [sum(x["crimeYears"][i] for x in areas) for i in range(3)]
+    for x in [city, *areas, *borough["facts"]["wards"]]:
+        assert x["crimeYears"][2] == x["crimes"]
+
+
+def test_older_crimes_match_the_police_file(borough):
+    end = periods.NOW["crimes"]
+    found = Counter()
+    for r in raw("crime.csv"):
+        if r["type"] != "Anti-social behaviour":
+            found[r["lsoa"], r["month"] > periods.add(end, -24), r["month"] > periods.add(end, -12)] += 1
+    for a, x in zip(borough["core"]["areas"], borough["facts"]["areas"], strict=True):
+        assert x["crimeYears"] == [found[a["c"], *k] for k in ((False, False), (True, False), (True, True))]
+
+
+def test_benefit_claimants_match_the_source(borough):
+    found = {(r["month"], r["code"]): r for r in raw("claimants.csv")}
+    for w, x in zip(borough["core"]["wards"], borough["facts"]["wards"], strict=True):
+        r = found[periods.NOW["claims"], w["c"]]
+        assert (x["claimants"], x["claims"]) == (int(r["people"]), float(r["share"]))
+    city = borough["facts"]["city"]
+    assert city["claimYears"][-1] == [int(periods.NOW["claims"][:4]), city["claims"], city["claimants"]]
+    # Wards are rounded to 5, so they come close to the borough's own total.
+    assert abs(sum(x["claimants"] for x in borough["facts"]["wards"]) - city["claimants"]) < 100
+
+
+def test_energy_use_is_the_published_middle(borough):
+    """The borough's own figure should sit among its areas, which were read from another file."""
+    facts = borough["facts"]
+    for kind in ("electricity", "gas"):
+        used = sorted(x[kind][0] for x in facts["areas"])
+        assert all(meters > 0 for _, meters in (x[kind] for x in facts["areas"]))
+        assert used[len(used) // 4] < facts["city"][kind] < used[3 * len(used) // 4]
+        assert not any(kind in x for x in facts["wards"])  # published for small areas only
+
+
+def test_every_postcode_has_its_own_flood_risk(borough):
+    codes = [entry.split(":")[0] for entry in borough["search"]["postcodes"].split()]
+    found = {r["Postcode"].replace(" ", ""): [int(r[k]) for k in ("HIGH_CNT", "MED_CNT", "LOW_CNT")] for r in raw("flood.csv")}
+    assert len(codes) == len(borough["floodrisk"])
+    for code, risk in zip(codes, borough["floodrisk"], strict=True):
+        assert (risk or [0, 0, 0]) == found.get(code, [0, 0, 0]) and (risk is None) == (code not in found)
+
+
+def look_up(page, text):
+    box = page.get_by_role("combobox")
+    box.fill(text)
+    box.press("Enter")
+
+
+def spaced(code):
+    return f"{code[:-3]} {code[-3:]}"
+
+
+@pytest.mark.parametrize(
+    "level, fits",
+    [
+        ("High", lambda r: r and r[0]),
+        ("Medium", lambda r: r and not r[0] and r[1]),
+        ("Low", lambda r: r and not r[0] and not r[1]),
+        ("Very low", lambda r: r == 0),
+    ],
+)
+def test_a_postcode_says_how_high_its_flood_risk_is(visit, level, fits):
+    codes = [entry.split(":")[0] for entry in data("search")["postcodes"].split()]
+    code = next(c for c, r in zip(codes, data("floodrisk")) if fits(r))
+    page = visit("#/", width=390)
+    look_up(page, spaced(code))
+    page.get_by_role("tab", name="Homes").click()
+    row = page.locator("tr[data-key=flood]")
+    expect(row).to_contain_text(f"{level} risk")
+    row.get_by_role("button").click()
+    expect(page.locator(".detail h2").first).to_have_text(f"{level} risk of flooding at {spaced(code)}")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_a_postcode_missing_from_the_flood_file_says_so(visit):
+    codes = [entry.split(":")[0] for entry in data("search")["postcodes"].split()]
+    code = next(c for c, r in zip(codes, data("floodrisk")) if r is None)
+    page = visit("#/")
+    look_up(page, spaced(code))
+    page.get_by_role("tab", name="Homes").click()
+    page.locator("tr[data-key=flood] button").click()
+    expect(page.locator(".detail")).to_contain_text(f"has no entry for {spaced(code)}")
+
+
+def test_flood_risk_is_only_compared_inside_one_borough(visit):
+    here, there = data("core")["areas"], data("sefton/core")["areas"]
+    page = visit(f"#/compare/{here[0]['c']}/{there[0]['c']}?show=flood")
+    expect(page.locator("#show option[value=flood]")).to_have_count(0)
+    expect(page.locator(".result")).to_contain_text("Flood risk can’t be compared")
+    page = visit(f"#/compare/{here[0]['c']}/{here[40]['c']}?show=flood")
+    expect(page.locator("#show")).to_have_value("flood")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_city_and_street_pages(visit, width):
+    city, x = data("facts")["city"], data("facts")["areas"][5]
+    page = visit("#/?show=crimes", width=width)
+    expect(page.locator(".trend .reading:not([hidden])")).to_contain_text(f"{city['crimeMonths'][-1][1]:,}")
+    expect(page.locator(".trend summary")).to_have_text("Figures for every month")
+    for key in ("electricity", "gas"):
+        page = visit(f"#/area/{data('core')['areas'][5]['c']}?show={key}", width=width)
+        expect(page.locator(".detail h2").first).to_contain_text(f"{x[key][0]:,} kWh")
+        expect(page.locator(".detail")).to_contain_text(f"£{city[key + 'Bill'][1]:,}")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page = visit(f"#/ward/{data('core')['wards'][0]['c']}?show=claims", width=width)
+    expect(page.locator(".sentence")).to_contain_text(f"{data('facts')['wards'][0]['claimants']:,} people were claiming")
+
+
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+def test_claimant_rankings_use_wards_only(visit, prefix):
+    page = visit(f"#/{prefix}?show=claims", width=390)
+    for heading in ("Highest", "Lowest"):
+        rows = page.get_by_role("heading", name=heading, exact=True).locator("..").locator("li")
+        expect(rows).to_have_count(5)
+        expect(rows.locator('a[href*="/ward/"]')).to_have_count(5)
+    expect(page.locator(".divides")).to_have_count(0)

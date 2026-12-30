@@ -10,6 +10,10 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Consumer Prices Index** (D7BT, released 16 December 2026). Source: Office for National Statistics, Open Government Licence v3.0.
 
+**Claimant Count** (from [Nomis](https://www.nomisweb.co.uk/datasets/ucjsa)). Source: Office for National Statistics, Open Government Licence v3.0.
+
+**Subnational electricity and gas consumption statistics, 2025** and **annual domestic energy bills, 2026** (Department for Energy Security and Net Zero, published 17 December 2026). © Crown copyright 2026. Open Government Licence v3.0.
+
 **English indices of deprivation 2025** (Ministry of Housing, Communities and Local Government) and **sub-regional fuel poverty statistics, 2024 data** (Department for Energy Security and Net Zero). Open Government Licence v3.0.
 
 **HM Land Registry Price Paid Data** (sold prices). Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. The build uses addresses to match homes that sold twice, keeps them in `raw/`, and never publishes house numbers. The site shows middle prices, counts and shares, and the exact price where only one sale is behind it. Royal Mail and Ordnance Survey limit how the address data in the original files can be used, so read [the terms](https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads) before using it for something else.

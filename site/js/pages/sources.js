@@ -8,7 +8,7 @@ function sources() {
     <h2>What the figures can’t tell you</h2><ul>
       <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
       <li>Postcodes use their official ward. For Census and broadband figures, we use the ONS best fit of Census output areas to wards. These are smaller than the areas on the map.</li>
-      <li>Fuel poverty, house ages, council tax, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
+      <li>Fuel poverty, house ages, council tax, gas and electricity use, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
       <li>A ward page lists every small area with homes in that ward, using the same ONS lookup. “Partly in this ward” means some of its homes are matched to another ward. The lookup puts each Census output area in one ward, so edges are approximate.</li>
       <li>The council’s ${link(borough.profiles, "ward profiles")} ${borough.profilesNote}</li>
       <li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li>
@@ -29,22 +29,30 @@ function sources() {
     <p>Repeat sales match the postcode, number and street of the same home sold in two periods: ${RESALES.whole.from}, ${RESALES.decade.from} and ${RESALES.decade.to}. We group three years because few homes sell in two exact years, and name each group by its middle year. The first group is just before the 2008 crash and the last runs to ${WHEN.salesTo}. The price can also change because a home was improved or run down. We show how many homes matched. With only a few, one unusual sale can change the figure a lot, so the lists of highest and lowest leave out wards with fewer than 10.</p>
     <p>Inflation is the change in the average Consumer Prices Index between the same periods. “After inflation” is the change in price once that is taken off, so a minus means the home lost value in real terms.</p>
     </details>
+    <details class="more"><summary>Gas and electricity</summary>
+    <p>These are government figures from meter readings. We show the middle meter in each area, with the number of meters. Gas is adjusted for how warm or cold the year was. The gas figures count some small businesses as homes. Homes without gas aren’t in the gas figures, so in some areas they come from only a few homes, such as flats by the docks. An area can use more electricity because its homes are heated by it.</p>
+    <p>${borough.name}’s figure is the government’s own. It says not to add small areas up, so wards show the lowest and highest.</p>
+    <p>Average bills are published for Merseyside and North Wales together, for ${kwh(facts.city.electricityBill[2])} of electricity and ${kwh(facts.city.gasBill[2])} of gas. They include VAT and standing charges. We don’t work out a bill for each area, as that would be a guess.</p>
+    </details>
+    <details class="more"><summary>Unemployment benefits</summary>
+    <p>The Claimant Count is the number of people on Universal Credit who have to look for work, or on Jobseeker’s Allowance. Some of them have low-paid jobs, and many people without work claim nothing or get other benefits, so it isn’t the unemployment rate. Counts are rounded to the nearest 5 and are published for wards and boroughs, not small areas. The share is of residents aged 16 to 64, using official population estimates. We show the same month each year from 2019, by when Universal Credit had replaced Jobseeker’s Allowance for most new claims.</p>
+    </details>
     <details class="more"><summary>Council tax</summary>
     <p>The average is for full bills, before any discount. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
     </details>
     <details class="more"><summary>Buy-to-let, company sales and repossessions</summary>
-    <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Landlords who paid cash are missed. Each area shows the number of sales behind its share. The lists of highest and lowest leave out areas with fewer than 30.</p>
+    <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Cash purchases by landlords are missing. Category B sales take longer to register, so the latest share can rise as more records arrive. Each area shows the number of sales behind its share. The lists of highest and lowest leave out areas with fewer than 30.</p>
     </details>
     <details class="more"><summary>Broadband</summary>
     <p>Broadband figures are the homes where a company told Ofcom it could supply each speed in July 2026. They don’t show what people have, what it costs or how fast it runs. Gigabit broadband can download 1,000 megabits a second. Low figures are often in blocks of flats. Mobile broadband isn’t counted. We group Census output areas using the ONS ward lookup.</p>
     </details>
     <details class="more"><summary>Flood risk</summary>
-    <p>The Environment Agency counts the addresses, including businesses, where the land around has a high, medium or low chance of flooding from rivers, the sea or heavy rain. If there is more than one kind of risk it uses the highest. It doesn’t say whether water would get inside a building, and it leaves out flooding from sewers and drains. We show how many addresses are at risk and not a share, as the file doesn’t give the total. It has no entry for ${borough.lacking.flood} ${borough.name} postcodes we use, so some addresses may be missing. ${link("https://www.gov.uk/check-long-term-flood-risk", "Check an address on GOV.UK")}.</p>
+    <p>The Environment Agency counts the addresses, including businesses, where the land around has a high, medium or low chance of flooding from rivers, the sea or heavy rain. If there is more than one kind of risk it uses the highest. It doesn’t say whether water would get inside a building, and it leaves out flooding from sewers and drains. A postcode takes the highest risk any address in it has. For areas and wards we divide the addresses at medium or high risk by the number of postcodes. We can’t show a share of addresses, as the file doesn’t give the total. Don’t compare Liverpool with Sefton: most of the difference at the border comes from Sefton having more detailed local flood maps. It has no entry for ${borough.lacking.flood} ${borough.name} postcodes we use, so some addresses may be missing. ${link("https://www.gov.uk/check-long-term-flood-risk", "Check an address on GOV.UK")}.</p>
     </details>
     <details class="more"><summary>Crimes</summary>
     <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Each area shows the number of crimes behind its share. The lists of highest and lowest leave out areas with fewer than 50. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at ${borough.name}’s average for each kind. “Court outcome listed” means the public outcome mentions court, including pending or unpublished results. It does not show how many people were convicted.</p>
     <p>A police map label such as “on or near” a street cannot give a reliable street total. We show crimes for areas and wards only. Areas use the police area code. Wards use the published map points and the ward boundaries of December 2026, whatever the police area code. ${number(facts.city.crimesOutsideWards)} crime records count towards ${borough.region} and their small area but have a map point outside ${borough.name}’s wards. ${number(facts.city.crimesFromNextDoor)} with an area code in a neighbouring borough have a map point inside them, so they count in the ward only. The ward totals won’t add up to the total for ${borough.region}. We use Merseyside Police’s records only, so the few crimes here that other forces recorded aren’t counted.</p>
-    <p>Crime and anti-social behaviour totals cover ${WHEN.crimes}. Outcomes cover ${WHEN.outcomes} so each case has at least six months to progress. Results may still change.</p>
+    <p>Crime and anti-social behaviour totals cover ${WHEN.crimes}. The yearly and monthly counts go back three years and leave out anti-social behaviour. Outcomes cover ${WHEN.outcomes} so each case has at least six months to progress. Results may still change.</p>
     <p>Crimes per 1,000 residents use the ONS estimate of how many people lived in each place in mid-${facts.city.residentsYear}. ${borough.residents || ""}ONS describes its ward and small area estimates as official statistics in development, so they may be revised. In places many people visit or work in, such as ${borough.busy}, the rate is high partly because crimes against them are counted while only residents are in the population. It isn’t a visitor’s or a resident’s chance of being a victim.</p>
     </details>
     <details class="more"><summary>Stop and search</summary>
@@ -109,6 +117,10 @@ function sources() {
     <h2>Where it comes from</h2><table class="credits"><thead><tr><th>Used for</th><th>Source</th><th>Date</th></tr></thead><tbody>
     <tr><td>People, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
+    <tr><td>Unemployment benefits</td><td>${link("https://www.nomisweb.co.uk/datasets/ucjsa", "Claimant Count, Office for National Statistics")}</td><td>${WHEN.claims}</td></tr>
+    <tr><td>Electricity use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-electricity-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-electricity-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>2025</td></tr>
+    <tr><td>Gas use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-gas-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-gas-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>Mid-May 2025 to mid-May 2026</td></tr>
+    <tr><td>Average energy bills</td><td>${link("https://www.gov.uk/government/statistical-data-sets/annual-domestic-energy-price-statistics", "Annual domestic energy bills, Department for Energy Security and Net Zero")}</td><td>${facts.city.electricityBill[0]}</td></tr>
     <tr><td>Fuel poverty</td><td>${link("https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data", "Sub-regional fuel poverty statistics")}</td><td>2024</td></tr>
     <tr><td>Deprivation</td><td>${link("https://www.gov.uk/government/statistics/english-indices-of-deprivation-2025", "English indices of deprivation 2025")}</td><td>2025</td></tr>
     <tr><td>Sold prices</td><td>${link("https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads", "HM Land Registry Price Paid Data")}</td><td>To ${WHEN.salesTo}</td></tr>
@@ -197,12 +209,19 @@ const COLUMNS = {
   council_tax_pct_of_price: (a) => a.x.tax,
   residential_sales_all_kinds: (a) => a.x.sales,
   buy_to_let_company_repossession_sales_pct: (a) => a.x.btl,
+  electricity_median_kwh_2025: (a) => a.x.electricity?.[0],
+  electricity_meters_2025: (a) => a.x.electricity?.[1],
+  gas_median_kwh_may25_may26: (a) => a.x.gas?.[0],
+  gas_meters_may25_may26: (a) => a.x.gas?.[1],
   gigabit_broadband_pct_jul26: (a) => a.x.giga,
   homes_unable_to_get_30mbps_jul26: (a) => a.x.online[1],
   addresses_high_flood_risk: (a) => a.x.risk[0],
   addresses_medium_flood_risk: (a) => a.x.risk[1],
   addresses_low_flood_risk: (a) => a.x.risk[2],
+  addresses_medium_or_high_flood_risk_per_postcode: (a) => a.x.floodEach,
   [`crimes_${WHEN.crimesColumns}`]: (a) => a.x.crimes,
+  crimes_one_year_earlier: (a) => a.x.crimeYears[1],
+  crimes_two_years_earlier: (a) => a.x.crimeYears[0],
   [`antisocial_behaviour_${WHEN.crimesColumns}`]: (a) => a.x.antisocial,
   [`outcome_base_crimes_${WHEN.outcomesColumns}`]: (a) => a.x.outcomeCrimes,
   [`crimes_no_suspect_pct_${WHEN.outcomesColumns}`]: (a) => a.x.crime,
@@ -216,7 +235,7 @@ const COLUMNS = {
 };
 // The same columns, without those that describe an area or have no figure for a whole ward.
 const NOT_FOR_WARDS =
-  /^(area_code|named_after|ward_with|postcode_district|deprivation|fuel_poverty|built_|average_council_tax|council_tax|deliberate_outdoor_fires)/;
+  /^(area_code|named_after|ward_with|postcode_district|deprivation|fuel_poverty|built_|average_council_tax|council_tax|electricity|gas_|deliberate_outdoor_fires)/;
 const WARD_COLUMNS = {
   ward_code: (w) => w.c,
   ward: (w) => w.n,
@@ -229,6 +248,8 @@ const WARD_COLUMNS = {
       [`repeat_sales_price_change_pct_${columns}`, (w) => w.x.twice[span].all?.[0]],
     ]),
   ),
+  [`unemployment_claimants_${WHEN.claimsColumns}`]: (w) => w.x.claimants,
+  [`unemployment_claimants_pct_of_16_64_${WHEN.claimsColumns}`]: (w) => w.x.claims,
   registered_betting_shop_addresses: (w) => w.x.bets,
 };
 function download(places, columns, file) {

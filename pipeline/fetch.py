@@ -70,6 +70,16 @@ SOURCES = {
     },
     "imd.xlsx": (f"{GOV}/691dece32c6b98ecdbc500d5/File_1_IoD2025_Index_of_Multiple_Deprivation.xlsx", {}),
     "fuel.xlsx": (f"{GOV}/6a02febf81a251700a20b42a/fuel-poverty-sub-regional-2026-2024-data-tables.xlsx", {}),
+    # Domestic electricity and gas use for small areas, then for councils, then average bills for regions (DESNZ)
+    "electricity_areas.xlsx": (f"{GOV}/6b223d851be320b21c290e8a/LSOA_domestic_elec_2010-2025.xlsx", {}),
+    "gas_areas.xlsx": (f"{GOV}/6b224665151adcdc01d0c87c/LSOA_domestic_gas_2010-2025.xlsx", {}),
+    "electricity_councils.xlsx": (
+        f"{GOV}/6b223eb9e5a4867a05ed26e2/Subnational_electricity_consumption_statistics_2005-2025.xlsx",
+        {},
+    ),
+    "gas_councils.xlsx": (f"{GOV}/6b224945151adcdc01d0c87d/Subnational_gas_consumption_statistics_2005-2025.xlsx", {}),
+    "electricity_bills.xlsx": (f"{GOV}/6b22a540963d6bb841d0c964/table_223.xlsx", {}),
+    "gas_bills.xlsx": (f"{GOV}/6b22ab8ffb80a545f4290f8b/table_233.xlsx", {}),
     "bands.zip": (f"{GOV}/6ab25147a9c3d267bcccecc1/CTSOP_1_1.zip", {}),
     "lsoa_changes.json": (
         f"{ARC}/LSOA11_LSOA21_LAD22_EW_LU_v5/FeatureServer/0/query",
@@ -119,6 +129,10 @@ POPULATION = "https://www.nomisweb.co.uk/api/v01/dataset/NM_2014_1.data.csv"
 WORKPLACES = "https://www.nomisweb.co.uk/api/v01/dataset/NM_141_1.data.csv"
 ROADS = "https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-{}-{}.csv"
 ROAD_YEARS = (2023, 2024, 2025)  # the page's words come from these, through facts.js
+# People claiming benefits mainly because they are unemployed, each month (Nomis)
+CLAIMANTS = "https://www.nomisweb.co.uk/api/v01/dataset/NM_162_1.data.csv"
+CLAIM_WARDS = [f"{code}TYPE183" for code in CODES]  # wards as of May 2026. A ward code alone gives those of 2025
+ENGLAND = "E92000001"
 BANKS = {"64191": "banks", "64192": "societies"}
 FIRES = "https://assets.publishing.service.gov.uk/media/6b15eb96aff8a57535c69824/Outdoor_fires_dataset_202324_to_present.ods"
 STATIONS = "https://dataportal.orr.gov.uk/media/{}.ods"
@@ -268,6 +282,26 @@ def population(path):
     save(path, ["code", "year", "people"], ([code, *row] for code, row in found.items()))
 
 
+def claimants(path):
+    """People on unemployment benefits in each borough, ward and England, and their share of residents aged 16 to 64.
+
+    Boroughs and England also have the same month in earlier years. Nomis has no figures for small areas.
+    """
+    every = {"gender": 0, "age": 0, "measure": "1,2", "measures": 20100, "select": "DATE,GEOGRAPHY_CODE,MEASURE,OBS_VALUE"}
+    month = periods.NOW["claims"]
+    wards = [p["WD26CD"] for p in shapes("wards.json")]
+    whole = [*CODES, ENGLAND]
+    found = defaultdict(dict)
+    for asked, places, months in ((whole, whole, periods.claim_months(month)), (CLAIM_WARDS, wards, [month])):
+        asked = every | {"geography": ",".join(asked), "date": ",".join(months)}
+        for r in csv.DictReader(io.StringIO(get(CLAIMANTS, params=asked).text)):
+            if r["OBS_VALUE"]:
+                found[r["DATE"], r["GEOGRAPHY_CODE"]][r["MEASURE"]] = r["OBS_VALUE"]
+        if any(set(found[m, place]) != {"1", "2"} for m in months for place in places):
+            raise ValueError("The claimant count is missing a month or a place")
+    save(path, ["month", "code", "people", "share"], ([*key, int(v["1"]), float(v["2"])] for key, v in sorted(found.items())))
+
+
 def crime(path):
     """Every Merseyside Police record. A point inside one of our wards can have an area code in the next borough."""
 
@@ -281,11 +315,17 @@ def crime(path):
 
 
 def old_crime(path):
-    """Whether a cache is from before we kept the map points, or before we kept records from the boroughs next door."""
+    """Whether a cache lacks the map points, the records from the boroughs next door, or any of the months we use."""
     ours = {p["LSOA21CD"] for p in shapes("lsoa_wgs84.json")}
     with path.open(encoding="utf-8") as f:
         records = csv.DictReader(f)
-        return "longitude" not in records.fieldnames or all(r["lsoa"] in ours or not r["lsoa"] for r in records)
+        if "longitude" not in records.fieldnames:
+            return True
+        months, next_door = set(), False
+        for r in records:
+            months.add(r["month"])
+            next_door = next_door or bool(r["lsoa"]) and r["lsoa"] not in ours
+        return not next_door or months != set(periods.police_months(periods.NOW["crimes"]))
 
 
 def stops(path):
@@ -552,7 +592,7 @@ def banks(path):
     Earlier counts have drops we couldn't explain: Sefton's from 160 to 50 in one year, and England's by a fifth in another.
     """
     found = defaultdict(dict)
-    for r in workplaces(geography=",".join([*CODES, "E92000001"]), time="2012-latest"):
+    for r in workplaces(geography=",".join([*CODES, ENGLAND]), time="2012-latest"):
         found[r["DATE_NAME"], r["GEOGRAPHY_NAME"]][BANKS[r["INDUSTRY_CODE"]]] = int(r["OBS_VALUE"])
     years = {int(year) for year, _ in found}
     if len(found) != len(years) * (len(NAMES) + 1) or years != set(range(2012, max(years) + 1)):
@@ -623,6 +663,7 @@ PARTS = {
     "sales.csv": (sales, PRICES),
     "oa_wards.csv": (census_wards, OA_WARDS),
     "population.csv": (population, POPULATION),
+    "claimants.csv": (claimants, CLAIMANTS),
     "crime.csv": (crime, POLICE),
     "stops.csv": (stops, STOPS),
     "schools.csv": (schools, SCHOOLS),

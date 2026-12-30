@@ -45,7 +45,11 @@ function ward(code, params) {
   }
 
   const view = { kind: "area", ring: w };
-  const m = addMap($(".ward .map"), view, { box: () => w.box, pad: [30, 30], max: 16 });
+  const m = addMap($(".ward .map"), view, {
+    box: () => w.box,
+    pad: [30, 30],
+    max: 16,
+  });
   addStreets(m);
   pickable(
     m,
@@ -65,7 +69,8 @@ function ward(code, params) {
       resale: `${homesResold(resold(w.x)[1])} sold in ${RESALES[resaleSpan].from} and again in ${RESALES[resaleSpan].to} typically sold for ${riseWords(resold(w.x)[0])}. Across ${borough.name} it was ${riseWords(cityGet(key))}. Inflation over that time was ${RESALES[resaleSpan].inflation}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
-      flood: `${v} of the ${city} ${borough.name} addresses at medium or high risk of flooding. ${MEASURES.flood.explain}`,
+      flood: `${number(w.x.flood)} addresses are at medium or high risk of flooding. That is ${v} for each postcode, compared with ${city} across ${borough.name}. ${MEASURES.flood.explain}`,
+      claims: `${number(w.x.claimants)} people were claiming in ${WHEN.claims}. That is ${v} of those aged 16 to 64, compared with ${city} across ${borough.name}. ${MEASURES.claims.explain}`,
       crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across ${borough.name}.`,
       stops: `${v} of the ${city} stop and searches in ${borough.name} in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across ${borough.name}.`}`,
       take: `${v} of ${borough.name}’s ${city} takeaways.`,
@@ -157,6 +162,8 @@ function rangeSentence(w, key) {
   const SAY = {
     tax: `Average full council tax bills: ${range} a year. Across ${borough.name} it is ${city}.`,
     fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range}${w.x.areas.length === 1 ? "" : " in each area"}. ${borough.name} had ${city}.`,
+    electricity: `Electricity used by a typical home in 2025: ${range}. Across ${borough.name} it was ${city}.`,
+    gas: `Gas used by a typical home with gas in the year to mid-May 2026: ${range}. Across ${borough.name} it was ${city}.`,
     old: `Homes built before 1900: ${range}. Across ${borough.name} it is ${city}.`,
     fuel: `Homes in fuel poverty in 2024: ${range}. Across ${borough.name} it was ${city}.`,
   };
@@ -184,7 +191,7 @@ function wardFigures(w, keys) {
       return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalStops())} in a typical ward`];
     if (key === "hurt")
       return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalHurt(core.wards))} in a typical ward`];
-    const counted = ["take", "bets", "flood"].includes(key);
+    const counted = ["take", "bets"].includes(key);
     const name = key === "crime" ? `${MEASURES[key].name}<small>${WHEN.outcomes}</small>` : MEASURES[key].name;
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };

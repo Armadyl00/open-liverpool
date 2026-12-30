@@ -8,7 +8,7 @@ const ANSWERS = {
   hurt: () => `${number(facts.city.hurt)} <small>in 3 years</small>`,
   stations: () => facts.stations.length,
   ofsted: () => `${cityGet("ofsted")} <small>schools</small>`,
-  flood: () => `${number(cityGet("flood"))} <small>addresses</small>`,
+  flood: () => `${number(facts.city.flood)} <small>addresses</small>`,
   sewage: () => `${sum(overflows().map(([, n]) => n))} <small>in 2025</small>`,
 };
 // What each percentage is a share of.
@@ -23,7 +23,10 @@ const OF = {
   btl: "of sales",
   crime: "of crimes",
   schools: "of pupils",
+  claims: "aged 16 to 64",
   resale: "typically",
+  electricity: "typically",
+  gas: "typically",
   market: "typically",
 };
 const answer = (key) => (ANSWERS[key] ? ANSWERS[key]() : show(key, cityGet(key)) + (OF[key] ? ` <small>${OF[key]}</small>` : ""));

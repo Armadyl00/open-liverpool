@@ -15,7 +15,6 @@ function compareUrl(pair, key) {
   return `${HOME}compare/${codes.join("/")}${q.size ? `?${q}` : ""}`;
 }
 function compare(codes, params) {
-  let key = COMPARED.includes(params.get("show")) ? params.get("show") : "nocar";
   const colours = [BLUE, ORANGE];
   const pair = [0, 1].map((k) => {
     const a = areaIn(codes[k]);
@@ -38,6 +37,8 @@ function compare(codes, params) {
     );
   });
   if (pair.some((s) => s && !s.street)) return missing();
+  const compared = comparedFor(pair);
+  let key = compared.includes(params.get("show")) ? params.get("show") : "nocar";
   if (pair.some((s) => s && s.ward !== s.a.ward))
     history.replaceState({ ...history.state, wards: pair.map((s) => s?.ward.c) }, "", location.href);
   const duplicate =
@@ -88,7 +89,14 @@ function compare(codes, params) {
       value: s?.code ? spaced(s.code) : s && !s.areaOnly ? s.street : "",
       pick: (r) => {
         comparisonNotes[k] = r.code ? r : null;
-        go(swap(k, { a: r.a, street: r.street || r.a.n, areaOnly: !!r.code, numberIgnored: r.numberIgnored }));
+        go(
+          swap(k, {
+            a: r.a,
+            street: r.street || r.a.n,
+            areaOnly: !!r.code,
+            numberIgnored: r.numberIgnored,
+          }),
+        );
       },
     });
     if (!s) return;
@@ -100,7 +108,11 @@ function compare(codes, params) {
       selected: [{ i: s.a.at.core.areas.indexOf(s.a), colour: colours[k] }],
       names: [s.street],
     };
-    const m = addMap($(`.map[data-side="${k}"]`), view, { box: () => s.a.box, pad: [24, 24], max: 16 });
+    const m = addMap($(`.map[data-side="${k}"]`), view, {
+      box: () => s.a.box,
+      pad: [24, 24],
+      max: 16,
+    });
     addStreets(m);
     addHomes(m, s.a);
   });
@@ -129,10 +141,10 @@ function compare(codes, params) {
     pair[0].a === pair[1].a
       ? `<p class="lead">These places are in the same small area, so their figures are the same${pair.some((s) => s.near !== undefined) ? ", apart from supermarket distances" : ""}.</p>`
       : ""
-  }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${COMPARED.map(option).join("")}</select></div>
+  }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
-      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, takeaways, building dates, broadband and flood risk (2026).</p>
+      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, takeaways, building dates, broadband and flood risk (2026), electricity (2025) and gas (mid-May 2025 to mid-May 2026).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
@@ -170,6 +182,9 @@ const marketNote = (pair) => {
 };
 const marketScope = (s) => (s.near === undefined ? "typical for this area" : `from ${spaced(s.code)}`);
 
+// Sefton's flood maps come from detailed local studies and Liverpool's from the national one, so they give different answers.
+const comparedFor = (pair) => COMPARED.filter((k) => k !== "flood" || !pair[0] || !pair[1] || pair[0].a.at === pair[1].a.at);
+
 // Two parts of one long street need telling apart.
 const streetLabel = ({ a, street, code, areaOnly }, pair) =>
   code
@@ -199,7 +214,9 @@ function differences(pair, colours) {
     price: [null, (gap) => (Math.abs(gap) >= 5000 ? `${pounds(Math.abs(gap))} higher in` : "")],
     old: [100, points],
     giga: [100, points],
-    flood: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
+    electricity: [null, (gap) => (Math.abs(gap) >= 50 ? `${kwh(Math.abs(gap))} more in` : "")],
+    gas: [null, (gap) => (Math.abs(gap) >= 200 ? `${kwh(Math.abs(gap))} more in` : "")],
+    flood: [null, (gap) => (Math.abs(gap) >= 0.1 ? `${show("flood", Math.abs(gap))} more in` : "")],
   };
   const row = ([key, [widest, words]]) => {
     let v = pair.map((s) => figureOf(s, key));
@@ -227,6 +244,8 @@ function differences(pair, colours) {
     const spread = Math.sqrt(sum(values.map((v) => (v - middle) ** 2)) / values.length);
     return Math.abs(figureOf(pair[0], key) - figureOf(pair[1], key)) / spread;
   };
-  const rows = Object.entries(ROWS).sort((a, b) => size(b) - size(a));
+  const rows = Object.entries(ROWS)
+    .filter(([key]) => comparedFor(pair).includes(key))
+    .sort((a, b) => size(b) - size(a));
   return `<table class="diff"><tbody>${rows.map(row).join("")}</tbody></table>`;
 }

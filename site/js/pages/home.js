@@ -385,7 +385,11 @@ const HEADLINES = {
   btl: () => `${cityGet("btl")}% of residential sales were buy-to-lets, company purchases or repossessions`,
   old: () => `${show("old", cityGet("old"))} of ${borough.name} homes ${MEASURES.old.house}`,
   giga: () => `${show("giga", cityGet("giga"))} of ${borough.name} homes ${MEASURES.giga.house}`,
-  flood: () => `${number(cityGet("flood"))} ${borough.name} addresses are at medium or high risk of flooding`,
+  electricity: () => `A typical ${borough.name} home uses ${show("electricity", cityGet("electricity"))} of electricity a year`,
+  gas: () => `A typical ${borough.name} home with gas uses ${show("gas", cityGet("gas"))} of it a year`,
+  claims: () =>
+    `${show("claims", cityGet("claims"))} of people aged 16 to 64 in ${borough.name} are claiming unemployment benefits`,
+  flood: () => `${number(facts.city.flood)} ${borough.name} addresses are at medium or high risk of flooding`,
   older: () => `${cityGet("older")}% of people in ${borough.name} are aged 65 or over`,
   young: () => `${cityGet("young")}% of people in ${borough.name} are aged 15 to 24`,
   alone: () => `${cityGet("alone")}% of homes in ${borough.name} have one person living alone`,
@@ -424,6 +428,16 @@ const HEADLINES = {
 
 // A second line, for topics where one more figure or a plain meaning helps.
 const EXPLAINS = {
+  crimes() {
+    const [first, , last] = facts.city.crimeYears;
+    const change = Math.round((100 * (last - first)) / first);
+    const than = `than two years earlier`;
+    return `${change ? `That is ${Math.abs(change)}% ${change > 0 ? "more" : "fewer"} ${than}.` : "That is about the same as two years earlier."} ${MEASURES.crimes.explain}`;
+  },
+  claims: () =>
+    `That is ${number(facts.city.claimants)} people. Across England it is ${tenth(facts.city.claimsEngland)}. ${MEASURES.claims.explain}`,
+  flood: () =>
+    `The map shows how many there are for each postcode. Search for a postcode to see if it is at high, medium or low risk. ${MEASURES.flood.explain}`,
   stations: () =>
     `${facts.city.centre ? `${percent(facts.city.centre, facts.city.stations)}% of that was in the city centre. ` : ""}Going in and coming out count separately.`,
   sewage() {
@@ -468,13 +482,18 @@ const shareBars = (title, names, shares) =>
     ["", "Out of 100"],
     names.map((name, i) => [name, bar((shares[i] / Math.max(...shares)) * (narrow() ? 70 : 80), BLUE, whole(shares[i]))]),
   )}`;
+function energyUse(key) {
+  const [here, england] = [facts.city[key], facts.city[`${key}England`]];
+  const line = (name, v, fill) => labelledBar(name, (v / Math.max(here, england)) * 65, fill, kwh(v));
+  return `${line(borough.name, here, BLUE)}${line("England", england, GREY)}${energyBills()}`;
+}
 const CHARTS = {
   price: () => priceHistory(),
   resale: () => resaleTables(facts.city),
   btl() {
     const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
     return `<h2>Share of sales each year</h2>${columns(bars, whole, "Share of sales each year")}
-      <p class="cap">${WHEN.salesYearNote}Includes repossessions.</p>`;
+      <p class="cap">${WHEN.salesYearNote}These sales take longer to be registered than others, so expect the latest share to rise. Includes repossessions.</p>`;
   },
   old: () => houseAges(core.cityAge),
   giga() {
@@ -482,6 +501,20 @@ const CHARTS = {
     return `${labelledBar(borough.name, giga * 0.7, BLUE, show("giga", giga))}${labelledBar("England", gigaEngland * 0.7, GREY, show("giga", gigaEngland))}
       ${slowHomes(facts.city)}`;
   },
+  electricity: () => energyUse("electricity"),
+  gas: () => energyUse("gas"),
+  claims: () =>
+    trend(
+      facts.city.claimYears.map(([year, share]) => [String(year), share]),
+      {
+        title: `People claiming in ${borough.name} each ${WHEN.claims.split(" ")[0]}`,
+        write: tenth,
+        tick: whole,
+        step: 1,
+        counts: "Share of people aged 16 to 64",
+        note: "Changes to the benefit rules can move this as well as changes in work.",
+      },
+    ),
   flood: () => floodTable(facts.city),
   ofsted: () =>
     `<p class="pick">${Object.keys(SCHOOL_KINDS)
@@ -492,7 +525,14 @@ const CHARTS = {
   alone: () => shareBars("Who shares a home", LIVING, facts.city.living),
   shared: () => shareBars("Who shares a home", LIVING, facts.city.living),
   crimes: () =>
-    `${grid(
+    `${trend(facts.city.crimeMonths, {
+      title: `Crimes in ${borough.name} each month`,
+      write: number,
+      tick: number,
+      step: 250,
+      counts: "Crimes",
+      period: "month",
+    })}<h2>What they were, ${WHEN.crimes}</h2>${grid(
       ["", "Crimes"],
       facts.city.crimeTypes.map(([name, n]) => [
         name,
@@ -649,6 +689,7 @@ const busiest = (streets) => streets.map(([name, n, ward]) => [esc(name) + (ward
 const unratedCouncils = () => facts.city.unrated.filter(([council], i) => i < 5 || council === borough.name);
 
 const LISTS = {
+  claims: (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)),
   resale(key) {
     const lost = ({ x }) => resold(x)[2] / resold(x)[1];
     const wards = placesIn(key);
@@ -676,9 +717,9 @@ const LISTS = {
     ) +
     divideList(key, writeFor(key)),
   flood: (key) =>
-    list("Most in one area", ranked(key, 1)) +
+    list("Most for each postcode, by area", ranked(key, 1)) +
     list(
-      "Most in one ward",
+      "Most for each postcode, by ward",
       top5(core.wards, (w) => get(w, key)).map((w) => [placeLink(w, key), show(key, get(w, key))]),
     ),
   hurt: (key) =>
@@ -761,7 +802,10 @@ function gpList(into) {
 
 // Food businesses rated 0, 1 or 2, and those last rated over five years ago.
 function ratingList(into) {
-  const LISTS = { "Lowest rating": facts.city.low, "Oldest rating": facts.city.old };
+  const LISTS = {
+    "Lowest rating": facts.city.low,
+    "Oldest rating": facts.city.old,
+  };
   const KINDS = ["All", "Takeaway", "Restaurant or café", "Pub or bar", "Shop", "Mobile caterer", "Other"];
   const FEW = 15;
   let [order, kind, all] = ["Lowest rating", "All", false];

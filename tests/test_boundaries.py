@@ -41,10 +41,10 @@ def test_every_ward_tally_matches_the_police_points(borough):
         records = list(csv.DictReader(f))
     ours = np.array([r["lsoa"] in areas for r in records])
     end = periods.NOW["crimes"]
-    assert sorted({r["month"] for r in records}) == [periods.add(end, n) for n in range(-17, 1)]
+    assert sorted({r["month"] for r in records}) == [periods.add(end, n) for n in range(-35, 1)]
     lon, lat = (np.array([float(r[k] or "nan") for r in records]) for k in ("longitude", "latitude"))
     recent = np.array([r["month"] >= periods.add(end, -11) for r in records])
-    older = np.array([r["month"] <= periods.add(end, -6) for r in records])
+    older = np.array([periods.add(end, -17) <= r["month"] <= periods.add(end, -6) for r in records])
     asb = np.array([r["type"] == "Anti-social behaviour" for r in records])
     closed = np.array(["no suspect identified" in r["outcome"] for r in records])
     in_court = np.array(["court" in r["outcome"].lower() for r in records])

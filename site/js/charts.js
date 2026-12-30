@@ -147,11 +147,24 @@ const stopTable = ({ stopResults, stopCount }) =>
     ["How searches ended", "Searches", "Share"],
     stopResults.map(([name, n]) => [name, number(n), bar((n / stopCount) * 65, BLUE, whole(Math.round((100 * n) / stopCount)))]),
   );
+const claimTable = ({ claims, claimants }) =>
+  grid(
+    ["", "Share of people aged 16 to 64"],
+    [
+      [`Here <small>${number(claimants)} people</small>`, claims, BLUE],
+      [borough.name, facts.city.claims, GREY],
+      ["England", facts.city.claimsEngland, GREY],
+    ].map(([name, v, fill]) => [
+      name,
+      bar((v / Math.max(claims, facts.city.claims, facts.city.claimsEngland)) * 65, fill, tenth(v)),
+    ]),
+  );
 // Figures that are only counted by ward, shown on ward and street pages.
 const WARD_TABLES = {
   resale: ({ x }) => resaleTables(x),
   stops: ({ x }) => stopTable(x),
   hurt: ({ x }) => roadTable(x),
+  claims: ({ x }) => claimTable(x),
   bets: ({ x }) => (x.bets ? bettingTable(x.betting) : ""),
 };
 const burnedTable = (burned) =>
@@ -201,6 +214,19 @@ const floodTable = ({ risk }) => {
       ["Low <small>1 in 1,000 to 1 in 100</small>", GREY],
     ].map(([name, fill], i) => [name, bar((risk[i] / top) * (innerWidth < 760 ? 45 : 70), fill, number(risk[i]))]),
   );
+};
+// The highest risk any address in a postcode has, in the Environment Agency's words.
+const floodLevel = (risk) => ["High", "Medium", "Low"].find((_, i) => risk[i]) || "Very low";
+// Average bills are published for the region and for a fixed amount of energy, so they are the same for every area.
+const energyBills = () => {
+  const { electricityBill, gasBill } = facts.city;
+  return `<h2>Average bills in Merseyside and North Wales, ${electricityBill[0]}</h2>${grid(
+    ["", "Bill for a year", "If a home used"],
+    [
+      ["Electricity", ...electricityBill],
+      ["Gas", ...gasBill],
+    ].map(([name, , bill, used]) => [name, `<b>${money(bill)}</b>`, kwh(used)]),
+  )}<p class="cap">The government works these out for a set amount of energy, with VAT and standing charges. They aren’t what homes here paid.</p>`;
 };
 const FLOOD_LINK = `<a href="https://www.gov.uk/check-long-term-flood-risk">Check an address on GOV.UK</a>`;
 const slowHomes = ({ online: [homes, under30, under10] }) =>

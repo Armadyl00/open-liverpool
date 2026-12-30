@@ -41,6 +41,8 @@ const WHEN = {
     }
   },
   "crimes": "November 2025 to October 2026",
+  "claims": "November 2026",
+  "claimsColumns": "nov26",
   "outcomes": "May 2025 to April 2026",
   "outcomesColumns": "may25_apr26",
   "crimesColumns": "nov25_oct26",
