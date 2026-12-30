@@ -4,6 +4,7 @@ import functools
 import http.server
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -12,20 +13,27 @@ import pytest
 from playwright.sync_api import expect
 from test_site import ROOT, Quiet, look_up
 
-WEB = ROOT / "dist/web"
+
+@pytest.fixture(scope="module")
+def web_dir(tmp_path_factory):
+    # Keep the generator's normal relative paths without touching a developer's preview.
+    root = tmp_path_factory.mktemp("pages")
+    (root / "pipeline").mkdir()
+    shutil.copyfile(ROOT / "pipeline/pages.py", root / "pipeline/pages.py")
+    (root / "site").symlink_to(ROOT / "site", target_is_directory=True)
+    env = {**os.environ, "SITE_URL": "https://example.org/liverpool"}
+    subprocess.run([sys.executable, root / "pipeline/pages.py"], check=True, env=env)
+    return root / "dist/web"
 
 
 @pytest.fixture(scope="module")
-def web():
-    env = {**os.environ, "SITE_URL": "https://example.org/liverpool"}
-    subprocess.run([sys.executable, ROOT / "pipeline/pages.py"], check=True, env=env)
+def web(web_dir):
     # Served from inside a folder, as some hosts do.
-    handler = functools.partial(Quiet, directory=ROOT / "dist")
+    handler = functools.partial(Quiet, directory=web_dir.parent)
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{s.server_port}/web/"
     s.shutdown()
-    subprocess.run([sys.executable, ROOT / "pipeline/pages.py"], check=True, env={**os.environ, "SITE_URL": ""})
 
 
 @pytest.fixture
@@ -48,13 +56,13 @@ def until(page, check):
     raise AssertionError(f"never true: {check}")
 
 
-def test_every_place_has_its_own_page(web):
-    pages = [p.read_text() for kind in ("area", "ward", "place") for p in WEB.glob(f"{kind}/*/index.html")]
+def test_every_place_has_its_own_page(web_dir):
+    pages = [p.read_text() for kind in ("area", "ward", "place") for p in web_dir.glob(f"{kind}/*/index.html")]
     assert len(pages) == 379
     for pattern in (r"<title>(.*?)</title>", r'name="description" content="(.*?)"', r'rel="canonical" href="(.*?)"'):
         assert len({re.search(pattern, p)[1] for p in pages}) == 379
     assert not any(re.search(r"\b(None|nan|False)\b", p) for p in pages)
-    assert (WEB / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 380
+    assert (web_dir / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == 380
 
 
 def test_opens_on_the_right_place(web, page):
@@ -110,8 +118,8 @@ def test_compare(web, page):
     expect(page.locator(".diff")).to_be_visible()
 
 
-def test_every_link_in_the_plain_pages_works(web):
-    for path in WEB.glob("*/*/index.html"):
+def test_every_link_in_the_plain_pages_works(web_dir):
+    for path in web_dir.glob("*/*/index.html"):
         for href in set(re.findall(r'(?:href|src)="(\.\./[^"#]*)', path.read_text())):
             target = path.parent / href
             assert (target / "index.html" if href.endswith("/") else target).exists(), (path, href)
@@ -167,8 +175,8 @@ def test_front_page_reaches_every_place_without_scripts(web, browser):
 
 
 @pytest.mark.parametrize("path", ["ward/toxteth/", "place/west-derby/", "place/ropewalks/"])
-def test_plain_and_live_pages_say_the_same(web, page, path):
-    plain = (WEB / path / "index.html").read_text()
+def test_plain_and_live_pages_say_the_same(web, web_dir, page, path):
+    plain = (web_dir / path / "index.html").read_text()
     page.goto(web + path)
     expect(page.locator(".like h2")).to_be_visible()
     assert re.search(r"<title>(.*?)</title>", plain)[1] == page.title()
@@ -178,9 +186,9 @@ def test_plain_and_live_pages_say_the_same(web, page, path):
     expect(page.locator(".like h2")).to_be_visible()
 
 
-def test_every_page_carries_the_same_rules_as_nginx(web):
+def test_every_page_carries_the_same_rules_as_nginx(web_dir):
     sent = re.search(r'Content-Security-Policy "([^"]+)"', (ROOT / "nginx.conf").read_text())[1].split("; ")
-    pages = [WEB / "index.html", *(p for kind in ("area", "ward", "place") for p in WEB.glob(f"{kind}/*/index.html"))]
+    pages = [web_dir / "index.html", *(p for kind in ("area", "ward", "place") for p in web_dir.glob(f"{kind}/*/index.html"))]
     for p in pages:
         html = p.read_text()
         rules = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', html)

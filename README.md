@@ -46,8 +46,12 @@ Run the tests with Python 3.12 or newer:
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/playwright install chromium
-.venv/bin/pytest   # BROWSER=firefox or webkit tests another browser
+./check smoke   # quick Chromium checks
 ```
+
+Use `.venv/bin/pytest tests/test_food.py` or a specific test name while editing. Run `./check prepush` for lint and smoke tests before pushing (install Ruff with `.venv/bin/pip install ruff==0.17.8`; JavaScript formatting runs locally when npx is installed and always in CI). Run `./check static` with the original downloads for data changes. For a complete local run, `./check full` builds the single-file copy first. Use `BROWSER=firefox ./check full` after installing Firefox with Playwright.
+
+GitHub runs browser-independent checks once and splits browser checks across runners. To reproduce a failing job, use e.g. `BROWSER=firefox ./check browser 2/3`. Each job reports its ten slowest tests. See [the development guide](AGENTS.md) for the workflow.
 
 Changes go through a pull request, which GitHub tests in Chromium and Firefox. Bring the branch up to date with `main` before merging, as `main` isn't tested again afterwards. It doesn't have the source downloads, so if you change the figures, run the tests with `raw/` in place first.
 

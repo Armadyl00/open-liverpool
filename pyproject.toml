@@ -5,3 +5,4 @@ lint.ignore = ["B905", "E731", "E741"]
 
 [tool.pytest.ini_options]
 pythonpath = ["pipeline"]
+markers = ["smoke: quick checks for search, navigation, maps, figures and mobile layout"]

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+PATH="$PWD/.venv/bin:$PATH"
+run_tests() {
+    .venv/bin/python -m pytest -q -rs --durations=10 "$@"
+}
+case "${1:-smoke}" in
+    smoke) run_tests -m smoke ;;
+    static) run_tests --suite static ;;
+    prepush)
+        ruff check .
+        ruff format --check .
+        if command -v npx >/dev/null; then
+            npx --yes prettier@3.10.3 --check site/js
+        else
+            echo "npx unavailable. CI will check JavaScript formatting." >&2
+        fi
+        run_tests -m smoke ;;
+    bundle|browser|full)
+        .venv/bin/python pipeline/bundle.py
+        case "$1" in
+            browser) run_tests --suite browser --shard "${2:-1/1}" ;;
+            full) run_tests ;;
+        esac ;;
+    *) echo "Usage: ./check [smoke|static|prepush|bundle|browser [INDEX/TOTAL]|full]" >&2; exit 2 ;;
+esac
