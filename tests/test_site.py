@@ -302,7 +302,7 @@ def test_street_opens_on_who_lives_there(visit):
     page = visit("#/area/E01006553", width=390)
     i = next(i for i, a in enumerate(core["areas"]) if a["c"] == "E01006553")
     here, city = facts["areas"][i], facts["city"]
-    expect(page.locator(".summary")).to_contain_text(f"{here['aged'][1]}% of people in this area are aged 15 to 24")
+    expect(page.locator(".area-summary")).to_contain_text(f"{here['aged'][1]}% of people in this area are aged 15 to 24")
     expect(page.get_by_role("tab", name="People")).to_have_attribute("aria-selected", "true")
     alone = page.get_by_role("row", name="Living alone")
     expect(alone).to_contain_text(f"{here['living'][0]}%")
@@ -825,7 +825,7 @@ def test_ward_gives_its_price_once_above_the_tabs(visit):
     expect(page.locator(".side .lead")).to_contain_text("in this ward")
     expect(page.locator(".side .lead")).not_to_contain_text("£")
     expect(page.locator(".like")).to_contain_text("typical one sold for £")
-    expect(visit("#/area/E01006512").locator(".summary")).to_contain_text("£")
+    expect(visit("#/area/E01006512").locator(".area-summary")).to_contain_text("£")
 
 
 def test_skip_to_content_preserves_the_page_when_sharing_a_link(visit, base):
@@ -894,7 +894,7 @@ def test_numbered_street_and_duplicate_comparison(visit):
     page = visit()
     look_up(page, "10 Smithdown Road, Liverpool")
     expect(page.locator(".title")).to_contain_text("matched the street only")
-    expect(page.locator(".summary")).to_contain_text("area median")
+    expect(page.locator(".area-summary")).to_contain_text("area median")
     expect(page.locator(".onstreet")).to_contain_text("street median")
     page.get_by_role("link", name="Compare with another street").click()
     page.get_by_role("combobox", name="Second street").fill("Smithdown Road")
