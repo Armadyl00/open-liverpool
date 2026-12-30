@@ -583,9 +583,9 @@ def test_ward_with_one_small_area_has_no_range(visit):
     page = visit(f"#/ward/{core['wards'][i]['c']}?show=fires")
     fires = facts["areas"][facts["wards"][i]["areas"][0][0]]["fires"]
     expect(page.locator(".sentence")).to_contain_text(f"March 2026: {fires}. Liverpool had")
-    expect(page.locator(".figures")).to_contain_text("In 1 small area")
-    expect(page.locator(".figures")).to_contain_text("the figure for the one small area with homes in this ward")
-    expect(page.locator(".figures")).not_to_contain_text("lowest and highest")
+    row = page.locator(".figures").get_by_role("row", name="Outdoor fires")
+    expect(row).to_contain_text("In 1 small area")
+    expect(row.locator("td").first).to_have_text(str(fires))
 
 
 def test_every_ward_range_can_be_read(visit):
