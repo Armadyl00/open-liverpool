@@ -24,6 +24,7 @@ const OF = {
   crime: "of crimes",
   schools: "of pupils",
   resale: "typically",
+  market: "typically",
 };
 const answer = (key) => (ANSWERS[key] ? ANSWERS[key]() : show(key, cityGet(key)) + (OF[key] ? ` <small>${OF[key]}</small>` : ""));
 function front() {

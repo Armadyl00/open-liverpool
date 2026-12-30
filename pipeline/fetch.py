@@ -112,6 +112,7 @@ FLOOD = (
     "?fileDataSetId=fb921496-1788-4fc2-b469-7b51e2a45553&fileName=Postcodes_Risk_Assessment_All.csv"
 )
 OUTPUT_AREAS = f"{ARC}/OA_LSOA_MSOA_EW_DEC_2021_LU_v3/FeatureServer/0/query"
+SHOPS = "https://geolytix.com/blog/supermarket-retail-points/"
 FOOD = "https://api.ratings.food.gov.uk/Authorities"
 FOOD_HERE = ["Liverpool", "Sefton"]
 FOOD_COMPARED = FOOD_HERE + [
@@ -360,6 +361,21 @@ def broadband(path):
     save(path, ["output_area", "lsoa", "homes", *speeds], rows)
 
 
+def shops(path):
+    """Geolytix's list of chain food shops, in and around Liverpool. The page links to the newest list on Google Drive."""
+    link = re.search(r"drive\.google\.com/file/d/([\w-]+)", get(SHOPS).text)[1]
+    params = {"id": link, "export": "download", "confirm": "t"}
+    z = zipfile.ZipFile(io.BytesIO(get("https://drive.usercontent.google.com/download", params=params).content))
+    name = next(n for n in z.namelist() if n.endswith(".csv"))
+    date = re.search(r"_(\d{4})(\d\d)\.csv$", name)
+    keep = ["id", "retailer", "fascia", "store_name", "add_one", "postcode", "bng_e", "bng_n", "open_date", "size_band"]
+    found = csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig"))
+    near = [r for r in found if 325000 < float(r["bng_e"]) < 360000 and 372000 < float(r["bng_n"]) < 412000]
+    if len(near) < 300:
+        raise ValueError("Too few shops around Liverpool")
+    save(path, ["as_at", *keep], ([f"{date[1]}-{date[2]}", *(r[k] for k in keep)] for r in near))
+
+
 def gps(path):
     """Patients and full-time-equivalent GPs, without trainees, at every practice in England."""
 
@@ -490,6 +506,7 @@ PARTS = {
     "ofsted.csv": (ofsted, INSPECTIONS),
     "flood.csv": (flood, FLOOD),
     "broadband.csv": (broadband, BROADBAND),
+    "shops.csv": (shops, SHOPS),
     "gps.csv": (gps, GPS),
     "fires.csv": (fires, FIRES),
     "stations.csv": (stations, STATIONS),

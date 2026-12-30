@@ -144,6 +144,14 @@ def flood():
     return load("facts")["city"]["risk"], totals
 
 
+def shops():
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "shops.csv"
+        fetch.shops(path)
+        newest = next(csv.DictReader(path.open(encoding="utf-8")))["as_at"]
+    return load("facts")["city"]["marketDate"], month_name(newest)
+
+
 def spills():
     years = re.findall(r"EDM_(20\d\d)_Storm_Overflow_Annual_Return", fetch.get(SPILLS).text)
     return re.search(r"EDM_(20\d\d)", str(fetch.SOURCES["overflows.zip"]))[1], max(years)
@@ -192,6 +200,7 @@ CHECKS = {
     "Ofsted": inspections,
     "Broadband": broadband,
     "Flood risk": flood,
+    "Supermarkets": shops,
     "Storm overflows": spills,
     "Train stations": trains,
     "Outdoor fires": fires,

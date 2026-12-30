@@ -59,6 +59,10 @@ function sources() {
     <details class="more"><summary>Schools</summary>
     <p>School figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. Four schools with no published pupil numbers are missing here, but are in the Ofsted results. A school’s official number of places can be out of date, so some have more pupils than places.</p>
     </details>
+    <details class="more"><summary>Nearest supermarket</summary>
+    <p>Geolytix lists the shops of the main grocery chains. We use the ones bigger than 280 square metres (3,013 square feet), the size above which Sunday opening hours are limited. That includes frozen food shops such as Iceland. It leaves out small branches such as Tesco Express, independent shops, market stalls, and warehouses that need a membership. An area with good local grocers can look worse served than it is.</p>
+    <p>We measure a straight line from the middle of each postcode to each shop, including shops just outside the city but not across the Mersey. Real walks are longer, above all where a railway, main road or park is in the way. The figure for an area, a ward or Liverpool is the middle one of all its postcodes, however many homes each has. Shops that opened or closed recently may be wrong.</p>
+    </details>
     <details class="more"><summary>Ofsted results</summary>
     <p>Ofsted’s list covers state schools, including special schools, nursery schools and alternative provision, which is for pupils who can’t be at a mainstream school. Private schools, colleges and childcare aren’t on it.</p>
     <p>We show each school’s latest result in Ofsted’s own words and don’t rank schools or turn results into a score. Since November 2025 Ofsted has graded several parts of a school separately, on a scale from “urgent improvement” to “exceptional”. Before that it used “inadequate” to “outstanding”, and until September 2024 it also gave one overall grade. “Remains good” and “standards maintained” come from shorter visits, which didn’t give new grades. The older and newer scales can’t be compared, and an old result may not describe the school today. Some results come from before a school became an academy or changed trust, and we say so. Ofsted explains the <a href="https://www.gov.uk/guidance/understanding-ofsted-report-cards-and-grades">new grades</a>.</p>
@@ -101,6 +105,7 @@ function sources() {
     <tr><td>Flood risk</td><td>${link("https://www.data.gov.uk/dataset/87b9fa90-86c8-45f1-9211-9496d66b7168/flood-risk-postcode-search-tool-data", "Environment Agency, Flood risk: Postcode search tool data")}</td><td>Downloaded ${FLOOD_DATE}</td></tr>
     <tr><td>GP patients</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/december-2026", "NHS England, Patients Registered at a GP Practice")}</td><td>1 December 2026</td></tr>
     <tr><td>GPs</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/general-and-personal-medical-services/30-november-2026", "NHS England, General Practice Workforce")}</td><td>30 November 2026</td></tr>
+    <tr><td>Supermarkets</td><td>${link("https://geolytix.com/blog/supermarket-retail-points/", "Geolytix, Retail Points")}</td><td>${facts.city.marketDate}</td></tr>
     <tr><td>Betting shops</td><td>${link("https://www.gamblingcommission.gov.uk/public-register/premises", "Gambling Commission, register of gambling premises")}</td><td>${WHEN.bettingMonth}</td></tr>
     <tr><td>Storm overflows</td><td>${link("https://www.data.gov.uk/dataset/19f6064d-7356-466f-844e-d20ea10ae9fd/event-duration-monitoring-storm-overflows-annual-returns", "Environment Agency, Event Duration Monitoring annual return")}</td><td>2025</td></tr>
     <tr><td>Train stations</td><td>${link("https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage", "Office of Rail and Road, Estimates of station usage")}</td><td>April 2025 to March 2026</td></tr>
@@ -111,7 +116,7 @@ function sources() {
     <tr><td>Streets, buildings, parks and place names</td><td>${link("https://www.openstreetmap.org/copyright", "© OpenStreetMap contributors")}, under the ${link("https://opendatacommons.org/licenses/odbl/1-0/", "Open Database Licence")}</td><td>December 2026</td></tr>
     <tr><td>Homes missing from OpenStreetMap</td><td>${link("https://osdatahub.os.uk/downloads/open/OpenMapLocal", "OS OpenMap Local")}</td><td>October 2026</td></tr></tbody></table>
     <p>Contains public sector information licensed under the ${link("https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "Open Government Licence v3.0")}. Source: Office for National Statistics. © Environment Agency copyright and/or database right 2025. All rights reserved. Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.</p>
-    <p>© Environment Agency copyright and/or database right 2026. Copyright © 2026 NHS England. © Crown copyright 2026. Inspection results come from Ofsted.</p>
+    <p>© Environment Agency copyright and/or database right 2026. Copyright © 2026 NHS England. © Crown copyright 2026. Inspection results come from Ofsted. Supermarket locations come from Geolytix Retail Points. They contain Ordnance Survey data © Crown copyright and database right 2021, Royal Mail data © Royal Mail copyright and database right 2021 and National Statistics data © Crown copyright and database right 2021.</p>
     <div class="notices"></div>
     <h2>Download the figures</h2><p><button class="btn csv">Download all 302 areas (CSV)</button> <button class="btn csv-wards">Download all 64 wards (CSV)</button></p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
@@ -178,6 +183,8 @@ const COLUMNS = {
   [`crimes_outcome_mentions_court_pct_${WHEN.outcomesColumns}`]: (a) => a.x.court,
   deliberate_outdoor_fires_apr23_mar26: (a) => a.x.fires,
   takeaways_2026: (a) => a.x.take,
+  median_metres_to_supermarket_straight_line: (a) => a.x.market,
+  median_metres_to_aldi_or_lidl_straight_line: (a) => a.x.discount,
 };
 // The same columns, without those that describe an area or have no figure for a whole ward.
 const NOT_FOR_WARDS =
