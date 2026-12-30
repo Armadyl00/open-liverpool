@@ -20,12 +20,13 @@ python -m venv .venv
 .venv/bin/python pipeline/build.py    # writes site/data/
 .venv/bin/python pipeline/facts.py    # adds site/data/facts.js
 .venv/bin/python pipeline/about.py    # adds site/data/about.js, the summary of each ward
+.venv/bin/python pipeline/council.py  # adds site/data/council.js, councillors, MPs and mentions in Parliament
 .venv/bin/python pipeline/pages.py    # writes dist/web/, the copy to put on a server
 .venv/bin/python pipeline/previews.py # only if ward boundaries change: redraws the pictures for shared links
 .venv/bin/python pipeline/bundle.py   # optional: one HTML file in dist/
 ```
 
-`pipeline/places.py` lists the boroughs and everything that differs between them. The downloads hold both. `build.py`, `facts.py` and `about.py` run once for each: Liverpool goes in `site/data/` and Sefton in `site/data/sefton/`. Set `PLACE=sefton` to run one of them for Sefton only. The website's own settings for each borough are in `PLACES` in `measures.js`.
+`pipeline/places.py` lists the boroughs and everything that differs between them. The downloads hold both. `build.py`, `facts.py`, `about.py` and `council.py` run once for each: Liverpool goes in `site/data/` and Sefton in `site/data/sefton/`. Set `PLACE=sefton` to run one of them for Sefton only. The website's own settings for each borough are in `PLACES` in `measures.js`.
 
 Run `fetch.py` before rebuilding an older checkout. It adds `oa_wards.csv` from ONS and replaces a police cache that lacks map coordinates. It records the address, date and checksum of the cached files in `raw/manifest.json`. Keep `raw/` private. Only the built files in `dist/web/` belong on a public host.
 
@@ -52,3 +53,13 @@ The other sources come out about once a year, at a new address and sometimes in 
 3. Change its dates on the site. Search `site/js/` and these docs for the old one.
 
 Then run the tests. If a fixed total fails, recount it from the source before changing it.
+
+## Councillors, MPs and speeches
+
+`council.py` reads three sources, all updated by hand:
+
+- **Councillors:** a list made after each May's elections. Change the year in `fetch.py`, `site/js/pages/council.js`, `site/js/pages/sources.js` and `DATA-LICENCES.md`, then delete `raw/councillors.csv`.
+- **MPs:** delete `raw/seats.json` after a by-election or general election.
+- **Speeches:** run `pipeline/hansard.py`. It writes new speeches that name one of our places to `raw/mentions_to_check.csv`. Read each one, delete those about something else and add the rest to `pipeline/mentions.csv`. Then move the last date in `CHECKED` in `council.py`.
+
+Then run `fetch.py` and `council.py`.

@@ -24,6 +24,7 @@ function ward(code, params) {
     ${partTabs()}
     <div id="part" role="tabpanel" tabindex="-1" class="w"><div class="charted"></div><div class="figures"></div><div class="extra"></div></div>
     <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><div class="inside"></div></section>
+      <div class="council"></div>
       <section><p class="cap">Health and more: the council’s <a href="${borough.profiles}">ward profiles</a>.</p></section></div>`;
 
   function openPart() {
@@ -123,6 +124,7 @@ function ward(code, params) {
   });
   openPart();
   fill();
+  council($(".council"), w);
   return `${w.about.ask} | Open Liverpool`;
 }
 

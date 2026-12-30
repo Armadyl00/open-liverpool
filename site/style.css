@@ -257,6 +257,13 @@ summary { cursor: pointer; }
 .ward .side { padding: 44px 36px 30px 24px; }
 
 .like p { max-width: 46em; margin-top: 8px; }
+.speaks p { max-width: 46em; margin-top: 8px; }
+.speaks .grid { max-width: 640px; }
+.mps, .speeches { list-style: none; padding: 0; margin: 10px 0 0; }
+.speeches { max-width: 46em; }
+.speeches li { border-top: 1px solid var(--line); padding: 12px 0; }
+.speeches blockquote { margin: 0; }
+.speeches p { margin-top: 4px; color: var(--mute); font-size: 0.91rem; }
 
 /* ---------- names shared by several wards ---------- */
 .wide { overflow-x: auto; }
