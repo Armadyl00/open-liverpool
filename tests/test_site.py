@@ -102,6 +102,23 @@ def test_postcode_search_stays_out_of_the_link(visit, text):
     assert code not in page.url.upper().replace("%20", "").replace("+", "")
 
 
+def test_tapping_a_postcode_does_not_open_the_example_behind_it(visit):
+    page = visit(width=393, has_touch=True)
+    postcode = "L4 0TH"
+    page.get_by_role("combobox", name="Street or postcode").fill(postcode)
+    suggestion = page.get_by_role("option", name=re.compile(f"^{postcode} "))
+    expect(suggestion).to_be_visible()
+    page.evaluate("document.fonts.ready.then(() => true)")
+    example = page.get_by_role("button", name="Smithdown Road").bounding_box()
+    assert example is not None
+    x, y = example["x"] + example["width"] / 2, example["y"] + example["height"] / 2
+    assert suggestion.evaluate("(row, [x, y]) => row.contains(document.elementFromPoint(x, y))", [x, y]), (
+        "The tap must hit the postcode where it covers Smithdown Road"
+    )
+    page.touchscreen.tap(x, y)
+    expect(page.locator(".title")).to_contain_text(f"Includes {postcode}")
+
+
 @pytest.mark.parametrize("text,answer", [("CH41 1AA", "outside both council areas"), ("zzzz street", "in Liverpool or Sefton")])
 def test_search_says_when_nothing_matches(visit, text, answer):
     page = visit()

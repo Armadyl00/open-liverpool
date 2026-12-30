@@ -298,12 +298,13 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     }
   });
   input.addEventListener("blur", () => setTimeout(() => document.activeElement !== input && close(), 150));
-  list.addEventListener("pointerdown", (e) => {
+  list.addEventListener("mousedown", (e) => {
+    // Keep focus in the input until the click can select the option.
+    if (e.target.closest("li")) e.preventDefault();
+  });
+  list.addEventListener("click", (e) => {
     const li = e.target.closest("li");
-    if (li) {
-      e.preventDefault();
-      choose(results[[...list.children].indexOf(li)]);
-    }
+    if (li) choose(results[[...list.children].indexOf(li)]);
   });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
