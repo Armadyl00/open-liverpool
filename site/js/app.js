@@ -196,7 +196,8 @@ async function route() {
   try {
     await ready(place);
     // Two compared streets can be in different boroughs.
-    if (page === "compare" && codes.some((c) => c !== "-" && !areaIn(c))) await Promise.all(EVERYWHERE.map(ready));
+    if (page === "compare" && (new URLSearchParams(query).get("view") === "census" || codes.some((c) => c !== "-" && !areaIn(c))))
+      await Promise.all(EVERYWHERE.map(ready));
   } catch (e) {
     if (mine === turn) failed(e);
     return;
@@ -241,7 +242,7 @@ function draw(page, codes, query) {
     area: () => area(byCode(core.areas, codes[0]), params),
     ward: () => ward(byCode(core.wards, codes[0]), params),
     place: () => sharedName(codes[0]),
-    compare: () => compare(codes, params),
+    compare: () => (params.get("view") === "census" ? compareCensus(params) : compare(codes, params)),
     food: () => food(params),
     sources,
   };

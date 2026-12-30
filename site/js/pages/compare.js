@@ -79,7 +79,7 @@ function compare(codes, params) {
     }</section>`;
   header("compare");
   main.innerHTML = `<div class="w compare"><h1 tabindex="-1" class="${both ? "hide" : ""}">Compare two streets in Liverpool or Sefton</h1>
-    <div class="pair">${pair.map(side).join("")}</div><div class="result"></div>${phone ? `<div class="maps">${pair.map(mapOf).join("")}</div>` : ""}</div>`;
+    ${!pair[0] && !pair[1] ? `<p><a href="${sectionUrl("compare", "view=census")}">Compare boroughs and wards</a></p>` : ""}<div class="pair">${pair.map(side).join("")}</div><div class="result"></div>${phone ? `<div class="maps">${pair.map(mapOf).join("")}</div>` : ""}</div>`;
   const partsAt = (k) => $(`.parts[data-side="${k}"]`);
   const sides = main.querySelectorAll(".pair section");
   pair.forEach((s, k) => {
@@ -250,4 +250,63 @@ function differences(pair, colours) {
     .filter(([key]) => comparedFor(pair).includes(key))
     .sort((a, b) => size(b) - size(a));
   return `<table class="diff"><tbody>${rows.map(row).join("")}</tbody></table>`;
+}
+
+function compareCensus(params) {
+  header("compare");
+  const places = EVERYWHERE.flatMap((p) => [
+    { name: p.name, code: p.name, x: p.facts.city },
+    ...p.core.wards.map((w) => ({ name: w.n, code: w.c, x: w.x })),
+  ]);
+  const selected = ["left", "right"].map(
+    (key, i) => places.find((p) => p.code === params.get(key)) || places.find((p) => p.code === EVERYWHERE[i].name),
+  );
+  const picker = (p, i) =>
+    `<label>${i ? "Second" : "First"} borough or ward<select>${EVERYWHERE.map(
+      (b) =>
+        `<optgroup label="${b.name}">${places
+          .filter((o) => o.x === b.facts.city || b.core.wards.some((w) => w.c === o.code))
+          .map((o) => `<option value="${o.code}"${o === p ? " selected" : ""}>${esc(o.name)}</option>`)
+          .join("")}</optgroup>`,
+    ).join("")}</select></label>`;
+  const table = (rows) =>
+    censusTable(
+      selected.map((p) => esc(p.name)),
+      selected.map((p) => p.x.census),
+      rows,
+    );
+  const history = EVERYWHERE.map(
+    (p) =>
+      `<section><h3>${p.name}</h3>${censusTable(["2001", "2011", "2021"], [...p.facts.history, p.facts.city.census], HISTORY_ROWS)}</section>`,
+  ).join("");
+  const languages = EVERYWHERE.map((p) => p.facts.city.languages);
+  const totals = languages.map((d) => sum(Object.values(d)));
+  const languageRows = Object.keys(languages[0])
+    .sort((a, b) => languages[0][b] + languages[1][b] - languages[0][a] - languages[1][a])
+    .map((k) => [esc(k), ...languages.map((d, i) => censusCell(d[k], totals[i]))]);
+  main.innerHTML = `<div class="w census-view"><h1 tabindex="-1">Compare boroughs and wards</h1>
+ <p><a href="${sectionUrl("compare")}">Compare streets instead</a> · <a href="#history" class="history-link">Jump to 2001–2021</a></p>
+ <h2>Census 2021</h2><div class="census-pickers">${selected.map(picker).join("")}</div>
+ <h3>Households</h3>${table([...HOUSEHOLD_ROWS, ...HISTORY_ROWS])}
+ <p class="cap">Categories overlap. A spare bedroom is one above the Census bedroom standard. Ward figures use the ONS best fit of Census output areas.</p>
+ <h3>Disability and unpaid care</h3>${table(HEALTH_ROWS)}
+ <details class="more"><summary>Religion</summary>${table(FAITH_ROWS)}</details>
+ <h2 id="history" tabindex="-1">How the boroughs changed, 2001–2021</h2>
+ <p>Each figure is a share of households in that borough. Ward boundaries changed, so the three censuses are compared for whole boroughs only.</p>${history}
+ <p class="cap">Ownership excludes shared ownership. Private renting here covers private landlords and letting agencies only.</p>
+ <details class="more"><summary>Main languages in both boroughs, 2021</summary><p>Residents aged three and over.</p><div class="wide census-table">${grid(["Main language", ...EVERYWHERE.map((p) => p.name)], languageRows)}</div></details>
+ <p class="src">Office for National Statistics · <a href="${sectionUrl("sources")}">Sources and definitions</a></p></div>`;
+  const selects = [...main.querySelectorAll(".census-pickers select")];
+  selects.forEach(
+    (el) =>
+      (el.onchange = () =>
+        go(sectionUrl("compare", new URLSearchParams({ view: "census", left: selects[0].value, right: selects[1].value })))),
+  );
+  $(".history-link").onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    $("#history").focus();
+    $("#history").scrollIntoView();
+  };
+  return "Compare boroughs and wards | Open Liverpool";
 }

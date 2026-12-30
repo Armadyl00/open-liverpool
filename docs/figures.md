@@ -71,3 +71,9 @@ What each figure counts, what it leaves out and what it can't tell you.
 ## Maps
 
 - Neither map source labels every home. Unnamed buildings shaped like houses, terraces or flats are drawn as homes, so some will be wrong.
+
+## Census comparisons
+
+The Compare page uses ONS Census 2021 tables TS003 (households), TS045 (vehicles), TS052 (bedrooms), TS054 (tenure), TS038 (disability), TS039 (unpaid care) and TS030 (religion). Each percentage uses the total from the same table. Unpaid care covers people aged five and over. TS024 covers main languages from age three. Only borough figures are available in that download, and the table excludes subtotals to avoid double counting.
+
+The 2001, 2011 and 2021 history uses published borough totals. KS017 and KS018 supply 2001. Add outright and mortgaged ownership, excluding shared ownership. Social renting combines council and housing association tenants. Private landlord or letting agency is the narrower category available across all three years. Avoid extrapolating historical results to today's wards.
