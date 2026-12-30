@@ -210,6 +210,9 @@ function draw(page, codes, query) {
   maps.forEach((m) => m.map.remove());
   maps = [];
   const params = new URLSearchParams(query || "");
+  // Older resale links had no period and always described the longest comparison.
+  const period = params.get("period");
+  resaleSpan = params.get("show") === "resale" ? (Object.hasOwn(RESALES, period) ? period : "whole") : "decade";
   // Only links with a custom street label need the search index before rendering.
   if (!index && ((page === "area" && params.has("street")) || (page === "compare" && (params.has("a") || params.has("b"))))) {
     const current = turn;

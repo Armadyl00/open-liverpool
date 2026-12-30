@@ -51,8 +51,8 @@ function area(code, params) {
     const city =
       k === "stops" ? typicalStops() : k === "hurt" ? typicalHurt(core.areas) : cityGet(k) / (average ? average[0] : 1);
     if (k === "resale") {
-      // Prices can fall as well as rise, so this bar starts a little way in.
-      const at = (x) => ((Math.min(110, x) + 20) / 130) * 100;
+      // Prices can fall as well as rise, so this bar starts some way in.
+      const at = (x) => ((Math.min(130, x) + 40) / 170) * 100;
       return `<td class="meter"><div><i style="left:${at(Math.min(0, v))}%;width:${at(Math.max(0, v)) - at(Math.min(0, v))}%"></i>
         <s style="left:${at(0)}%"></s><u style="left:${at(city)}%"></u></div></td><td class="city">${show(k, city)}</td>`;
     }
@@ -171,6 +171,7 @@ function area(code, params) {
     if (areaOnly) p.set("areaOnly", "1");
     if (params.has("streetOnly")) p.set("streetOnly", "1");
     p.set("show", key);
+    if (key === "resale") p.set("period", resaleSpan);
     history.replaceState(history.state, "", `${areaUrl(a)}?${p}`);
     if (note) note.url = window.location.href;
     fill();
@@ -326,8 +327,7 @@ const DETAILS = {
     return `<h2>${pounds(now)} typical sold price</h2>${then ? line(WHEN.salesYearsBefore, then, thenSales) : ""}${line(WHEN.salesYears, now, sales)}
       ${kinds.length ? table : ""}${priceHistory(a)}`;
   },
-  resale: (_, { ward }) =>
-    `<h2>${esc(ward.n)} homes sold in 2005–07 and again in ${WHEN.resold}</h2>${WARD_TABLES.resale(ward)}${inflation()}`,
+  resale: (_, { ward }) => `<h2>What homes in ${esc(ward.n)} sold for when resold</h2>${WARD_TABLES.resale(ward)}`,
   stops: (_, { ward }) => `<h2>${number(ward.x.stopCount)} stop and searches in ${esc(ward.n)}</h2>${WARD_TABLES.stops(ward)}`,
   btl: ({ x }) => `<h2>${x.btlSales} of ${x.sales} homes sold were bought by landlords or companies, or were repossessed</h2>
     ${terrace(x.btl, 25)}${hereAndCity("btl", x.btl)}`,

@@ -70,7 +70,27 @@ function distance(metres) {
   const near = Math.round(metres / 50) * 50;
   return near < 50 ? "Under 50 m" : near < 1000 ? `${near} m` : `${(metres / 1000).toFixed(1)} km`;
 }
-const homesResold = ({ x }) => (x.twice.all[1] === 1 ? "The 1 home" : `The ${number(x.twice.all[1])} homes`);
+// The same homes sold in two periods. Each comparison has its own years, inflation and map colours.
+const RESALES = WHEN.resales;
+let resaleSpan = "decade";
+const resold = (x) => x.twice[resaleSpan].all || [null, 0, 0]; // typical change, homes, homes sold for less
+const RESALE_SPLITS = {
+  decade: [
+    [50, 70],
+    ["Up less than 50%", "Up 50% to 70%", "Up more than 70%"],
+  ],
+  before: [
+    [-10, 0],
+    ["Down more than 10%", "Down 10% to no change", "Up"],
+  ],
+  whole: [
+    [40, 55],
+    ["Up less than 40%", "Up 40% to 55%", "Up more than 55%"],
+  ],
+};
+const homesResold = (n) => (n === 1 ? "The 1 home" : `The ${number(n)} homes`);
+// What is left of a change in price once prices in general have risen.
+const afterInflation = (change, inflation) => Math.round(100 * ((100 + change) / (100 + inflation) - 1));
 const riseWords = (v) => (v ? `${Math.abs(v)}% ${v > 0 ? "more" : "less"}` : "the same price");
 const depth = (d) => (d <= 5 ? `Most deprived ${d * 10}%` : `Least deprived ${(11 - d) * 10}%`);
 const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} than 1 in 100` : `${Math.round(v)} in 100`);
@@ -115,14 +135,21 @@ const MEASURES = {
     legend: ["Under £140,000", "£140,000 to £200,000", "Over £200,000"],
   },
   resale: {
-    name: "Price change since 2005–07",
-    unit: `Typical price change, same homes sold in 2005–07 and ${WHEN.resold}`,
-    source: "HM Land Registry, matched by address, not adjusted for inflation",
-    value: (x) => x.x.resale,
-    city: () => facts.city.resale,
+    name: "Price change when resold",
+    get unit() {
+      return `Typical price change, same homes sold in ${RESALES[resaleSpan].from} and ${RESALES[resaleSpan].to}`;
+    },
+    source:
+      "HM Land Registry, matched by address. Typical change is before inflation, which is from the Office for National Statistics",
+    value: (x) => resold(x.x)[0],
+    city: () => resold(facts.city)[0],
     write: signed,
-    split: [40, 55],
-    legend: ["Up less than 40%", "Up 40% to 55%", "Up more than 55%"],
+    get split() {
+      return RESALE_SPLITS[resaleSpan][0];
+    },
+    get legend() {
+      return RESALE_SPLITS[resaleSpan][1];
+    },
     ward: true,
   },
   btl: {
@@ -463,7 +490,7 @@ const mostDeprived = () => core.areas.filter((a) => get(a, "decile") === 1).leng
 const RANKED_FROM = {
   price: [30, (place) => place.sold[1]],
   btl: [30, (place) => place.x.sales],
-  resale: [10, (place) => place.x.twice.all[1]],
+  resale: [10, (place) => resold(place.x)[1]],
   crime: [50, (place) => place.x.outcomeCrimes],
 };
 const steady = (place, key) => {
@@ -497,9 +524,6 @@ function legend(key, split) {
   return `<p class="keytitle">${MEASURES[key].unit}</p><ul class="key">${swatches.map(([fill, text]) => `<li><i style="background:${fill}"></i>${text}</li>`).join("")}</ul>${keyNote ? `<p class="keynote">${keyNote}</p>` : ""}`;
 }
 
-// How far prices in general rose between the two repeat sale periods, from the Consumer Prices Index (ONS, D7BT).
-const PRICES_ROSE = WHEN.pricesRose;
-
 const wardOf = (area) => area.ward;
 const areaName = (a) => `${a.n} area`; // named after one street, but covers several
 // pipeline/pages.py gives every page its own address, and marks it with data-root, the way back to the front page.
@@ -509,7 +533,8 @@ const homeOf = (place) => `${ROOT || "#/"}${place.path}`;
 let HOME = homeOf(borough);
 // The food, compare and sources pages.
 const sectionUrl = (name, query, place = borough) => `${homeOf(place)}${name}${ROOT ? "/" : ""}${query ? `?${query}` : ""}`;
-const topicUrl = (key, place = borough) => `${homeOf(place)}?show=${key}`;
+const topicQuery = (key) => `show=${key}` + (key === "resale" ? `&period=${resaleSpan}` : "");
+const topicUrl = (key, place = borough) => `${homeOf(place)}?${topicQuery(key)}`;
 const topicName = (key) =>
   ({ decile: "Most deprived areas", stops: "Stop and search", flood: "Flood risk" })[key] || MEASURES[key].name;
 const slug = (name) =>
@@ -525,7 +550,7 @@ const wardUrl = (w) => pageUrl("ward", w);
 const nameUrl = (name) => pageUrl("place", name); // an everyday name made of several wards or small areas
 const partsOf = ({ wards, areas = [] }) =>
   wards ? `${wards.length} wards` : `${areas.length} small area${areas.length === 1 ? "" : "s"}`;
-const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?show=${key}`;
+const placeUrl = (place, key) => `${place.c.startsWith("E01") ? areaUrl(place) : wardUrl(place)}?${topicQuery(key)}`;
 // An area lists the schools of its main ward, which isn’t always the ward the school is in.
 const schoolUrl = (s) =>
   s.i === null || core.areas[s.i].w !== s.w ? placeUrl(core.wards[s.w], "schools") : placeUrl(core.areas[s.i], "schools");

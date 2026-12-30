@@ -160,35 +160,43 @@ def buy_to_let(city):
 
 
 def sold_twice(city):
-    """Homes sold in 2005 to 2007 and again in the last three calendar years, matched by postcode, number and street."""
-    first, last = {}, {}
+    """The same homes sold in two of the periods in periods.RESOLD, matched by postcode, number and street.
+
+    A home sold more than once in a period counts from its first sale and up to its last.
+    """
+    first, last = (defaultdict(dict) for _ in range(2))
     for r in sorted(rows("sales.csv"), key=lambda r: r["date"]):
-        if r["category"] != "A" or r["type"] not in HOMES or not r["postcode"] or not r["number"]:
+        if r["category"] != "A" or r["type"] not in HOMES or not r["postcode"] or not r["number"] or r["date"] >= NOW[1]:
             continue
         home = r["postcode"], r["number"], r["flat"], r["street"], r["type"] == "F"
-        if r["date"] < "2008":
-            first.setdefault(home, r)
-        elif str(periods.RESOLD_FROM) <= r["date"] < NOW[1]:
-            last[home] = r
+        for period, (start, end) in enumerate(periods.RESOLD):
+            if start <= int(r["date"][:4]) <= end:
+                first[period].setdefault(home, r)
+                last[period][home] = r
 
     changes = defaultdict(list)
-    for home in first.keys() & last.keys():
-        change = int(last[home]["price"]) / int(first[home]["price"]) - 1
-        kinds = ["all", "flat" if home[4] else "house"]
-        if home[4] and first[home]["new"] == "Y":
-            kinds.append("new")
-        place = city.find(home[0])
-        for key in ["city"] + ([("ward", place[1])] if place else []):
-            for kind in kinds:
-                changes[key, kind].append(change)
+    for span, (a, b) in periods.SPANS.items():
+        for home in first[a].keys() & last[b].keys():
+            change = int(last[b][home]["price"]) / int(first[a][home]["price"]) - 1
+            kinds = ["all", "flat" if home[4] else "house"]
+            if home[4] and first[a][home]["new"] == "Y":
+                kinds.append("new")
+            place = city.find(home[0])
+            for key in ["city"] + ([("ward", place[1])] if place else []):
+                for kind in kinds:
+                    changes[key, span, kind].append(change)
 
     for key, x in city.everywhere():
-        if key[0] == "area":
-            continue
-        found = {k: changes[key, k] for k in ("all", "house", "flat", "new") if changes[key, k]}
-        # typical change in percent, homes, homes that sold for less
-        x["twice"] = {k: [round(100 * statistics.median(v)), len(v), sum(c < 0 for c in v)] for k, v in found.items()}
-        x["resale"] = x["twice"]["all"][0] if "all" in found else None
+        if key[0] != "area":
+            # typical change in percent, homes, homes that sold for less
+            x["twice"] = {
+                span: {
+                    kind: [round(100 * statistics.median(v)), len(v), sum(c < 0 for c in v)]
+                    for kind in ("all", "house", "flat", "new")
+                    if (v := changes[key, span, kind])
+                }
+                for span in periods.SPANS
+            }
 
 
 # Parts of four Census tables, in the order the site shows them. Each group adds up the columns ending in these words.

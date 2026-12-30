@@ -10,6 +10,7 @@ import sys
 import threading
 
 import pytest
+from periods import for_site
 from playwright.sync_api import expect
 from test_data import core, facts
 from test_site import BUNDLE, ROOT, Quiet, look_up
@@ -138,7 +139,7 @@ def test_plain_page_reads_without_scripts(web, browser):
 
 def test_figures_come_with_their_context(web, page):
     page.goto(f"{web}?show=resale")
-    expect(page.locator(".headline")).to_contain_text("Inflation was 72%")
+    expect(page.locator(".headline")).to_contain_text(f"Inflation was {for_site()['resales']['whole']['inflation']}%")
     page.goto(f"{web}area/kingsthorne-park/?show=crime")
     expect(page.locator(".detail")).to_contain_text("The same mix of crimes across Liverpool would give 49%")
 

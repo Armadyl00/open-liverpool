@@ -92,18 +92,33 @@ const business = ([name, , , id]) =>
   `<a href="https://ratings.food.gov.uk/business/${id}">${esc(name)}</a>${
     facts.city.pending.includes(id) ? " <small>New rating pending</small>" : ""
   }`;
-const inflation = () =>
-  `<p class="cap">Inflation was ${PRICES_ROSE}% between 2005–07 and ${WHEN.resold}, so a home that rose by less lost value in real terms.</p>`;
-function resaleTable(twice) {
+// The three comparisons side by side, then houses and flats in each.
+function resaleTables({ twice }) {
+  const spans = Object.entries(RESALES);
+  const periods = grid(
+    ["Same homes resold", "Typical change", "Inflation", "After inflation", "Homes"],
+    spans.map(([span, { label, inflation }]) => {
+      const [change, homes] = twice[span].all || [null, 0];
+      const real = change === null ? "" : signed(afterInflation(change, inflation));
+      return [label, `<b>${show("resale", change)}</b>`, signed(inflation), real, number(homes)];
+    }),
+  );
+  const kinds = ([span, { label, from, to }]) =>
+    `<details${span === resaleSpan ? " open" : ""}><summary>Houses and flats, ${label}</summary>
+      <p class="cap">Homes sold in ${from} and again in ${to}.</p>${resaleKinds(twice[span])}</details>`;
+  return `<div class="resales">${periods}<p class="cap">The homes aren’t all the same in each row, so the two shorter periods don’t add up to the longest one.</p>
+    ${spans.map(kinds).join("")}</div>`;
+}
+function resaleKinds(found) {
   const kinds = [
     ["house", "Houses"],
     ["flat", "Flats"],
     ["new", "Flats bought new"],
-  ].filter(([k]) => twice[k]);
+  ].filter(([k]) => found[k]);
   return grid(
     ["", "Typical change", "Homes", "Sold for less"],
     kinds.map(([k, label]) => {
-      const [change, homes, less] = twice[k];
+      const [change, homes, less] = found[k];
       return [
         label,
         `<b>${signed(change)}</b>`,
@@ -137,7 +152,7 @@ const stopTable = ({ stopResults, stopCount }) =>
   );
 // Figures that are only counted by ward, shown on ward and street pages.
 const WARD_TABLES = {
-  resale: ({ x }) => resaleTable(x.twice),
+  resale: ({ x }) => resaleTables(x),
   stops: ({ x }) => stopTable(x),
   hurt: ({ x }) => roadTable(x),
   bets: ({ x }) => (x.bets ? bettingTable(x.betting) : ""),

@@ -245,12 +245,13 @@ def check():
 
 
 def inflation(sales):
-    """The average Consumer Prices Index in 2005 to 2007, and from the first repeat sale year to the last month of sales."""
+    """The average Consumer Prices Index in each repeat sale period, up to the last month of sales."""
     found = fetch.get(CPI).json()["months"]
     index = {f"{datetime.datetime.strptime(m['date'], '%Y %b'):%Y-%m}": float(m["value"]) for m in found}
     average = lambda first, last: round(statistics.mean(v for month, v in index.items() if first <= month <= last), 2)
     assert max(index) >= sales, f"no Consumer Prices Index for {sales} yet"
-    return [average("2005-01", "2007-12"), average(f"{int(sales[:4]) - 2}-01", sales)]
+    year = int(sales[:4])
+    return [average("2005-01", "2007-12"), average(f"{year - 12}-01", f"{year - 10}-12"), average(f"{year - 2}-01", sales)]
 
 
 def thin(name, column, months):

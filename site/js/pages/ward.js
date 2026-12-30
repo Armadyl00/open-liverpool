@@ -66,7 +66,7 @@ function ward(code, params) {
       older: `${v} of people are aged 65 or over, compared with ${city} across ${borough.name}.`,
       crimes: `${v} of the ${city} crimes police recorded in ${borough.name} from ${WHEN.crimes}.`,
       price: `A typical home sold for ${v}, compared with ${city} across ${borough.name}, from ${WHEN.sales}.`,
-      resale: `${homesResold(w)} sold in 2005–07 and again in ${WHEN.resold} typically sold for ${riseWords(w.x.resale)}. Across ${borough.name} it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
+      resale: `${homesResold(resold(w.x)[1])} sold in ${RESALES[resaleSpan].from} and again in ${RESALES[resaleSpan].to} typically sold for ${riseWords(resold(w.x)[0])}. Across ${borough.name} it was ${riseWords(cityGet(key))}. Inflation over that time was ${RESALES[resaleSpan].inflation}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
       flood: `${v} of the ${city} ${borough.name} addresses at medium or high risk of flooding. ${MEASURES.flood.explain}`,
@@ -83,7 +83,9 @@ function ward(code, params) {
   function list() {
     const partly = (a) => (isPartly(w, a) ? " <small>partly in this ward</small>" : "");
     if (WARD_TABLES[key]) {
-      const links = inside.map((a) => `<li><a href="${areaUrl(a)}">${esc(areaName(a))}</a>${partly(a)}</li>`).sort();
+      const links = inside
+        .map((a) => `<li><a href="${key === "resale" ? placeUrl(a, key) : areaUrl(a)}">${esc(areaName(a))}</a>${partly(a)}</li>`)
+        .sort();
       return `${WARD_TABLES[key](w)}<p class="src">${source(key)}</p>
         <div class="names"><h2>Small areas in ${esc(w.n)}</h2><ul>${links.join("")}</ul></div>`;
     }
@@ -113,7 +115,7 @@ function ward(code, params) {
     fill();
     remember();
   });
-  const remember = () => history.replaceState(history.state, "", `${wardUrl(w)}?show=${key}`);
+  const remember = () => history.replaceState(history.state, "", placeUrl(w, key));
   bindTabs((p) => {
     part = p;
     openPart();

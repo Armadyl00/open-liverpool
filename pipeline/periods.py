@@ -1,7 +1,7 @@
 """The dates of the sources that move on during the year. updates.py --apply changes periods.json; nothing else should.
 
 sales, crimes and stops are the last month used. betting is the day the register was copied. prices is the average
-Consumer Prices Index (ONS, D7BT) in the first and second repeat sale periods.
+Consumer Prices Index (ONS, D7BT) in each of the three repeat sale periods, RESOLD below.
 """
 
 import datetime
@@ -43,7 +43,10 @@ def three_years(month):
 SALES = three_years(NOW["sales"])
 SALES_BEFORE = three_years(add(NOW["sales"], -120))
 SALES_YEAR = int(NOW["sales"][:4])  # the latest year with sales, which may be unfinished
-RESOLD_FROM = SALES_YEAR - 2  # repeat sales: 2005 to 2007, and again since this year
+# Repeat sales compare three-year groups, as few homes sell in two exact years. The first group is fixed, because the
+# downloads start in 2005. The other two move on together, ten years apart.
+RESOLD = [(2005, 2007), (SALES_YEAR - 12, SALES_YEAR - 10), (SALES_YEAR - 2, SALES_YEAR)]
+SPANS = {"decade": (1, 2), "before": (0, 1), "whole": (0, 2)}  # which two groups each comparison uses
 
 
 def words(month, short=False):
@@ -52,6 +55,24 @@ def words(month, short=False):
 
 def span(first, last, short=False):
     return f"{words(first, short)} to {words(last, short)}"
+
+
+def resales():
+    """Each comparison of repeat sales in words, with how far prices in general rose."""
+    years = [f"{first}–{last % 100:02}" for first, last in RESOLD]
+    index = NOW["prices"]
+    return {
+        name: {
+            "label": f"{RESOLD[a][0] + 1} to {RESOLD[b][0] + 1}",
+            "first": RESOLD[a][0] + 1,
+            "last": RESOLD[b][0] + 1,
+            "from": years[a],
+            "to": years[b],
+            "columns": f"{years[a]}_to_{years[b]}".replace("–", "_"),
+            "inflation": round(100 * (index[b] / index[a] - 1)),
+        }
+        for name, (a, b) in SPANS.items()
+    }
 
 
 def for_site():
@@ -75,9 +96,7 @@ def for_site():
         "salesYear": SALES_YEAR,
         "salesYearLabel": str(SALES_YEAR) if whole else f"Jan–{last:%b %Y}" if last.month > 1 else f"{last:%b %Y}",
         "salesYearNote": "" if whole else f"{SALES_YEAR} covers January {f'to {last:%B}' if last.month > 1 else 'only'}. ",
-        "resold": f"{RESOLD_FROM}–{SALES_YEAR % 100}",
-        "resoldTo": f"{RESOLD_FROM} to {words(sales)}",
-        "pricesRose": round(100 * (NOW["prices"][1] / NOW["prices"][0] - 1)),
+        "resales": resales(),
         "crimes": span(crimes[0], crimes[-1]),
         "outcomes": span(outcomes[0], outcomes[-1]),
         "outcomesColumns": "_".join(f"{words(m, True)[:3].lower()}{m[2:4]}" for m in (outcomes[0], outcomes[-1])),

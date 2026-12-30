@@ -26,7 +26,8 @@ function sources() {
     <p>The median is the middle price when sales are ordered from cheapest to most expensive. For a street we count matching Land Registry sales of houses and flats. Each sale counts, so a property sold twice counts twice. This includes additional sales such as repossessions. Only standard sales count towards the median, unless a street had none. We then use the other sales and say so. If one sale is used, we show its price.</p>
     <p>Shops, transactions marked “Other”, missing postcodes and ambiguous street matches are left out. A building may be registered under a side street or another spelling. Recent sales can take months to appear.</p>
     <p>Prices are not adjusted for inflation.</p>
-    <p>Repeat sales match the postcode, number and street of homes sold in 2005 to 2007 and again from ${WHEN.resoldTo}. The price can also change because a home was improved or run down. Each ward shows how many homes matched. With only a few, one unusual sale can change the figure a lot, so the lists of highest and lowest leave out wards with fewer than 10. For inflation we use the Consumer Prices Index, comparing its average for ${WHEN.resoldTo} with 2005 to 2007.</p>
+    <p>Repeat sales match the postcode, number and street of the same home sold in two periods: ${RESALES.whole.from}, ${RESALES.decade.from} and ${RESALES.decade.to}. We group three years because few homes sell in two exact years, and name each group by its middle year. The first group is just before the 2008 crash and the last runs to ${WHEN.salesTo}. The price can also change because a home was improved or run down. We show how many homes matched. With only a few, one unusual sale can change the figure a lot, so the lists of highest and lowest leave out wards with fewer than 10.</p>
+    <p>Inflation is the change in the average Consumer Prices Index between the same periods. “After inflation” is the change in price once that is taken off, so a minus means the home lost value in real terms.</p>
     </details>
     <details class="more"><summary>Council tax</summary>
     <p>The average is for full bills, before any discount. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
@@ -222,8 +223,12 @@ const WARD_COLUMNS = {
   ...Object.fromEntries(Object.entries(COLUMNS).filter(([name]) => !NOT_FOR_WARDS.test(name))),
   [`stop_and_searches_${WHEN.stopsColumns}`]: (w) => w.x.stopCount,
   [`stop_and_searches_no_further_action_pct_${WHEN.stopsColumns}`]: (w) => w.x.stops,
-  repeat_sales_homes: (w) => w.x.twice.all[1],
-  repeat_sales_price_change_pct: (w) => w.x.resale,
+  ...Object.fromEntries(
+    Object.entries(RESALES).flatMap(([span, { columns }]) => [
+      [`repeat_sales_homes_${columns}`, (w) => w.x.twice[span].all?.[1] ?? 0],
+      [`repeat_sales_price_change_pct_${columns}`, (w) => w.x.twice[span].all?.[0]],
+    ]),
+  ),
   registered_betting_shop_addresses: (w) => w.x.bets,
 };
 function download(places, columns, file) {

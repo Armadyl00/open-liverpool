@@ -26,7 +26,8 @@ What each figure counts, what it leaves out and what it can't tell you.
 - The median uses only standard sales (category A). A street with no standard sales uses its category B sales, stores 0 as the standard count and is labelled on the page. The count is shown beside street and area prices. Medians are to the nearest £1,000. A street price from one sale is exact. Prices are in the money of the day.
 - We never hide a figure because few cases are behind it. We show the count, and only leave places out of the lists of highest and lowest (`RANKED_FROM` in `measures.js`). A gap means the source has no records.
 - Repeat sales match postcode, number and street. House numbers stay in `raw/` and never reach the site.
-- The rise in general prices beside repeat sales is the Consumer Prices Index (D7BT). `updates.py --apply` works it out.
+- Repeat sales compare three-year groups: 2005 to 2007 (fixed, just before the 2008 crash), the latest three years with sales, and the three years ten years before those. Single years would leave about four homes a ward. Each comparison follows different homes, so the two shorter ones don't multiply up to the longest.
+- Inflation beside repeat sales is the change in the average Consumer Prices Index (D7BT) between the same periods. `updates.py --apply` works it out.
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash.
 
 ## Crime and fires
