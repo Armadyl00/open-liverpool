@@ -12,9 +12,9 @@ function area(code, params) {
   const schools = inspectedSchools().filter((s) => core.wards[s.w] === w);
   const lists = { schools, gps: facts.gps.filter((s) => s.i === i) }; // rows that list places instead of giving one figure
   const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
-  const own = (k) => k === "market" && postcode?.near?.length; // measured from the postcode, not typical of the area
+  const own = (k) => DISTANCES.includes(k) && postcode?.near?.[k]; // measured from the postcode, not typical of the area
   const atRisk = (k) => k === "flood" && postcode?.risk; // the postcode's own risk, not the area's
-  const figure = (k) => (own(k) ? postcode.near[0][1] : get(place(k), k));
+  const figure = (k) => (own(k) ? postcode.near[k][0][1] : get(place(k), k));
   const known = (k) => (lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null);
   const keysOf = (p) => PARTS[p][1].filter(known);
   const keys = Object.keys(PARTS).flatMap(keysOf);
@@ -39,7 +39,7 @@ function area(code, params) {
   const name = (k) =>
     (NAMES[k] || MEASURES[k].name) +
     (k === "crime" ? `<small>${WHEN.outcomes}</small>` : "") +
-    (k === "market" ? `<small>${own(k) ? `From ${spaced(postcode.code)}` : "Typical for this area"}</small>` : "") +
+    (DISTANCES.includes(k) ? `<small>${own(k) ? `From ${spaced(postcode.code)}` : "Typical for this area"}</small>` : "") +
     (k === "flood" ? `<small>${atRisk(k) ? `At ${spaced(postcode.code)}` : "For each postcode in this area"}</small>` : "") +
     (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
   // The bar in the table, with a line for the borough.
@@ -67,7 +67,7 @@ function area(code, params) {
         price: Math.max(v, city) * 1.05,
         tax: Math.max(v, city) * 1.05,
         hurt: Math.max(40, v),
-        market: Math.max(2000, v),
+        ...Object.fromEntries(DISTANCES.map((d) => [d, Math.max(2000, v, city)])),
         take: Math.max(10, v),
         fires: Math.max(30, v),
         flood: Math.max(v, city) * 1.05,
@@ -260,27 +260,46 @@ function areaSize(el, a) {
   );
 }
 
-// For a postcode that was searched for: every supermarket by its distance, and its flood risk. All worked out on this page.
-async function findMarkets(found) {
+// Look up flood risk and measure distances from the searched postcode on this device.
+async function findNearest(found) {
   const place = found.a.at;
-  found.near = [];
+  found.near = {};
   try {
-    await Promise.all([loadStreets(place), OL.load(`${place.path}points`), OL.load(`${place.path}floodrisk`)]);
+    await loadStreets(place);
   } catch {
     return; // the page then shows what is typical of the area, and says so
   }
   const at = place.codes.findIndex(([c]) => c === found.code);
   if (at < 0) return;
-  const risk = OL.store[`${place.path}floodrisk`][at]; // 0 for no address at risk, null if the source has no entry
+  const [points, flood] = await Promise.allSettled([OL.load(`${place.path}points`), OL.load(`${place.path}floodrisk`)]);
+  const risk = flood.status === "fulfilled" ? OL.store[`${place.path}floodrisk`][at] : undefined; // 0 for no address at risk, null if the source has no entry
   found.risk = risk === 0 ? [0, 0, 0] : risk;
+  if (points.status === "rejected") return;
   const [e, n] = [0, 3].map((k) => parseInt(OL.store[`${place.path}points`].substr(at * 6 + k, 3), 36));
-  found.near = place.facts.markets.map((s, j) => [j, Math.hypot(s.e - e, s.s - n)]).sort((a, b) => a[1] - b[1]);
+  Object.entries({ market: place.facts.markets, ...place.facts.services }).forEach(([kind, all]) => {
+    found.near[kind] = all.map((s, j) => [j, Math.hypot(s.e - e, s.s - n)]).sort((a, b) => a[1] - b[1]);
+  });
 }
-function marketsFrom({ code, near }) {
+function marketsFrom({ code, near: { market: near } }) {
   const discount = near.find(([j]) => facts.markets[j].cheap);
   return `<h2>${distance(near[0][1])} from ${spaced(code)} to ${marketName(near[0][0])}</h2>
     ${marketTable([...near.slice(0, 5), ...near.slice(5).filter((s) => s === discount)], spaced(code))}`;
 }
+
+const serviceDetail =
+  (kind) =>
+  ({ x }, { postcode }) => {
+    const near = postcode?.near?.[kind];
+    const [first] = near || [];
+    return `<h2>${
+      near
+        ? `${distance(first[1])} from ${spaced(postcode.code)} to ${serviceName(kind, first[0])}`
+        : `Typically ${distance(x[kind])} to the nearest ${SERVICE_WORDS[kind][1]}`
+    }</h2>
+    ${near ? "" : hereAndCity(kind, x[kind])}
+    ${near ? serviceTable(kind, near.slice(0, 3), spaced(postcode.code)) : serviceTable(kind, x.near[kind], "Typical distance")}
+    <p class="cap">These are straight lines from the middle of each postcode, so the walk will be longer. ${MEASURES[kind].explain}</p>`;
+  };
 
 // On narrow screens the detail opens under its row. On wide ones it sits beside the table.
 function placeDetail() {
@@ -383,7 +402,11 @@ const DETAILS = {
           : "<p>No address there has a yearly chance of 1 in 1,000 or more.</p>"
       }${note}`;
     }
-    const missing = postcode ? `<p class="cap">The Environment Agency’s file has no entry for ${spaced(postcode.code)}.</p>` : "";
+    const missing = !postcode
+      ? ""
+      : postcode.risk === null
+        ? `<p class="cap">The Environment Agency’s file has no entry for ${spaced(postcode.code)}.</p>`
+        : `<p class="cap">Flood risk for ${spaced(postcode.code)} could not be loaded.</p>`;
     return `<h2>${show("flood", x.floodEach)} addresses at medium or high risk of flooding for each postcode</h2>${missing}
       <p class="cap">Search for a full postcode to see if it is at high, medium or low risk.</p>${note}<h3>In the whole area</h3>${floodTable(x)}`;
   },
@@ -405,7 +428,7 @@ const DETAILS = {
     <p class="cap">${x.hurt ? `${x.hurtBadly || "None"} of them ${x.hurtBadly === 1 ? "was" : "were"} killed or seriously hurt. ` : ""}This covers roads in this area and around its edge.</p>
     ${x.hurt ? roadTable(x) : ""}`,
   market: ({ x }, { postcode }) => `${
-    postcode?.near?.length
+    postcode?.near?.market
       ? marketsFrom(postcode)
       : `<h2>Typically ${distance(x.market)} to the nearest supermarket</h2>
       ${hereAndCity("market", x.market)}
@@ -413,6 +436,7 @@ const DETAILS = {
       <p class="cap">The nearest Aldi or Lidl is typically ${distance(x.discount)} away. Across ${borough.name} it is ${distance(facts.city.discount)}.</p>`
   }
     <p class="cap">${MEASURES.market.explain} Independent shops and smaller branches aren’t included.</p>`,
+  ...Object.fromEntries(SERVICES.map((kind) => [kind, serviceDetail(kind)])),
   take({ x }) {
     if (!x.take) return "<h2>No takeaways</h2>";
     const rating = (r) => (r === "-" ? "Not rated yet" : `${r} out of 5`);

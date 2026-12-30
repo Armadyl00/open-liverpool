@@ -29,7 +29,7 @@ function compare(codes, params) {
         areaOnly,
         known,
         code: known?.code,
-        near: known?.near?.[0]?.[1], // metres to the nearest supermarket from this postcode
+        near: known?.near?.market && known.near, // the nearest of each kind of place to this postcode
         ward: known ? known.codeWard : a.ward,
         numberIgnored: params.has("streetOnly" + k),
         street: streetIn(a, params.get("ab"[k])),
@@ -139,16 +139,16 @@ function compare(codes, params) {
   const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   $(".result").innerHTML = `${
     pair[0].a === pair[1].a
-      ? `<p class="lead">These places are in the same small area, so their figures are the same${pair.some((s) => s.near !== undefined) ? ", apart from supermarket distances" : ""}.</p>`
+      ? `<p class="lead">These places are in the same small area, so their figures are the same${pair.some((s) => s.near) ? ", apart from the distances" : ""}.</p>`
       : ""
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
-      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, takeaways, building dates, broadband and flood risk (2026), electricity (2025) and gas (mid-May 2025 to mid-May 2026).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
+      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (2025) and gas (mid-May 2025 to mid-May 2026).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
-  const unit = (s) => (key !== "market" ? MEASURES[key].unit : `Nearest supermarket, ${marketScope(s)}`);
+  const unit = (s) => (DISTANCES.includes(key) ? `${MEASURES[key].name}, ${nearScope(s)}` : MEASURES[key].unit);
   const chart = (s, k) => {
     const v = figureOf(s, key);
     return !PICTURED.includes(key)
@@ -173,14 +173,14 @@ function compare(codes, params) {
   return `${pair[0].street} and ${pair[1].street} | Open Liverpool`;
 }
 
-// A postcode has its own distance to a supermarket. Every other figure is for the area around it.
-const figureOf = (s, key) => (key === "market" && s.near !== undefined ? s.near : get(s.a, key));
-const marketNote = (pair) => {
-  const own = pair.filter((s) => s.near !== undefined);
+// A postcode has its own distances to supermarkets and other services. Every other figure is for the area around it.
+const figureOf = (s, key) => (DISTANCES.includes(key) && s.near ? s.near[key][0][1] : get(s.a, key));
+const nearNote = (pair) => {
+  const own = pair.filter((s) => s.near);
   if (!own.length) return "Typical for each area";
   return own.length === 2 ? "From each postcode" : `From ${spaced(own[0].code)}, typical for the other area`;
 };
-const marketScope = (s) => (s.near === undefined ? "typical for this area" : `from ${spaced(s.code)}`);
+const nearScope = (s) => (s.near ? `from ${spaced(s.code)}` : "typical for this area");
 
 // Sefton's flood maps come from detailed local studies and Liverpool's from the national one, so they give different answers.
 const comparedFor = (pair) => COMPARED.filter((k) => k !== "flood" || !pair[0] || !pair[1] || pair[0].a.at === pair[1].a.at);
@@ -207,7 +207,9 @@ function differences(pair, colours) {
     crime: [100, points],
     ...Object.fromEntries(OUT_OF_100.map((k) => [k, [100, points]])),
     hurt: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
-    market: [null, (gap) => (Math.abs(gap) >= 50 ? `${distance(Math.abs(gap))} further in` : "")],
+    ...Object.fromEntries(
+      DISTANCES.map((k) => [k, [null, (gap) => (Math.abs(gap) >= 50 ? `${distance(Math.abs(gap))} further in` : "")]]),
+    ),
     take: [null, (gap) => (gap ? `${Math.abs(gap)} more in` : "")],
     ...Object.fromEntries(HOMES.map((k) => [k, [100, points]])),
     decile: [],
@@ -224,7 +226,7 @@ function differences(pair, colours) {
     // Rounded first, so the gap matches the figures shown.
     if (key === "price") v = v.map((x) => Math.round(x / 1000) * 1000);
     if (HOMES.includes(key)) v = v.map((x) => (x < 10 ? x : Math.round(x)));
-    const scope = key === "market" ? `<small>${marketNote(pair)}</small>` : "";
+    const scope = DISTANCES.includes(key) ? `<small>${nearNote(pair)}</small>` : "";
     const heading = `<th scope="row">${MEASURES[key].name}${scope}</th>`;
     if (key === "decile") {
       const levels = v.map((d, k) => `${name(k)} · ${deprivationLevel(d)}`).join(", ");

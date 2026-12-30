@@ -13,7 +13,7 @@ Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). So
 - **People:** ages, who lives alone or shares a home, ethnic group, religion, fuel poverty and deprivation
 - **Homes:** sold prices, how much the same homes sold for around 2006, 2015 and 2025, set against inflation, buy-to-let and company purchases and repossessions, council tax, house ages, renting, gigabit broadband and flood risk
 - **Crime:** what was recorded and what happened after it, stop and searches, and outdoor fires recorded as deliberate
-- **Local:** food hygiene ratings, Ofsted results, free school meals, patients per GP, road injuries, distance to the nearest supermarket, bank branches, takeaways, betting shops, train stations and sewage spills
+- **Local:** food hygiene ratings, Ofsted results, free school meals, patients per GP, road injuries, distance to the nearest supermarket, bank, Post Office, pharmacy and council library, bank branches, takeaways, betting shops, train stations and sewage spills
 
 Search for a street or postcode, or open a ward or a name people use, such as Everton, Southport or the Baltic Triangle. One search covers both boroughs, and each place is compared with its own. Ward pages sum up what each one is like to live in. You can compare places side by side, or filter the map to areas that fit several things at once, such as homes under £140,000 where over half have no car.
 

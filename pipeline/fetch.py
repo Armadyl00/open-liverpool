@@ -13,11 +13,13 @@ import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
+from urllib.parse import urljoin
 
 import osmium
 import periods
 import ratings
 import requests
+from build import table
 from places import PLACES
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
@@ -133,7 +135,13 @@ ROAD_YEARS = (2023, 2024, 2025)  # the page's words come from these, through fac
 CLAIMANTS = "https://www.nomisweb.co.uk/api/v01/dataset/NM_162_1.data.csv"
 CLAIM_WARDS = [f"{code}TYPE183" for code in CODES]  # wards as of May 2026. A ward code alone gives those of 2025
 ENGLAND = "E92000001"
+
+PHARMACIES = "https://opendata.nhsbsa.net/dataset/consolidated-pharmaceutical-list"
+OPEN_PHARMACIES = PHARMACIES, "consol_pharmacy_list"
+CONTRACTORS = "https://opendata.nhsbsa.net/dataset/contractor-details"
+POST_OFFICES = "https://corporate.postoffice.co.uk/en/governance/key-reports-statements/network-report"
 BANKS = {"64191": "banks", "64192": "societies"}
+NEARBY = r"(L|PR|WA|WN)\d"  # postcodes on this side of the Mersey
 FIRES = "https://assets.publishing.service.gov.uk/media/6b15eb96aff8a57535c69824/Outdoor_fires_dataset_202324_to_present.ods"
 STATIONS = "https://dataportal.orr.gov.uk/media/{}.ods"
 INSPECTIONS = (
@@ -617,6 +625,57 @@ def branches(path):
     save(path, ["name", "lon", "lat"], sorted(found))
 
 
+def newest_file(page, name):
+    """(period, link) of the newest file in one of the NHS Business Services Authority's lists."""
+    links = re.findall(rf'(https://[^"\s]+/{name}_(\w+)\.csv)', get(page).text)
+    link, period = max(links, key=lambda found: found[1])
+    return period, link
+
+
+def quarter_end(name):
+    """The last month of a quarter in the NHS's financial year, so 202627q2 is September 2026."""
+    year, quarter = int(name[:4]), int(name[-1])
+    return f"{year + 1}-03" if quarter == 4 else f"{year}-{quarter * 3 + 3:02}"
+
+
+def pharmacies(path):
+    """Pharmacies that people can walk into, in and around both boroughs.
+
+    The quarterly list has the pharmacies that are open. Only the monthly list, which also keeps closed ones, says which
+    sell online and can't be visited. Contractors that supply only dressings and appliances are left out.
+    """
+    quarter, link = newest_file(*OPEN_PHARMACIES)
+    _, contractors = newest_file(CONTRACTORS, "contractor_details")
+    read = lambda url: csv.DictReader(io.StringIO(get(url).content.decode("utf-8-sig", "replace")))
+    online = {r["CONTRACTOR_CODE"].strip() for r in read(contractors) if r["DISTANCE_SELLING_CONTRACTOR"] == "Y"}
+    if not 200 < len(online) < 1000:
+        raise ValueError("The list of online pharmacies looks wrong")
+    found = [
+        [r["PHARMACY_TRADING_NAME"].strip(), r["POST_CODE"].strip()]
+        for r in read(link)
+        if r["CONTRACT_TYPE"] != "DAC" and r["PHARMACY_ODS_CODE_F_CODE"] not in online and re.match(NEARBY, r["POST_CODE"])
+    ]
+    if len(found) < 300:
+        raise ValueError("Too few pharmacies around the boroughs")
+    save(path, ["as_at", "name", "postcode"], ([quarter_end(quarter), *r] for r in sorted(found)))
+
+
+def post_offices(path):
+    """Mark "Drop + Collect" counters separately because they only handle parcels."""
+    found = re.search(r'href="([^"]+/(20\d\d)-(\w+)-network-numbers[^"]*\.xlsx)"', get(POST_OFFICES).text)
+    as_at = datetime.datetime.strptime(f"{found[3][:3]} {found[2]}", "%b %Y")
+    with tempfile.TemporaryDirectory() as folder:
+        file = Path(folder) / "list.xlsx"
+        file.write_bytes(get(urljoin(POST_OFFICES, found[1])).content)
+        sheet = re.search(r'<sheet [^>]*?name="([^"]+)"', zipfile.ZipFile(file).read("xl/workbook.xml").decode())[1]
+        rows = [r for r in table(file, sheet, "Branch Name") if re.match(NEARBY, r.get("Postcode", ""))]
+    if len(rows) < 150:
+        raise ValueError("Too few Post Offices around the boroughs")
+    parcels = lambda r: int("Drop + Collect" in r["Branch Name"])
+    out = ([f"{as_at:%Y-%m}", r["Branch Name"].strip(), r["Postcode"].strip(), parcels(r)] for r in rows)
+    save(path, ["as_at", "name", "postcode", "parcels_only"], sorted(out))
+
+
 def roads(path):
     """Everyone police recorded as hurt on the roads here, one row each, with where and when. No ages except under 16."""
     out = []
@@ -672,6 +731,8 @@ PARTS = {
     "broadband.csv": (broadband, BROADBAND),
     "shops.csv": (shops, SHOPS),
     "roads.csv": (roads, ROADS),
+    "pharmacies.csv": (pharmacies, PHARMACIES),
+    "post_offices.csv": (post_offices, POST_OFFICES),
     "banks.csv": (banks, WORKPLACES),
     "branches.csv": (branches, OSM),
     "gps.csv": (gps, GPS),

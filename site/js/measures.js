@@ -129,6 +129,12 @@ const outOf = (list, at, more) => ({
 });
 
 // split: where the three map colours change. house: finishes "12% of homes ...". ward: only counted by ward.
+// How far away the nearest one is, for an area, a ward or the borough.
+const nearestOf = (key, more) =>
+  Object.defineProperties(
+    { value: (x) => x.x[key], city: () => facts.city[key], write: distance },
+    Object.getOwnPropertyDescriptors(more),
+  );
 const MEASURES = {
   tax: {
     name: "Average council tax bill",
@@ -320,6 +326,44 @@ const MEASURES = {
     split: [500, 1000],
     legend: ["Under 500 m", "500 m to 1 km", "Over 1 km"],
   },
+  bank: nearestOf("bank", {
+    name: "Nearest bank",
+    unit: "Distance to the nearest bank or building society",
+    explain: "This includes building societies and banking hubs. Volunteers keep the map up to date, so check before you go.",
+    source: "© OpenStreetMap contributors, December 2026, and postcode locations from Ordnance Survey. Straight-line distances",
+    split: [1000, 2000],
+    legend: ["Under 1 km", "1 to 2 km", "Over 2 km"],
+  }),
+  post: nearestOf("post", {
+    name: "Nearest Post Office",
+    unit: "Distance to the nearest Post Office",
+    explain: "This leaves out Drop + Collect counters, which handle parcels but not first or second class post.",
+    get source() {
+      return `Post Office branch list, ${facts.city.postDate}, and postcode locations from Ordnance Survey. Straight-line distances`;
+    },
+    split: [500, 1000],
+    legend: ["Under 500 m", "500 m to 1 km", "Over 1 km"],
+  }),
+  pharmacy: nearestOf("pharmacy", {
+    name: "Nearest pharmacy",
+    unit: "Distance to the nearest pharmacy",
+    explain: "This leaves out pharmacies that sell online only.",
+    get source() {
+      return `NHS Business Services Authority, ${facts.city.pharmacyDate}, and postcode locations from Ordnance Survey. Straight-line distances`;
+    },
+    split: [500, 1000],
+    legend: ["Under 500 m", "500 m to 1 km", "Over 1 km"],
+  }),
+  library: nearestOf("library", {
+    name: "Nearest council library",
+    unit: "Distance to the nearest library run by Liverpool or Sefton council",
+    explain:
+      "This covers libraries run by Liverpool and Sefton councils. Community-run libraries and those in other boroughs aren’t included.",
+    source:
+      "Library lists from Liverpool and Sefton councils, December 2026, and postcode locations from Ordnance Survey. Straight-line distances",
+    split: [1000, 2000],
+    legend: ["Under 1 km", "1 to 2 km", "Over 2 km"],
+  }),
   hurt: {
     name: "Road injuries",
     get unit() {
@@ -491,10 +535,15 @@ const GROUPS = [
   ["People", ["older", "young", "alone", "shared", "claims", "fuel", "decile"]],
   ["Homes", ["price", "resale", "btl", "old", "electricity", "gas", "giga", "flood"]],
   ["Crime", ["crimes", "crime", "stops", "fires"]],
-  ["Local", ["market", "hurt", "banks", "take", "bets", "schools", "ofsted", "gps", "stations", "sewage"]],
+  [
+    "Local",
+    ["market", "banks", "post", "pharmacy", "library", "hurt", "take", "bets", "schools", "ofsted", "gps", "stations", "sewage"],
+  ],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
-const TOPICS = [...CITY_TOPICS, "tax"]; // council tax is only on the street and ward pages
+const TOPICS = [...CITY_TOPICS, "tax", "bank"]; // these two are only on the street and ward pages
+const SERVICES = ["bank", "post", "pharmacy", "library"];
+const DISTANCES = ["market", ...SERVICES]; // a postcode has its own
 const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
 const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
 const PICTURED = ["nocar", "owned", "private", "decile", "social", "fuel", "crowded"]; // can be compared and shared
@@ -512,13 +561,17 @@ const COMPARED = [
   "crime",
   "hurt",
   "market",
+  "bank",
+  "post",
+  "pharmacy",
+  "library",
   "take",
   "fires",
   ...OUT_OF_100,
   ...PICTURED,
 ]; // known for areas as well as wards
 const AREA_ONLY = ["fuel", "decile", "old", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
-const COUNTED = ["price", "tax", "electricity", "gas", "flood", "crimes", "hurt", "market", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
+const COUNTED = ["price", "tax", "electricity", "gas", "flood", "crimes", "hurt", "market", ...SERVICES, "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 

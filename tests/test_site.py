@@ -187,6 +187,9 @@ TOPICS = [
     "hurt",
     "market",
     "banks",
+    "post",
+    "pharmacy",
+    "library",
     "take",
     "bets",
     "schools",
@@ -598,10 +601,12 @@ def test_every_ward_range_can_be_read(visit):
 
 def test_downloads(visit):
     page = visit("#/sources")
+    expect(page.get_by_text("The Post Office distance column in both CSVs is for non-commercial use only.")).to_be_visible()
     for button, rows in (("302 Liverpool areas", 302), ("64 Liverpool wards", 64)):
         with page.expect_download() as got:
             page.get_by_role("button", name=button).click()
         table = list(csv.DictReader(got.value.path().read_text(encoding="utf-8").splitlines()))
+        assert all(r["median_metres_to_post_office_straight_line_non_commercial_use_only"].isdigit() for r in table)
         assert len(table) == rows and not any("undefined" in r.values() or None in r for r in table)
     assert not [k for k in table[0] if re.search("fuel|depriv|built|tax|fire", k)]
     assert [int(r["residents_2021"]) for r in table] == [w["v"][0] for w in core["wards"]]
@@ -658,7 +663,7 @@ def test_a_small_price_change_still_draws_a_bar(visit):
 
 def test_limits_open_by_topic(visit):
     page = visit("#/sources", width=390)
-    assert page.locator(".limits details").count() == 25
+    assert page.locator(".limits details").count() == 26
     expect(page.locator(".limits summary", has_text="Road injuries")).to_be_visible()
     page.locator(".limits summary", has_text="Crimes").click()
     expect(page.locator(".limits")).to_contain_text("Police move each crime")

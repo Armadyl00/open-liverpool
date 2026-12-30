@@ -1,6 +1,7 @@
 /* A whole borough, one topic at a time. */
 function home(params) {
-  let key = CITY_TOPICS.includes(params.get("show")) ? params.get("show") : "price";
+  const asked = params.get("show") === "bank" ? "banks" : params.get("show"); // the distance is only on street and ward pages
+  let key = CITY_TOPICS.includes(asked) ? asked : "price";
   const only = readFilters(params.get("only"));
   const button = (k) => `<button data-key="${k}">${topicName(k)}</button>`;
   header("home", "");
@@ -86,7 +87,11 @@ function home(params) {
     (place) => `${esc(MEASURES[key].ward ? place.n : areaName(place))} <b>${show(key, get(place, key))}</b>`,
   );
 
-  const marks = { market: marketMarks(), hurt: roadMarks() }; // drawn over a coloured map, rather than in place of it
+  const marks = {
+    market: placeMarks(facts.markets),
+    hurt: roadMarks(),
+    ...Object.fromEntries(CITY_SERVICES.map((k) => [k, placeMarks(facts.services[k])])),
+  }; // drawn over a coloured map, rather than in place of it
 
   const filterable = () => !dots[key] && !MEASURES[key].ward;
   function fill() {
@@ -196,7 +201,14 @@ const schoolDots = () =>
       linksTo(dot("schools", s, s.fsm, schoolSize(s), `${esc(s.n)} <b>${s.fsm}%</b>`), schoolUrl(s), "school"),
     ),
   );
-const MARKED = { market: "Dots are supermarkets", hurt: "Dots are where someone was killed or seriously hurt" };
+const CITY_SERVICES = ["post", "pharmacy", "library"]; // banks have a page of their own
+const MARKED = {
+  market: "Dots are supermarkets",
+  post: "Dots are Post Offices",
+  pharmacy: "Dots are pharmacies",
+  library: "Dots are council libraries",
+  hurt: "Dots are where someone was killed or seriously hurt",
+};
 const roadMarks = () =>
   L.layerGroup(
     facts.roads.map(([x, y]) =>
@@ -209,9 +221,9 @@ const roadMarks = () =>
       }),
     ),
   );
-const marketMarks = () =>
+const placeMarks = (places) =>
   L.layerGroup(
-    facts.markets
+    places
       .filter((s) => s.in)
       .map((s) =>
         L.circleMarker(OL.toLatLng(s.x, s.y), {
@@ -402,6 +414,13 @@ const HEADLINES = {
   take: () => `${borough.name} has ${facts.city.take} takeaways`,
   market: () =>
     `${100 - facts.city.marketFar}% of ${borough.name} postcodes are within 1 km of a supermarket, in a straight line`,
+  ...Object.fromEntries(
+    CITY_SERVICES.map((k) => [
+      k,
+      () =>
+        `${100 - facts.city[`${k}Far`]}% of ${borough.name} postcodes are within 1 km of a ${SERVICE_WORDS[k][1]}, in a straight line`,
+    ]),
+  ),
   hurt: () => `Police recorded ${number(facts.city.hurt)} people hurt on ${borough.name}’s roads from ${roadYears()}`,
   banks() {
     const [[from, before], [to, now]] = [facts.city.banks[0], bankYear()];
@@ -457,6 +476,9 @@ const EXPLAINS = {
     `That is ${facts.city.fireShare}% of all outdoor fires, compared with ${facts.city.fireShareEngland}% across England.`,
   market: () =>
     `Half are within about ${distance(cityGet("market"))}. This counts the bigger shops run by chains. Walks are longer than a straight line, and independent shops aren’t included.`,
+  ...Object.fromEntries(
+    CITY_SERVICES.map((k) => [k, () => `Half are within about ${distance(cityGet(k))}. ${MEASURES[k].explain}`]),
+  ),
   hurt() {
     const { killed, hurtBadly, hurtChildren, hurtBadlyWho } = facts.city;
     const walking = hurtBadlyWho[1];
@@ -487,6 +509,16 @@ function energyUse(key) {
   const line = (name, v, fill) => labelledBar(name, (v / Math.max(here, england)) * 65, fill, kwh(v));
   return `${line(borough.name, here, BLUE)}${line("England", england, GREY)}${energyBills()}`;
 }
+
+const serviceList = (kind, title) => {
+  const here = facts.services[kind].filter((s) => s.in).sort((a, b) => a.n.localeCompare(b.n));
+  return `<h2>${title} in ${borough.name}</h2>
+    <p class="cap">There are ${here.length}. Check that one is open before you go.</p>
+    ${grid(
+      ["", "Postcode"],
+      here.map((s) => [esc(s.n), spaced(s.at)]),
+    )}`;
+};
 const CHARTS = {
   price: () => priceHistory(),
   resale: () => resaleTables(facts.city),
@@ -581,6 +613,9 @@ const CHARTS = {
       rows.map(([name, n]) => [esc(name), bar((n / rows[0][1]) * 70, BLUE, n)]),
     )}`;
   },
+  post: () => serviceList("post", "Post Offices"),
+  pharmacy: () => serviceList("pharmacy", "Pharmacies"),
+  library: () => serviceList("library", "Council libraries"),
   hurt() {
     const hours = ["12–3am", "3–6am", "6–9am", "9am–12", "12–3pm", "3–6pm", "6–9pm", "9pm–12"];
     const bars = facts.city.hurtHours.map((n, i) => [n, narrow() ? ["12am", "3", "6", "9", "12pm", "3", "6", "9"][i] : hours[i]]);
@@ -688,6 +723,16 @@ const busiest = (streets) => streets.map(([name, n, ward]) => [esc(name) + (ward
 // The five councils with the most food businesses still to rate, and this one if it isn't among them.
 const unratedCouncils = () => facts.city.unrated.filter(([council], i) => i < 5 || council === borough.name);
 
+const furthest = (key) =>
+  list("Furthest", ranked(key, 1)) +
+  list("Closest", ranked(key, -1)) +
+  list(
+    "Furthest, where over half of homes had no car in 2021",
+    top5(
+      core.areas.filter((a) => get(a, "nocar") > 50),
+      (a) => get(a, key),
+    ).map((a) => [placeLink(a, key), show(key, get(a, key))]),
+  );
 const LISTS = {
   claims: (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)),
   resale(key) {
@@ -735,16 +780,7 @@ const LISTS = {
         number(n),
       ]),
     ),
-  market: (key) =>
-    list("Furthest", ranked(key, 1)) +
-    list("Closest", ranked(key, -1)) +
-    list(
-      "Furthest, where over half of homes had no car in 2021",
-      top5(
-        core.areas.filter((a) => get(a, "nocar") > 50),
-        (a) => get(a, key),
-      ).map((a) => [placeLink(a, key), show(key, get(a, key))]),
-    ),
+  ...Object.fromEntries(["market", ...CITY_SERVICES].map((k) => [k, furthest])),
   take: (key) =>
     list("Most in one area", ranked(key, 1)) +
     list("Most on one street", busiest(facts.city.takeStreets)) +

@@ -66,6 +66,29 @@ class City:
         self.shapes = [outlines["bng"][a["c"]].buffer(0) for a in self.areas]
         self.outline = shapely.union_all(self.shapes)  # reaches into the river
 
+        lands = [json.loads((RAW / f"land_{c}.json").read_text())["features"] for c in HERE.beside if c in ACROSS_THE_RIVER]
+        self.across = shapely.union_all([build.to_local(build.shape(f["geometry"])).buffer(0) for land in lands for f in land])
+
+    def points_by_place(self):
+        """Every postcode, its National Grid position, and which of them are in the borough, each area and each ward."""
+        located = build.postcode_points()
+        members = defaultdict(list)
+        for i, (area, ward) in enumerate(self.postcodes.values()):
+            for key in ("city", ("area", area), ("ward", ward)):
+                members[key].append(i)
+        return list(self.postcodes), np.array([located[c] for c in self.postcodes], float), members
+
+    def to_grid(self, spots):
+        """National Grid positions of points on the map, the other way round from to_map."""
+        spots = np.array(spots, float)
+        middle = np.mean([shapely.get_coordinates(s.centroid)[0] for s in self.shapes], 0)
+        found = np.tile(middle, (len(spots), 1))
+        for _ in range(6):
+            here = self.to_map(found)
+            east, north = ((self.to_map(found + step) - here) / 100 for step in ([100, 0], [0, 100]))
+            found = found + np.linalg.solve(np.stack([east, north], 2), (spots - here)[..., None])[..., 0]
+        return found
+
     def find(self, postcode):
         """(area, ward) for a postcode, or None."""
         return self.postcodes.get((postcode or "").replace(" ", ""))
@@ -795,15 +818,12 @@ def supermarkets(city):
 
     Under 280 square metres is a convenience shop, which the trading laws and the source both treat separately.
     """
-    lands = [json.loads((RAW / f"land_{c}.json").read_text())["features"] for c in HERE.beside if c in ACROSS_THE_RIVER]
-    across = shapely.union_all([build.to_local(build.shape(f["geometry"])).buffer(0) for land in lands for f in land])
+    across = city.across
     found = [r for r in rows("shops.csv") if r["size_band"] != SMALL_SHOP and r["fascia"] not in NOT_FOOD_SHOPS]
     on_map = city.to_map(np.array([[float(r["bng_e"]), float(r["bng_n"])] for r in found]))
     found = [r for r, p in zip(found, on_map) if across.distance(shapely.Point(p)) > 0]
     shops = np.array([[float(r["bng_e"]), float(r["bng_n"])] for r in found])
-    located = build.postcode_points()
-    codes = list(city.postcodes)
-    points = np.array([located[c] for c in codes], float)
+    codes, points, members = city.points_by_place()
     away = np.hypot(*(points[:, None] - shops[None]).transpose(2, 0, 1))
     cheap = np.array([r["retailer"] in DISCOUNT for r in found])
     # Only the shops that could appear on a page: one of the five nearest to somewhere, or the nearest Aldi or Lidl.
@@ -812,11 +832,6 @@ def supermarkets(city):
     found, shops, away, cheap = [found[i] for i in kept], shops[kept], away[:, kept], cheap[kept]
     nearest, discount = away.min(1), np.where(cheap, away, np.inf).min(1)
 
-    members = defaultdict(list)
-    for i, code in enumerate(codes):
-        area, ward = city.postcodes[code]
-        for key in ("city", ("area", area), ("ward", ward)):
-            members[key].append(i)
     for key, x in city.everywhere():
         some = members[key]
         x["market"], x["discount"] = (round(float(np.median(d[some]))) for d in (nearest, discount))
@@ -844,6 +859,87 @@ def supermarkets(city):
     # Metres east and north of the corner, as three characters each, in the order of the search list.
     assert (points - corner).max() < 36**3
     city.points = "".join(np.base_repr(int(v), 36).zfill(3) for p in points - corner for v in p)
+
+
+# Capital letters lost or gained when a name in capitals is written normally.
+PHARMACY_NAMES = {
+    r"\bSk\b": "SK",
+    r"\bHc\b": "HC",
+    r"\bInstore\b": "In-store",
+    r"\bAnd\b": "and",
+    " Ltd$": "",
+    r"\bMccanns": "McCanns",
+    r"\bMcdonn": "McDonn",
+    r"\bMckeev": "McKeev",
+    r"’S\b": "’s",
+}
+NEAREST = 3  # listed for each area
+
+
+def pharmacy_name(name):
+    name = name.replace("'", "’").title()
+    for wrong, right in PHARMACY_NAMES.items():
+        name = re.sub(wrong, right, name)
+    return name
+
+
+def services(city):
+    """Straight-line distances from every postcode to the nearest bank, Post Office, pharmacy and council library.
+
+    A place is put in the middle of its own postcode, except for banks, which are on OpenStreetMap.
+    """
+    grid = {}
+    with zipfile.ZipFile(RAW / "codepo.zip") as z:
+        for letters in ("l", "pr", "wa", "wn"):
+            for r in csv.reader(io.TextIOWrapper(z.open(f"Data/CSV/{letters}.csv"), "utf-8")):
+                if r[1] != "90":
+                    grid[r[0].replace(" ", "")] = int(r[2]), int(r[3])
+    grid["L38EW"] = 334910, 390790  # Central Library, whose postcode isn't in the file. From its OpenStreetMap position
+
+    pharmacies, offices, branches = (list(rows(f"{name}.csv")) for name in ("pharmacies", "post_offices", "branches"))
+    on_map = np.array([build.local(float(r["lon"]), float(r["lat"])) for r in branches])
+    known, positions = list(grid), np.array(list(grid.values()), float)
+    beside = lambda at: known[np.hypot(*(positions - at).T).argmin()]  # a bank's nearest postcode, to tell branches apart
+    places = {
+        "bank": [(r["name"].replace("'", "’"), beside(at), at) for r, at in zip(branches, city.to_grid(on_map))],
+        "post": [
+            (re.sub(r" \(.*\)$", "", r["name"]).replace(" And ", " and "), r["postcode"])
+            for r in offices
+            if r["parcels_only"] == "0"
+        ],
+        "pharmacy": [(pharmacy_name(r["name"]), r["postcode"]) for r in pharmacies],
+        "library": [(name, code) for p in PLACES.values() for name, code in p.libraries.items()],
+    }
+    codes, points, members = city.points_by_place()
+    corner = points.min(0)
+    out = city.out["services"] = {}
+    for kind, found in places.items():
+        found = [(name, code, *(at or [grid.get(code.replace(" ", ""))])) for name, code, *at in found]
+        lost = [f for f in found if f[2] is None and city.find(f[1])]
+        assert not lost, lost
+        found = [f for f in found if f[2] is not None]
+        spots = np.array([f[2] for f in found], float)
+        inside = np.array([city.outline.contains(shapely.Point(p)) for p in spots])
+        this_side = np.array([city.across.distance(shapely.Point(p)) > 0 for p in city.to_map(spots)])
+        away = np.hypot(*(points[:, None] - spots[None]).transpose(2, 0, 1))
+        away[:, ~this_side] = np.inf
+        kept = sorted({*away.argsort(1)[:, :NEAREST].flat, *np.where(inside)[0]})
+        found, spots, away, inside = [found[i] for i in kept], spots[kept], away[:, kept], inside[kept]
+        nearest = away.min(1)
+        for key, x in city.everywhere():
+            some = members[key]
+            x[kind] = round(float(np.median(nearest[some])))
+            if key[0] == "area":
+                typical = np.median(away[some], 0)
+                x.setdefault("near", {})[kind] = [[int(j), round(float(typical[j]))] for j in typical.argsort()[:NEAREST]]
+        out[kind] = [
+            {"n": name, "at": code.replace(" ", ""), "e": round(e), "s": round(n), "x": round(x), "y": round(y), "in": bool(here)}
+            for (name, code, _), (e, n), (x, y), here in zip(found, spots - corner, city.to_map(spots), inside)
+        ]
+        city.out["city"][f"{kind}Far"] = percent(int((nearest > 1000).sum()), len(codes))
+        city.out["city"][f"{kind}Count"] = int(inside.sum())
+    city.out["city"]["postDate"] = periods.words(offices[0]["as_at"])
+    city.out["city"]["pharmacyDate"] = periods.words(pharmacies[0]["as_at"])
 
 
 # The Department for Transport's codes for who was hurt, in the order the site shows them. The rest are "other".
@@ -1148,6 +1244,7 @@ def main():
         broadband,
         road_injuries,
         supermarkets,
+        services,
         banks,
         gps,
         betting,

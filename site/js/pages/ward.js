@@ -76,6 +76,12 @@ function ward(code, params) {
       take: `${v} of ${borough.name}’s ${city} takeaways.`,
       hurt: `Police recorded ${v} people hurt on the roads in or on the edge of this ward from ${roadYears()}. ${number(w.x.hurtBadly)} were killed or seriously hurt.`,
       market: `The nearest supermarket is typically ${v} away in a straight line, compared with ${city} across ${borough.name}.`,
+      ...Object.fromEntries(
+        SERVICES.map((k) => [
+          k,
+          `The nearest ${SERVICE_WORDS[k][1]} is typically ${v} away in a straight line, compared with ${city} across ${borough.name}.`,
+        ]),
+      ),
       bets: `${v} of the ${city} betting shop addresses on ${borough.name}’s register.`,
     };
     if (SENTENCES[key]) return SENTENCES[key];

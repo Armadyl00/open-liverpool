@@ -80,6 +80,13 @@ function sources() {
     <p>Geolytix lists the shops of the main grocery chains. We use the ones bigger than 280 square metres (3,013 square feet), the size above which Sunday opening hours are limited. That includes frozen food shops such as Iceland. It leaves out small branches such as Tesco Express, independent shops, market stalls, and warehouses that need a membership. An area with good local grocers can look worse served than it is.</p>
     <p>We measure a straight line from the middle of each postcode to each shop, including shops just outside ${borough.region} but not across the ${borough === PLACES.liverpool ? "Mersey" : "Mersey or the Ribble"}. Real walks are longer, above all where a railway, main road or park is in the way. The figure for an area, a ward or ${borough.name} is the middle one of all its postcodes, however many homes each has. Shops that opened or closed recently may be wrong.</p>
     </details>
+    <details class="more"><summary>Banks, Post Offices, pharmacies and libraries</summary>
+    <p>These distances work the same way as the ones to supermarkets. Post Offices, pharmacies and libraries are placed in the middle of their own postcode, so a distance can be out by a street or so. Any of them may have moved, opened or closed since the lists were made.</p>
+    <p>Post Office’s list has every branch that was trading in ${facts.city.postDate}. We leave out its Drop + Collect counters, which handle parcels but not first or second class post. The information may not be entirely up to date. The latest is on ${link("https://www.postoffice.co.uk/branch-finder", "Post Office Branch Finder")}.</p>
+    <p>Pharmacies come from the NHS list of open pharmacies for the three months to ${facts.city.pharmacyDate}. We leave out those the NHS records as selling at a distance, which means online or by post, and those that only supply dressings and appliances.</p>
+    <p>Libraries are the ones Liverpool and Sefton councils run themselves. Community-run, university and school libraries aren’t included, and neither are those in Knowsley or West Lancashire, so people near the edge may have one closer.</p>
+    <p>Banks and building societies are the named ones on OpenStreetMap, which volunteers update. We haven’t included cash machines, because the national list needs permission to use and the free maps are missing too many.</p>
+    </details>
     <details class="more"><summary>Bank branches</summary>
     <p>The yearly count is of workplaces registered as banks each March, from the Office for National Statistics. It is rounded to the nearest 5. It can include offices as well as branches, and doesn’t include building societies, credit unions or Post Offices.</p>
     <p>We start in 2012 because the earlier figures have sudden drops we couldn’t explain. Sefton’s falls from 160 to 50 between 2010 and 2011, and England’s falls by a fifth between 2011 and 2012.</p>
@@ -137,6 +144,9 @@ function sources() {
     <tr><td>GP patients</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/december-2026", "NHS England, Patients Registered at a GP Practice")}</td><td>1 December 2026</td></tr>
     <tr><td>GPs</td><td>${link("https://digital.nhs.uk/data-and-information/publications/statistical/general-and-personal-medical-services/30-november-2026", "NHS England, General Practice Workforce")}</td><td>30 November 2026</td></tr>
     <tr><td>Supermarkets</td><td>${link("https://geolytix.com/blog/supermarket-retail-points/", "Geolytix, Retail Points")}</td><td>${facts.city.marketDate}</td></tr>
+    <tr><td>Post Offices</td><td>${link("https://corporate.postoffice.co.uk/en/governance/key-reports-statements/network-report", "Post Office, list of branches")}</td><td>${facts.city.postDate}</td></tr>
+    <tr><td>Pharmacies</td><td>${link("https://opendata.nhsbsa.net/dataset/consolidated-pharmaceutical-list", "NHS Business Services Authority, Consolidated Pharmaceutical List")} and ${link("https://opendata.nhsbsa.net/dataset/contractor-details", "Contractor Details")}</td><td>${facts.city.pharmacyDate}</td></tr>
+    <tr><td>Council libraries</td><td>${link("https://liverpool.gov.uk/libraries/branch-libraries/", "Liverpool City Council")} and ${link("https://www.sefton.gov.uk/libraries", "Sefton Council")}</td><td>December 2026</td></tr>
     <tr><td>Road injuries</td><td>${link("https://www.gov.uk/government/statistical-data-sets/road-safety-open-data", "Road safety open data, Department for Transport")}</td><td>${roadYears()}</td></tr>
     <tr><td>Bank branches, yearly count</td><td>${link("https://www.nomisweb.co.uk/datasets/idbrlu", "UK Business Counts, Office for National Statistics")}</td><td>March 2012 to ${bankYear()[0]}</td></tr>
     <tr><td>Betting shops</td><td>${link("https://www.gamblingcommission.gov.uk/public-register/premises", "Gambling Commission, register of gambling premises")}</td><td>${WHEN.bettingMonth}</td></tr>
@@ -153,8 +163,11 @@ function sources() {
     <p>Contains public sector information licensed under the ${link("https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/", "Open Government Licence v3.0")}. Source: Office for National Statistics. © Environment Agency copyright and/or database right 2025. All rights reserved. Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.</p>
     <p>Our map files, which combine OpenStreetMap with Ordnance Survey buildings, are shared under the ${link("https://opendatacommons.org/licenses/odbl/1-0/", "Open Database Licence")}.</p>
     <p>© Environment Agency copyright and/or database right 2026. Copyright © 2026 NHS England. Contains information from NHS England, licenced under the current version of the Open Government Licence. © Crown copyright 2026. Contains Parliamentary information licensed under the ${link("https://spdx.org/licenses/OPL-UK-3.0.html", "Open Parliament Licence v3.0")}. Inspection results come from Ofsted. Supermarket locations come from Geolytix Retail Points. They contain Ordnance Survey data © Crown copyright and database right 2021, Royal Mail data © Royal Mail copyright and database right 2021 and National Statistics data © Crown copyright and database right 2021.</p>
+    <p>Post Office locations contain information licensed under the ${link("https://www.nationalarchives.gov.uk/doc/non-commercial-government-licence/version/2/", "Non-Commercial Government Licence v2.0")}, so you can’t reuse them, or the distances worked out from them, to make money.</p>
     <div class="notices"></div>
-    <h2>Download the figures</h2><p><button class="btn csv">Download all ${core.areas.length} ${borough.name} areas (CSV)</button> <button class="btn csv-wards">Download all ${core.wards.length} ${borough.name} wards (CSV)</button></p>
+    <h2>Download the figures</h2>
+    <p class="cap">The Post Office distance column in both CSVs is for non-commercial use only.</p>
+    <p><button class="btn csv">Download all ${core.areas.length} ${borough.name} areas (CSV)</button> <button class="btn csv-wards">Download all ${core.wards.length} ${borough.name} wards (CSV)</button></p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
     <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. Opening a result loads the page or map for that area or street, so the web host can see which one you opened. If you open or refresh a link to a topic, filter or comparison, it can see that link too. There are no cookies or adverts. The public site is hosted by Cloudflare, which ${link("https://www.cloudflare.com/privacypolicy/", "handles visitors’ IP addresses")} to deliver and protect it. ${link("https://www.cloudflare.com/web-analytics/", "Cloudflare Web Analytics")} counts visits and page speed without cookies.</p></div>`;
   const credits = $(".notices");
@@ -232,6 +245,10 @@ const COLUMNS = {
   takeaways_2026: (a) => a.x.take,
   median_metres_to_supermarket_straight_line: (a) => a.x.market,
   median_metres_to_aldi_or_lidl_straight_line: (a) => a.x.discount,
+  median_metres_to_bank_or_building_society_straight_line: (a) => a.x.bank,
+  median_metres_to_post_office_straight_line_non_commercial_use_only: (a) => a.x.post,
+  median_metres_to_pharmacy_straight_line: (a) => a.x.pharmacy,
+  median_metres_to_council_library_straight_line: (a) => a.x.library,
 };
 // The same columns, without those that describe an area or have no figure for a whole ward.
 const NOT_FOR_WARDS =
