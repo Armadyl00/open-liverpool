@@ -41,6 +41,7 @@ function area(code, params) {
     (k === "crime" ? `<small>${WHEN.outcomes}</small>` : "") +
     (DISTANCES.includes(k) ? `<small>${own(k) ? `From ${spaced(postcode.code)}` : "Typical for this area"}</small>` : "") +
     (k === "flood" ? `<small>${atRisk(k) ? `At ${spaced(postcode.code)}` : "For each postcode in this area"}</small>` : "") +
+    (LIFE.includes(k) ? `<small class="life">Wider neighbourhood: ${esc(a.x.life.m[1])}</small>` : "") +
     (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
   // The bar in the table, with a line for the borough.
   function meter(k) {
@@ -174,14 +175,15 @@ function area(code, params) {
     if (!areaOnly) roadAreas($(".parts"), a, street, key);
     $(".with").href = compareUrl([{ a, street, areaOnly }, null], COMPARED.includes(key) ? key : "nocar");
     $(".btn.shot").hidden = !PICTURED.includes(key);
-    $(".shade").hidden = $(".nextdoor").hidden = Boolean(byWard());
-    if (byWard()) shaded = false;
+    const noNearby = byWard() || MEASURES[key].noMap;
+    $(".shade").hidden = $(".nextdoor").hidden = Boolean(noNearby);
+    if (noNearby) shaded = false;
     else $(".nextdoor").innerHTML = nextDoor(a, street, key);
     const split = [...HOMES, ...OUT_OF_100, "old"].includes(key) ? nearbySplit(a, key) : undefined;
     view.colour = shaded ? colour(key, split) : null;
     $(".shade").setAttribute("aria-pressed", shaded);
     $(".shadekey").hidden = !shaded;
-    $(".shadekey").innerHTML = legend(key, split);
+    $(".shadekey").innerHTML = MEASURES[key].noMap ? "" : legend(key, split);
     m.layer.redraw();
   }
   $(".btn.shot").addEventListener("click", () => openPicture(a, street, key));
@@ -412,6 +414,8 @@ const DETAILS = {
   },
   electricity: ({ x }) => energyDetail("electricity", x),
   gas: ({ x }) => energyDetail("gas", x),
+  lifeMale: (a) => `<h2>Male life expectancy</h2>${lifePanel(a, "lifeMale")}`,
+  lifeFemale: (a) => `<h2>Female life expectancy</h2>${lifePanel(a, "lifeFemale")}`,
   claims: (_, { ward }) =>
     `<h2>${number(ward.x.claimants)} people claiming in ${esc(ward.n)}</h2>${WARD_TABLES.claims(ward)}<p class="cap">${MEASURES.claims.explain}</p>`,
   crime: ({ x }) =>

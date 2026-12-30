@@ -35,6 +35,11 @@ MEMBERS = "https://members-api.parliament.uk/api/Location/Constituency/Search"
 GOV = "https://assets.publishing.service.gov.uk/media"
 NAMES = [p.name for p in PLACES.values()]
 CODES = [p.code for p in PLACES.values()]
+LIFE_EXPECTANCY = (
+    "https://www.ons.gov.uk/file?uri=/peoplepopulationandcommunity/healthandsocialcare/"
+    "healthandlifeexpectancies/datasets/healthstatelifeexpectancyestimatesformiddlelayersuperoutputareasenglandandwales/"
+    "2019to2023/hslemsoa.xlsx"
+)
 # Every file holds all the boroughs. build.py and facts.py pick out the one they are working on.
 IN_LSOA = " OR ".join(f"LSOA21NM LIKE '{name} %'" for name in NAMES)
 IN_CODES = "('" + "','".join(CODES) + "')"
@@ -72,6 +77,7 @@ SOURCES = {
     },
     "imd.xlsx": (f"{GOV}/691dece32c6b98ecdbc500d5/File_1_IoD2025_Index_of_Multiple_Deprivation.xlsx", {}),
     "fuel.xlsx": (f"{GOV}/6a02febf81a251700a20b42a/fuel-poverty-sub-regional-2026-2024-data-tables.xlsx", {}),
+    "life_expectancy.xlsx": (LIFE_EXPECTANCY, {}),
     # Domestic electricity and gas use for small areas, then for councils, then average bills for regions (DESNZ)
     "electricity_areas.xlsx": (f"{GOV}/6b223d851be320b21c290e8a/LSOA_domestic_elec_2010-2025.xlsx", {}),
     "gas_areas.xlsx": (f"{GOV}/6b224665151adcdc01d0c87c/LSOA_domestic_gas_2010-2025.xlsx", {}),
@@ -414,24 +420,36 @@ def flood(path):
     save(path, keep, ([x[k] for k in keep] for x in found if re.match(r"L\d|PR[89]", x["Postcode"])))
 
 
-def output_areas():
+def output_areas(with_msoa=False):
     """The small area each borough's Census output areas is in. The service sends 1,000 at a time."""
     found, more = {}, True
+    fields = "OA21CD,LSOA21CD" + (",MSOA21CD,MSOA21NM" if with_msoa else "")
     while more:
         r = get(
             OUTPUT_AREAS,
             params={
                 "where": IN_LSOA,
-                "outFields": "OA21CD,LSOA21CD",
+                "outFields": fields,
                 "orderByFields": "OA21CD",
                 "resultOffset": len(found),
                 "returnGeometry": "false",
                 "f": "json",
             },
         ).json()
-        found.update((x["attributes"]["OA21CD"], x["attributes"]["LSOA21CD"]) for x in r["features"])
+        for x in r["features"]:
+            a = x["attributes"]
+            found[a["OA21CD"]] = (a["LSOA21CD"], a["MSOA21CD"], a["MSOA21NM"]) if with_msoa else a["LSOA21CD"]
         more = r.get("exceededTransferLimit") and r["features"]
     return found
+
+
+def msoa(path):
+    """The wider neighbourhood (MSOA) containing each small area, through the ONS output-area lookup."""
+    found = {}
+    for lsoa, code, name in output_areas(with_msoa=True).values():
+        if found.setdefault(lsoa, (code, name)) != (code, name):
+            raise ValueError(f"The output-area lookup gives {lsoa} more than one MSOA")
+    save(path, ["lsoa", "msoa", "name"], ([lsoa, *found[lsoa]] for lsoa in sorted(found)))
 
 
 def broadband(path):
@@ -735,6 +753,7 @@ PARTS = {
     "schools.csv": (schools, SCHOOLS),
     "ofsted.csv": (ofsted, INSPECTIONS),
     "flood.csv": (flood, FLOOD),
+    "msoa.csv": (msoa, OUTPUT_AREAS),
     "broadband.csv": (broadband, BROADBAND),
     "shops.csv": (shops, SHOPS),
     "roads.csv": (roads, ROADS),

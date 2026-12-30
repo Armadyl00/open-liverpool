@@ -1,7 +1,10 @@
 /* The four parts of every street and ward page: People, Homes, Crime and Local. */
 // The first figure in each part is the one the map starts on. People and Crime open with charts, so theirs has no row.
 const PARTS = {
-  people: ["People", ["alone", "young", "older", "shared", "claims", "nocar", "fuel", "crowded", "decile"]],
+  people: [
+    "People",
+    ["alone", "young", "older", "lifeMale", "lifeFemale", "shared", "claims", "nocar", "fuel", "crowded", "decile"],
+  ],
   homes: ["Homes", ["price", "owned", "private", "social", "old", "tax", "electricity", "gas", "giga", "flood", "btl", "resale"]],
   crime: ["Crime", ["crimes", "crime", "stops", "fires"]],
   local: ["Local", ["market", "bank", "post", "pharmacy", "library", "hurt", "take", "gps", "schools", "bets"]],
