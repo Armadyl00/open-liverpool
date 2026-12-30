@@ -142,3 +142,13 @@ def test_city_and_street_pages(visit, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page = visit(f"#/ward/{data('core')['wards'][0]['c']}?show=claims", width=width)
     expect(page.locator(".sentence")).to_contain_text(f"{data('facts')['wards'][0]['claimants']:,} people were claiming")
+
+
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+def test_claimant_rankings_use_wards_only(visit, prefix):
+    page = visit(f"#/{prefix}?show=claims", width=390)
+    for heading in ("Highest", "Lowest"):
+        rows = page.get_by_role("heading", name=heading, exact=True).locator("..").locator("li")
+        expect(rows).to_have_count(5)
+        expect(rows.locator('a[href*="/ward/"]')).to_have_count(5)
+    expect(page.locator(".divides")).to_have_count(0)

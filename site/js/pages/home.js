@@ -689,6 +689,7 @@ const busiest = (streets) => streets.map(([name, n, ward]) => [esc(name) + (ward
 const unratedCouncils = () => facts.city.unrated.filter(([council], i) => i < 5 || council === borough.name);
 
 const LISTS = {
+  claims: (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)),
   resale(key) {
     const lost = ({ x }) => resold(x)[2] / resold(x)[1];
     const wards = placesIn(key);
