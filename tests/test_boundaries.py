@@ -3,8 +3,9 @@
 import csv
 import io
 import json
+import re
 import zipfile
-from collections import Counter
+from collections import Counter, defaultdict
 
 import build
 import numpy as np
@@ -105,6 +106,44 @@ def test_ward_population_tenure_and_broadband_use_census_output_areas(borough):
         assert ward["v"][0] == people[code]
         assert ward["v"][4] == round(100 * social[code] / homes[code], 1)
         assert extra["online"][0] == addresses[code]
+
+
+def test_ethnic_groups_match_the_census_under_the_right_names(borough):
+    name, core, facts = borough
+    page = (ROOT / "site/js/pages/parts.js").read_text()
+    shown = re.findall(r'"(.+?)"', re.search(r"const ETHNIC_GROUPS = \[(.+?)\];", page, re.S)[1])
+    mains = ["White", "Asian, Asian British or Asian Welsh", "Black, Black British, Black Welsh, Caribbean or African"]
+    mains += ["Mixed or Multiple ethnic groups", "Other ethnic group"]
+    with source("oa_wards.csv").open() as f:
+        ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
+
+    def counts(level, code_of=lambda code: code):
+        """People in each place by the Census's own group names, such as ("White", "Irish")."""
+        found = defaultdict(Counter)
+        with zipfile.ZipFile(source("ts021.zip")) as z, z.open(f"census2021-ts021-{level}.csv") as f:
+            for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")):
+                if code := code_of(r["geography code"]):
+                    for k, v in r.items():
+                        if k.startswith("Ethnic group: "):
+                            found[code][tuple(k.split(": ")[1:])] += int(v)
+        return found
+
+    def check(x, census):
+        detailed = {
+            k[1].replace("Other Mixed or Multiple ethnic groups", "Other Mixed"): n for k, n in census.items() if len(k) == 2
+        }
+        detailed.pop("All usual residents", None)
+        assert dict(zip(shown, x["ethnicity"], strict=True)) == detailed
+        main = [census[(k,)] for k in mains]
+        assert sum(x["ethnic"]) == 100
+        assert all(abs(share - 100 * n / sum(main)) < 1 for share, n in zip(x["ethnic"], main, strict=True))
+
+    small, wards = counts("lsoa"), counts("oa", ward_of.get)
+    for a, x in zip(core["areas"], facts["areas"], strict=True):
+        check(x, small[a["c"]])
+    for w, x in zip(core["wards"], facts["wards"], strict=True):
+        check(x, wards[w["c"]])
+    check(facts["city"], counts("ltla")[{"Liverpool": "E08000012", "Sefton": "E08000014"}[name]])
 
 
 def test_ward_pages_list_every_area_with_homes_in_the_ward(borough):

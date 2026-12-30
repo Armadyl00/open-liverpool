@@ -18,7 +18,7 @@ What each figure counts, what it leaves out and what it can't tell you.
 ## People
 
 - Census figures are from March 2021, during the pandemic. Fuel poverty is a modelled estimate for 2024. Deprivation groups are from 2025.
-- Shared or student homes are the Census group for people who aren't one family. It isn't a count of licensed HMOs. Religion is only shown as a breakdown: it isn't mapped, ranked, compared or used in filters.
+- Shared or student homes are the Census group for people who aren't one family. It isn't a count of licensed HMOs. Ethnic group (Census table TS021) shows the five main groups out of 100, then the number of people in each of the 19 detailed groups. Religion and ethnic group are only shown as breakdowns: they aren't mapped, ranked, compared or used in filters.
 
 ## Homes
 

@@ -12,6 +12,29 @@ const partOf = (key) => Object.keys(PARTS).find((p) => PARTS[p][1].includes(key)
 const AGES = ["Under 15", "15 to 24", "25 to 44", "45 to 64", "65 and over"];
 const LIVING = ["Living alone", "Couples and families", "Shared or student homes", "Other homes with children"];
 const RELIGIONS = ["No religion", "Christian", "Muslim", "Other religions", "Didn’t answer"];
+const ETHNIC = ["White", "Asian", "Black", "Mixed", "Other"];
+// The Census's own names, in the order facts.py counts them.
+const ETHNIC_GROUPS = [
+  "English, Welsh, Scottish, Northern Irish or British",
+  "Irish",
+  "Gypsy or Irish Traveller",
+  "Roma",
+  "Other White",
+  "Bangladeshi",
+  "Chinese",
+  "Indian",
+  "Pakistani",
+  "Other Asian",
+  "African",
+  "Caribbean",
+  "Other Black",
+  "White and Asian",
+  "White and Black African",
+  "White and Black Caribbean",
+  "Other Mixed",
+  "Arab",
+  "Any other ethnic group",
+];
 
 const middle = (values) => {
   const v = [...values].sort((a, b) => a - b);
@@ -33,11 +56,23 @@ function mix(title, names, here, city) {
 }
 const agesOf = (x, city) => mix("Ages", AGES, x.aged, city && city.aged);
 
+function ethnicTable(x) {
+  const [here, city] = [sum(x.ethnicity), sum(facts.city.ethnicity)];
+  const rows = ETHNIC_GROUPS.map((name, i) => {
+    const [n, all] = [x.ethnicity[i], facts.city.ethnicity[i]];
+    return [name, number(n), tenth((100 * n) / here), tenth((100 * all) / city)];
+  });
+  return `<details class="more ethnic"><summary>All ${ETHNIC_GROUPS.length} ethnic groups</summary>
+    <div class="wide">${grid(["", "People", "Here", borough.name], rows)}</div></details>`;
+}
+
 const CHARTS_OF = {
   people: ({ x }) => `<div class="mixes">${agesOf(x, facts.city)}
       ${mix("Who shares a home", LIVING, x.living, facts.city.living)}
+      ${mix("Ethnic group", ETHNIC, x.ethnic, facts.city.ethnic)}
       ${mix("Religion", RELIGIONS, x.religion, facts.city.religion)}</div>
-    <p class="src">Census 2021. Ages and religion are out of 100 people, and homes are out of 100 homes.</p>`,
+    ${ethnicTable(x)}
+    <p class="src">Census 2021. Ages, ethnic group and religion are out of 100 people, and homes are out of 100 homes.</p>`,
   crime(place) {
     const { x } = place;
     const kinds = [...x.kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => [facts.city.crimeTypes[k][0], n]);

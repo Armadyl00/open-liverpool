@@ -314,12 +314,29 @@ def test_crime_leads_with_how_many_and_what_kind(visit):
     expect(page.locator(".charted")).to_contain_text(f"{here['antisocial']} reports of anti-social behaviour")
 
 
-def test_religion_is_only_a_breakdown(visit):
-    assert not re.search("relig|christian|muslim", visit().inner_text("main").lower())
+def test_religion_and_ethnic_group_are_breakdowns(visit):
+    words = "relig|christian|muslim|ethnic"
+    assert not re.search(words, visit().inner_text("main").lower())
     page = visit("#/area/E01006553")
-    assert not re.search("relig|christian|muslim", page.locator(".title").inner_text().lower())
+    assert not re.search(words, page.locator(".title").inner_text().lower())
     expect(page.get_by_role("heading", name="Religion")).to_be_visible()
-    assert not page.evaluate("Object.values(MEASURES).some((m) => /relig|christ|muslim/i.test(m.name + m.unit))")
+    expect(page.get_by_role("heading", name="Ethnic group")).to_be_visible()
+    assert not page.evaluate("Object.values(MEASURES).some((m) => /relig|christ|muslim|ethnic/i.test(m.name + m.unit))")
+
+
+@pytest.mark.parametrize("width", [1280, 360])
+def test_all_ethnic_groups_open_as_a_table(visit, width):
+    here = next(x for a, x in zip(core["areas"], facts["areas"]) if a["c"] == "E01006553")
+    page = visit("#/area/E01006553", width=width)
+    table = page.locator(".ethnic table")
+    expect(table).to_be_hidden()
+    page.get_by_text("All 19 ethnic groups").click()
+    expect(table.locator("tbody tr")).to_have_count(19)
+    people = [int(x.replace(",", "")) for x in table.locator("tbody td:nth-child(2)").all_inner_texts()]
+    assert people == here["ethnicity"]
+    chinese = 100 * here["ethnicity"][6] / sum(here["ethnicity"])
+    expect(table.get_by_role("row", name="Chinese")).to_contain_text(f"{chinese:.1f}%")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def test_every_house_drawing_exists(visit):

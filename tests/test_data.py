@@ -264,7 +264,7 @@ TOTAL = f"{HOUSEHOLD}: Total"
 
 def test_people_add_up_and_match_the_census():
     for place in [facts["city"], *facts["areas"], *facts["wards"]]:
-        for name, size in (("aged", 5), ("living", 4), ("religion", 5)):
+        for name, size in (("aged", 5), ("living", 4), ("religion", 5), ("ethnic", 5)):
             assert len(place[name]) == size and sum(place[name]) == 100
     if not (ROOT / "raw/ts003.zip").exists():
         pytest.skip("run pipeline/fetch.py first")
