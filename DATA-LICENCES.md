@@ -22,6 +22,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Flood risk: Postcode search tool data** (Environment Agency). © Environment Agency copyright and/or database right 2025. All rights reserved. Open Government Licence v3.0.
 
+**Geolytix Retail Points, December 2026** ([supermarket locations](https://geolytix.com/blog/supermarket-retail-points/)). © Geolytix Ltd, under the Geolytix Open Data License of September 2021, which incorporates the Open Government Licence. The licence comes in the download. It asks for these credits: Contains public sector information licensed under the Open Government License v4.0. Contains Ordnance Survey data © Crown copyright and database right 2021. Contains Royal Mail data © Royal Mail copyright and database right 2021. Contains National Statistics data © Crown copyright and database right 2021.
+
 **Food Hygiene Rating Scheme** (Food Standards Agency). [Open data](https://ratings.food.gov.uk/open-data), under the Open Government Licence v3.0. The [terms of use](https://ratings.food.gov.uk/terms-and-conditions) require current ratings or a clear update date. Preserve the extract date with each copy. No rating images or agency logos are used. The street names in the lookup use the OpenStreetMap names credited above.
 
 **Fire statistics incident level datasets, outdoor fires** (Ministry of Housing, Communities and Local Government). © Crown copyright 2026. Open Government Licence v3.0.
@@ -38,6 +40,6 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **OS OpenMap Local** (homes missing from OpenStreetMap, in `homes/`). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.
 
-**OS Code-Point Open** (postcodes). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.
+**OS Code-Point Open** (postcodes, and the middle of each one in `points.js`). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.
 
 Bundled software: [Leaflet](site/vendor/leaflet-LICENSE.txt) (BSD 2-Clause) and the [Cabin](site/vendor/cabin-OFL.txt) typeface (SIL Open Font Licence).

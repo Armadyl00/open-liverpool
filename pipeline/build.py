@@ -504,6 +504,13 @@ def postcodes(shapes_bng, codes):
     return found
 
 
+def postcode_points():
+    """The National Grid position of the middle of each Liverpool postcode."""
+    with zipfile.ZipFile(RAW / "codepo.zip") as z, z.open("Data/CSV/l.csv") as f:
+        table = csv.reader(io.TextIOWrapper(f, "utf-8"))
+        return {r[0].replace(" ", ""): (int(r[2]), int(r[3])) for r in table if r[8] == CITY and r[1] != "90"}
+
+
 def write(name, value, folder=OUT):
     folder.mkdir(parents=True, exist_ok=True)
     body = json.dumps(value, ensure_ascii=False, separators=(",", ":"))

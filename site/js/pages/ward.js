@@ -72,6 +72,7 @@ function ward(code, params) {
       crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across Liverpool.`,
       stops: `${v} of the ${city} stop and searches in Liverpool in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across Liverpool.`}`,
       take: `${v} of Liverpool’s ${city} takeaways.`,
+      market: `The nearest supermarket is typically ${v} away in a straight line, compared with ${city} across Liverpool.`,
       bets: `${v} of the ${city} betting shop addresses on Liverpool’s register.`,
     };
     if (SENTENCES[key]) return SENTENCES[key];

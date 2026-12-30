@@ -30,6 +30,8 @@ function home(params) {
     (place) => `${esc(MEASURES[key].ward ? place.n : areaName(place))} <b>${show(key, get(place, key))}</b>`,
   );
 
+  const marks = { market: marketMarks() }; // drawn over a coloured map, rather than in place of it
+
   const filterable = () => !dots[key] && !MEASURES[key].ward;
   function fill() {
     main.querySelectorAll("[data-key]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.key === key));
@@ -44,7 +46,9 @@ function home(params) {
     $(".finder").hidden = !filterable();
     Object.values(dots).forEach((d) => d.remove());
     if (dots[key]) dots[key].addTo(m.map);
-    legendBox.innerHTML = legend(key);
+    Object.values(marks).forEach((d) => d.remove());
+    marks[key]?.addTo(m.map);
+    legendBox.innerHTML = legend(key) + (marks[key] ? `<p class="keynote">Dots are supermarkets</p>` : "");
     m.layer.redraw();
     $(".headline").textContent = HEADLINES[key]();
     $(".explain").textContent = EXPLAINS[key]?.() || MEASURES[key].explain || "";
@@ -112,6 +116,21 @@ const schoolDots = () =>
         go(schoolUrl(s));
       }),
     ),
+  );
+const marketMarks = () =>
+  L.layerGroup(
+    facts.markets
+      .filter((s) => s.in)
+      .map((s) =>
+        L.circleMarker(OL.toLatLng(s.x, s.y), {
+          radius: narrow() ? 3 : 4.5,
+          weight: 1.5,
+          color: "#fff",
+          fillOpacity: 1,
+          fillColor: "#23303a",
+          interactive: false,
+        }),
+      ),
   );
 // All one colour, as the kinds of result can't be compared.
 const ofstedDots = (kind = "All") =>
@@ -269,6 +288,7 @@ const HEADLINES = {
   fires: () =>
     `${number(facts.city.fires)} outdoor fires in Liverpool were started on purpose in three years, the fire service says`,
   take: () => `Liverpool has ${facts.city.take} takeaways`,
+  market: () => `${100 - facts.city.marketFar}% of Liverpool postcodes are within 1 km of a supermarket, in a straight line`,
   bets: () =>
     `The register lists ${facts.city.bets} betting shop addresses in Liverpool. Three companies appear at ${facts.city.betMain} of them`,
   ofsted: () => `${cityGet("ofsted")} of ${inspectedSchools().length} state schools in Liverpool have an Ofsted result`,
@@ -296,6 +316,8 @@ const EXPLAINS = {
   crime: () => "This depends mostly on the kinds of crime in an area, as some are much harder to solve than others.",
   fires: () =>
     `That is ${facts.city.fireShare}% of all outdoor fires, compared with ${facts.city.fireShareEngland}% across England.`,
+  market: () =>
+    `Half are within about ${distance(cityGet("market"))}. This counts the bigger shops run by chains. Walks are longer than a straight line, and independent shops aren’t included.`,
   take() {
     const counts = core.areas.map((a) => get(a, "take")).sort((a, b) => b - a);
     let [half, areas] = [0, 0];
@@ -377,6 +399,15 @@ const CHARTS = {
       );
     return `<div class="tables">${table("Hygiene rating", [5, 4, 3, 2, 1, 0, "Not rated yet"], facts.city.ratings)}
       ${table("Last rated", ["Under 1 year ago", "1 to 3 years", "3 to 5 years", "Over 5 years"], facts.city.ages)}</div>`;
+  },
+  market() {
+    const chains = new Map();
+    facts.markets.filter((s) => s.in).forEach((s) => chains.set(s.n, (chains.get(s.n) || 0) + 1));
+    const rows = [...chains].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return `<h2>Bigger supermarkets in Liverpool</h2>${grid(
+      ["", "Shops"],
+      rows.map(([name, n]) => [esc(name), bar((n / rows[0][1]) * 70, BLUE, n)]),
+    )}`;
   },
   bets() {
     const companies = facts.city.betCompanies;
@@ -489,6 +520,16 @@ const LISTS = {
     list(
       "Most in one ward",
       top5(core.wards, (w) => get(w, key)).map((w) => [placeLink(w, key), show(key, get(w, key))]),
+    ),
+  market: (key) =>
+    list("Furthest", ranked(key, 1)) +
+    list("Closest", ranked(key, -1)) +
+    list(
+      "Furthest, where over half of homes had no car in 2021",
+      top5(
+        core.areas.filter((a) => get(a, "nocar") > 50),
+        (a) => get(a, key),
+      ).map((a) => [placeLink(a, key), show(key, get(a, key))]),
     ),
   take: (key) =>
     list("Most in one area", ranked(key, 1)) +

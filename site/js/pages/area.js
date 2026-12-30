@@ -55,6 +55,7 @@ function area(code, params) {
       {
         price: Math.max(v, city) * 1.05,
         tax: Math.max(v, city) * 1.05,
+        market: Math.max(2000, v),
         take: Math.max(10, v),
         fires: Math.max(30, v),
         flood: Math.max(100, v),
@@ -137,8 +138,9 @@ function area(code, params) {
     placeDetail();
     const then = THEN[key] !== undefined && facts.then[i] ? facts.then[i][THEN[key]] : null;
     if (!CHARTED.includes(key))
-      $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ward: w, ...lists })}
+      $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ward: w, postcode, ...lists })}
       <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
+    if (key === "market" && postcode) marketsFrom($(".detail .nearest"), postcode.code);
     bindTrends($(".detail"));
     if (!areaOnly) roadAreas($(".parts"), a, street, key);
     $(".with").href = compareUrl([{ a, street, areaOnly }, null], COMPARED.includes(key) ? key : "nocar");
@@ -214,6 +216,23 @@ function areaSize(el, a) {
       if (mine !== turn || n < 2) return;
       $(".scope").textContent = `Map area · ${number(n)} streets`;
       el.textContent = `These figures cover the outline on the map, which takes in all or part of ${n} streets.`;
+    },
+    () => {},
+  );
+}
+
+// The distances from the postcode that was searched for, in place of those for the area. It is all worked out on this page.
+function marketsFrom(el, code) {
+  const mine = turn;
+  Promise.all([loadSearch(), OL.load("points")]).then(
+    () => {
+      const at = [...index.codes.keys()].indexOf(code);
+      if (mine !== turn || !el.isConnected || at < 0) return;
+      const [e, n] = [0, 3].map((k) => parseInt(OL.store.points.substr(at * 6 + k, 3), 36));
+      const near = facts.markets.map((s, j) => [j, Math.hypot(s.e - e, s.s - n)]).sort((a, b) => a[1] - b[1]);
+      const discount = near.find(([j]) => facts.markets[j].cheap);
+      el.innerHTML = `<h2>${distance(near[0][1])} from ${spaced(code)} to ${marketName(near[0][0])}</h2>
+        ${marketTable([...near.slice(0, 5), ...near.slice(5).filter((s) => s === discount)], spaced(code))}`;
     },
     () => {},
   );
@@ -312,6 +331,11 @@ const DETAILS = {
     )}`,
   fires: ({ x }) =>
     `<h2>${x.fires || "No"} outdoor fire${x.fires === 1 ? "" : "s"} recorded as deliberate in three years</h2>${x.fires ? burnedTable(x.burned) : ""}`,
+  market: ({ x }) => `<div class="nearest"><h2>${distance(x.market)} to the nearest supermarket</h2>
+      ${hereAndCity("market", x.market)}
+      ${marketTable(x.markets, "Typical distance")}
+      <p class="cap">The nearest Aldi or Lidl is typically ${distance(x.discount)} away. Across Liverpool it is ${distance(facts.city.discount)}.</p></div>
+    <p class="cap">${MEASURES.market.explain} Independent shops and smaller branches aren’t included.</p>`,
   take({ x }) {
     if (!x.take) return "<h2>No takeaways</h2>";
     const rating = (r) => (r === "-" ? "Not rated yet" : `${r} out of 5`);

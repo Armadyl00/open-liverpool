@@ -113,6 +113,12 @@ function resaleTable(twice) {
     }),
   );
 }
+const marketName = (j) => `${esc(facts.markets[j].n)}, ${esc(facts.markets[j].at)}`;
+const marketTable = (list, from) =>
+  grid(
+    ["Supermarket", from],
+    list.map(([j, metres]) => [marketName(j), distance(metres)]),
+  );
 const bettingTable = (shops) =>
   grid(
     ["", "Address"],

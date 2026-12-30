@@ -20,6 +20,11 @@ const tenth = (v) => `${v.toFixed(1)}%`;
 const share = (v) => (v < 10 ? tenth(v) : `${Math.round(v)}%`);
 const millions = (v) => `${(v / 1e6).toFixed(1)}m`;
 const signed = (v) => `${v < 0 ? "−" : "+"}${Math.abs(v)}%`;
+// Rounded to 50 metres, as a postcode covers several homes.
+function distance(metres) {
+  const near = Math.round(metres / 50) * 50;
+  return near < 50 ? "Under 50 m" : near < 1000 ? `${near} m` : `${(metres / 1000).toFixed(1)} km`;
+}
 const riseWords = (v) => (v ? `${Math.abs(v)}% ${v > 0 ? "more" : "less"}` : "the same price");
 const depth = (d) => (d <= 5 ? `Most deprived ${d * 10}%` : `Least deprived ${(11 - d) * 10}%`);
 const inHundred = (v, start) => (v > 0 && v < 1 ? `${start ? "Fewer" : "fewer"} than 1 in 100` : `${Math.round(v)} in 100`);
@@ -172,6 +177,20 @@ const MEASURES = {
     split: [1, 4],
     legend: ["None", "1 to 4", "5 or more"],
   },
+  market: {
+    name: "Nearest supermarket",
+    unit: "Distance to the nearest supermarket",
+    explain:
+      "This counts the bigger shops run by chains, in a straight line from the middle of each postcode. The walk will be longer.",
+    get source() {
+      return `Geolytix, ${facts.city.marketDate}, and postcode locations from Ordnance Survey. Straight-line distances`;
+    },
+    value: (x) => x.x.market,
+    city: () => facts.city.market,
+    write: distance,
+    split: [500, 1000],
+    legend: ["Under 500 m", "500 m to 1 km", "Over 1 km"],
+  },
   bets: {
     name: "Betting shop addresses",
     unit: "Betting shop addresses on the register in each ward",
@@ -316,7 +335,7 @@ const GROUPS = [
   ["People", ["older", "young", "alone", "shared", "fuel", "decile"]],
   ["Homes", ["price", "resale", "btl", "old", "giga", "flood"]],
   ["Crime", ["crimes", "crime", "stops", "fires"]],
-  ["Local", ["take", "bets", "schools", "ofsted", "gps", "stations", "sewage"]],
+  ["Local", ["market", "take", "bets", "schools", "ofsted", "gps", "stations", "sewage"]],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const TOPICS = [...CITY_TOPICS, "tax"]; // council tax is only on the street and ward pages
@@ -324,9 +343,23 @@ const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
 const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
 const PICTURED = ["nocar", "owned", "private", "decile", "social", "fuel", "crowded"]; // can be compared and shared
 const OUT_OF_100 = ["older", "young", "alone", "shared"];
-const COMPARED = ["price", "tax", "btl", "old", "giga", "flood", "crimes", "crime", "take", "fires", ...OUT_OF_100, ...PICTURED]; // known for areas as well as wards
+const COMPARED = [
+  "price",
+  "tax",
+  "btl",
+  "old",
+  "giga",
+  "flood",
+  "crimes",
+  "crime",
+  "market",
+  "take",
+  "fires",
+  ...OUT_OF_100,
+  ...PICTURED,
+]; // known for areas as well as wards
 const AREA_ONLY = ["fuel", "decile", "old", "tax", "fires"]; // published for small areas and not for wards, so a ward shows its range
-const COUNTED = ["price", "tax", "flood", "crimes", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
+const COUNTED = ["price", "tax", "flood", "crimes", "market", "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 

@@ -654,6 +654,80 @@ def broadband(city):
         x["online"] = [homes, *slow]
 
 
+# Not open to everyone, or mostly clothes.
+NOT_FOOD_SHOPS = {"Costco", "Makro", "Asda Living", "Marks and Spencer Outlet", "Marks and Spencer Clothing"}
+ACROSS_THE_RIVER = ("E08000015", "E06000050")  # Wirral, and Cheshire West and Chester
+CHAINS = {"The Co-operative Group": "Co-op", "Marks and Spencer": "M&S", "Sainsburys": "Sainsbury’s"}
+SMALL_SHOP = "< 3,013 ft2 (280m2)"
+DISCOUNT = {"Aldi", "Lidl"}
+# Spelling mistakes in the source, and addresses that don't say where the shop is.
+SHOP_STREETS = {
+    "Prestcot Road": "Prescot Road",
+    "Aighburth Road": "Aigburth Road",
+    "Longmore Lane": "Longmoor Lane",
+    "Overton Street Edge Hill": "Overton Street",
+    "Regent House": "Prescot Road",
+    "Sainsburys Centre": "Woolton",
+    "Mark Rake Lane": "Mark Rake",
+}
+
+
+def supermarkets(city):
+    """Straight-line distances from every postcode to the nearest larger chain supermarket, and to an Aldi or Lidl.
+
+    Under 280 square metres is a convenience shop, which the trading laws and the source both treat separately.
+    """
+    lands = [json.loads((RAW / f"land_{c}.json").read_text())["features"] for c in ACROSS_THE_RIVER]
+    across = shapely.union_all([build.to_local(build.shape(f["geometry"])).buffer(0) for land in lands for f in land])
+    found = [r for r in rows("shops.csv") if r["size_band"] != SMALL_SHOP and r["fascia"] not in NOT_FOOD_SHOPS]
+    on_map = city.to_map(np.array([[float(r["bng_e"]), float(r["bng_n"])] for r in found]))
+    found = [r for r, p in zip(found, on_map) if across.distance(shapely.Point(p)) > 0]
+    shops = np.array([[float(r["bng_e"]), float(r["bng_n"])] for r in found])
+    located = build.postcode_points()
+    codes = list(city.postcodes)
+    points = np.array([located[c] for c in codes], float)
+    away = np.hypot(*(points[:, None] - shops[None]).transpose(2, 0, 1))
+    cheap = np.array([r["retailer"] in DISCOUNT for r in found])
+    # Only the shops that could appear on a page: one of the five nearest to somewhere, or the nearest Aldi or Lidl.
+    order = away.argsort(1)
+    kept = sorted({*order[:, :5].flat, *np.where(cheap, away, np.inf).argmin(1)})
+    found, shops, away, cheap = [found[i] for i in kept], shops[kept], away[:, kept], cheap[kept]
+    nearest, discount = away.min(1), np.where(cheap, away, np.inf).min(1)
+
+    members = defaultdict(list)
+    for i, code in enumerate(codes):
+        area, ward = city.postcodes[code]
+        for key in ("city", ("area", area), ("ward", ward)):
+            members[key].append(i)
+    for key, x in city.everywhere():
+        some = members[key]
+        x["market"], x["discount"] = (round(float(np.median(d[some]))) for d in (nearest, discount))
+        if key[0] == "area":
+            typical = np.median(away[some], 0)
+            x["markets"] = [[int(j), round(float(typical[j]))] for j in typical.argsort()[:5]]
+
+    def name(r):
+        return "The Food Warehouse" if r["fascia"] == "The Food Warehouse" else CHAINS.get(r["retailer"], r["retailer"])
+
+    def street(r):
+        where = re.sub(r"^((Msu|Unit|Units) \S+ )?([\d/-]+[A-Za-z]?,? )?", "", r["add_one"].strip())
+        where = re.sub(r"\bRd$", "Road", where.replace("'", "’").replace("St. ", "St "))
+        return SHOP_STREETS.get(where, where)
+
+    corner = points.min(0)
+    inside = [city.outline.contains(shapely.Point(p)) for p in shops]
+    city.out["markets"] = [
+        {"n": name(r), "at": street(r), "e": round(e), "s": round(n), "x": round(x), "y": round(y)}
+        | {"in": here, "cheap": bool(c)}
+        for r, (e, n), (x, y), here, c in zip(found, shops - corner, city.to_map(shops), inside, cheap)
+    ]
+    city.out["city"]["marketDate"] = periods.words(found[0]["as_at"])
+    city.out["city"]["marketFar"] = percent(int((nearest > 1000).sum()), len(codes))
+    # Metres east and north of the corner, as three characters each, in the order of the search list.
+    assert (points - corner).max() < 36**3
+    city.points = "".join(np.base_repr(int(v), 36).zfill(3) for p in points - corner for v in p)
+
+
 # Official names that include a doctor's name are replaced with the building's.
 GP_NAMES = {
     "N82077": "Bousfield Surgery (N82077)",
@@ -884,6 +958,7 @@ def main():
         schools,
         flood,
         broadband,
+        supermarkets,
         gps,
         betting,
         sewage,
@@ -896,6 +971,7 @@ def main():
     print(f"food: {build.write('food', city.directory) / 1e6:.2f} MB")
     periods.write()
     print(f"on street: {build.write('onstreet', city.on_street) / 1e6:.2f} MB")
+    print(f"points: {build.write('points', city.points) / 1e6:.2f} MB")
     print(f"facts: {build.write('facts', city.out) / 1e6:.2f} MB")
 
 
