@@ -84,7 +84,7 @@ def test_a_failed_update_puts_everything_back(monkeypatch, tmp_path):
     monkeypatch.setattr(updates.subprocess, "run", run)
     monkeypatch.setattr(updates, "latest_sales", lambda: "2099-12")
     monkeypatch.setattr(updates, "latest_police", lambda stops=False: "2099-12")
-    monkeypatch.setattr(updates, "inflation", lambda sales: [1, 2])
+    monkeypatch.setattr(updates, "inflation", lambda sales: [1, 2, 3])
     with pytest.raises(RuntimeError):
         updates.apply()
     assert all(p.read_text() == "old" for p in (tmp_path / "raw").iterdir()) and len(list((tmp_path / "raw").iterdir())) == 6
@@ -105,7 +105,8 @@ def test_a_half_published_month_stops_the_update(monkeypatch, tmp_path):
 def test_no_page_types_in_a_date_that_moves():
     """These come from dates.js, so that one update changes them everywhere."""
     words = periods.for_site()
-    moving = [v for k, v in words.items() if k not in ("pricesRose", "salesYear", "bettingMonth") and v]
+    moving = [v for k, v in words.items() if k not in ("resales", "salesYear", "bettingMonth") and v]
+    moving += [span[k] for name, span in words["resales"].items() for k in ("label", "from", "to") if span[k] != "2005–07"]
     for path in (ROOT / "site/js").rglob("*.js"):
         # The flood file is refreshed by hand, so its date can match one of these by chance.
         text = re.sub("const FLOOD_DATE = .*", "", path.read_text(encoding="utf-8"))
@@ -182,3 +183,11 @@ def test_interrupted_police_download_keeps_the_existing_cache(tmp_path):
         updates.fetch.save(path, ["month"], rows())
     assert path.read_text() == "last complete download"
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_repeat_sale_groups_move_on_together(monkeypatch):
+    first, middle, last = periods.RESOLD
+    assert first == (2005, 2007)
+    assert middle == (last[0] - 10, last[1] - 10) and last[1] == periods.SALES_YEAR
+    monkeypatch.setattr(periods, "NOW", periods.NOW | {"prices": [80, 100, 150]})
+    assert [span["inflation"] for span in periods.resales().values()] == [50, 25, 88]

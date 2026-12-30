@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 import shapely
-from periods import RESOLD_FROM, SALES
+from periods import RESOLD, SALES, SPANS
 from shapely.geometry import shape
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -121,33 +121,38 @@ def test_no_figure_is_hidden_for_having_few_cases(place):
         assert x["btl"] == round(100 * x["btlSales"] / x["sales"])
         assert x["crime"] is not None and x["court"] is not None
     for x in found["wards"]:
-        assert x["resale"] == x["twice"]["all"][0]
+        assert all(x["twice"][span]["all"][1] > 0 for span in SPANS)
         assert x["stops"] == round(100 * dict(x["stopResults"])["No further action"] / x["stopCount"])
 
 
 def test_repeat_sales_match_the_source():
-    """Counted again from the sales file for the wards with the fewest homes sold in both periods."""
+    """Every ward counted again from the sales file, in each of the three comparisons."""
     path = ROOT / "raw/sales.csv"
     if not path.exists():
         pytest.skip("run pipeline/fetch.py first")
-    first, last = {}, {}
+    sold = {}
     with path.open(encoding="utf-8") as f:
-        sales = sorted((r for r in csv.DictReader(f) if r["council"] == "Liverpool"), key=lambda r: r["date"])
-    for r in sales:
-        if r["category"] == "A" and r["type"] in "DSTF" and r["postcode"] and r["number"]:
-            home = r["postcode"].replace(" ", ""), r["number"], r["flat"], r["street"], r["type"] == "F"
-            if r["date"] < "2008":
-                first.setdefault(home, int(r["price"]))
-            elif RESOLD_FROM <= int(r["date"][:4]) and r["date"] < SALES[1]:
-                last[home] = int(r["price"])
-    changes = {}
-    for home in first.keys() & last.keys():
-        if place := postcodes.get(home[0]):
-            ward = place[1] if len(place) == 2 else core["areas"][place[0]]["w"]
-            changes.setdefault(ward, []).append(last[home] / first[home] - 1)
-    for i, x in enumerate(facts["wards"]):
-        expected = [round(100 * statistics.median(changes[i])), len(changes[i]), sum(c < 0 for c in changes[i])]
-        assert x["twice"]["all"] == expected, core["wards"][i]["n"]
+        for r in csv.DictReader(f):
+            if r["council"] == "Liverpool" and r["category"] == "A" and r["type"] in "DSTF" and r["postcode"] and r["number"]:
+                if r["date"] < SALES[1]:
+                    home = r["postcode"].replace(" ", ""), r["number"], r["flat"], r["street"], r["type"] == "F"
+                    sold.setdefault(home, []).append((r["date"], int(r["price"])))
+    groups = {"decade": (RESOLD[1], RESOLD[2]), "before": (RESOLD[0], RESOLD[1]), "whole": (RESOLD[0], RESOLD[2])}
+    assert groups.keys() == SPANS.keys()
+    for span, (early, late) in groups.items():
+        everyone, changes = [], {}
+        for home, sales in sold.items():
+            old, new = ([s for s in sales if start <= int(s[0][:4]) <= end] for start, end in (early, late))
+            if old and new:
+                change = max(new, key=lambda s: s[0])[1] / min(old, key=lambda s: s[0])[1] - 1
+                everyone.append(change)
+                if place := postcodes.get(home[0]):
+                    ward = place[1] if len(place) == 2 else core["areas"][place[0]]["w"]
+                    changes.setdefault(ward, []).append(change)
+        summary = lambda v: [round(100 * statistics.median(v)), len(v), sum(c < 0 for c in v)]
+        assert facts["city"]["twice"][span]["all"] == summary(everyone)
+        for i, x in enumerate(facts["wards"]):
+            assert x["twice"][span]["all"] == summary(changes[i]), (span, core["wards"][i]["n"])
 
 
 def test_parts_add_up_to_the_city():
@@ -157,15 +162,16 @@ def test_parts_add_up_to_the_city():
     assert sum(t[1] for t in city["crimeTypes"]) == city["crimes"]
     assert sum(t[1] for t in city["outcomeTypes"]) == city["outcomeCrimes"]
     assert sum(city["ratings"]["Liverpool"]) == city["take"]
-    pairs = city["twice"]
-    assert pairs["house"][1] + pairs["flat"][1] == pairs["all"][1] > 1500 and pairs["new"][1] <= pairs["flat"][1]
-    assert sum(w["twice"].get("all", [0, 0])[1] for w in facts["wards"]) <= pairs["all"][1]
+    for span, pairs in city["twice"].items():
+        assert pairs["house"][1] + pairs["flat"][1] == pairs["all"][1] > 1400 and pairs["new"][1] <= pairs["flat"][1]
+        assert sum(w["twice"][span]["all"][1] for w in facts["wards"]) <= pairs["all"][1]
 
 
 def test_headline_findings_still_hold():
     """The site states these in words, so a rebuild that changes them needs a person to look."""
     city = facts["city"]
-    assert 65 < 100 * city["twice"]["new"][2] / city["twice"]["new"][1] < 85
+    decade, before = city["twice"]["decade"]["all"][0], city["twice"]["before"]["all"][0]
+    assert before < 5 and decade > 50  # nearly all of the rise came in the last ten years
     assert city["btlYears"][0][1] < 20 < city["btlYears"][-2][1]
 
 

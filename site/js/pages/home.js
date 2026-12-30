@@ -2,6 +2,7 @@
 function home(params) {
   let key = CITY_TOPICS.includes(params.get("show")) ? params.get("show") : "price";
   const only = readFilters(params.get("only"));
+  if (Object.hasOwn(RESALES, params.get("period"))) resaleSpan = params.get("period");
   const button = (k) => `<button data-key="${k}">${topicName(k)}</button>`;
   header("home", "");
   main.innerHTML = `<div class="home"><div class="side">${boroughs()}
@@ -9,6 +10,9 @@ function home(params) {
         <div class="tabs">${GROUPS.map(([g]) => `<button data-group="${g}">${g}</button>`).join("")}</div>
         ${GROUPS.map(([g, keys]) => `<section data-in="${g}"><h2>${g}</h2><div>${keys.map(button).join("")}</div></section>`).join("")}</div></div>
     <div class="stage"><div class="finding" aria-live="polite"><h1 tabindex="-1" class="headline"></h1><p class="explain"></p></div>
+      <div class="pick periods" role="group" aria-label="Years to compare" hidden>${Object.entries(RESALES)
+        .map(([span, { label }]) => `<button data-span="${span}">${label}</button>`)
+        .join("")}</div>
       ${finderHtml()}
       <div class="map" role="region" aria-label="Map of ${borough.name}. The lists below give the highest and lowest areas."></div></div></div>
     <div class="w facts"></div>`;
@@ -57,6 +61,8 @@ function home(params) {
     marks[key]?.addTo(m.map);
     legendBox.innerHTML = legend(key) + (marks[key] ? `<p class="keynote">Dots are supermarkets</p>` : "");
     m.layer.redraw();
+    $(".periods").hidden = key !== "resale";
+    main.querySelectorAll("[data-span]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.span === resaleSpan));
     $(".headline").textContent = HEADLINES[key]();
     $(".explain").textContent = EXPLAINS[key]?.() || MEASURES[key].explain || "";
     const lists = (LISTS[key] || highAndLow)(key);
@@ -84,9 +90,13 @@ function home(params) {
     remember();
     document.title = `${topicName(key)} in ${borough.name} | Open Liverpool`;
   };
-  function remember() {
+  function chosen() {
     const filters = filterable() && writeFilters(only);
-    const query = filters ? `&only=${filters}` : "";
+    const period = key === "resale" && resaleSpan !== "decade" ? `&period=${resaleSpan}` : "";
+    return (filters ? `&only=${filters}` : "") + period;
+  }
+  function remember() {
+    const query = chosen();
     history.replaceState(history.state, "", topicUrl(key) + query);
     linkBoroughs(query);
   }
@@ -99,6 +109,13 @@ function home(params) {
     remember();
   });
   main.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => pick(b.dataset.key)));
+  main.querySelectorAll("[data-span]").forEach((b) =>
+    b.addEventListener("click", () => {
+      resaleSpan = b.dataset.span;
+      fill();
+      remember();
+    }),
+  );
   // On phones the groups are tabs, and each opens on its first topic.
   main.querySelectorAll("[data-group]").forEach((b) =>
     b.addEventListener("click", () => {
@@ -107,7 +124,7 @@ function home(params) {
     }),
   );
   fill();
-  linkBoroughs(only.size ? `&only=${writeFilters(only)}` : "");
+  linkBoroughs(chosen());
   return `${topicName(key)} in ${borough.name} | Open Liverpool`;
 }
 
@@ -304,7 +321,7 @@ const sum = (list) => list.reduce((x, y) => x + y);
 const HEADLINES = {
   price: () => `The typical ${borough.name} home sold for ${pounds(cityGet("price"))} in the three years to ${WHEN.salesTo}`,
   resale: () =>
-    `Homes bought in 2005–07 typically sold for ${facts.city.resale}% more in ${WHEN.resold}. Inflation was ${PRICES_ROSE}%`,
+    `Homes sold around ${RESALES[resaleSpan].first} typically sold for ${riseWords(cityGet("resale"))} around ${RESALES[resaleSpan].last}. Inflation was ${RESALES[resaleSpan].inflation}%`,
   btl: () => `${cityGet("btl")}% of residential sales were buy-to-lets, company purchases or repossessions`,
   old: () => `${show("old", cityGet("old"))} of ${borough.name} homes ${MEASURES.old.house}`,
   giga: () => `${show("giga", cityGet("giga"))} of ${borough.name} homes ${MEASURES.giga.house}`,
@@ -353,8 +370,9 @@ const EXPLAINS = {
     return `${MEASURES.sewage.explain} These empty into the Mersey, the sea, the River Alt and other local waterways. ${part} weren’t monitored all year, so they may have spilled more.`;
   },
   resale() {
-    const [, homes, less] = facts.city.twice.new;
-    return `Of ${homes} flats bought new, ${percent(less, homes)}% sold for less than they cost.`;
+    const { from, to } = RESALES[resaleSpan];
+    const [, homes, less] = facts.city.twice[resaleSpan].flat;
+    return `This follows the same homes, sold in ${from} and again in ${to}. Of ${number(homes)} flats, ${percent(less, homes)}% sold for less than before.`;
   },
   stops: () =>
     `About ${Math.round(facts.city.stops / 10)} in 10 ended with no further action. Busy places have more searches partly because so many people pass through. Searches with no recorded location aren’t counted.`,
@@ -384,7 +402,7 @@ const shareBars = (title, names, shares) =>
   )}`;
 const CHARTS = {
   price: () => priceHistory(),
-  resale: () => resaleTable(facts.city.twice),
+  resale: () => resaleTables(facts.city),
   btl() {
     const bars = facts.city.btlYears.map(([year, v]) => [v, narrow() ? `’${year % 100}` : year]);
     return `<h2>Share of sales each year</h2>${columns(bars, whole, "Share of sales each year")}
@@ -556,14 +574,14 @@ const unratedCouncils = () => facts.city.unrated.filter(([council], i) => i < 5 
 
 const LISTS = {
   resale(key) {
-    const lost = ({ x }) => x.twice.all[2] / x.twice.all[1];
+    const lost = ({ x }) => resold(x)[2] / resold(x)[1];
     const wards = placesIn(key);
     return (
       list("Biggest rise", ranked(key, 1)) +
-      list("Smallest rise", ranked(key, -1)) +
+      list(Math.min(...wards.map((w) => get(w, key))) < 0 ? "Biggest fall" : "Smallest rise", ranked(key, -1)) +
       list(
         "Most sold for less",
-        top5(wards, lost).map((w) => [placeLink(w, key), `${w.x.twice.all[2]} of ${w.x.twice.all[1]}`]),
+        top5(wards, lost).map((w) => [placeLink(w, key), `${resold(w.x)[2]} of ${resold(w.x)[1]}`]),
       )
     );
   },

@@ -193,6 +193,7 @@ function draw(page, codes, query) {
   maps.forEach((m) => m.map.remove());
   maps = [];
   const params = new URLSearchParams(query || "");
+  resaleSpan = "decade";
   // Only links with a custom street label need the search index before rendering.
   if (!index && ((page === "area" && params.has("street")) || (page === "compare" && (params.has("a") || params.has("b"))))) {
     const current = turn;

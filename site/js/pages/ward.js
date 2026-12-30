@@ -65,7 +65,7 @@ function ward(code, params) {
       older: `${v} of people are aged 65 or over, compared with ${city} across ${borough.name}.`,
       crimes: `${v} of the ${city} crimes police recorded in ${borough.name} from ${WHEN.crimes}.`,
       price: `A typical home sold for ${v}, compared with ${city} across ${borough.name}, from ${WHEN.sales}.`,
-      resale: `${homesResold(w)} sold in 2005–07 and again in ${WHEN.resold} typically sold for ${riseWords(w.x.resale)}. Across ${borough.name} it was ${riseWords(facts.city.resale)}. Inflation over that time was ${PRICES_ROSE}%.`,
+      resale: `${homesResold(resold(w.x)[1])} sold in ${RESALES.decade.from} and again in ${RESALES.decade.to} typically sold for ${riseWords(resold(w.x)[0])}. Across ${borough.name} it was ${riseWords(cityGet(key))}. Inflation over that time was ${RESALES.decade.inflation}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
       flood: `${v} of the ${city} ${borough.name} addresses at medium or high risk of flooding. ${MEASURES.flood.explain}`,

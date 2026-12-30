@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from periods import for_site
 from playwright.sync_api import expect
 from test_data import core, facts
 
@@ -356,16 +357,44 @@ def test_no_place_is_left_grey_for_having_few_cases(visit, topic):
 
 
 def test_a_ward_with_few_resold_homes_shows_the_figure_and_the_count(visit):
-    i, x = min(enumerate(facts["wards"]), key=lambda w: w[1]["twice"]["all"][1])
-    change, homes, _ = x["twice"]["all"]
+    i, x = min(enumerate(facts["wards"]), key=lambda w: w[1]["twice"]["decade"]["all"][1])
+    change, homes, _ = x["twice"]["decade"]["all"]
     assert homes < 10
     ward = core["wards"][i]
     page = visit(f"#/ward/{ward['c']}?show=resale", width=390)
-    expect(page.locator(".sentence")).to_contain_text(f"The {homes} homes sold in 2005–07")
+    expect(page.locator(".sentence")).to_contain_text(f"The {homes} homes sold in {for_site()['resales']['decade']['from']}")
     expect(page.locator(".sentence")).to_contain_text(f"{abs(change)}%")
     # One unusual sale can move it a lot, so it isn't ranked.
     page = visit("#/?show=resale")
     expect(page.locator(".lists")).not_to_contain_text(ward["n"])
+
+
+def test_choosing_the_years_to_compare(visit):
+    resales, twice = for_site()["resales"], facts["city"]["twice"]
+    page = visit("#/?show=resale", width=390)
+    headline, periods = page.locator(".headline"), page.locator(".periods")
+    expect(headline).to_contain_text(f"{twice['decade']['all'][0]}% more")
+    expect(headline).to_contain_text(f"Inflation was {resales['decade']['inflation']}%")
+    before = page.locator(".maplegend").inner_text()
+    periods.get_by_role("button", name=resales["before"]["label"]).click()
+    expect(headline).to_contain_text(f"{abs(twice['before']['all'][0])}% less")
+    expect(headline).to_contain_text(f"Inflation was {resales['before']['inflation']}%")
+    assert page.locator(".maplegend").inner_text() != before
+    assert "period=before" in page.url
+    expect(page.locator(".lists")).to_contain_text("Biggest fall")
+    page.reload()
+    expect(headline).to_contain_text(f"{abs(twice['before']['all'][0])}% less")
+    expect(periods.locator("[aria-pressed=true]")).to_have_text(resales["before"]["label"])
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    # The other borough keeps the years. Another topic, or another page, starts from the latest ten years.
+    assert "period=before" in page.locator(".boroughs a").last.get_attribute("href")
+    page.locator(".lists a").first.click()
+    expect(page.locator(".sentence")).to_contain_text(f"again in {resales['decade']['to']}")
+    rows = page.locator(".resales > table tbody tr")
+    expect(rows).to_have_count(3)
+    for row, span in zip(rows.all(), resales.values()):
+        expect(row).to_contain_text(f"+{span['inflation']}%")
+    expect(visit("#/?show=price").locator(".periods")).to_be_hidden()
 
 
 def test_an_area_with_few_sales_shows_its_share_and_the_count(visit):
@@ -594,11 +623,11 @@ def test_other_parts_of_a_street_keep_the_figure(visit):
     expect(page.locator("h1")).to_have_text("Smithdown Road")
 
 
-def test_falling_prices_still_draw_a_bar(visit):
-    ward = next(i for i, w in enumerate(facts["wards"]) if (w["resale"] or 0) < -5)
+def test_a_small_price_change_still_draws_a_bar(visit):
+    ward = next(i for i, w in enumerate(facts["wards"]) if abs(w["twice"]["decade"]["all"][0]) < 10)
     code = next(a["c"] for a in core["areas"] if a["w"] == ward)
     page = visit(f"#/area/{code}?show=resale")
-    assert page.locator("tr[data-key=resale] .meter i").bounding_box()["width"] > 4
+    assert page.locator("tr[data-key=resale] .meter i").bounding_box()["width"] > 1
 
 
 def test_limits_open_by_topic(visit):
