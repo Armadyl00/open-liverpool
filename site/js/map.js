@@ -404,7 +404,9 @@ const OL = (() => {
       dragging: !L.Browser.mobile,
       maxBounds: boxBounds(view.at.core.box).pad(0.6),
       maxBoundsViscosity: 0.8,
-      zoomAnimation: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+      // A quick second tap can start a zoom just before a card link removes the map.
+      // Finish mobile zooms synchronously so Leaflet never moves a removed pane.
+      zoomAnimation: !L.Browser.mobile && !matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
     L.control.zoom({ position: "topright", zoomInTitle: "Zoom in", zoomOutTitle: "Zoom out" }).addTo(map);
     L.control

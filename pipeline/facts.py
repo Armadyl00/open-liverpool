@@ -531,8 +531,16 @@ def loose_key(name):
     return re.sub(r"\bSAINT\b", "ST", street_key(name)).replace(" ", "")
 
 
+def street_sale_flags(used):
+    """Whether every sale used is a flat, and a small address count when it is safe and useful to show."""
+    flats = bool(used) and all(r["type"] == "F" for r in used)
+    addresses = {r["number"] or r["postcode"] for r in used}
+    concentrated = len(used) >= 5 and flats and len(addresses) <= 2
+    return flats, len(addresses) if concentrated else 0
+
+
 def on_street(city):
-    """[Residential sales, median, food businesses, standard sales] in street search order.
+    """[Residential sales, median, food businesses, standard sales, all flats, address count] in street order.
 
     Police move incidents to anonymised map points. Their labels cannot measure crime on a named street.
     """
@@ -556,9 +564,9 @@ def on_street(city):
             place = city.find(r["postcode"])
             if place and (i := match(r["street"], place[0])) is not None:
                 if r["category"] == "A":
-                    prices[i].append(int(r["price"]))
+                    prices[i].append(r)
                 else:
-                    others[i].append(int(r["price"]))
+                    others[i].append(r)
     for row in city.directory["places"]:
         # The food page looks streets up by name alone, so a shared name gets no count.
         if row[7] and len(named[street_key(row[7])]) == 1:
@@ -566,9 +574,11 @@ def on_street(city):
     city.on_street = []
     for i, (name, _) in enumerate(city.streets):
         shared = len(named[street_key(name)]) > 1
-        middle = build.median_price(prices[i] or others[i])
+        used = prices[i] or others[i]
+        middle = build.median_price([int(r["price"]) for r in used])
         sold = len(prices[i]) + len(others[i])
-        city.on_street.append([sold, middle, None if shared else food[i], len(prices[i])])
+        flats, addresses = street_sale_flags(used)
+        city.on_street.append([sold, middle, None if shared else food[i], len(prices[i]), flats, addresses])
     # Carry sales across two spellings of the same road, without copying unrelated food links.
     original = [r[:] for r in city.on_street]
     for i, (name, areas) in enumerate(city.streets):
@@ -578,7 +588,7 @@ def on_street(city):
         if len(aliases) == 1:
             source = original[aliases[0]]
             city.on_street[i][:2] = source[:2]
-            city.on_street[i][3] = source[3]
+            city.on_street[i][3:] = source[3:]
 
 
 RESULTS = {
@@ -964,9 +974,9 @@ def pharmacy_name(name):
 
 
 def services(city):
-    """Straight-line distances from every postcode to the nearest bank, Post Office, pharmacy and council library.
+    """Straight-line distances from every postcode to the nearest bank, Post Office, pharmacy, council library and station.
 
-    A place is put in the middle of its own postcode, except for banks, which are on OpenStreetMap.
+    A place is put in the middle of its own postcode, except for banks and stations, which have their own coordinates.
     """
     grid = {}
     with zipfile.ZipFile(RAW / "codepo.zip") as z:
@@ -980,7 +990,18 @@ def services(city):
     on_map = np.array([build.local(float(r["lon"]), float(r["lat"])) for r in branches])
     known, positions = list(grid), np.array(list(grid.values()), float)
     beside = lambda at: known[np.hypot(*(positions - at).T).argmin()]  # a bank's nearest postcode, to tell branches apart
+    with (RAW / "stations.csv").open(encoding="utf-8") as f:
+        stations = list(csv.DictReader(f))
+    year = max(k for k in stations[0] if "/" in k)
+    assert any(r["council"] == "Knowsley" for r in stations), "Refresh stations.csv with pipeline/fetch.py"
     places = {
+        "rail": [
+            (r["station"].removesuffix(" (Merseyside)"), "", (int(r["easting"]), int(r["northing"])))
+            for r in stations
+            if r["council"] not in {"Wirral", "Cheshire West and Chester", "Fylde", "Blackpool"}
+            and r[year].isdigit()
+            and int(r[year]) > 0
+        ],
         "bank": [(r["name"].replace("'", "’"), beside(at), at) for r, at in zip(branches, city.to_grid(on_map))],
         "post": [
             (re.sub(r" \(.*\)$", "", r["name"]).replace(" And ", " and "), r["postcode"])

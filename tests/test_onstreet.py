@@ -5,6 +5,7 @@ import statistics
 from urllib.parse import quote
 
 import pytest
+from facts import street_sale_flags
 from playwright.sync_api import expect
 from test_data import ROOT, SALES, core, data, facts, postcodes, search
 from test_site import look_up
@@ -12,6 +13,27 @@ from test_site import look_up
 pytest_plugins = ["test_site"]
 
 STREETS = data("onstreet")
+
+
+def sale(kind="F", number="5", postcode="L1 4BT"):
+    return {"type": kind, "number": number, "postcode": postcode}
+
+
+@pytest.mark.parametrize(
+    "used, expected",
+    [
+        ([], (False, 0)),
+        ([sale()], (True, 0)),
+        ([sale()] * 4, (True, 0)),
+        ([sale(number=n) for n in ["5", "X1"] * 2 + ["5"]], (True, 2)),
+        ([sale()] * 5, (True, 1)),
+        ([sale(number=str(n)) for n in range(5)], (True, 0)),
+        ([sale()] * 4 + [sale(kind="T")], (False, 0)),
+        ([sale(number="")] * 5, (True, 1)),
+    ],
+)
+def test_flat_and_address_flags(used, expected):
+    assert street_sale_flags(used) == expected
 
 
 def street(name):
@@ -30,10 +52,13 @@ def raw(name):
 
 def test_every_street_has_a_row():
     assert len(STREETS) == len(search["streets"])
-    for sales, price, _, standard in STREETS:
+    for sales, price, _, standard, flats, addresses in STREETS:
         assert 0 <= standard <= sales
         assert (price is None) == (sales == 0)  # any recorded sale gives a price
         assert price is None or price > 0
+        assert isinstance(flats, bool)
+        assert 0 <= addresses <= 2
+        assert not addresses or (flats and (standard or sales) >= 5)
 
 
 def test_bold_street_matches_the_food_directory():
@@ -42,7 +67,7 @@ def test_bold_street_matches_the_food_directory():
 
 def test_a_street_price_matches_the_source():
     name = "AIGBURTH ROAD"  # also the example in the README
-    sales, price, _, base = street("Aigburth Road")
+    sales, price, _, base, *_ = street("Aigburth Road")
     matched = [r for r in raw("sales.csv") if r["street"] == name and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]]
     standard = [int(r["price"]) for r in matched if r["category"] == "A"]
     assert (sales, price, base) == (len(matched), round(statistics.median(standard)), len(standard))
@@ -61,6 +86,23 @@ def test_matching_residential_transactions_include_both_categories():
         assert street(name)[3] == len(standard)
 
 
+def test_seel_street_flags_only_the_standard_flat_sales():
+    row = street("Seel Street")
+    matched = [
+        r for r in raw("sales.csv") if r["street"] == "SEEL STREET" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
+    ]
+    standard = [r for r in matched if r["category"] == "A"]
+    assert row[0] == len(matched) == 26
+    assert row[1] == round(statistics.median(int(r["price"]) for r in standard)) == 58000
+    assert row[3] == len(standard) == 9
+    assert {r["number"] or r["postcode"] for r in standard} == {"5", "X1 LIVERPOOL ONE"}
+    assert sum(r["number"] == "5" for r in standard) == 5
+    assert sum(r["number"] == "X1 LIVERPOOL ONE" for r in standard) == 4
+    assert row[4:] == [True, 2]
+    published = (ROOT / "site/data/onstreet.js").read_text(encoding="utf-8")
+    assert "X1 LIVERPOOL ONE" not in published and "L1 4BT" not in published
+
+
 # Each kind of street, by (sales, standard sales), with the words its page should use.
 @pytest.mark.parametrize(
     "kind, words",
@@ -75,7 +117,7 @@ def test_matching_residential_transactions_include_both_categories():
 )
 def test_every_recorded_sale_gives_a_street_price(visit, kind, words):
     names = [n for n, _ in search["streets"]]
-    (name, places), (sales, price, _, standard) = next(
+    (name, places), (sales, price, _, standard, flats, _) = next(
         (s, x) for s, x in zip(search["streets"], STREETS) if kind(x[0], x[3]) and names.count(s[0]) == 1
     )
     page = visit(f"#/area/{core['areas'][places[0]]['c']}?street={quote(name)}", width=390)
@@ -83,9 +125,10 @@ def test_every_recorded_sale_gives_a_street_price(visit, kind, words):
     expect(box).to_contain_text(words)
     expect(box).not_to_contain_text("Too few")
     if (standard or sales) == 1:
-        expect(box).to_contain_text(f"Sold for £{price:,}")
+        expect(box).to_contain_text(f"{'Flat sold' if flats else 'Sold'} for £{price:,}")
     elif sales:
-        expect(box).to_contain_text(f"£{int(price / 1000 + 0.5) * 1000:,} street median")
+        label = "median flat price" if flats else "street median"
+        expect(box).to_contain_text(f"£{int(price / 1000 + 0.5) * 1000:,} {label}")
 
 
 def test_streets_spelt_differently_in_the_records_still_match():
@@ -93,11 +136,11 @@ def test_streets_spelt_differently_in_the_records_still_match():
     sold = sum(
         r["street"] == "ST MARYS ROAD" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1] for r in raw("sales.csv")
     )
-    sales, _, food, _ = street("Saint Mary's Road")
+    sales, _, food, *_ = street("Saint Mary's Road")
     assert sales == sold > 0 and food > 30
     assert street("Van Dyke Street")[0] > 0  # VANDYKE STREET
     both = [x for (n, _), x in zip(search["streets"], STREETS) if n in ("St Oswalds Street", "Saint Oswalds Street")]
-    assert len(both) == 3 and all(row[:2] == both[0][:2] for row in both)
+    assert len(both) == 3 and all(row[:2] == both[0][:2] and row[3:] == both[0][3:] for row in both)
     assert [row[2] for row in both].count(None) == 2  # no food link for a shared name
 
 

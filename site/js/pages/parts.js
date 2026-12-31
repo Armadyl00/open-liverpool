@@ -2,7 +2,7 @@
 // The first figure in each part is the one the map starts on. People and Crime open with charts, so theirs has no row.
 const PARTS = {
   homes: ["Homes", ["price", "owned", "private", "social", "old", "tax", "electricity", "gas", "giga", "flood", "btl", "resale"]],
-  local: ["Local", ["market", "bank", "post", "pharmacy", "library", "hurt", "take", "gps", "schools", "bets"]],
+  local: ["Local", ["market", "bank", "post", "pharmacy", "library", "rail", "hurt", "take", "gps", "schools", "bets"]],
   crime: ["Crime", ["crimes", "crime", "stops", "fires"]],
   people: [
     "People",

@@ -193,7 +193,8 @@ def test_picker_shows_whole_names_on_a_phone(web, page):
 
 def test_back_returns_to_the_same_place(web, page):
     page.goto(web + "?show=take")
-    page.mouse.wheel(0, 900)
+    expect(page.locator(".home .map .leaflet-pane").first).to_be_attached()
+    page.evaluate("window.scrollTo(0, 900)")
     until(page, "history.state && history.state.y === Math.round(scrollY) && scrollY > 200")
     page.locator("nav a").first.evaluate("a => a.click()")
     expect(page.locator(".compare")).to_be_visible()

@@ -15,6 +15,7 @@ def test_counts(prefix):
         assert d["twoCars"] + d["noCar"] <= d["carsBase"]
         assert d["spare"] <= d["bedsBase"] and d["carers"] <= d["overFive"] and d["disabled"] <= d["people"]
         assert sum(d[k] for k in health_keys) == d["healthBase"]
+    assert facts["city"]["census"]["olderAlone"] == (19873 if prefix else 25627)
     expected = {
         "": [231830, 150332, 65142, 29077, 9707],
         "sefton/": [129449, 90164, 40057, 14953, 4610],

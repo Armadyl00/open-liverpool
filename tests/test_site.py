@@ -43,7 +43,7 @@ def visit(browser, server):
 
     def go(hash="#/", base=None, width=1280, **options):
         page = browser.new_context(viewport={"width": width, "height": 800}, accept_downloads=True, **options).new_page()
-        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("pageerror", lambda e: errors.append(f"{e}\n{e.stack}"))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
         page.goto((base or server) + hash)
         page.wait_for_selector("h1", state="attached")
@@ -53,7 +53,7 @@ def visit(browser, server):
     yield go
     for page in pages:
         page.context.close()
-    assert not errors
+    assert not errors, "\n".join(errors)
 
 
 def look_up(page, text):
@@ -190,6 +190,7 @@ TOPICS = [
     "post",
     "pharmacy",
     "library",
+    "rail",
     "take",
     "bets",
     "schools",
@@ -914,6 +915,19 @@ def test_postcode_scope_survives_refresh_and_comparison(visit):
     page.reload()
     expect(page.locator(".around")).to_contain_text("streets")
     expect(page.locator(".onstreet")).to_be_hidden()
+
+
+@pytest.mark.parametrize("width,text_size", [(1280, "100%"), (390, "100%"), (390, "200%")])
+def test_flat_street_price_and_address_count(visit, width, text_size):
+    page = visit(width=width)
+    look_up(page, "Seel Street")
+    box = page.locator(".onstreet")
+    expect(box.locator(".value").first).to_have_text("£58,000 median flat price")
+    expect(box).to_contain_text("26 residential sales matched.")
+    expect(box).to_contain_text("The price uses 9 standard sales.")
+    expect(box).to_contain_text("All 9 sales are at 2 addresses.")
+    page.evaluate("size => document.documentElement.style.fontSize = size", text_size)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def test_numbered_street_and_duplicate_comparison(visit):
