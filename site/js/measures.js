@@ -211,9 +211,9 @@ const MEASURES = {
     unit: "Homes built before 1900",
     house: "were built before 1900",
     source: "Council Tax records, 2026",
-    value: (x) => x.age?.[0] ?? null,
+    value: (x) => x.age?.[0] ?? x.x.old ?? null,
     city: () => core.cityAge[0],
-    write: (v) => (v > 95 ? "Over 95%" : v < 5 ? "Under 5%" : whole(v)),
+    write: whole,
     split: [10, 50],
   },
   giga: {
@@ -512,10 +512,10 @@ const MEASURES = {
     split: [30, 40],
   }),
   shared: outOf("living", 2, {
-    name: "Shared or student homes",
-    unit: "Homes shared by people who aren’t one family",
-    explain: "These are homes shared by students, housemates or others who aren’t one family.",
-    house: "were shared by people who weren’t one family",
+    name: "Other households without dependent children",
+    unit: "Other households without dependent children",
+    explain: "Includes groups of adults who live together, such as housemates or all-student households.",
+    house: "were in the Census’s other households group and had no dependent children",
     split: [4, 10],
   }),
   young: outOf("aged", 1, {
@@ -622,7 +622,7 @@ const COMPARED = [
   ...OUT_OF_100,
   ...PICTURED,
 ]; // known for areas as well as wards
-const AREA_ONLY = ["fuel", "decile", "old", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
+const AREA_ONLY = ["fuel", "decile", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
 const COUNTED = ["price", "tax", "electricity", "gas", "flood", "crimes", "hurt", "market", ...SERVICES, "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];

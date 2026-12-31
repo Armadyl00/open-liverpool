@@ -147,6 +147,32 @@ def ward_areas(city):
         x["areas"] = [[a, int(len(found) > 1)] for a, found in sorted(wards_of.items()) if i in found]
 
 
+def ward_house_ages(city):
+    """Estimate the pre-1900 share using each ward's fraction of Census households in each small area."""
+    ages = build.house_ages(city.index)
+    households = build.census("ts045", "oa")
+    total = build.column(next(iter(households.values())), "Total: All households")
+    ward_of = build.output_wards()
+    weights = defaultdict(Counter)
+    for row in rows("broadband.csv"):
+        if row["lsoa"] in city.index:
+            oa = row["output_area"]
+            weights[row["lsoa"]][ward_of[oa]] += int(households[oa][total])
+    if weights.keys() != city.index.keys():
+        raise ValueError("Missing household weights for some small areas")
+
+    older, known = Counter(), Counter()
+    for area, wards in weights.items():
+        area_households = wards.total()
+        for ward, homes in wards.items():
+            fraction = homes / area_households
+            older[ward] += ages[area][0] * fraction
+            known[ward] += sum(ages[area]) * fraction
+    for ward, x in zip(city.wards, city.out["wards"], strict=True):
+        code = ward["c"]
+        x["old"] = percent(older[code], known[code])
+
+
 def council_tax(city):
     """The average full bill, and what share of the typical sold price it is. Not published for wards."""
     number = lambda v: int(v) if v.isdigit() else 0  # the source hides counts under 5
@@ -271,7 +297,7 @@ PEOPLE = {
             [*(f"Aged {a} to {a + 4} years" for a in range(65, 85, 5)), "Aged 85 years and over"],
         ],
     ),
-    # Living alone, one family, people who aren't one family, and other homes with children.
+    # One person, one family, and other households with or without dependent children.
     "living": (
         "ts003",
         [
@@ -321,8 +347,8 @@ ETHNIC_GROUPS = [
 
 
 def people(city):
-    """Ages, who shares a home, religion and ethnic group out of 100, then how many people are in each detailed ethnic group."""
-    shares = [(name, table, groups, build.in_hundred) for name, (table, groups) in PEOPLE.items()]
+    """Whole shares for ages, households and religion. Counts for the main and detailed ethnic groups."""
+    shares = [(name, table, groups, list if name == "ethnic" else build.in_hundred) for name, (table, groups) in PEOPLE.items()]
     for name, table, groups, show in [*shares, ("ethnicity", "ts021", ETHNIC_GROUPS, list)]:
         small, whole = build.census(table), build.census(table, "ltla")[CITY]
         columns = [[build.column(whole, words) for words in group] for group in groups]
@@ -1360,6 +1386,7 @@ def main():
     city = City()
     for step in (
         ward_areas,
+        ward_house_ages,
         council_tax,
         buy_to_let,
         sold_twice,
