@@ -254,7 +254,8 @@ const ofstedList = (
     .sort((a, b) => a.n.localeCompare(b.n))
     .map(ofstedEntry)
     .join("")}</ul>`;
-const ofsted = (list) => `<section><h2>Ofsted results</h2>${ofstedList(list)}</section>`;
+const ofsted = (list) =>
+  list.length ? `<section><h2>Ofsted results</h2>${ofstedList(list)}</section>` : "<p>No schools are listed for this ward.</p>";
 
 // How likely the land around an address is to flood in any year, and how many addresses that covers.
 const floodTable = ({ risk }) => {
