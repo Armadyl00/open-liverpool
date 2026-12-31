@@ -55,9 +55,10 @@ def test_boroughs_and_wards(visit, width):
 
 
 @pytest.mark.parametrize("kind", ["area", "ward"])
-def test_local_census(visit, kind):
-    code = data("core")[kind + "s"][0]["c"]
-    page = visit(f"#/{kind}/{code}", width=390)
+@pytest.mark.parametrize("prefix, borough", [("", "Liverpool"), ("sefton/", "Sefton")])
+def test_local_census(visit, kind, prefix, borough):
+    code = data(prefix + "core")[kind + "s"][0]["c"]
+    page = visit(f"#/{prefix}{kind}/{code}", width=390)
     for label, word in [
         ("Families, spare bedrooms and cars", "Lone-parent"),
         ("General health", "Very good"),
@@ -66,7 +67,9 @@ def test_local_census(visit, kind):
     ]:
         page.locator("summary").get_by_text(label, exact=True).click()
         expect(page.locator(".charted")).to_contain_text(word)
-    expect(page.locator(".charted")).to_contain_text("Age-standardised percentages for Liverpool")
+    health = page.locator("details").filter(has=page.get_by_text("General health", exact=True))
+    expect(health.get_by_role("table")).to_have_count(1)
+    expect(health.get_by_role("columnheader", name=borough)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.evaluate("document.documentElement.style.fontSize = '200%'")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
