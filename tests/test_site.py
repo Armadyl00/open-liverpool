@@ -902,6 +902,19 @@ def test_postcode_scope_survives_refresh_and_comparison(visit):
     expect(page.locator(".onstreet")).to_be_hidden()
 
 
+@pytest.mark.parametrize("width,text_size", [(1280, "100%"), (390, "100%"), (390, "200%")])
+def test_flat_street_price_and_address_count(visit, width, text_size):
+    page = visit(width=width)
+    look_up(page, "Seel Street")
+    box = page.locator(".onstreet")
+    expect(box.locator(".value").first).to_have_text("£58,000 median flat price")
+    expect(box).to_contain_text("26 residential sales matched.")
+    expect(box).to_contain_text("The price uses 9 standard sales.")
+    expect(box).to_contain_text("All 9 sales are at 2 addresses.")
+    page.evaluate("size => document.documentElement.style.fontSize = size", text_size)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def test_numbered_street_and_duplicate_comparison(visit):
     page = visit()
     look_up(page, "10 Smithdown Road, Liverpool")
