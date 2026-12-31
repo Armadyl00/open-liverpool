@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from periods import for_site
 from playwright.sync_api import expect
-from test_data import core, facts
+from test_data import core, data, facts
 
 GPS = facts["gps"]
 ROOT = Path(__file__).resolve().parent.parent
@@ -378,8 +378,30 @@ def test_all_ethnic_groups_open_as_a_table(visit, width):
     people = [int(x.replace(",", "")) for x in table.locator("tbody td:nth-child(2)").all_inner_texts()]
     assert people == here["ethnicity"]
     chinese = 100 * here["ethnicity"][6] / sum(here["ethnicity"])
-    expect(table.get_by_role("row", name="Chinese")).to_contain_text(f"{chinese:.1f}%")
+    expect(table.get_by_role("row", name="Chinese")).to_contain_text(f"{chinese:.2f}".rstrip("0").rstrip(".") + "%")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_a_small_ethnic_share_stays_visible_in_the_headline(visit):
+    ward = next(w for w in data("sefton/core")["wards"] if w["n"] == "Aintree & Maghull South")
+    page = visit(f"#/sefton/ward/{ward['c']}?show=alone", width=360)
+    row = page.locator(".mix").get_by_role("row", name="Asian", exact=False)
+    expect(row.locator(".here")).to_have_text("0.59%")
+    expect(page.locator(".mix").get_by_role("row", name="Other households without dependent children")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_all_crime_categories_show_their_counts(visit):
+    area, x = next((a, x) for a, x in zip(core["areas"], facts["areas"]) if a["n"] == "Brampton Drive")
+    page = visit(f"#/area/{area['c']}?show=crimes", width=360)
+    rows = page.locator(".mix tbody tr")
+    counts = dict(x["kinds"])
+    expected = {name: counts.get(i, 0) for i, (name, _) in enumerate(facts["city"]["crimeTypes"])}
+    expect(rows).to_have_count(13)
+    assert {
+        row.locator("th").inner_text(): int(row.locator(".here").inner_text().replace(",", "")) for row in rows.all()
+    } == expected
+    assert sum(expected.values()) == x["crimes"]
 
 
 def test_every_house_drawing_exists(visit):
@@ -586,13 +608,18 @@ def test_ward_always_lists_its_areas(visit):
 
 
 @pytest.mark.parametrize("topic", ["fuel", "decile", "old", "tax", "fires", "crimes"])
-def test_ward_lists_split_areas_and_gives_a_range(visit, topic):
+def test_ward_lists_split_areas(visit, topic):
     """Vauxhall shares most of its areas with other wards. It used to miss many of them."""
     i = next(i for i, w in enumerate(core["wards"]) if w["n"] == "Vauxhall")
     page = visit(f"#/ward/{core['wards'][i]['c']}?show={topic}")
     areas = facts["wards"][i]["areas"]
     expect(page.locator(".rank li")).to_have_count(len(areas))
     expect(page.locator(".rank small", has_text="partly in this ward")).to_have_count(sum(partly for _, partly in areas))
+    if topic == "old":
+        share = facts["wards"][i]["old"]
+        expect(page.locator(".sentence")).to_contain_text(f"An estimated {share}% of homes in this ward")
+        row = page.locator(".figures").get_by_role("row", name="Homes built before 1900")
+        expect(row.locator("td").first).to_have_text(f"{share}%")
     if topic == "fires":
         fires = [facts["areas"][a]["fires"] for a, _ in areas]
         expect(page.locator(".sentence")).to_contain_text(f"{min(fires)} to {max(fires)} in each area")
@@ -611,7 +638,7 @@ def test_ward_with_one_small_area_has_no_range(visit):
 
 def test_every_ward_range_can_be_read(visit):
     said = visit().evaluate("core.wards.flatMap((w) => AREA_ONLY.flatMap((k) => [rangeOf(w, k), rangeSentence(w, k)]))")
-    assert len(said) == 64 * 7 * 2 and not any(re.search(r"undefined|null|NaN|Infinity|Too few", s) for s in said)
+    assert len(said) == 64 * 6 * 2 and not any(re.search(r"undefined|null|NaN|Infinity|Too few", s) for s in said)
 
 
 def test_downloads(visit):
