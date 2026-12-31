@@ -18,6 +18,29 @@ def test_summaries_match_the_figures():
     assert about["wards"] == [step.about(w, more, core, facts) for w, more in zip(wards, facts["wards"])]
 
 
+@pytest.mark.parametrize(("ward_price", "borough_price"), [(188_000, 226_000), (187_500, 176_500)])
+def test_mixed_price_never_becomes_a_verdict(ward_price, borough_price):
+    ward = wards[0] | {"sold": [ward_price, 652]}
+    borough = core | {"citySold": [borough_price, 7000]}
+    summary = step.about(ward, facts["wards"][0], borough, facts)["say"][0]
+    assert "median sold price" in summary and "mix of property types" in summary
+    assert f"{step.pounds(ward_price)} from 652 sales" in summary
+    assert f"{step.pounds(borough_price)} from 7,000 sales" in summary
+    assert all(verdict not in summary for verdict in ("cheaper", "cost more", "cost about the same"))
+
+
+def test_named_place_keeps_prices_with_one_or_few_sales():
+    parts = [
+        wards[0] | {"n": "First ward", "sold": [100_000, 1]},
+        wards[1] | {"n": "Second ward", "sold": [200_000, 3]},
+        wards[2] | {"n": "Third ward", "sold": [None, 0]},
+    ]
+    summary = step.named("Example", "", parts, "wards", [0] * 3, [None] * 3, core, facts)["say"][1]
+    assert "First ward it was £100,000 from 1 sale" in summary
+    assert "Second ward it was £200,000 from 3 sales" in summary
+    assert "No standard sales in Third ward" in summary
+
+
 def rate(places):
     return int(1000 * sum(x["crimes"] for x in places) / sum(x["residents"] for x in places) + 0.5)
 

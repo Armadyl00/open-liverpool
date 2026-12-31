@@ -748,7 +748,7 @@ def test_ward_shows_every_figure_beside_the_city(visit):
     rows = 0
     for tab in ("People", "Homes", "Crime", "Local"):
         page.get_by_role("tab", name=tab).click()
-        rows += table.locator("tbody tr").count()
+        rows += table.locator(":scope > table > tbody > tr").count()
         if tab == "People":
             expect(table.get_by_role("row", name="Homes in fuel poverty")).to_contain_text(f"{fuel[0]} to {fuel[-1]}")
         if tab == "Crime":
@@ -852,7 +852,9 @@ def test_ward_gives_its_price_once_above_the_tabs(visit):
     page = visit("#/ward/E05015279")
     expect(page.locator(".side .lead")).to_contain_text("in this ward")
     expect(page.locator(".side .lead")).not_to_contain_text("£")
-    expect(page.locator(".like")).to_contain_text("typical one sold for £")
+    price = page.locator(".like p").filter(has_text=re.compile(r"median sold price was £[\d,]+ from [\d,]+ sales"))
+    expect(price).to_have_count(1)
+    expect(price).to_contain_text("mix of property types sold")
     expect(visit("#/area/E01006512").locator(".area-summary")).to_contain_text("£")
 
 

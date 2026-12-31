@@ -98,14 +98,30 @@ def area_figures(area, extra, core, facts, name):
     return [("Figure", "This area", name)] + [(label, value, there[label]) for label, value in here.items()]
 
 
-def body(title, under, rows, lists, told=None):
+def prices_by_type(sold, city_sold, borough):
+    def value(sale):
+        price, count = sale
+        return f"{pounds(price)} ({count:,} {'sale' if count == 1 else 'sales'})" if count else "No sales"
+
+    rows = "".join(
+        f'<tr><th scope="row">{label}</th><td>{value(sold[4][kind])}</td><td>{value(city_sold[4][kind])}</td></tr>'
+        for kind, label in (("T", "Terraced"), ("S", "Semi-detached"), ("D", "Detached"), ("F", "Flats"))
+    )
+    return (
+        "<section><h2>Median sold prices by property type</h2><table><thead><tr>"
+        f'<th scope="col">Property type</th><th scope="col">This ward</th><th scope="col">{escape(borough)}</th>'
+        f"</tr></thead><tbody>{rows}</tbody></table></section>"
+    )
+
+
+def body(title, under, rows, lists, told=None, detail=""):
     said = f"<section><h2>{escape(told['ask'])}</h2>{summary_of(told)}</section>" if told else ""
     table = "".join(
         f'<tr><th scope="row">{name}</th>{"".join(f"<td>{value}</td>" for value in values)}</tr>' for name, *values in rows
     )
     more = "".join(f"<section><h2>{name}</h2>{items(found)}</section>" for name, found in lists if found)
     top = f'<div class="w pad"><h1>{escape(title)}</h1><p class="mute">{under}</p>{said}'
-    return f"{top}{table and f'<table>{table}</table>'}{more}</div>"
+    return f"{top}{table and f'<table>{table}</table>'}{detail}{more}</div>"
 
 
 def page(path, title, description, content=None, canonical=None):
@@ -207,7 +223,8 @@ def borough(place):
     for i, ward in enumerate(wards):
         told = about["wards"][i]
         rows = figures(ward, facts["wards"][i])
-        rows.insert(1, ("Crimes recorded in a year", f"{facts['wards'][i]['crimes']:,}"))
+        has_sales = bool(ward["sold"][1])
+        rows.insert(int(has_sales), ("Crimes recorded in a year", f"{facts['wards'][i]['crimes']:,}"))
         if told["rate"]:
             rows.append((f"Crimes per 1,000 residents in mid-{facts['city']['residentsYear']}", f"{told['rate']:,}"))
         partly = {0: "", 1: " (partly in this ward)"}
@@ -216,8 +233,19 @@ def borough(place):
         page(
             f"{place.path}ward/{slug(ward['n'])}/",
             f"{told['ask']} | Open Liverpool",
-            f"{ward['n']} ward in {place.name} from public records: {sentence(rows)}. {about['dates']}",
-            body(ward["n"], f"Ward in {place.name}", rows, [("Small areas", inside), ("Part of", shared)], told),
+            " ".join(
+                [f"{ward['n']} ward in {place.name} from public records."]
+                + ([told["say"][0]] if has_sales else [])
+                + [f"{sentence(rows[int(has_sales) :])}. {about['dates']}"]
+            ),
+            body(
+                ward["n"],
+                f"Ward in {place.name}",
+                rows,
+                [("Small areas", inside), ("Part of", shared)],
+                told,
+                prices_by_type(ward["sold"], core["citySold"], place.name),
+            ),
         )
     for name in about["names"]:
         split = "wards" in name
