@@ -1,13 +1,13 @@
-/* The four parts of every street and ward page: People, Homes, Crime and Local. */
+/* The four parts of every street and ward page: Homes, Local, Crime and People. */
 // The first figure in each part is the one the map starts on. People and Crime open with charts, so theirs has no row.
 const PARTS = {
+  homes: ["Homes", ["price", "owned", "private", "social", "old", "tax", "electricity", "gas", "giga", "flood", "btl", "resale"]],
+  local: ["Local", ["market", "bank", "post", "pharmacy", "library", "rail", "hurt", "take", "gps", "schools", "bets"]],
+  crime: ["Crime", ["crimes", "crime", "stops", "fires"]],
   people: [
     "People",
     ["alone", "young", "older", "lifeMale", "lifeFemale", "shared", "claims", "nocar", "fuel", "crowded", "decile"],
   ],
-  homes: ["Homes", ["price", "owned", "private", "social", "old", "tax", "electricity", "gas", "giga", "flood", "btl", "resale"]],
-  crime: ["Crime", ["crimes", "crime", "stops", "fires"]],
-  local: ["Local", ["market", "bank", "post", "pharmacy", "library", "rail", "hurt", "take", "gps", "schools", "bets"]],
 };
 const CHARTED = ["alone", "young", "older", "shared", "crimes"]; // drawn in the charts, so not repeated in the table
 const partOf = (key) => Object.keys(PARTS).find((p) => PARTS[p][1].includes(key));

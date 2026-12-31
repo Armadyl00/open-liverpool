@@ -122,6 +122,7 @@ def test_cross_borough_compare_uses_each_areas_own_borough(visit):
 def test_ward_explains_borough_life_expectancy(visit, prefix, name):
     code = data(prefix + "core")["wards"][0]["c"]
     page = visit(f"#/{prefix}ward/{code}", width=390)
+    page.get_by_role("tab", name="People").click()
     panel = page.locator(".ward-life")
     expect(panel).to_contain_text(f"Life expectancy in {name}")
     expect(panel).to_contain_text("whole borough")
