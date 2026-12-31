@@ -11,6 +11,7 @@ import argparse
 import csv
 import datetime
 import json
+import math
 import re
 import shutil
 import statistics
@@ -282,10 +283,33 @@ def check():
 
 def inflation(sales):
     """The average Consumer Prices Index in each repeat sale period, up to the last month of sales."""
-    found = fetch.get(CPI).json()["months"]
-    index = {f"{datetime.datetime.strptime(m['date'], '%Y %b'):%Y-%m}": float(m["value"]) for m in found}
-    average = lambda first, last: round(statistics.mean(v for month, v in index.items() if first <= month <= last), 2)
-    assert max(index) >= sales, f"no Consumer Prices Index for {sales} yet"
+    series = fetch.get(CPI).json()
+    if series.get("description", {}).get("cdid") != "D7BT":
+        raise ValueError("Expected ONS CPI series D7BT")
+    index = {}
+    for row in series["months"]:
+        month = datetime.datetime.strptime(row["date"], "%Y %b").strftime("%Y-%m")
+        if month in index:
+            raise ValueError(f"Duplicate CPI for {row['date']} ({month})")
+        index[month] = row.get("value")
+
+    def average(first, last):
+        values = []
+        month = first
+        while month <= last:
+            label = datetime.datetime.strptime(month, "%Y-%m").strftime("%Y %b")
+            if month not in index:
+                raise ValueError(f"Missing CPI for {label} ({month})")
+            try:
+                value = float(index[month])
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"Invalid CPI for {label} ({month})") from error
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"Invalid CPI for {label} ({month})")
+            values.append(value)
+            month = add(month, 1)
+        return statistics.mean(values)
+
     year = int(sales[:4])
     return [average("2005-01", "2007-12"), average(f"{year - 12}-01", f"{year - 10}-12"), average(f"{year - 2}-01", sales)]
 
