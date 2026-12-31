@@ -10,14 +10,16 @@ python -m venv .venv
 
 ## Working on a change
 
-1. Run `./check status` to fetch branches and see work in progress. Start a focused branch with `git worktree add -b my-change ../my-change origin/main`. Work in the new directory. Status lists overlapping branches, summarising by file when more than five overlap. Use `./check status --all` to see every branch before editing. Check the open pull requests for related work too.
-2. Run `./check changed` for focused checks against the last fetched main, including uncommitted and new files. It combines smoke checks with tests selected by filename. Add a specific pytest test when a change crosses features. Use `./check smoke` for a quick browser check.
-3. Run `./check prepush` for the final diff. It refreshes status, stops if main moved, checks formatting and runs the focused checks. Prettier runs locally when npx is installed and always in CI. Avoid repeating unchanged checks.
+1. Run `./check status` to fetch branches and see active work in linked worktrees, sibling clones with the same origin, and remote branches. Start a focused branch with `git worktree add -b my-change ../my-change origin/main`. Work in the new directory. Status lists overlapping files and shows more detail with `--all`. Git history filters merged changes. An authenticated `gh` also identifies squash-merged pull requests.
+2. Run `./check changed` for focused checks against the last fetched main, including uncommitted and new files. Application changes use smoke checks and tests associated with the affected files. For an edited test module, it runs the changed test functions by pytest node ID, including all their parameter cases. New modules and edits to shared code in a module run that whole module. Use `./check smoke` for a quick browser check.
+3. Run `./check prepush` for the final diff. It refreshes status, stops if main moved, checks formatting and runs the focused checks. Prettier runs locally when npx is installed and always in CI.
 4. Open a pull request and review the diff while GitHub runs the tests. Update from main before merging and wait for the latest revision to pass. Merging publishes the site.
 
 ## Worktrees and data
 
 Checks reuse the primary checkout’s virtual environment when requirements match. Run `./check setup` to link it before using pytest directly. Playwright reuses its user cache. To change dependencies, remove only the worktree’s symlink with `unlink .venv` and create a private environment.
+
+Local `./check` commands reuse complete passing pytest runs for matching files, arguments and environments. The cache lives under `${XDG_CACHE_HOME:-$HOME/.cache}/open-liverpool` and can be shared across worktrees using the same virtual environment. Entries are eligible for reuse for 14 days. Use `CHECK_FRESH=1 ./check changed` to rerun tests. Runs with failures or skips are checked again on the next invocation.
 
 Run `./check data` before editing downloads. It copies the primary checkout’s current raw files once, leaving existing downloads alone. Refresh stale inputs using [the data guide](docs/data.md). Rebuild only affected datasets. Changes to data or its generators automatically run `./check static` as part of focused checks. Check skips carefully because GitHub lacks the source downloads.
 
