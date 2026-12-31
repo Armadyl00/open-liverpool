@@ -1,20 +1,27 @@
-"""Distances to banks, Post Offices, pharmacies and council libraries, measured again from the downloaded files."""
+"""Distances to banks, Post Offices, pharmacies, council libraries and stations, measured again from the downloaded files."""
 
 import csv
 import math
 import re
 import statistics
 import sys
+import zipfile
 
 import pytest
 from playwright.sync_api import expect
 from test_data import ROOT, data
-from test_supermarkets import BOROUGHS, compare_postcodes, distances, said
+from test_supermarkets import BOROUGHS, compare_postcodes, distances, postcode_rows, said
 
 pytest_plugins = ["test_site"]
 
-KINDS = ["bank", "post", "pharmacy", "library"]
-WORDS = {"bank": "bank or building society", "post": "Post Office", "pharmacy": "pharmacy", "library": "council library"}
+KINDS = ["bank", "post", "pharmacy", "library", "rail"]
+WORDS = {
+    "bank": "bank or building society",
+    "post": "Post Office",
+    "pharmacy": "pharmacy",
+    "library": "council library",
+    "rail": "train station",
+}
 CITY_KINDS = KINDS[1:]
 
 
@@ -31,6 +38,8 @@ def spaced(code):
 
 
 def label(kind, place):
+    if kind == "rail":
+        return place["n"]
     return f"{place['n']}, {'near ' if kind == 'bank' else ''}{spaced(place['at'])}"
 
 
@@ -89,7 +98,8 @@ def test_names_are_tidy():
     for _, facts, *_ in BOROUGHS.values():
         for kind in KINDS:
             for p in facts["services"][kind]:
-                assert re.fullmatch(r"(L|PR|WA|WN)\d+[A-Z]{2}", p["at"])
+                if kind != "rail":
+                    assert re.fullmatch(r"(L|PR|WA|WN)\d+[A-Z]{2}", p["at"])
                 assert not re.search(r"'|’S\b|\bMc[a-z]|\bAnd\b|  ", p["n"]), p["n"]
 
 
@@ -190,3 +200,28 @@ def test_postcode_distances_and_flood_risk_load_independently(visit, missing):
     expect(page.locator(".detail")).to_contain_text(
         "could not be loaded" if missing == "floodrisk" else "risk of flooding at L24 5RJ"
     )
+
+
+@pytest.mark.parametrize("name", BOROUGHS)
+def test_nearest_station_from_source_coordinates(name):
+    _, facts, codes, points, files, _ = BOROUGHS[name]
+    stations = raw("stations.csv")
+    eligible = {
+        r["station"].removesuffix(" (Merseyside)"): (int(r["easting"]), int(r["northing"]))
+        for r in stations
+        if r["council"] not in {"Wirral", "Cheshire West and Chester", "Blackpool", "Fylde"} and int(r["2025/26"]) > 0
+    }
+    places = facts["services"]["rail"]
+    assert all(s["n"] in eligible for s in places)
+    assert {s["n"] for s in places if s["in"]} == {s["n"] for s in facts["stations"]}
+    with zipfile.ZipFile(ROOT / "raw/codepo.zip") as z:
+        grid = {r[0].replace(" ", ""): (int(r[2]), int(r[3])) for r in postcode_rows(z, files) if r[0].replace(" ", "") in codes}
+    outside = 0
+    for i, code in enumerate(codes):
+        x, y = (int(points[6 * i + k : 6 * i + k + 3], 36) for k in (0, 3))
+        nearest = min(places, key=lambda s: math.hypot(x - s["e"], y - s["s"]))
+        outside += not nearest["in"]
+        actual = math.hypot(x - nearest["e"], y - nearest["s"])
+        expected = min(math.dist(grid[code], location) for location in eligible.values())
+        assert actual == pytest.approx(expected, abs=1), code
+    assert outside > 0
