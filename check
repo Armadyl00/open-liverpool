@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-smoke}" in
-    status|data|setup) exec python3 dev.py "$1" ;;
+    status|data|setup) exec python3 dev.py "$@" ;;
     prepush) python3 dev.py prepush ;;
 esac
 python3 dev.py setup

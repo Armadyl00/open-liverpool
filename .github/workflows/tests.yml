@@ -97,7 +97,7 @@ jobs:
       # Playwright checks installed revisions. System dependencies still need installing on a fresh runner.
       - run: playwright install --with-deps "$BROWSER"
       - run: python pipeline/bundle.py
-      - run: pytest -q -rs --suite browser --shard "${{ matrix.shard }}" --durations=10
+      - run: pytest -q -rfE --tb=short --suite browser --shard "${{ matrix.shard }}" --durations=10
 
   # Keep this name stable for branch protection, independent of the browser matrix.
   required:
