@@ -249,8 +249,10 @@ const OL = (() => {
         core.areas.forEach((a, i) => {
           if (visible(a.box) && !chosen.some((s) => s.i === i)) {
             const homes = store[a.c];
-            if (homes) fill(homePath(a.c, homes), view.colour ? mix(view.colour(a), -0.18) : "#c2c8c7");
-            else if (view.wants) view.wants(a.c);
+            if (homes) {
+              const tintHomes = view.colour && view.fine !== false;
+              fill(homePath(a.c, homes), tintHomes ? mix(view.colour(a), -0.18) : "#c2c8c7");
+            } else if (view.wants) view.wants(a.c);
           }
         });
       }
