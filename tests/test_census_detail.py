@@ -57,6 +57,7 @@ def test_boroughs_and_wards(visit, width):
 def test_local_census(visit, kind):
     code = data("core")[kind + "s"][0]["c"]
     page = visit(f"#/{kind}/{code}", width=390)
+    page.get_by_role("tab", name="People").click()
     for label, word in [
         ("Families, spare bedrooms and cars", "Lone-parent"),
         ("General health", "Very good"),
