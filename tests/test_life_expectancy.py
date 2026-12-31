@@ -116,3 +116,16 @@ def test_cross_borough_compare_uses_each_areas_own_borough(visit):
     expect(charts.nth(1)).to_contain_text("Sefton")
     male = data("sefton/facts")["city"]["life"]["male"][0]
     expect(charts.nth(1)).to_contain_text(f"{male:.1f} years")
+
+
+@pytest.mark.parametrize("prefix,name", [("", "Liverpool"), ("sefton/", "Sefton")])
+def test_ward_explains_borough_life_expectancy(visit, prefix, name):
+    code = data(prefix + "core")["wards"][0]["c"]
+    page = visit(f"#/{prefix}ward/{code}", width=390)
+    panel = page.locator(".ward-life")
+    expect(panel).to_contain_text(f"Life expectancy in {name}")
+    expect(panel).to_contain_text("whole borough")
+    for value, low, high, _ in data(prefix + "facts")["city"]["life"].values():
+        expect(panel).to_contain_text(f"{value:.1f} years (95% confidence interval: {low:.1f} to {high:.1f} years)")
+    page.get_by_role("tab", name="Homes").click()
+    expect(panel).to_have_count(0)

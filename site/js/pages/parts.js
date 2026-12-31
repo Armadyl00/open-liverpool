@@ -163,10 +163,22 @@ const HISTORY_ROWS = [
   ["social", "tenureBase", "Social rented"],
   ["landlord", "tenureBase", "Rented from a private landlord or letting agency"],
 ];
+const GENERAL_HEALTH_ROWS = [
+  ["healthVeryGood", "healthBase", "Very good"],
+  ["healthGood", "healthBase", "Good"],
+  ["healthFair", "healthBase", "Fair"],
+  ["healthBad", "healthBase", "Bad"],
+  ["healthVeryBad", "healthBase", "Very bad"],
+];
 const HEALTH_ROWS = [
   ["disabled", "people", "Disabled under the Equality Act"],
   ["carers", "overFive", "Providing unpaid care (aged 5 and over)"],
 ];
+const healthPercentages = (names, figures) =>
+  `<div class="wide census-table">${grid(
+    ["Response", ...names],
+    GENERAL_HEALTH_ROWS.map(([key, , title]) => [title, ...figures.map((x) => tenth(x[key]))]),
+  )}</div>`;
 const FAITH_ROWS = [
   "Christian",
   "Muslim",
@@ -191,6 +203,10 @@ function censusDetails(x) {
   const table = (rows) => censusTable(["Here", borough.name], [x.census, facts.city.census], rows);
   return `<details class="more"><summary>Families, spare bedrooms and cars</summary>${table([...HOUSEHOLD_ROWS, ...HISTORY_ROWS])}
  <p class="cap">Shares of households. A spare bedroom means one more than the Census bedroom standard requires. Categories overlap.</p></details>
+ <details class="more"><summary>General health</summary>
+ <p class="cap">People reported their own health in Census 2021. These answers are not diagnoses. Older populations tend to report worse health.</p>${table(GENERAL_HEALTH_ROWS)}
+ <h3>Age-standardised percentages for ${borough.name}</h3>${healthPercentages([borough.name], [facts.city.healthStandardised])}
+ <p class="cap">Adjusted to allow for the population’s age profile. ONS publishes these percentages for boroughs, not small areas or wards.</p></details>
  <details class="more"><summary>Disability and unpaid care</summary>${table(HEALTH_ROWS)}</details>
  <details class="more"><summary>All responses to the religion question</summary>${table(FAITH_ROWS)}</details>`;
 }

@@ -30,6 +30,10 @@ function sources() {
     <p>These are the Office for National Statistics’ period estimates of male and female life expectancy at birth for 2019 to 2023, with their published 95% confidence intervals. They summarise mortality during those five years, including the pandemic; they don’t predict how long a baby born there will live.</p>
     <p>The figures are published for Middle Layer Super Output Areas, which we call wider neighbourhoods. Each small area shows the figure for its own wider neighbourhood, found through the ONS output-area lookup, and names it. They aren’t the small area’s own figures. We don’t add or average them into ward figures. Where ONS flags imputation, the page says so. Estimates ONS lists as implausible aren’t shown.</p>
     </details>
+    <details class="more"><summary>General health</summary>
+    <p>Census 2021 asked people to describe their own health as very good, good, fair, bad or very bad. These self-reported answers are not diagnoses. Older populations tend to report worse health, so the raw counts and shares reflect each place’s age profile as well as its health.</p>
+    <p>The separate age-standardised percentages from table TS037ASP adjust for different age profiles. ONS publishes them for boroughs, not small areas or wards. They are percentages rather than counts, so we show them separately from the five answers in table TS037.</p>
+    </details>
     <details class="more"><summary>Home prices</summary>
     <p>Sold prices are the middle price of the homes that happened to sell. We show a price however few homes sold, and give the number of sales on each street and area page. A price from a handful of sales says more about those homes than about the area. We show every figure, but the lists of highest and lowest leave out areas with fewer than 30 sales. We leave out sales that weren’t of a single home at full price.</p>
     <p>The median is the middle price when sales are ordered from cheapest to most expensive. For a street we count matching Land Registry sales of houses and flats. Each sale counts, so a property sold twice counts twice. This includes additional sales such as repossessions. Only standard sales count towards the median, unless a street had none. We then use the other sales and say so. If one sale is used, we show its price.</p>
@@ -132,7 +136,7 @@ function sources() {
     </div>
     <h2>Where it comes from</h2><table class="credits"><thead><tr><th>Used for</th><th>Source</th><th>Date</th></tr></thead><tbody>
     <tr><td>Cars and housing tenure</td><td>${link("https://www.nomisweb.co.uk/datasets/ks017", "ONS KS017")} and ${link("https://www.nomisweb.co.uk/datasets/ks018", "KS018")}</td><td>April 2001</td></tr>
-    <tr><td>Disability, care, main language, people, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
+    <tr><td>General health, disability, care, main language, people, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
     <tr><td>Life expectancy</td><td>${link(LIFE_SOURCE, "Health state life expectancy estimates for MSOAs, Office for National Statistics")}</td><td>2019 to 2023</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
     <tr><td>Unemployment benefits</td><td>${link("https://www.nomisweb.co.uk/datasets/ucjsa", "Claimant Count, Office for National Statistics")}</td><td>${WHEN.claims}</td></tr>
@@ -220,6 +224,8 @@ const COLUMNS = {
       "people",
       "overFive",
       "carers",
+      "healthBase",
+      ...GENERAL_HEALTH_ROWS.map(([k]) => k),
       "religionBase",
       ...FAITH_ROWS.map(([k]) => k),
     ].map((k) => [
