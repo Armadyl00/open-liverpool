@@ -40,6 +40,20 @@ LIFE_EXPECTANCY = (
     "healthandlifeexpectancies/datasets/healthstatelifeexpectancyestimatesformiddlelayersuperoutputareasenglandandwales/"
     "2019to2023/hslemsoa.xlsx"
 )
+STATION_COUNCILS = NAMES + [
+    "Knowsley",
+    "St. Helens",
+    "Wirral",
+    "Halton",
+    "Cheshire West and Chester",
+    "Wigan",
+    "Blackpool",
+    "Chorley",
+    "Fylde",
+    "Preston",
+    "South Ribble",
+    "West Lancashire",
+]
 # Every file holds all the boroughs. build.py and facts.py pick out the one they are working on.
 IN_LSOA = " OR ".join(f"LSOA21NM LIKE '{name} %'" for name in NAMES)
 IN_CODES = "('" + "','".join(CODES) + "')"
@@ -564,7 +578,7 @@ def fires(path):
 
 
 def stations(path):
-    """Entries and exits at each station since 1997, with where the station is."""
+    """Stations here and in neighbouring councils, with entries and exits since 1997 and their coordinates."""
 
     def table(name, sheet):
         found = sheet_rows(io.BytesIO(get(STATIONS.format(name)).content), sheet)
@@ -574,14 +588,20 @@ def stations(path):
     usage = "1908/table-1415-time-series-of-passenger-entries-and-exits-and-interchanges-by-station"
     where = "ootlf0cn/table-6329-station-attributes-for-all-mainline-stations"
     council = "Local authority: district or unitary"
-    here = lambda rows: [x for x in rows if x.get(council) in NAMES]
-    grid = {x["Station name"]: [v for k, v in x.items() if "grid" in k] for x in here(table(where, "6329_station_attributes"))}
+    here = lambda rows: [x for x in rows if x.get(council) in STATION_COUNCILS]
+    grid = {
+        x["Station name"].casefold(): [v for k, v in x.items() if "grid" in k]
+        for x in here(table(where, "6329_station_attributes"))
+    }
     found = here(table(usage, "1415a_Entries_and_Exits"))
     years = [k for k in found[0] if k.startswith("Apr ")]
     save(
         path,
         ["station", "council", "easting", "northing", *(f"{a}/{b[2:]}" for a, b in (re.findall(r"\d{4}", y) for y in years))],
-        ([x["Station name"], x[council], *grid[x["Station name"]], *(x[y].replace(",", "") for y in years)] for x in found),
+        (
+            [x["Station name"], x[council], *grid[x["Station name"].casefold()], *(x[y].replace(",", "") for y in years)]
+            for x in found
+        ),
     )
 
 
@@ -809,7 +829,12 @@ def main():
         if refresh and make is not food:
             continue
         missing_food = make is food and any(not (RAW / f"food_{a}.xml").exists() for a in NAMES)
-        if refresh or missing_food or not path.exists() or (make is crime and old_crime(path)):
+        # Older downloads only covered the two boroughs, leaving gaps near their boundaries.
+        local_only = False
+        if make is stations and path.exists():
+            with path.open(encoding="utf-8") as f:
+                local_only = all(row["council"] in NAMES for row in csv.DictReader(f))
+        if refresh or missing_food or not path.exists() or local_only or (make is crime and old_crime(path)):
             if make is food:
                 log.update(food(path))
             else:
