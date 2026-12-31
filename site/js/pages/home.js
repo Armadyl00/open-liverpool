@@ -201,11 +201,12 @@ const schoolDots = () =>
       linksTo(dot("schools", s, s.fsm, schoolSize(s), `${esc(s.n)} <b>${s.fsm}%</b>`), schoolUrl(s), "school"),
     ),
   );
-const CITY_SERVICES = ["post", "pharmacy", "library"]; // banks have a page of their own
+const CITY_SERVICES = ["post", "pharmacy", "library", "rail"]; // banks have a page of their own
 const MARKED = {
   market: "Dots are supermarkets",
   post: "Dots are Post Offices",
   pharmacy: "Dots are pharmacies",
+  rail: "Dots are train stations",
   library: "Dots are council libraries",
   hurt: "Dots are where someone was killed or seriously hurt",
 };
@@ -615,6 +616,11 @@ const CHARTS = {
   },
   post: () => serviceList("post", "Post Offices"),
   pharmacy: () => serviceList("pharmacy", "Pharmacies"),
+  rail: () => {
+    const here = facts.services.rail.filter((s) => s.in);
+    return `<h2>Train stations in ${borough.name}</h2><p>There are ${here.length}. <a href="${HOME}?show=stations">See station usage</a></p>
+      <ul>${here.map((s) => `<li>${esc(s.n)}</li>`).join("")}</ul>`;
+  },
   library: () => serviceList("library", "Council libraries"),
   hurt() {
     const hours = ["12–3am", "3–6am", "6–9am", "9am–12", "12–3pm", "3–6pm", "6–9pm", "9pm–12"];

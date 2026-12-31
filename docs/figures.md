@@ -70,6 +70,7 @@ What each figure counts, what it leaves out and what it can't tell you.
 - Council tax bills leave out parish and town council charges, which some parts of Sefton also pay.
 - Liverpool's storm overflows are those that empty into the Mersey. Sefton's are all of those inside the boundary, whichever water they empty into. The regulator treats one monitored for less than 90% of the year as incomplete: four in Sefton are, and say so.
 - Storm overflow hours are for each overflow and can overlap, so they aren't added up. "Counted spills" is the Environment Agency's measure, not a count of separate events.
+- Station distances use ORR grid references for stations with positive usage in 2025/26, including neighbouring councils. The same river exclusions and postcode medians apply as for supermarkets.
 - Station figures are estimated entries plus exits. The source splits one city centre total between four stations in fixed proportions (38%, 37%, 17% and 8% every year since 2011/12), so the site shows them together. Counting changes, including 2019/20, 2024/25 and 2025/26 for Merseyside, make close comparisons between years unsafe.
 
 ## Maps
