@@ -7,7 +7,10 @@ const PARTS = {
   ],
   homes: ["Homes", ["price", "owned", "private", "social", "old", "tax", "electricity", "gas", "giga", "flood", "btl", "resale"]],
   crime: ["Crime", ["crimes", "crime", "stops", "fires"]],
-  local: ["Local", ["market", "bank", "post", "pharmacy", "library", "rail", "hurt", "take", "gps", "schools", "bets"]],
+  local: [
+    "Local",
+    ["market", "bank", "post", "pharmacy", "library", "rail", "hurt", "take", "gps", "primary", "secondary", "schools", "bets"],
+  ],
 };
 const CHARTED = ["alone", "young", "older", "shared", "crimes"]; // drawn in the charts, so not repeated in the table
 const partOf = (key) => Object.keys(PARTS).find((p) => PARTS[p][1].includes(key));

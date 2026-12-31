@@ -175,12 +175,18 @@ const serviceName = (kind, j) => {
 const serviceTable = (kind, list, from) =>
   grid(
     [SERVICE_WORDS[kind][0], from],
-    list.map(([j, metres]) => [serviceName(kind, j), distance(metres)]),
+    list.map(([j, metres]) => {
+      const notes = facts.services[kind][j].notes;
+      const extra = notes?.length ? `<small>${notes.map(esc).join(" · ")}</small>` : "";
+      return [serviceName(kind, j) + extra, distance(metres)];
+    }),
   );
 const SERVICE_WORDS = {
   bank: ["Bank or building society", "bank or building society"],
   post: ["Post Office", "Post Office"],
   pharmacy: ["Pharmacy", "pharmacy"],
+  primary: ["State primary school", "state primary school"],
+  secondary: ["State secondary school", "state secondary school"],
   rail: ["Train station", "train station"],
   library: ["Library", "council library"],
 };

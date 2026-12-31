@@ -811,12 +811,23 @@ def inspections(city):
 def schools(city):
     """State primary, secondary and all-through schools with published pupil numbers, then the others Ofsted inspects."""
     out, others, meals, pupils = [], [], 0, 0
+    city.out["independent"] = []
     inspected = inspections(city)
     phases = {r["URN"]: r["Ofsted phase"] for r in rows("ofsted.csv")}
     for r in rows("schools.csv"):
+        if r["EstablishmentTypeGroup (name)"] == "Independent schools":
+            place = city.find(r["Postcode"])
+            city.out["independent"].append(
+                {
+                    "n": r["EstablishmentName"],
+                    "w": place[1] if place else city.areas[city.index[r["LSOA (code)"]]]["w"],
+                    "pupils": int(r["NumberOfPupils"]) if r["NumberOfPupils"] else None,
+                }
+            )
+            continue
         kind = r["PhaseOfEducation (name)"]
         mainstream = kind in ("Primary", "Secondary", "All-through")
-        counted = mainstream and r["EstablishmentTypeGroup (name)"] != "Independent schools" and r["PercentageFSM"]
+        counted = mainstream and r["PercentageFSM"]
         counted = counted and r["NumberOfPupils"]
         if not counted and r["URN"] not in inspected:
             continue
@@ -974,9 +985,9 @@ def pharmacy_name(name):
 
 
 def services(city):
-    """Straight-line distances from every postcode to the nearest bank, Post Office, pharmacy, council library and station.
+    """Straight-line distances from postcode centres to nearby services, stations and schools.
 
-    A place is put in the middle of its own postcode, except for banks and stations, which have their own coordinates.
+    A place is put in the middle of its own postcode, except for banks, stations and schools, which have their own coordinates.
     """
     grid = {}
     with zipfile.ZipFile(RAW / "codepo.zip") as z:
@@ -1011,6 +1022,24 @@ def services(city):
         "pharmacy": [(pharmacy_name(r["name"]), r["postcode"]) for r in pharmacies],
         "library": [(name, code) for p in PLACES.values() for name, code in p.libraries.items()],
     }
+    with (RAW / "schools.csv").open(encoding="utf-8") as f:
+        schools = list(csv.DictReader(f))
+    assert any(r["council"] == "Lancashire" for r in schools), "Refresh schools.csv with pipeline/fetch.py"
+    details = {}
+    for phase in ("Primary", "Secondary"):
+        nearby = places[phase.lower()] = []
+        for r in schools:
+            if r["PhaseOfEducation (name)"] not in (phase, "All-through"):
+                continue
+            if r["EstablishmentTypeGroup (name)"] not in ("Academies", "Free Schools", "Local authority maintained schools"):
+                continue
+            name, code = r["EstablishmentName"], r["Postcode"]
+            nearby.append((name, code, (int(r["Easting"]), int(r["Northing"]))))
+            faith = r["ReligiousCharacter (name)"]
+            notes = [faith] if faith not in ("", "None", "Does not apply") else []
+            if r["OfficialSixthForm (name)"] == "Has a sixth form":
+                notes.append("Sixth form")
+            details[name, code.replace(" ", "")] = notes
     codes, points, members = city.points_by_place()
     corner = points.min(0)
     out = city.out["services"] = {}
@@ -1037,6 +1066,9 @@ def services(city):
             {"n": name, "at": code.replace(" ", ""), "e": round(e), "s": round(n), "x": round(x), "y": round(y), "in": bool(here)}
             for (name, code, _), (e, n), (x, y), here in zip(found, spots - corner, city.to_map(spots), inside)
         ]
+        if kind in ("primary", "secondary"):
+            for school in out[kind]:
+                school["notes"] = details[school["n"], school["at"]]
         city.out["city"][f"{kind}Far"] = percent(int((nearest > 1000).sum()), len(codes))
         city.out["city"][f"{kind}Count"] = int(inside.sum())
     city.out["city"]["postDate"] = periods.words(offices[0]["as_at"])
