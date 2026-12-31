@@ -751,6 +751,7 @@ def test_compare_rounds_like_the_street_page(visit):
     page = visit("#/area/E01006611?show=nocar")
     here = page.locator(".sheet tr[data-key=nocar] .here").inner_text()
     page = visit("#/compare/E01006611/E01006522")
+    page.get_by_role("button", name=re.compile("^Show all")).click()
     expect(page.locator(".diff").get_by_role("row", name="Homes without a car")).to_contain_text(here)
 
 
