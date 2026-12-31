@@ -129,7 +129,8 @@ function resaleKinds(found) {
 function newBuilds(x) {
   const [made, sales] = x.newBuild;
   if (!sales) return "";
-  const share = made ? whole(Math.round((100 * made) / sales)) : "0%";
+  const pct = (100 * made) / sales;
+  const share = made && pct < 0.1 ? "under 0.1%" : whole(Number(pct.toFixed(1)));
   const kinds = [
     ["T", "Terraced"],
     ["S", "Semi-detached"],
@@ -152,7 +153,7 @@ function newBuilds(x) {
       )
     : "";
   return `<h3>New builds, ${WHEN.salesYears}</h3>
-    <p class="cap">${number(made)} of ${number(sales)} standard sales were new builds (${share}). These are sales, not the homes standing, and new-build sales register later with the Land Registry, so the latest share can look low.</p>${table}`;
+    <p class="cap">${number(made)} of ${number(sales)} standard sales ${made === 1 ? "was a new build" : "were new builds"} (${share}). These are sales, not the homes standing, and new-build sales register later with the Land Registry, so the latest share can look low.</p>${table}`;
 }
 // How badly people were hurt is only split this way for a whole borough.
 const roadTable = ({ hurtWho, hurtBadlyWho: badly }) =>

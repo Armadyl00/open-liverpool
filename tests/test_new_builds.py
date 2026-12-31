@@ -2,10 +2,14 @@
 
 import csv
 import json
+import statistics
+from collections import defaultdict
 from pathlib import Path
 
 import pytest
 from periods import SALES
+
+pytest_plugins = ["test_site"]
 
 ROOT = Path(__file__).resolve().parent.parent
 PLACES = [("", "Liverpool"), ("sefton/", "Sefton")]
@@ -28,6 +32,7 @@ def test_new_build_totals_reconcile(place, council):
     core, facts, search = data(place, "core"), data(place, "facts"), data(place, "search")
     postcodes = postcodes_of(search)
     ward_new, ward_total = [0] * len(core["wards"]), [0] * len(core["wards"])
+    prices = defaultdict(list)
     city_new = city_total = 0
     with path.open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
@@ -35,6 +40,7 @@ def test_new_build_totals_reconcile(place, council):
                 r["council"] == council and r["category"] == "A" and r["type"] in "DSTF" and SALES[0] <= r["date"] < SALES[1]
             ):
                 continue
+            prices[r["type"], r["new"]].append(int(r["price"]))
             city_total += 1
             if r["new"] == "Y":
                 city_new += 1
@@ -44,6 +50,10 @@ def test_new_build_totals_reconcile(place, council):
                 ward_total[ward] += 1
                 if r["new"] == "Y":
                     ward_new[ward] += 1
+    for kind, values in facts["city"]["newTypes"].items():
+        for flag, index in (("Y", 0), ("N", 2)):
+            sample = prices[kind, flag]
+            assert values[index] == (round(statistics.median(sample)) if sample else None)
     assert facts["city"]["newBuild"] == [city_new, city_total]
     for i, x in enumerate(facts["wards"]):
         assert x["newBuild"] == [ward_new[i], ward_total[i]], core["wards"][i]["n"]
@@ -63,3 +73,19 @@ def test_new_build_types_are_consistent(place, council):
             existing_count += old_used
         assert new == new_count
         assert total == new + existing_count
+
+
+@pytest.mark.parametrize("ward,share", [("ward/E05015288", "0.4%"), ("sefton/ward/E05016331", "0.2%")])
+def test_small_new_build_shares(visit, ward, share):
+    page = visit(f"#/{ward}?show=price", width=390)
+    assert f"was a new build ({share})" in page.locator("main").inner_text()
+    sample = "n => newBuilds({newBuild:[n,3000],newTypes:facts.city.newTypes})"
+    assert "(0%)" in page.evaluate(sample, 0)
+    assert "(under 0.1%)" in page.evaluate(sample, 1)
+
+
+@pytest.mark.parametrize("width", [320, 390])
+def test_price_page_with_enlarged_text(visit, width):
+    page = visit("#/?show=price", width=width)
+    page.evaluate("document.documentElement.style.fontSize = '200%'")
+    assert page.evaluate("document.documentElement.scrollWidth") <= width

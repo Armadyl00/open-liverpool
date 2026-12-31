@@ -421,7 +421,8 @@ dialog .actions { margin-top: 16px; }
   .keytitle { max-width: none; }
   .maplegend { position: static; padding: 10px 16px 0; font-size: 0.88rem; }
   .maplegend .key { display: flex; flex-wrap: wrap; gap: 0 18px; }
-  .lists .divides li { grid-template-columns: 1fr 110px; gap: 6px 12px; }
+  .lists li { flex-wrap: wrap; }
+  .lists .divides li { grid-template-columns: minmax(0, 1fr) minmax(110px, max-content); gap: 6px 12px; overflow-wrap: anywhere; }
   .divides li > :nth-child(3) { border: 0; padding: 0; }
   .ratings .grid :is(th, td):is(:nth-child(3), :nth-child(4)) { display: none; }
   .ratings .grid :is(th, td):nth-child(5) { min-width: 5em; padding-right: 0; }
