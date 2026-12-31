@@ -964,9 +964,9 @@ def pharmacy_name(name):
 
 
 def services(city):
-    """Straight-line distances from every postcode to the nearest bank, Post Office, pharmacy and council library.
+    """Straight-line distances from every postcode to the nearest bank, Post Office, pharmacy, council library and station.
 
-    A place is put in the middle of its own postcode, except for banks, which are on OpenStreetMap.
+    A place is put in the middle of its own postcode, except for banks and stations, which have their own coordinates.
     """
     grid = {}
     with zipfile.ZipFile(RAW / "codepo.zip") as z:
@@ -980,7 +980,18 @@ def services(city):
     on_map = np.array([build.local(float(r["lon"]), float(r["lat"])) for r in branches])
     known, positions = list(grid), np.array(list(grid.values()), float)
     beside = lambda at: known[np.hypot(*(positions - at).T).argmin()]  # a bank's nearest postcode, to tell branches apart
+    with (RAW / "stations.csv").open(encoding="utf-8") as f:
+        stations = list(csv.DictReader(f))
+    year = max(k for k in stations[0] if "/" in k)
+    assert any(r["council"] == "Knowsley" for r in stations), "Refresh stations.csv with pipeline/fetch.py"
     places = {
+        "rail": [
+            (r["station"].removesuffix(" (Merseyside)"), "", (int(r["easting"]), int(r["northing"])))
+            for r in stations
+            if r["council"] not in {"Wirral", "Cheshire West and Chester", "Fylde", "Blackpool"}
+            and r[year].isdigit()
+            and int(r[year]) > 0
+        ],
         "bank": [(r["name"].replace("'", "’"), beside(at), at) for r, at in zip(branches, city.to_grid(on_map))],
         "post": [
             (re.sub(r" \(.*\)$", "", r["name"]).replace(" And ", " and "), r["postcode"])

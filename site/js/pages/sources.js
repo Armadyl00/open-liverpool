@@ -122,6 +122,7 @@ function sources() {
     <p>Storm overflows release rainwater mixed with sewage when sewers are too full. We include the ones inside the ${borough === PLACES.liverpool ? "city boundary that empty into the Mersey" : `${borough.name} boundary, whichever water they empty into. The regulator treats one that was monitored for less than 90% of the year as incomplete, and we mark those`}, as reported by United Utilities. A counted spill is a regulator’s measure: one long release can count several times, and several short ones can count once. Overflows can run at the same time, so their hours can’t be added up to say how long sewage was entering the water. The figures don’t show how much came out or whether the water is safe.</p>
     </details>
     <details class="more"><summary>Train stations</summary>
+    <p>We measure straight lines from postcode centres to stations with recorded entries or exits in 2025/26. We include nearby stations outside the borough, excluding those across the ${borough === PLACES.liverpool ? "Mersey" : "Mersey or Ribble"}. Areas and wards show the median postcode distance.</p>
     <p>Station figures are estimated entries plus exits, not people or journeys. Most come from ticket sales. The source works out one total for Liverpool’s Central, Lime Street, Moorfields and James Street, and has shared it between them in the same proportions since 2011/12, so we show them together. Local tickets are included from 2008/09, more Saveaway and Trio tickets from 2019/20, and the method for Merseyside changed again in 2024/25 and 2025/26. Small changes between years may come from the counting. The regulator says use of Sandhills went up in line with attendances at Everton in 2025/26.</p>
     </details>
     <details class="more"><summary>Councillors, MPs and mentions in Parliament</summary>
@@ -301,6 +302,7 @@ const COLUMNS = {
   median_metres_to_bank_or_building_society_straight_line: (a) => a.x.bank,
   median_metres_to_post_office_straight_line_non_commercial_use_only: (a) => a.x.post,
   median_metres_to_pharmacy_straight_line: (a) => a.x.pharmacy,
+  median_metres_to_train_station_straight_line: (a) => a.x.rail,
   median_metres_to_council_library_straight_line: (a) => a.x.library,
 };
 // The same columns, without those that describe an area or have no figure for a whole ward.

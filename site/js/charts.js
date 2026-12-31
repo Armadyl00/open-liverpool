@@ -169,6 +169,7 @@ const marketTable = (list, from) =>
   );
 const serviceName = (kind, j) => {
   const { n, at } = facts.services[kind][j];
+  if (kind === "rail") return esc(n);
   return kind === "bank" ? `${esc(n)}, near ${spaced(at)}` : `${esc(n)}, ${spaced(at)}`;
 };
 const serviceTable = (kind, list, from) =>
@@ -180,6 +181,7 @@ const SERVICE_WORDS = {
   bank: ["Bank or building society", "bank or building society"],
   post: ["Post Office", "Post Office"],
   pharmacy: ["Pharmacy", "pharmacy"],
+  rail: ["Train station", "train station"],
   library: ["Library", "council library"],
 };
 const bettingTable = (shops) =>

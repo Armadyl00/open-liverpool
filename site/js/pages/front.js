@@ -31,6 +31,7 @@ const OF = {
   post: "typically",
   pharmacy: "typically",
   library: "typically",
+  rail: "typically",
 };
 const answer = (key) => (ANSWERS[key] ? ANSWERS[key]() : show(key, cityGet(key)) + (OF[key] ? ` <small>${OF[key]}</small>` : ""));
 // Links to the same page for each borough.
