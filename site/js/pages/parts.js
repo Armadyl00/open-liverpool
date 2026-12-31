@@ -16,7 +16,7 @@ const CHARTED = ["alone", "young", "older", "shared", "crimes"]; // drawn in the
 const partOf = (key) => Object.keys(PARTS).find((p) => PARTS[p][1].includes(key));
 
 const AGES = ["Under 15", "15 to 24", "25 to 44", "45 to 64", "65 and over"];
-const LIVING = ["Living alone", "Couples and families", "Shared or student homes", "Other homes with children"];
+const LIVING = ["Living alone", "Couples and families", MEASURES.shared.name, "Other households with dependent children"];
 const RELIGIONS = ["No religion", "Christian", "Muslim", "Other religions", "Didn’t answer"];
 const ETHNIC = ["White", "Asian", "Black", "Mixed", "Other"];
 // The Census's own names, in the order facts.py counts them.
@@ -51,11 +51,11 @@ const typicalHurt = (places) => Math.round(middle(places.map((p) => get(p, "hurt
 const typicalStops = () => Math.round(middle(core.wards.map((w) => get(w, "stops"))));
 
 // Bars for one place, each with a line and a number for the borough.
-function mix(title, names, here, city) {
+function mix(title, names, here, city, format = whole) {
   const top = Math.max(...here, ...(city || []), 1) * 1.05;
-  const row = (name, i) => `<tr><th scope="row">${name}</th><td class="here">${city ? whole(here[i]) : number(here[i])}</td>
+  const row = (name, i) => `<tr><th scope="row">${name}</th><td class="here">${city ? format(here[i]) : number(here[i])}</td>
     <td class="meter"><div><i style="width:${(here[i] / top) * 100}%"></i>${city ? `<u style="left:${(city[i] / top) * 100}%"></u>` : ""}</div></td>
-    ${city ? `<td class="city">${whole(city[i])}</td>` : ""}</tr>`;
+    ${city ? `<td class="city">${format(city[i])}</td>` : ""}</tr>`;
   const head = city ? "" : ' class="hide"';
   return `<section><h2>${title}</h2><table class="mix"><thead${head}><tr><th><span class="hide">Group</span></th>
     <th>${city ? "Here" : "Crimes"}</th><td class="meter"></td>${city ? `<th><span class="mark">${borough.name}</span></th>` : ""}</tr></thead>
@@ -63,11 +63,17 @@ function mix(title, names, here, city) {
 }
 const agesOf = (x, city) => mix("Ages", AGES, x.aged, city && city.aged);
 
+const ethnicShare = (v) => (v > 0 && v < 0.01 ? "&lt;0.01%" : `${v.toLocaleString("en-GB", { maximumFractionDigits: 2 })}%`);
+const ethnicShares = (counts) => {
+  const total = sum(counts);
+  return counts.map((n) => (100 * n) / total);
+};
+
 function ethnicTable(x) {
   const [here, city] = [sum(x.ethnicity), sum(facts.city.ethnicity)];
   const rows = ETHNIC_GROUPS.map((name, i) => {
     const [n, all] = [x.ethnicity[i], facts.city.ethnicity[i]];
-    return [name, number(n), tenth((100 * n) / here), tenth((100 * all) / city)];
+    return [name, number(n), ethnicShare((100 * n) / here), ethnicShare((100 * all) / city)];
   });
   return `<details class="more ethnic"><summary>Ethnicity</summary>
     <div class="wide">${grid(["", "People", "Here", borough.name], rows)}</div></details>`;
@@ -79,15 +85,14 @@ const crimeYears = ({ crimeYears }) => crimeYears.map((n, i) => [n, facts.city.c
 const CHARTS_OF = {
   people: ({ x }) => `<div class="mixes">${agesOf(x, facts.city)}
       ${mix("Who shares a home", LIVING, x.living, facts.city.living)}
-      ${mix("Ethnic group", ETHNIC, x.ethnic, facts.city.ethnic)}
+      ${mix("Ethnic group", ETHNIC, ethnicShares(x.ethnic), ethnicShares(facts.city.ethnic), ethnicShare)}
       ${mix("Religion", RELIGIONS, x.religion, facts.city.religion)}</div>
     ${censusDetails(x)}${ethnicTable(x)}
     <p class="src">Census 2021. Ages, ethnic group and religion are out of 100 people, and homes are out of 100 homes.</p>`,
   crime(place) {
     const { x } = place;
-    const kinds = [...x.kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => [facts.city.crimeTypes[k][0], n]);
-    const rest = sum([0, ...kinds.slice(6).map(([, n]) => n)]);
-    const rows = [...kinds.slice(0, 6), ...(rest ? [["Everything else", rest]] : [])];
+    const counts = new Map(x.kinds);
+    const rows = facts.city.crimeTypes.map(([name], i) => [name, counts.get(i) ?? 0]).sort((a, b) => b[1] - a[1]);
     const [places, name] = place.w === undefined ? [core.wards, "ward"] : [core.areas, "area"];
     const reports = `${number(x.antisocial)} report${x.antisocial === 1 ? "" : "s"}`;
     return `<section><h2>Crimes recorded in this ${name}</h2><p class="cap">${WHEN.crimes}</p><p class="figure"><b>${number(x.crimes)}</b>
