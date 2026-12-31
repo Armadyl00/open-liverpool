@@ -135,6 +135,16 @@ const nearestOf = (key, more) =>
     { value: (x) => x.x[key], city: () => facts.city[key], write: distance },
     Object.getOwnPropertyDescriptors(more),
   );
+const schoolDistance = (key) =>
+  nearestOf(key, {
+    name: `Nearest state ${key} school`,
+    unit: `Straight-line distance to the nearest state ${key} school`,
+    explain:
+      "Includes all-through schools and nearby schools outside the borough. Distance doesn’t tell you the catchment, admission chances or available places.",
+    source: "Department for Education, Get Information about Schools, and Ordnance Survey postcode locations",
+    split: [500, 1000],
+    legend: ["Under 500 m", "500 m to 1 km", "Over 1 km"],
+  });
 const LIFE = ["lifeMale", "lifeFemale"];
 const lifeMeasure = (sex) => ({
   name: `${sex === "male" ? "Male" : "Female"} life expectancy`,
@@ -367,6 +377,8 @@ const MEASURES = {
     split: [500, 1000],
     legend: ["Under 500 m", "500 m to 1 km", "Over 1 km"],
   }),
+  primary: schoolDistance("primary"),
+  secondary: schoolDistance("secondary"),
   rail: nearestOf("rail", {
     name: "Nearest train station",
     unit: "Straight-line distance to the nearest train station",
@@ -577,8 +589,8 @@ const GROUPS = [
   ["People", ["decile", "older", "young", "alone", "shared", "claims", "fuel"]],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
-const TOPICS = [...CITY_TOPICS, "tax", "bank"]; // these two are only on the street and ward pages
-const SERVICES = ["bank", "post", "pharmacy", "library", "rail"];
+const TOPICS = [...CITY_TOPICS, "tax", "bank", "primary", "secondary"]; // these are only on the street and ward pages
+const SERVICES = ["bank", "post", "pharmacy", "library", "rail", "primary", "secondary"];
 const DISTANCES = ["market", ...SERVICES]; // a postcode has its own
 const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
 const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
@@ -602,6 +614,8 @@ const COMPARED = [
   "pharmacy",
   "library",
   "rail",
+  "primary",
+  "secondary",
   "take",
   "fires",
   ...LIFE,

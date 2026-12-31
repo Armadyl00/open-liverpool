@@ -389,6 +389,9 @@ def stops(path):
     save(path, ["month", "longitude", "latitude", "object", "outcome"], rows())
 
 
+SCHOOL_DISTRICTS = NAMES + ["Knowsley", "St. Helens", "Halton", "West Lancashire", "Wigan"]
+
+
 def schools(path):
     today = datetime.date.today()
     for back in range(10):  # a new file appears most days
@@ -409,6 +412,8 @@ def schools(path):
         "LSOA (code)",
         "Easting",
         "Northing",
+        "ReligiousCharacter (name)",
+        "OfficialSixthForm (name)",
     ]
     save(
         path,
@@ -416,7 +421,7 @@ def schools(path):
         (
             [*(x[k] for k in keep), x["LA (name)"]]
             for x in csv.DictReader(io.StringIO(r.content.decode("cp1252")))
-            if x["LA (name)"] in NAMES and x["EstablishmentStatus (name)"].startswith("Open")
+            if x["DistrictAdministrative (name)"] in SCHOOL_DISTRICTS and x["EstablishmentStatus (name)"].startswith("Open")
         ),
     )
 
@@ -831,7 +836,7 @@ def main():
         missing_food = make is food and any(not (RAW / f"food_{a}.xml").exists() for a in NAMES)
         # Older downloads only covered the two boroughs, leaving gaps near their boundaries.
         local_only = False
-        if make is stations and path.exists():
+        if make in (stations, schools) and path.exists():
             with path.open(encoding="utf-8") as f:
                 local_only = all(row["council"] in NAMES for row in csv.DictReader(f))
         if refresh or missing_food or not path.exists() or local_only or (make is crime and old_crime(path)):
