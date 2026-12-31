@@ -64,7 +64,7 @@ def test_every_place_has_its_own_page(web_dir):
     for pattern in (r"<title>(.*?)</title>", r'name="description" content="(.*?)"', r'rel="canonical" href="(.*?)"'):
         assert len({re.search(pattern, p)[1] for p in pages}) == len(pages)
     assert not any(re.search(r"\b(None|nan|False)\b", p) for p in pages)
-    assert (web_dir / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == len(pages) + 7
+    assert (web_dir / "sitemap.xml").read_text().count("<loc>https://example.org/liverpool/") == len(pages) + 8
 
 
 def test_opens_on_the_right_place(web, page):
@@ -317,7 +317,7 @@ def test_plain_area_pages_compare_with_the_borough(web_dir):
 def test_release_carries_licences_and_no_source_downloads(web, web_dir, page):
     assert (web_dir / ".nojekyll").is_file()
     assert {p.name for p in web_dir.iterdir() if p.is_dir()} == {
-        *("area", "ward", "place", "food", "sources", "compare", "sefton", "js", "data", "vendor")
+        *("area", "ward", "place", "food", "sources", "compare", "census", "sefton", "js", "data", "vendor")
     }
     assert not any(p.suffix in {".csv", ".py", ".zip", ".env"} for p in web_dir.rglob("*"))
     page.goto(web + "sources/")
@@ -412,7 +412,9 @@ def test_an_old_link_keeps_its_street_and_back_leaves_the_site(web, page):
     assert page.url == web + "sources/"
 
 
-@pytest.mark.parametrize("path", ["", "sefton/", "sources/", "sefton/sources/", "food/", "sefton/food/", "compare/"])
+@pytest.mark.parametrize(
+    "path", ["", "sefton/", "sources/", "sefton/sources/", "food/", "sefton/food/", "compare/", "census/", "sefton/census/"]
+)
 def test_main_pages_have_the_same_title_before_and_after_loading(web, web_dir, page, path):
     title = re.search(r"<title>(.*?)</title>", (web_dir / path / "index.html").read_text())[1]
     page.goto(web + path)
@@ -508,3 +510,20 @@ def test_a_postcodes_ward_survives_a_refresh_without_reaching_the_address(web, p
     expect(page.locator(".diff")).to_be_visible()
     assert wards.all_inner_texts() == before and page.evaluate("history.state.wards")[0] == ward
     assert ward not in page.url
+
+
+def test_census_search_and_shared_links(web, web_dir, page):
+    url = "https://example.org/liverpool/census/"
+    assert (web_dir / "sitemap.xml").read_text().count(f"<loc>{url}</loc>") == 1
+    for path in ("census/", "sefton/census/"):
+        html = (web_dir / path / "index.html").read_text()
+        assert f'rel="canonical" href="{url}"' in html
+        assert f'property="og:url" content="{url}"' in html
+        assert "Compare households and general health" in html.split("<main")[-1]
+    page.goto(web + "compare/?view=census&left=Sefton&right=Liverpool")
+    first = page.locator(".census-pickers select").first
+    expect(first).to_have_value("Sefton")
+    first.select_option("E05015288")
+    page.wait_for_url(web + "census/?left=E05015288&right=Liverpool")
+    page.reload()
+    expect(first).to_have_value("E05015288")
