@@ -87,7 +87,8 @@ function sources() {
     <p>The figures aren’t adjusted for traffic, so they can’t say how risky a road is.</p>
     </details>
     <details class="more"><summary>Schools</summary>
-    <p>School figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. ${borough.lacking.schools}A school’s official number of places can be out of date, so some have more pupils than places.</p>
+    <p>School distances use straight lines from postcode centres to open state primary and secondary schools, including all-through schools and neighbouring districts. Areas and wards show the median postcode distance. Catchments, admission chances and vacancies can’t be inferred from distance.</p>
+    <p>Independent schools are listed separately. Free school meal figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. ${borough.lacking.schools}A school’s official number of places can be out of date, so some have more pupils than places.</p>
     </details>
     <details class="more"><summary>Nearest supermarket</summary>
     <p>Geolytix lists the shops of the main grocery chains. We use the ones bigger than 280 square metres (3,013 square feet), the size above which Sunday opening hours are limited. That includes frozen food shops such as Iceland. It leaves out small branches such as Tesco Express, independent shops, market stalls, and warehouses that need a membership. An area with good local grocers can look worse served than it is.</p>
@@ -302,6 +303,8 @@ const COLUMNS = {
   median_metres_to_bank_or_building_society_straight_line: (a) => a.x.bank,
   median_metres_to_post_office_straight_line_non_commercial_use_only: (a) => a.x.post,
   median_metres_to_pharmacy_straight_line: (a) => a.x.pharmacy,
+  median_metres_to_state_primary_school_straight_line: (a) => a.x.primary,
+  median_metres_to_state_secondary_school_straight_line: (a) => a.x.secondary,
   median_metres_to_train_station_straight_line: (a) => a.x.rail,
   median_metres_to_council_library_straight_line: (a) => a.x.library,
 };

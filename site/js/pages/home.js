@@ -670,13 +670,23 @@ const CHARTS = {
   schools() {
     const bars = Array.from({ length: 8 }, (_, i) => [0, i === 7 ? "70%+" : `${i * 10}–${i * 10 + 9}%`]);
     facts.schools.forEach((s) => bars[Math.min(7, Math.floor(s.fsm / 10))][0]++);
+    const independent = `<details class="more"><summary>Independent schools in ${borough.name}</summary>
+      ${grid(
+        ["School", "Ward", "Pupils"],
+        [...facts.independent]
+          .sort((a, b) => a.n.localeCompare(b.n))
+          .map((s) => [esc(s.n), esc(core.wards[s.w].n), s.pupils === null ? "Not published" : number(s.pupils)]),
+      )}
+      <p class="src">Department for Education · Get Information about Schools</p></details>`;
     if (narrow())
-      return grid(
-        ["Pupils eligible", "Schools"],
-        bars.map(([n, label]) => [label, bar((65 * n) / Math.max(...bars.map(([v]) => v)), BLUE, n)]),
+      return (
+        grid(
+          ["Pupils eligible", "Schools"],
+          bars.map(([n, label]) => [label, bar((65 * n) / Math.max(...bars.map(([v]) => v)), BLUE, n)]),
+        ) + independent
       );
     return `${columns(bars, String, "Schools by share of pupils who can get free school meals")}
-      <p class="axis">Schools, by share of pupils who can get free school meals</p>`;
+      <p class="axis">Schools, by share of pupils who can get free school meals</p>${independent}`;
   },
   stations() {
     const years = facts.city.stationYears;

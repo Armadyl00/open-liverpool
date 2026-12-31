@@ -1,4 +1,4 @@
-"""Distances to banks, Post Offices, pharmacies, council libraries and stations, measured again from the downloaded files."""
+"""Distances to banks, Post Offices, pharmacies, council libraries, stations and schools, checked against source data."""
 
 import csv
 import math
@@ -21,8 +21,11 @@ WORDS = {
     "pharmacy": "pharmacy",
     "library": "council library",
     "rail": "train station",
+    "primary": "state primary school",
+    "secondary": "state secondary school",
 }
 CITY_KINDS = KINDS[1:]
+DISTANCE_KINDS = KINDS + ["primary", "secondary"]
 
 
 def raw(name):
@@ -43,7 +46,7 @@ def label(kind, place):
     return f"{place['n']}, {'near ' if kind == 'bank' else ''}{spaced(place['at'])}"
 
 
-@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("kind", DISTANCE_KINDS)
 @pytest.mark.parametrize("name", BOROUGHS)
 def test_figures_are_the_middle_postcode(name, kind):
     core, facts, postcodes, points, *_ = BOROUGHS[name]
@@ -127,7 +130,7 @@ def test_the_borough_page(visit, name, kind, width):
 
 
 @pytest.mark.parametrize("width", [390, 1280])
-@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("kind", DISTANCE_KINDS)
 def test_a_postcode_gets_its_own_distances(visit, kind, width):
     _, facts, postcodes, points, *_ = BOROUGHS["Liverpool"]
     codes, places = list(postcodes), facts["services"][kind]
@@ -144,12 +147,17 @@ def test_a_postcode_gets_its_own_distances(visit, kind, width):
     row.get_by_role("button").click()
     first = places[order[0]]
     expect(page.locator(".detail h2")).to_have_text(f"{said(away[order[0]])} from {spaced(code)} to {label(kind, first)}")
-    assert page.locator(".detail .grid tbody th").all_inner_texts() == [label(kind, places[j]) for j in order[:3]]
+    expected = []
+    for index in order[:3]:
+        place = places[index]
+        notes = " · ".join(place.get("notes", []))
+        expected.append(label(kind, place) + (f"\n{notes}" if notes else ""))
+    assert page.locator(".detail .grid tbody th").all_inner_texts() == expected
     assert code not in page.url
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
-@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("kind", DISTANCE_KINDS)
 def test_an_area_and_a_ward(visit, kind):
     core, facts, *_ = BOROUGHS["Sefton"]
     a, x = core["areas"][40], facts["areas"][40]
@@ -165,7 +173,7 @@ def test_compare_uses_each_postcodes_own_distance(visit):
     page = visit()
     pair = "L24 5RJ", "L12 4ZN"
     compare_postcodes(page, *pair)
-    for kind in KINDS:
+    for kind in DISTANCE_KINDS:
         page.locator("#show").select_option(kind)
         for code in pair:
             away = min(distances(code.replace(" ", ""), list(postcodes), points, facts["services"][kind]))
@@ -225,3 +233,46 @@ def test_nearest_station_from_source_coordinates(name):
         expected = min(math.dist(grid[code], location) for location in eligible.values())
         assert actual == pytest.approx(expected, abs=1), code
     assert outside > 0
+
+
+@pytest.mark.parametrize("name,postcode", [("Liverpool", "L12 4ZN"), ("Sefton", "PR8 1RH")])
+def test_schools_from_postcode(visit, name, postcode):
+    _, facts, _, _, files, _ = BOROUGHS[name]
+    schools = raw("schools.csv")
+    with zipfile.ZipFile(ROOT / "raw/codepo.zip") as z:
+        row = next(r for r in postcode_rows(z, files) if r[0].replace(" ", "") == postcode.replace(" ", ""))
+    origin = int(row[2]), int(row[3])
+    page = visit(width=390)
+    page.get_by_role("combobox").fill(postcode)
+    page.keyboard.press("Enter")
+    page.get_by_role("tab", name="Local").click()
+    for phase in ("Primary", "Secondary"):
+        eligible = [
+            s
+            for s in schools
+            if s["PhaseOfEducation (name)"] in (phase, "All-through")
+            and s["EstablishmentTypeGroup (name)"] not in ("Independent schools", "Online provider")
+        ]
+
+        def metres(s):
+            return math.dist(origin, (int(s["Easting"]), int(s["Northing"])))
+
+        first = min(eligible, key=metres)
+        page.locator(f".sheet tr[data-key={phase.lower()}] button").click()
+        expect(page.locator(".detail h2")).to_contain_text(
+            f"{said(metres(first))} from {postcode} to {first['EstablishmentName']}"
+        )
+        expect(page.locator(".detail")).to_contain_text("catchment")
+        assert any(not s["in"] for s in facts["services"][phase.lower()])
+    independent = [s for s in schools if s["council"] == name and s["EstablishmentTypeGroup (name)"] == "Independent schools"]
+    assert {s["n"] for s in facts["independent"]} == {s["EstablishmentName"] for s in independent}
+    assert not {s["URN"] for s in independent} & {s["urn"] for s in facts["schools"] + facts["otherSchools"]}
+
+
+@pytest.mark.parametrize("prefix,count", [("", 9), ("sefton/", 2)])
+@pytest.mark.parametrize("width", [390, 1280])
+def test_independent_school_list(visit, prefix, count, width):
+    page = visit(f"#/{prefix}?show=schools", width=width)
+    page.get_by_text("Independent schools in", exact=False).first.click()
+    expect(page.locator(".chart details tbody tr")).to_have_count(count)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
