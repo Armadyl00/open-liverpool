@@ -71,12 +71,12 @@ def test_contact_from_sefton_and_after_reload(web, page):
     page.goto(web + "sefton/")
     expect(page.get_by_role("link", name="Sources", exact=True)).to_be_visible()
     page.get_by_role("link", name="Contact", exact=True).click()
-    expect(page.get_by_role("heading", name="Contact Open Liverpool")).to_be_focused()
+    expect(page.get_by_role("heading", name="Contact", exact=True)).to_be_focused()
     assert page.url == web + "contact/"
     page.reload()
     email = page.get_by_role("link", name="contact@openliverpool.org")
     expect(email).to_have_attribute("href", "mailto:contact@openliverpool.org")
-    expect(page.get_by_role("link", name="report a bug or suggest a change on GitHub")).to_have_attribute(
+    expect(page.get_by_role("link", name="Open an issue on GitHub")).to_have_attribute(
         "href", "https://github.com/Armadyl00/open-liverpool/issues"
     )
 
