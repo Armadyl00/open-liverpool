@@ -18,6 +18,8 @@ What each figure counts, what it leaves out and what it can't tell you.
 ## People
 
 - Census figures are from March 2021, during the pandemic. Fuel poverty is a modelled estimate for 2024. Deprivation groups are from 2025.
+- Male and female life expectancy at birth is from sheet 1 of ONS's 2019 to 2023 MSOA workbook, with the published 95% confidence intervals and imputation counts. The period estimates include the pandemic and aren't predictions for babies born there. Sheet 4 lists implausible estimates, which aren't shown.
+- Each LSOA joins to its MSOA through the ONS output-area lookup (`msoa.csv`), covering 61 Liverpool and 38 Sefton wider neighbourhoods. Always name the MSOA and call it the wider neighbourhood: the figure isn't the LSOA's own. Borough and England rows come from the same workbook. Never add or average MSOA values into wards.
 - Shared or student homes are the Census group for people who aren't one family. It isn't a count of licensed HMOs. Ethnic group (Census table TS021) shows the five main groups out of 100, then the number of people in each of the 19 detailed groups. Religion and ethnic group are only shown as breakdowns: they aren't mapped, ranked, compared or used in filters.
 - General health is self-reported in Census 2021 table TS037, not a diagnosis. Show all five answers with their counts and the total from that table. Older populations tend to report worse health. TS037ASP supplies age-standardised percentages only for boroughs and larger geographies, not small areas or wards; show them separately and never invent counts from them. General health is a breakdown, not a map, ranking or overall score.
 

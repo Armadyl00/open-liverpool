@@ -144,19 +144,21 @@ function compare(codes, params) {
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
-      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (2025) and gas (mid-May 2025 to mid-May 2026).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
+      <p class="cap">Census 2021, except life expectancy (2019 to 2023), fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (2025) and gas (mid-May 2025 to mid-May 2026).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
   const unit = (s) => (DISTANCES.includes(key) ? `${MEASURES[key].name}, ${nearScope(s)}` : MEASURES[key].unit);
   const chart = (s, k) => {
     const v = figureOf(s, key);
-    return !PICTURED.includes(key)
-      ? `<div class="chart"><p>${unit(s)}</p>${bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))}</div>`
-      : key === "decile"
-        ? `<div class="chart"><p><b>${deprivationLevel(v)} deprivation</b> · 2025</p>
+    return LIFE.includes(key)
+      ? `<div class="chart">${lifePanel(s.a, key)}</div>`
+      : !PICTURED.includes(key)
+        ? `<div class="chart"><p>${unit(s)}</p>${bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))}</div>`
+        : key === "decile"
+          ? `<div class="chart"><p><b>${deprivationLevel(v)} deprivation</b> · 2025</p>
           <p>${deprivationDescription(v)}.</p>${levelBoxes(v)}${ends("Very high", "Very low")}</div>`
-        : terrace(v, 25, `<b>${inHundred(v, true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`);
+          : terrace(v, 25, `<b>${inHundred(v, true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`);
   };
   function fill() {
     $(".charts").innerHTML = pair
@@ -199,6 +201,7 @@ const streetLabel = ({ a, street, code, areaOnly }, pair) =>
 function differences(pair, colours) {
   const name = (k) => `<b style="color:${colours[k]}">${esc(streetLabel(pair[k], pair))}</b>`;
   const points = (gap) => (Math.abs(gap) >= 2 ? `${Math.round(Math.abs(gap))} points higher in` : "");
+  const years = (gap) => (gap ? `${Math.abs(gap).toFixed(1)} years higher in` : "");
   // The widest bar on each row, and how to describe a gap. A small gap gets no words.
   const ROWS = {
     tax: [null, (gap) => (Math.abs(gap) >= 25 ? `${money(Math.abs(gap))} higher in` : "")],
@@ -207,6 +210,8 @@ function differences(pair, colours) {
     crime: [100, points],
     ...Object.fromEntries(OUT_OF_100.map((k) => [k, [100, points]])),
     hurt: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
+    lifeMale: [100, years],
+    lifeFemale: [100, years],
     ...Object.fromEntries(
       DISTANCES.map((k) => [k, [null, (gap) => (Math.abs(gap) >= 50 ? `${distance(Math.abs(gap))} further in` : "")]]),
     ),

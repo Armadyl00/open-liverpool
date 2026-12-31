@@ -1,4 +1,7 @@
 /* Sources, limits and the download. */
+const LIFE_SOURCE =
+  "https://www.ons.gov.uk/peoplepopulationandcommunity/healthandsocialcare/" +
+  "healthandlifeexpectancies/datasets/healthstatelifeexpectancyestimatesformiddlelayersuperoutputareasenglandandwales";
 function sources() {
   header("sources");
   const link = (u, t) => `<a href="${u}">${t}</a>`;
@@ -22,6 +25,10 @@ function sources() {
     <p>Household categories overlap. A lone-parent family here is a single-family household. Dependent children are under 16, or aged 16 to 18 in full-time education and living with a parent, excluding those with a partner or child in the household. Spare bedrooms use the Census bedroom standard.</p>
     <p>Disability covers people whose day-to-day activities are limited by a long-term condition. Unpaid care includes people aged 5 and over helping someone because of illness, disability or old age. These shares are not adjusted for age. Census totals can differ slightly between tables because of disclosure controls.</p>
     <p>The religion question is voluntary. Open the full table to see all nine responses, including people who did not answer.</p>
+    </details>
+    <details class="more"><summary>Life expectancy</summary>
+    <p>These are the Office for National Statistics’ period estimates of male and female life expectancy at birth for 2019 to 2023, with their published 95% confidence intervals. They summarise mortality during those five years, including the pandemic; they don’t predict how long a baby born there will live.</p>
+    <p>The figures are published for Middle Layer Super Output Areas, which we call wider neighbourhoods. Each small area shows the figure for its own wider neighbourhood, found through the ONS output-area lookup, and names it. They aren’t the small area’s own figures. We don’t add or average them into ward figures. Where ONS flags imputation, the page says so. Estimates ONS lists as implausible aren’t shown.</p>
     </details>
     <details class="more"><summary>General health</summary>
     <p>Census 2021 asked people to describe their own health as very good, good, fair, bad or very bad. These self-reported answers are not diagnoses. Older populations tend to report worse health, so the raw counts and shares reflect each place’s age profile as well as its health.</p>
@@ -130,6 +137,7 @@ function sources() {
     <h2>Where it comes from</h2><table class="credits"><thead><tr><th>Used for</th><th>Source</th><th>Date</th></tr></thead><tbody>
     <tr><td>Cars and housing tenure</td><td>${link("https://www.nomisweb.co.uk/datasets/ks017", "ONS KS017")} and ${link("https://www.nomisweb.co.uk/datasets/ks018", "KS018")}</td><td>April 2001</td></tr>
     <tr><td>General health, disability, care, main language, people, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
+    <tr><td>Life expectancy</td><td>${link(LIFE_SOURCE, "Health state life expectancy estimates for MSOAs, Office for National Statistics")}</td><td>2019 to 2023</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
     <tr><td>Unemployment benefits</td><td>${link("https://www.nomisweb.co.uk/datasets/ucjsa", "Claimant Count, Office for National Statistics")}</td><td>${WHEN.claims}</td></tr>
     <tr><td>Electricity use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-electricity-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-electricity-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>2025</td></tr>
@@ -164,6 +172,7 @@ function sources() {
     <tr><td>Speeches and MPs</td><td>${link("https://hansard.parliament.uk/", "Hansard")} and ${link("https://members.parliament.uk/", "UK Parliament")}</td><td>2016 to December 2026</td></tr>
     <tr><td>Area and ward boundaries</td><td>${link("https://geoportal.statistics.gov.uk/", "ONS Open Geography Portal")}</td><td>2021 and December 2026</td></tr>
     <tr><td>Output areas to wards</td><td>${link("https://www.arcgis.com/home/item.html?id=2f38a8a3773f4c4ca880807a9049c6b6", "ONS best fit lookup")}</td><td>2021 to 2026</td></tr>
+    <tr><td>Output areas to wider neighbourhoods</td><td>${link("https://geoportal.statistics.gov.uk/", "ONS output area, small area and MSOA lookup")}</td><td>2021</td></tr>
     <tr><td>Postcodes</td><td>${link("https://osdatahub.os.uk/downloads/open/CodePointOpen", "OS Code-Point Open")}</td><td>2026</td></tr>
     <tr><td>Streets, buildings, parks, place names and named bank branches</td><td>${link("https://www.openstreetmap.org/copyright", "© OpenStreetMap contributors")}, under the ${link("https://opendatacommons.org/licenses/odbl/1-0/", "Open Database Licence")}</td><td>December 2026</td></tr>
     <tr><td>Homes missing from OpenStreetMap</td><td>${link("https://osdatahub.os.uk/downloads/open/OpenMapLocal", "OS OpenMap Local")}</td><td>October 2026</td></tr></tbody></table>
@@ -236,6 +245,14 @@ const COLUMNS = {
   aged_25_44_pct_2021: (a) => a.x.aged[2],
   aged_45_64_pct_2021: (a) => a.x.aged[3],
   aged_65_over_pct_2021: (a) => a.x.aged[4],
+  life_expectancy_msoa_code: (a) => a.x.life.m[0],
+  life_expectancy_msoa_name: (a) => a.x.life.m[1],
+  life_expectancy_male_years_2019_2023: (a) => a.x.life.male?.[0],
+  life_expectancy_male_lci_2019_2023: (a) => a.x.life.male?.[1],
+  life_expectancy_male_uci_2019_2023: (a) => a.x.life.male?.[2],
+  life_expectancy_female_years_2019_2023: (a) => a.x.life.female?.[0],
+  life_expectancy_female_lci_2019_2023: (a) => a.x.life.female?.[1],
+  life_expectancy_female_uci_2019_2023: (a) => a.x.life.female?.[2],
   living_alone_pct_2021: (a) => a.x.living[0],
   shared_or_student_homes_pct_2021: (a) => a.x.living[2],
   deprivation_decile_2025: (a) => get(a, "decile"),
@@ -288,7 +305,7 @@ const COLUMNS = {
 };
 // The same columns, without those that describe an area or have no figure for a whole ward.
 const NOT_FOR_WARDS =
-  /^(area_code|named_after|ward_with|postcode_district|deprivation|fuel_poverty|built_|average_council_tax|council_tax|electricity|gas_|deliberate_outdoor_fires)/;
+  /^(area_code|named_after|ward_with|postcode_district|deprivation|fuel_poverty|life_expectancy|built_|average_council_tax|council_tax|electricity|gas_|deliberate_outdoor_fires)/;
 const WARD_COLUMNS = {
   ward_code: (w) => w.c,
   ward: (w) => w.n,

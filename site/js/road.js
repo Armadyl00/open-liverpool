@@ -7,7 +7,7 @@ function roadAreas(el, here, street, selected) {
     const match = here.at.streets.find((s) => s.n === street && s.areas.includes(here));
     if (!match || match.areas.length < 2) return;
     const { areas } = match;
-    const available = COMPARED.filter((k) => areas.some((a) => get(a, k) !== null));
+    const available = COMPARED.filter((k) => !MEASURES[k].noMap && areas.some((a) => get(a, k) !== null));
     const key = available.includes(selected) ? selected : available[0];
     const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
     const options = available.map(option).join("");

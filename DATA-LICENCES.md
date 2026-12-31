@@ -6,6 +6,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Office for National Statistics** (Census 2021, including general health tables TS037 and TS037ASP, Census 2011, Census 2001 (KS017 and KS018), boundaries and the [2021 output area to 2026 ward lookup](https://www.arcgis.com/home/item.html?id=2f38a8a3773f4c4ca880807a9049c6b6)). Source: Office for National Statistics, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2026.
 
+**[Health state life expectancy estimates for Middle Layer Super Output Areas](https://www.ons.gov.uk/peoplepopulationandcommunity/healthandsocialcare/healthandlifeexpectancies/datasets/healthstatelifeexpectancyestimatesformiddlelayersuperoutputareasenglandandwales), 2019 to 2023** (male and female life expectancy at birth and their confidence intervals). Source: Office for National Statistics, © Crown copyright 2026, Open Government Licence v3.0.
+
 **UK Business Counts** (banks and building societies each March, from [Nomis](https://www.nomisweb.co.uk/datasets/idbrlu)). Source: Office for National Statistics, Open Government Licence v3.0.
 
 **Consumer Prices Index** (D7BT, released 16 December 2026). Source: Office for National Statistics, Open Government Licence v3.0.

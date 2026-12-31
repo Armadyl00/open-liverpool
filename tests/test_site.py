@@ -663,8 +663,10 @@ def test_a_small_price_change_still_draws_a_bar(visit):
 
 def test_limits_open_by_topic(visit):
     page = visit("#/sources", width=390)
-    assert page.locator(".limits details").count() == 27
+    titles = page.locator(".limits summary").all_text_contents()
+    assert len(titles) == len(set(titles))
     expect(page.locator(".limits summary", has_text="General health")).to_be_visible()
+    expect(page.locator(".limits summary", has_text="Life expectancy")).to_be_visible()
     expect(page.locator(".limits summary", has_text="Road injuries")).to_be_visible()
     page.locator(".limits summary", has_text="Crimes").click()
     expect(page.locator(".limits")).to_contain_text("Police move each crime")
