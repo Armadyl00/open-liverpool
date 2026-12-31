@@ -796,7 +796,7 @@ const LISTS = {
       list("Most on free school meals", meals(1)) +
       list("Fewest", meals(-1)) +
       list(
-        "Most empty places",
+        "Most spare places",
         top5(
           facts.schools.filter((s) => s.places),
           empty,

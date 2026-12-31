@@ -23,7 +23,7 @@ const OF = {
   btl: "of sales",
   crime: "of crimes",
   schools: "of pupils",
-  claims: "aged 16 to 64",
+  claims: "of working-age people",
   resale: "typically",
   electricity: "typically",
   gas: "typically",
