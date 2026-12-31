@@ -374,8 +374,9 @@ dialog .actions { margin-top: 16px; }
 .contact-page h1 { font-size: clamp(2.15rem, 5vw, 3.15rem); }
 .contact-intro { max-width: 48ch; margin-top: 16px; font-size: 1.2rem; color: var(--mute); }
 .contact-email { margin-top: 36px; padding: clamp(20px, 4vw, 32px); background: var(--tint); }
-.contact-email p { max-width: 55ch; margin-top: 12px; }
-.contact-email a { color: var(--key); font-weight: 700; overflow-wrap: anywhere; }
+.contact-email p { max-width: 55ch; }
+.contact-email p + p { margin-top: 12px; }
+.contact-email a { color: var(--key); font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
 .contact-github { padding-top: 32px; }
 .contact-github p { margin-top: 10px; }
 .credits { font-size: 0.91rem; overflow-wrap: anywhere; }
