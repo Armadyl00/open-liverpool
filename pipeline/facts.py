@@ -1076,9 +1076,14 @@ def services(city):
 
 
 # The Department for Transport's codes for who was hurt, in the order the site shows them. The rest are "other".
-ROAD_USERS = [{9, 8}, {0}, {1}, {2, 3, 4, 5, 97}, "e-scooter", {10, 11}, {19, 20, 21, 98}]
+ROAD_USERS = [{9, 8}, {0}, {1}, {2, 3, 4, 5, 23, 97}, "e-scooter", {10, 11}, {19, 20, 21, 98}]
 ROAD_EDGE = 20  # metres. Many areas and wards meet in the middle of a main road
 NEAR_SCHOOL = 200  # metres, in a straight line
+
+
+def road_user(r):
+    kind = "e-scooter" if r["escooter"] == "1" else int(r["type"])
+    return next((i for i, k in enumerate(ROAD_USERS) if k == kind or isinstance(k, set) and kind in k), len(ROAD_USERS))
 
 
 def road_injuries(city):
@@ -1095,11 +1100,7 @@ def road_injuries(city):
         f["properties"]["WD26CD"]: build.to_local(build.shape(f["geometry"])) for f in build.features("wards.json", "LAD26CD")
     }
 
-    def user(r):
-        kind = "e-scooter" if r["escooter"] == "1" else int(r["type"])
-        return next((i for i, k in enumerate(ROAD_USERS) if k == kind or isinstance(k, set) and kind in k), len(ROAD_USERS))
-
-    who = np.array([user(r) for r in table])
+    who = np.array([road_user(r) for r in table])
     severity = np.array([int(r["severity"]) for r in table])
     for key, x in city.everywhere():
         if key == "city":
