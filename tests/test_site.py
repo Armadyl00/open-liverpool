@@ -327,10 +327,24 @@ def test_tabs_work_with_the_keyboard(visit):
     expect(page.get_by_role("tab", name="Homes")).to_be_focused()
     expect(page.locator(".sheet tr.on")).to_contain_text("Typical home price")
     page.keyboard.press("End")
-    expect(page.get_by_role("tab", name="Local")).to_be_focused()
-    page.keyboard.press("ArrowRight")
     expect(page.get_by_role("tab", name="People")).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    expect(page.get_by_role("tab", name="Homes")).to_be_focused()
     assert page.locator("[role=tab][tabindex='0']").count() == 1
+
+
+def test_sections_follow_the_agreed_order(visit):
+    area = visit("#/area/E01006611")
+    assert area.locator("[role=tab]").all_inner_texts() == ["Homes", "Local", "Crime", "People"]
+    front = visit()
+    assert front.locator(".index h3").all_inner_texts() == ["Homes", "Local", "Crime", "People"]
+    sections = front.locator(".index section")
+    assert sections.nth(0).locator("a span").first.inner_text() == "Typical home price"
+    assert sections.nth(1).locator("a span").all_inner_texts()[:2] == ["Ofsted results", "Free school meals"]
+    assert sections.nth(3).locator("a span").first.inner_text() == "Most deprived areas"
+    ward = visit("#/ward/E05015279")
+    expect(ward.locator("#show")).to_have_value("price")
+    expect(ward.locator("#show option").first).to_have_text("Typical home price")
 
 
 def test_crime_leads_with_how_many_and_what_kind(visit):
@@ -731,11 +745,12 @@ def test_ward_shows_every_figure_beside_the_city(visit):
     inside = [core["areas"][a] for a, _ in facts["wards"][i]["areas"]]
     fuel = [f"{v:.1f}%" if v < 10 else f"{int(v + 0.5)}%" for v in sorted(a["v"][6] for a in inside)]
     table = page.locator(".figures")
-    expect(table.get_by_role("row", name="Homes in fuel poverty")).to_contain_text(f"{fuel[0]} to {fuel[-1]}")
     rows = 0
     for tab in ("People", "Homes", "Crime", "Local"):
         page.get_by_role("tab", name=tab).click()
         rows += table.locator("tbody tr").count()
+        if tab == "People":
+            expect(table.get_by_role("row", name="Homes in fuel poverty")).to_contain_text(f"{fuel[0]} to {fuel[-1]}")
         if tab == "Crime":
             expect(table.get_by_role("row", name="Stop and searches")).to_contain_text(str(facts["wards"][i]["stopCount"]))
     charted = page.evaluate("CHARTED.length")
