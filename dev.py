@@ -1,5 +1,7 @@
 """Local workflow helpers. CI always runs the complete suite."""
 
+import ast
+import json
 import shutil
 import subprocess
 import sys
@@ -9,16 +11,19 @@ from tempfile import TemporaryDirectory
 BASE = "origin/main"
 
 
-def git(*args, cwd="."):
-    return subprocess.check_output(["git", *args], cwd=cwd, text=True).rstrip("\n")
+def git(*args, cwd=".", stderr=None):
+    return subprocess.check_output(["git", *args], cwd=cwd, text=True, stderr=stderr).rstrip("\n")
 
 
 def worktrees():
-    return [Path(line[9:]) for line in git("worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
+    return [
+        Path(entry[9:]) for entry in git("worktree", "list", "--porcelain", "-z").split("\0") if entry.startswith("worktree ")
+    ]
 
 
-def changed(root=Path(".")):
-    base = git("merge-base", BASE, "HEAD", cwd=root)
+def changed(root=Path("."), base=None):
+    if base is None:
+        base = git("merge-base", BASE, "HEAD", cwd=root)
     tracked = git("diff", "--no-renames", "--name-only", "-z", base, cwd=root)
     new = git("ls-files", "--others", "--exclude-standard", "-z", cwd=root)
     return set((tracked + new).split("\0")) - {""}
@@ -30,33 +35,102 @@ def report(branch, files, other):
     print(f"{branch} · {len(other)} files · overlap ({len(overlap)}): {detail}")
 
 
+def local_checkouts():
+    primary, *linked = worktrees()
+    origin = git("remote", "get-url", "origin")
+    for sibling in sorted(primary.parent.iterdir()):
+        if not (sibling / ".git").is_dir() or sibling == primary:
+            continue
+        try:
+            if git("remote", "get-url", "origin", cwd=sibling, stderr=subprocess.DEVNULL) == origin:
+                linked.extend(
+                    Path(line[9:])
+                    for line in git("worktree", "list", "--porcelain", "-z", cwd=sibling).split("\0")
+                    if line.startswith("worktree ")
+                )
+        except subprocess.CalledProcessError:
+            continue
+    return sorted({primary, *linked} - {Path.cwd()})
+
+
+def merged_pull_requests():
+    if "github.com" not in git("remote", "get-url", "origin") or not shutil.which("gh"):
+        return {}
+    try:
+        response = subprocess.run(
+            [
+                "gh",
+                "pr",
+                "list",
+                "--base",
+                "main",
+                "--state",
+                "merged",
+                "--limit",
+                "1000",
+                "--json",
+                "headRefName,headRefOid,mergeCommit",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+    except (subprocess.SubprocessError, OSError):
+        print("GitHub merge history unavailable. Status uses local Git history.")
+        return {}
+    merged = {}
+    for pr in json.loads(response.stdout):
+        merged.setdefault(pr["headRefName"], []).append((pr["headRefOid"], pr["mergeCommit"]["oid"]))
+    return merged
+
+
+def is_ancestor(older, newer, root=Path(".")):
+    return (
+        subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=root, stderr=subprocess.DEVNULL).returncode == 0
+    )
+
+
+def pending_base(branch, tip, merged, root=Path(".")):
+    if is_ancestor(tip, BASE):
+        return tip
+    for head, merge in merged.get(branch, []):
+        if is_ancestor(merge, BASE) and (head == tip or is_ancestor(head, tip, root)):
+            return head
+    return None
+
+
 def status(show_all=False):
-    git("fetch", "-q", "origin")
-    files = changed()
+    git("fetch", "-q", "--prune", "origin")
+    branch = git("branch", "--show-current")
+    tip = git("rev-parse", "HEAD")
+    merged = merged_pull_requests()
+    files = changed(base=pending_base(branch, tip, merged))
     behind = int(git("rev-list", "--count", f"HEAD..{BASE}"))
-    print(f"{git('branch', '--show-current') or 'detached'} · {behind} behind main · {len(files)} changed files")
-    local = {git("branch", "--show-current"), "main", "HEAD"}
+    print(f"{branch or 'detached'} · {behind} behind main · {len(files)} changed files")
+    local_tips = {(branch, tip)}
     others = {}
-    for root in worktrees():
-        if root == Path.cwd() or not root.is_dir():
+    for root in local_checkouts():
+        if not root.is_dir():
             continue
         branch = git("branch", "--show-current", cwd=root) or root.name
-        local.add(branch)
-        other = changed(root)
-        if other or branch != "main":
-            others[branch] = other
-    for line in git("ls-remote", "--heads", "origin").splitlines():
-        sha, ref = line.split()
-        branch = ref.removeprefix("refs/heads/")
-        if branch not in local:
-            if subprocess.call(["git", "cat-file", "-e", sha], stderr=subprocess.DEVNULL):
-                print(f"{branch} · remote tip changed, refresh status")
-                continue
-            other = set(git("diff", "--name-only", f"{BASE}...{sha}").splitlines())
-            if other:
-                others[f"origin/{branch}"] = other
+        tip = git("rev-parse", "HEAD", cwd=root)
+        local_tips.add((branch, tip))
+        other = changed(root, pending_base(branch, tip, merged, root))
+        if other:
+            others[f"{branch} ({root.name})"] = other
+    for line in git("for-each-ref", "--format=%(objectname) %(refname:lstrip=3)", "refs/remotes/origin").splitlines():
+        tip, branch = line.split()
+        if branch in {"HEAD", "main"} or (branch, tip) in local_tips:
+            continue
+        base = pending_base(branch, tip, merged) or git("merge-base", BASE, tip)
+        other = set(git("diff", "--no-renames", "--name-only", "-z", base, tip).split("\0")) - {""}
+        if other:
+            others[f"origin/{branch}"] = other
     matches = {branch: other for branch, other in others.items() if files & other}
-    print(f"{len(matches)} of {len(others)} other branches overlap. Use ./check status --all for the full list.")
+    print(f"{len(matches)} of {len(others)} other changes overlap. Use ./check status --all for the active list.")
+    if others and not show_all:
+        print("Active: " + ", ".join(sorted(others)))
     if not show_all and len(matches) > 5:
         print("Shared files: " + ", ".join(sorted(files & set.union(*matches.values()))))
         return behind
@@ -125,11 +199,35 @@ def plan(files):
     focus = {"smoke"} if code or not files else set()
     for f in code:
         name = Path(f).stem
-        if f.startswith("tests/test_") and Path(f).is_file():
-            focus.add(name)
-        elif name in FOCUS:
+        if name in FOCUS:
             focus.add(FOCUS[name])
     return data, " or ".join(sorted(focus))
+
+
+def test_definitions(source):
+    tests, shared = {}, []
+    for node in ast.parse(source).body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            tests[node.name] = ast.dump(node)
+        else:
+            shared.append(ast.dump(node))
+    return tests, shared
+
+
+def test_targets(path, base):
+    if not Path(path).is_file():
+        return []
+    previous = subprocess.run(["git", "show", f"{base}:{path}"], capture_output=True)
+    if previous.returncode:
+        return [path]
+    try:
+        old_tests, old_shared = test_definitions(previous.stdout)
+        tests, shared = test_definitions(Path(path).read_bytes())
+    except SyntaxError:
+        return [path]
+    if old_shared != shared:
+        return [path]
+    return [f"{path}::{name}" for name in tests if tests[name] != old_tests.get(name)]
 
 
 def run(*args):
@@ -137,13 +235,26 @@ def run(*args):
 
 
 def affected():
-    data, expression = plan(changed())
-    if not expression:
+    from check_cache import pytest_run
+
+    base = git("merge-base", BASE, "HEAD")
+    files = changed(base=base)
+    test_files = {path for path in files if path.startswith("tests/test_") and path.endswith(".py")}
+    other_files = files - test_files
+    data, expression = plan(other_files) if other_files or not files else (False, "")
+    targets = [target for path in sorted(test_files) for target in test_targets(path, base)]
+    if {"check", "dev.py", "check_cache.py"} & files and "tests/test_dev.py" not in targets:
+        targets = [target for target in targets if not target.startswith("tests/test_dev.py::")]
+        targets.append("tests/test_dev.py")
+    if not expression and not targets:
+        if test_files:
+            print("No runnable test definitions changed.")
+            return
         print("Documentation only. No local browser tests.")
         return
     if data:
         setup(data=True)
-    if any(
+    if any(target.split("::", 1)[0] == "tests/test_site.py" for target in targets) or any(
         term in expression
         for term in (
             "test_back_returns_to_the_same_place",
@@ -155,12 +266,15 @@ def affected():
         )
     ):
         run("pipeline/bundle.py")
-    options = ["-m", "pytest", "-q", "-rs", "--tb=short"]
     if data:
-        run(*options, "--suite", "static")
-        options.extend(["--suite", "browser"])
-    print(f"Testing: {expression}", flush=True)
-    run(*options, "-k", expression)
+        pytest_run("--suite", "static")
+    if targets:
+        print("Testing: " + ", ".join(targets), flush=True)
+        pytest_run(*targets)
+    if expression:
+        options = ["--suite", "browser"] if data else []
+        print(f"Testing: {expression}", flush=True)
+        pytest_run(*options, "-k", expression)
 
 
 if __name__ == "__main__":
@@ -173,5 +287,9 @@ if __name__ == "__main__":
                     sys.exit("Main has moved. Update your branch before pushing.")
             case "changed":
                 affected()
+            case "pytest":
+                from check_cache import pytest_run
+
+                pytest_run(*sys.argv[2:])
     except subprocess.CalledProcessError as error:
         sys.exit(error.returncode)

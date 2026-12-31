@@ -8,7 +8,7 @@ esac
 python3 dev.py setup
 PATH="$PWD/.venv/bin:$PATH"
 run_tests() {
-    .venv/bin/python -m pytest -q -rs --tb=short "$@"
+    .venv/bin/python dev.py pytest "$@"
 }
 case "${1:-smoke}" in
     smoke) run_tests -m smoke ;;

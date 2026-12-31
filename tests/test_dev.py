@@ -8,6 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import dev  # noqa: E402
+from check_cache import pytest_run  # noqa: E402
 
 
 @pytest.mark.parametrize(
@@ -23,7 +24,6 @@ import dev  # noqa: E402
         ({"pipeline/pages.py"}, False, "test_pages"),
         ({"pipeline/periods.json"}, True, "smoke"),
         ({"site/data/core.js"}, True, "smoke"),
-        ({"tests/test_food.py"}, False, "test_food"),
     ],
 )
 def test_focus(paths, data, wanted):
@@ -63,9 +63,9 @@ def test_worktree(tmp_path, monkeypatch, capsys):
     assert Path("raw/input").read_text() == "edited"
     assert (root / "raw/input").read_text() == "original"
     assert dev.status() == 1
-    assert "main · 1 files" not in capsys.readouterr().out
+    assert "main (primary) · 1 files" not in capsys.readouterr().out
     assert dev.status(show_all=True) == 1
-    assert "main · 1 files" in capsys.readouterr().out
+    assert "main (primary) · 1 files" in capsys.readouterr().out
     Path("shared.js").touch()
     assert dev.status() == 1
     assert "overlap (1): shared.js" in capsys.readouterr().out
@@ -78,3 +78,73 @@ def test_worktree(tmp_path, monkeypatch, capsys):
         dev.setup()
     result = subprocess.run([sys.executable, dev.__file__, "prepush"], capture_output=True, text=True)
     assert result.returncode and "Main has moved" in result.stderr
+
+
+def test_test_targets(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dev.git("init", "-q", "-b", "main")
+    path = Path("tests/test_example.py")
+    path.parent.mkdir()
+    source = "import pytest\n\n\ndef test_one():\n    assert 1\n\n\ndef test_one_more():\n    assert 2\n"
+    path.write_text(source)
+    dev.git("add", ".")
+    dev.git("-c", "user.email=test@example.org", "-c", "user.name=Test", "commit", "-qm", "base")
+    path.write_text(source.replace("assert 1", "assert 10"))
+    assert dev.test_targets(str(path), "HEAD") == ["tests/test_example.py::test_one"]
+    path.write_text(source.replace("import pytest", "import sys"))
+    assert dev.test_targets(str(path), "HEAD") == ["tests/test_example.py"]
+    path.write_text(source.replace("assert 1", "# A comment\n    assert 1"))
+    assert dev.test_targets(str(path), "HEAD") == []
+    path.unlink()
+    assert dev.test_targets(str(path), "HEAD") == []
+
+
+def test_squash_merged_checkout(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    dev.git("init", "-q", "-b", "main")
+    dev.git("config", "user.email", "test@example.org")
+    dev.git("config", "user.name", "Test")
+    dev.git("remote", "add", "origin", str(tmp_path))
+    dev.git("commit", "--allow-empty", "-qm", "base")
+    work = tmp_path / "work"
+    dev.git("worktree", "add", "-qb", "work", str(work))
+    (work / "feature.py").touch()
+    dev.git("add", "feature.py", cwd=work)
+    dev.git("commit", "-qm", "feature", cwd=work)
+    head = dev.git("rev-parse", "work")
+    dev.git("merge", "--squash", "work")
+    dev.git("commit", "-qm", "squash")
+    monkeypatch.setattr(dev, "merged_pull_requests", lambda: {"work": [(head, dev.git("rev-parse", "HEAD"))]})
+    dev.status(show_all=True)
+    assert "work (" not in capsys.readouterr().out
+    (work / "new.py").touch()
+    Path("new.py").touch()
+    dev.status()
+    assert "work (work) · 1 files · overlap (1): new.py" in capsys.readouterr().out
+
+
+def test_reuse_passes_across_worktrees(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "main"
+    root.mkdir()
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.delenv("CHECK_FRESH", raising=False)
+    dev.git("init", "-q", "-b", "main")
+    Path(".gitignore").write_text(".pytest_cache/\n__pycache__/\nraw/\n")
+    source = "from pathlib import Path\n\ndef test_input():\n    assert Path('raw/input').read_text() == 'expected'\n"
+    Path("test_input.py").write_text(source)
+    dev.git("add", ".")
+    dev.git("-c", "user.email=test@example.org", "-c", "user.name=Test", "commit", "-qm", "base")
+    branch = tmp_path / "branch"
+    dev.git("worktree", "add", "-q", "--detach", str(branch))
+    for checkout in (root, branch):
+        (checkout / "raw").mkdir()
+        (checkout / "raw/input").write_text("expected")
+    pytest_run("test_input.py")
+    monkeypatch.chdir(branch)
+    pytest_run("test_input.py")
+    assert "Reused 1 passing tests" in capsys.readouterr().out
+    Path("raw/input").write_text("wrong")
+    for _ in range(2):
+        with pytest.raises(subprocess.CalledProcessError):
+            pytest_run("test_input.py")
