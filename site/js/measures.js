@@ -565,12 +565,12 @@ const MEASURES = {
   }),
 };
 const GROUPS = [
-  ["People", ["older", "young", "alone", "shared", "claims", "fuel", "decile"]],
   ["Homes", ["price", "resale", "btl", "old", "electricity", "gas", "giga", "flood"]],
-  ["Crime", ["crimes", "crime", "stops", "fires"]],
   [
     "Local",
     [
+      "ofsted",
+      "schools",
       "market",
       "banks",
       "post",
@@ -580,13 +580,13 @@ const GROUPS = [
       "hurt",
       "take",
       "bets",
-      "schools",
-      "ofsted",
       "gps",
       "stations",
       "sewage",
     ],
   ],
+  ["Crime", ["crimes", "crime", "stops", "fires"]],
+  ["People", ["decile", "older", "young", "alone", "shared", "claims", "fuel"]],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const TOPICS = [...CITY_TOPICS, "tax", "bank", "primary", "secondary"]; // these are only on the street and ward pages
