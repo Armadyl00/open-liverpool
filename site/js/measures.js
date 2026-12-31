@@ -135,6 +135,17 @@ const nearestOf = (key, more) =>
     { value: (x) => x.x[key], city: () => facts.city[key], write: distance },
     Object.getOwnPropertyDescriptors(more),
   );
+const LIFE = ["lifeMale", "lifeFemale"];
+const lifeMeasure = (sex) => ({
+  name: `${sex === "male" ? "Male" : "Female"} life expectancy`,
+  unit: `${sex === "male" ? "Male" : "Female"} life expectancy at birth, wider neighbourhood · 2019 to 2023`,
+  source: "Office for National Statistics, 2019 to 2023",
+  value: (x) => x.x.life?.[sex]?.[0] ?? null,
+  city: () => facts.city.life[sex][0],
+  write: (v) => `${v.toFixed(1)} years`,
+  none: "No reliable figure",
+  noMap: true,
+});
 const MEASURES = {
   tax: {
     name: "Average council tax bill",
@@ -246,6 +257,8 @@ const MEASURES = {
     split: [8500, 11000],
     legend: ["Under 8,500 kWh", "8,500 to 11,000 kWh", "Over 11,000 kWh"],
   },
+  lifeMale: lifeMeasure("male"),
+  lifeFemale: lifeMeasure("female"),
   claims: {
     name: "Claiming unemployment benefits",
     unit: "People aged 16 to 64 claiming unemployment benefits",
@@ -567,6 +580,7 @@ const COMPARED = [
   "library",
   "take",
   "fires",
+  ...LIFE,
   ...OUT_OF_100,
   ...PICTURED,
 ]; // known for areas as well as wards
@@ -579,6 +593,25 @@ const get = (place, key) => MEASURES[key].value(place);
 const cityGet = (key) => MEASURES[key].city();
 const show = (key, v) => (v === null ? MEASURES[key].none || "No sales" : MEASURES[key].write(v));
 const source = (key) => MEASURES[key].source || CENSUS_SOURCE;
+const lifeInterval = (f) => `${f[1].toFixed(1)} to ${f[2].toFixed(1)} years`;
+function lifePanel(a, key) {
+  const sex = key === "lifeMale" ? "male" : "female";
+  const [code, name] = a.x.life?.m || ["", "unknown neighbourhood"];
+  const own = a.x.life?.[sex];
+  const city = a.at.facts.city.life[sex];
+  const england = a.at.facts.city.lifeEngland[sex];
+  const line = (label, f, fill) =>
+    f
+      ? `<div class="pricebar lifebar"><span>${label}</span>${bar((f[0] / 100) * 70, fill, show(key, f[0]))}<small>95% confidence interval: ${lifeInterval(f)}</small></div>`
+      : `<p>${label}: No reliable figure</p>`;
+  const imputed = own?.[3]
+    ? `<p class="cap">ONS imputed underlying population or deaths data for ${own[3]} age ${own[3] === 1 ? "group" : "groups"} in this ${sex} estimate.</p>`
+    : "";
+  return `<p class="value"><b>${show(key, own?.[0] ?? null)}</b></p>
+    <p>For the wider neighbourhood, ${esc(name)} (${code}), not the small area on the map.</p>
+    ${line(name, own, BLUE)}${line(a.at.name, city, GREY)}${line("England", england, GREY)}
+    <p class="cap">At birth, 2019 to 2023. These are period estimates, not a prediction for a baby born there.</p>${imputed}`;
+}
 const roadYears = () => `${facts.city.hurtYears[0][0]} to ${facts.city.hurtYears.at(-1)[0]}`;
 const ROAD_USERS = [
   "In a car or taxi",

@@ -2,6 +2,14 @@
 
 import build
 
+GENERAL_HEALTH = {
+    "healthVeryGood": "Very good health",
+    "healthGood": "Good health",
+    "healthFair": "Fair health",
+    "healthBad": "Bad health",
+    "healthVeryBad": "Very bad health",
+}
+
 QUESTIONS = {
     "ts003": {
         "households": ["composition: Total"],
@@ -21,6 +29,10 @@ QUESTIONS = {
         "twoCars": ["2 cars or vans in household", "3 or more cars or vans in household"],
     },
     "ts052": {"bedsBase": ["Total: All households"], "spare": ["bedrooms: +1", "bedrooms: +2 or more"]},
+    "ts037": {
+        "healthBase": ["General health: Total: All usual residents"],
+        **{key: [f"General health: {answer}"] for key, answer in GENERAL_HEALTH.items()},
+    },
     "ts038": {"people": ["Total: All usual residents"], "disabled": ["Disability: Disabled under the Equality Act"]},
     "ts039": {
         "overFive": ["Total: All usual residents aged 5 and over"],
@@ -66,6 +78,12 @@ def detail(city):
         for level, source in (("areas", build.census(table)), ("wards", build.ward_census(table))):
             for place, x in zip(getattr(city, level), city.out[level], strict=True):
                 add(x, source[place["c"]])
+    # Age-standardised general health is published for boroughs, but not for small areas or wards.
+    standardised = build.census("ts037asp", "ltla")[build.CITY]
+    city.out["city"]["healthStandardised"] = {
+        key: float(standardised[build.column(standardised, f"General Health: {answer}")])
+        for key, answer in GENERAL_HEALTH.items()
+    }
     languages = build.census("ts024", "ltla")[build.CITY]
     # Use only leaf categories so, for example, British Sign Language isn't counted twice.
     prefix = "Main language (detailed): "

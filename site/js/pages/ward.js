@@ -30,6 +30,18 @@ function ward(code, params) {
   function openPart() {
     markTab(part);
     $(".charted").innerHTML = CHARTS_OF[part]?.(w) || "";
+    if (part === "people") {
+      const years = (sex) => {
+        const value = facts.city.life[sex];
+        return value ? `${value[0].toFixed(1)} years (95% confidence interval: ${lifeInterval(value)})` : "No reliable figure";
+      };
+      $(".charted").insertAdjacentHTML(
+        "beforeend",
+        `<section class="ward-life"><h2>Life expectancy in ${borough.name}</h2>
+        <p>At birth, 2019 to 2023. These figures cover the whole borough. The ONS neighbourhood boundaries differ from ward boundaries.</p>
+        <p>Male: ${years("male")}<br>Female: ${years("female")}</p></section>`,
+      );
+    }
     const rows = keys.filter((k) => partOf(k) === part && !CHARTED.includes(k));
     $(".figures").innerHTML = wardFigures(w, rows);
     $(".extra").innerHTML =

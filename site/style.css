@@ -134,6 +134,8 @@ footer .w { padding: 16px 0 22px; }
 .bar b { white-space: nowrap; }
 .bar i { height: 12px; min-width: 2px; margin-right: 7px; flex: none; }
 .pricebar { display: grid; grid-template-columns: 108px 1fr auto; align-items: center; padding: 5px 0; }
+.pricebar.lifebar { grid-template-columns: 108px minmax(0, 1fr); }
+.lifebar small { grid-column: 1 / -1; }
 .pricebar .bar { min-height: 28px; font-size: 1.03rem; }
 .pricebar .bar i { height: 20px; }
 
@@ -442,6 +444,7 @@ dialog .actions { margin-top: 16px; }
   .sheet > thead th { font-size: min(0.94rem, 5.2vw); }
   .bar { font-size: min(0.91rem, 5vw); }
   .sheet .here { white-space: normal; }
+  .sheet tr button small.life { font-size: min(0.88rem, 4.8vw); }
   .sheet .meter, .sheet .levels, .mark::before { display: none; }
 
   .grid { font-size: min(0.91rem, 5vw); }

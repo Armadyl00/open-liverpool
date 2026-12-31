@@ -386,6 +386,52 @@ def energy(city):
         city.out["city"][f"{kind}Bill"] = [year, round(bills[year]), used]
 
 
+LIFE_PERIOD = "2019 to 2023"
+LIFE_SEXES = {"Male": "male", "Female": "female"}
+
+
+def life_values(rows, unreliable=()):
+    """[life expectancy, low and high 95% confidence limits, imputed age groups] by area and sex."""
+    unreliable = set(unreliable)
+    found = {}
+    for r in rows:
+        if r.get("Period") != LIFE_PERIOD:
+            raise ValueError(f"Unexpected life expectancy period: {r.get('Period')}")
+        key = r["Area code"], r["Sex"]
+        if key in found:
+            raise ValueError(f"Duplicate life expectancy row for {key}")
+        if key in unreliable:
+            found[key] = None
+            continue
+        value = [round(float(r[k]), 1) for k in ("LE", "LCI", "UCI")]
+        if not 0 < value[1] <= value[0] <= value[2]:
+            raise ValueError(f"Invalid life expectancy confidence interval for {key}: {value}")
+        found[key] = [*value, int(r["LE imputed"])]
+    return found
+
+
+def life_expectancy(city):
+    """Published MSOA life expectancy for each area's wider neighbourhood. Never add or average it into wards."""
+    path = RAW / "life_expectancy.xlsx"
+    unreliable = {(r["Area code"], r["Sex"]) for r in build.table(path, "4", "Period")}
+    published = life_values(build.table(path, "1", "Period"), unreliable)
+    with (RAW / "msoa.csv").open(encoding="utf-8") as f:
+        lookup = {r["lsoa"]: [r["msoa"], r["name"]] for r in csv.DictReader(f)}
+
+    def get(code, sex):
+        key = code, sex
+        value = published.get(key)
+        if value is None and key not in unreliable:
+            raise ValueError(f"No life expectancy published for {code}, {sex.lower()}")
+        return value
+
+    for area, x in zip(city.areas, city.out["areas"], strict=True):
+        msoa = lookup[area["c"]]
+        x["life"] = {"m": msoa} | {short: get(msoa[0], sex) for sex, short in LIFE_SEXES.items()}
+    city.out["city"]["life"] = {short: get(CITY, sex) for sex, short in LIFE_SEXES.items()}
+    city.out["city"]["lifeEngland"] = {short: get("E92000001", sex) for sex, short in LIFE_SEXES.items()}
+
+
 def police_wards(city, records):
     """Look up each anonymised map point once. Never put a point on a shared boundary in two wards."""
     shapes = build.features("wards.json", "LAD26CD")
@@ -1270,6 +1316,7 @@ def main():
         residents,
         claimants,
         energy,
+        life_expectancy,
         crime,
         stops,
         fires,

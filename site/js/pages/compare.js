@@ -144,19 +144,21 @@ function compare(codes, params) {
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
-      <p class="cap">Census 2021, except fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (2025) and gas (mid-May 2025 to mid-May 2026).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
+      <p class="cap">Census 2021, except life expectancy (2019 to 2023), fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (2025) and gas (mid-May 2025 to mid-May 2026).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
   const unit = (s) => (DISTANCES.includes(key) ? `${MEASURES[key].name}, ${nearScope(s)}` : MEASURES[key].unit);
   const chart = (s, k) => {
     const v = figureOf(s, key);
-    return !PICTURED.includes(key)
-      ? `<div class="chart"><p>${unit(s)}</p>${bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))}</div>`
-      : key === "decile"
-        ? `<div class="chart"><p><b>${deprivationLevel(v)} deprivation</b> · 2025</p>
+    return LIFE.includes(key)
+      ? `<div class="chart">${lifePanel(s.a, key)}</div>`
+      : !PICTURED.includes(key)
+        ? `<div class="chart"><p>${unit(s)}</p>${bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))}</div>`
+        : key === "decile"
+          ? `<div class="chart"><p><b>${deprivationLevel(v)} deprivation</b> · 2025</p>
           <p>${deprivationDescription(v)}.</p>${levelBoxes(v)}${ends("Very high", "Very low")}</div>`
-        : terrace(v, 25, `<b>${inHundred(v, true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`);
+          : terrace(v, 25, `<b>${inHundred(v, true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`);
   };
   function fill() {
     $(".charts").innerHTML = pair
@@ -199,6 +201,7 @@ const streetLabel = ({ a, street, code, areaOnly }, pair) =>
 function differences(pair, colours) {
   const name = (k) => `<b style="color:${colours[k]}">${esc(streetLabel(pair[k], pair))}</b>`;
   const points = (gap) => (Math.abs(gap) >= 2 ? `${Math.round(Math.abs(gap))} points higher in` : "");
+  const years = (gap) => (gap ? `${Math.abs(gap).toFixed(1)} years higher in` : "");
   // The widest bar on each row, and how to describe a gap. A small gap gets no words.
   const ROWS = {
     tax: [null, (gap) => (Math.abs(gap) >= 25 ? `${money(Math.abs(gap))} higher in` : "")],
@@ -207,6 +210,8 @@ function differences(pair, colours) {
     crime: [100, points],
     ...Object.fromEntries(OUT_OF_100.map((k) => [k, [100, points]])),
     hurt: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
+    lifeMale: [100, years],
+    lifeFemale: [100, years],
     ...Object.fromEntries(
       DISTANCES.map((k) => [k, [null, (gap) => (Math.abs(gap) >= 50 ? `${distance(Math.abs(gap))} further in` : "")]]),
     ),
@@ -289,6 +294,13 @@ function compareCensus(params) {
  <h2>Census 2021</h2><div class="census-pickers">${selected.map(picker).join("")}</div>
  <h3>Households</h3>${table([...HOUSEHOLD_ROWS, ...HISTORY_ROWS])}
  <p class="cap">Categories overlap. A spare bedroom is one above the Census bedroom standard. Ward figures use the ONS best fit of Census output areas.</p>
+ <h3>General health</h3><p class="cap">Self-reported in 2021, not a diagnosis. Older populations tend to report worse health.</p>${table(GENERAL_HEALTH_ROWS)}
+ <details class="more"><summary>Age-standardised general health in both boroughs</summary>
+ ${healthPercentages(
+   EVERYWHERE.map((p) => p.name),
+   EVERYWHERE.map((p) => p.facts.city.healthStandardised),
+ )}
+ <p class="cap">Adjusted to allow for each population’s age profile. ONS publishes these percentages for boroughs, not small areas or wards.</p></details>
  <h3>Disability and unpaid care</h3>${table(HEALTH_ROWS)}
  <details class="more"><summary>Religion</summary>${table(FAITH_ROWS)}</details>
  <h2 id="history" tabindex="-1">How the boroughs changed, 2001–2021</h2>
