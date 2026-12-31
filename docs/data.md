@@ -30,6 +30,8 @@ python -m venv .venv
 
 Run `fetch.py` before rebuilding an older checkout. It adds `oa_wards.csv` from ONS and replaces a police cache that lacks map coordinates or any of the 36 months. It records the address, date and checksum of the cached files in `raw/manifest.json`. Keep `raw/` private. Only the built files in `dist/web/` belong on a public host.
 
+Before reusing a cache, `fetch.py` checks sizes and SHA-256 digests against the manifest. It checks file formats on download and on first use of older direct downloads. If a check fails, restore the matching file and manifest from backup, or move the affected file aside and rerun the fetch. Legacy food extracts are checked against their FSA records and retain an unknown retrieval date until refreshed.
+
 For a public build, set `SITE_URL` to the full site address when running `pages.py`. It writes the sitemap and share metadata. The web copy carries `licences.txt` and the single HTML file includes the same notices under Sources.
 
 To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.py --refresh-food` and then `.venv/bin/python pipeline/facts.py`. The download checks all the files before replacing the cached copies. Rebuild the pages or the single file if you use them.
