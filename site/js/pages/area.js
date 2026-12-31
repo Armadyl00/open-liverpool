@@ -213,11 +213,16 @@ function area(code, params) {
 }
 
 // Any recorded sale gives a price. The number of sales behind it is always beside it, so readers can judge it.
-function streetPrice(sales, price, standard) {
+function streetPrice(sales, price, standard, flats, addresses) {
   if (!sales) return '<p class="value">No sales matched</p>';
   const matches = `${number(sales)} residential ${sales === 1 ? "sale" : "sales"} matched.`;
   const used = standard || sales; // with no standard sales, the price comes from the others
-  const value = used === 1 ? `Sold for ${money(price)}` : `${pounds(price)} street median`;
+  const value =
+    used === 1
+      ? `${flats ? "Flat sold" : "Sold"} for ${money(price)}`
+      : flats
+        ? `${pounds(price)} median flat price`
+        : `${pounds(price)} street median`;
   const others = "a repossession, or a buy-to-let or company purchase";
   const basis = !standard
     ? sales === 1
@@ -226,7 +231,8 @@ function streetPrice(sales, price, standard) {
     : sales === 1
       ? ""
       : `The price uses ${standard === 1 ? "the only standard sale" : `${number(standard)} standard sales`}.`;
-  return `<p class="value">${value}</p><p>${matches} ${basis}</p>`;
+  const at = addresses ? ` All ${number(used)} sales are at ${addresses} ${addresses === 1 ? "address" : "addresses"}.` : "";
+  return `<p class="value">${value}</p><p>${matches} ${basis}${at}</p>`;
 }
 
 // What is known about the street itself, along its whole length, rather than the areas it runs through.
@@ -235,8 +241,8 @@ function onStreet(el, a, street) {
   const fill = () => {
     const found = a.at.streets.find((s) => s.n === street && s.areas.includes(a));
     if (mine !== turn || !found) return;
-    const [sales, price, food, standard] = OL.store[`${a.at.path}onstreet`][found.row];
-    const homes = `<div>${streetPrice(sales, price, standard)}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
+    const [sales, price, food, standard, flats, addresses] = OL.store[`${a.at.path}onstreet`][found.row];
+    const homes = `<div>${streetPrice(sales, price, standard, flats, addresses)}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
     const places = food
       ? `<div><p class="value">${number(food)} food ${food === 1 ? "business" : "businesses"}</p>
       <p><a href="${esc(foodUrl(street))}">${food === 1 ? "See its hygiene rating" : "See their hygiene ratings"}</a></p>
