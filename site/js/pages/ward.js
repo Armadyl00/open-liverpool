@@ -113,10 +113,11 @@ function ward(code, params) {
     const figure = (v) =>
       key === "decile" ? `<span>${show(key, v)}</span>` : bar((v / top) * 80, OL.COLOURS.bands[2], show(key, v));
     const row = (a) => `<li><span><a href="${placeUrl(a, key)}">${esc(a.n)}</a>${partly(a)}</span>${figure(get(a, key))}</li>`;
-    return `<ol class="rank">${[...inside]
+    const rank = `<ol class="rank">${[...inside]
       .sort((a, b) => order(b) - order(a))
       .map(row)
       .join("")}</ol>`;
+    return key === "price" ? `${newBuilds(w.x)}${rank}` : rank;
   }
   function fill() {
     view.fine = !MEASURES[key].ward;

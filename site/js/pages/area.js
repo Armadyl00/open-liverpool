@@ -381,7 +381,7 @@ const DETAILS = {
       kinds.map(([k, name]) => [name, pounds(types[k][0]), number(types[k][1]), pounds(core.citySold[4][k][0])]),
     );
     return `<h2>${pounds(now)} typical sold price</h2>${then ? line(WHEN.salesYearsBefore, then, thenSales) : ""}${line(WHEN.salesYears, now, sales)}
-      ${kinds.length ? table : ""}${priceHistory(a)}`;
+      ${kinds.length ? table : ""}${newBuilds(a.x)}${priceHistory(a)}`;
   },
   resale: (_, { ward }) => `<h2>What homes in ${esc(ward.n)} sold for when resold</h2>${WARD_TABLES.resale(ward)}`,
   stops: (_, { ward }) => `<h2>${number(ward.x.stopCount)} stop and searches in ${esc(ward.n)}</h2>${WARD_TABLES.stops(ward)}`,
