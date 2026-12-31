@@ -24,7 +24,7 @@ function ward(code, params) {
     ${partTabs()}
     <div id="part" role="tabpanel" tabindex="-1" class="w"><div class="charted"></div><div class="figures"></div><div class="extra"></div></div>
     <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><div class="inside"></div></section>
-      <p><a href="${sectionUrl("compare", "view=census&left=" + w.c + "&right=" + borough.name)}">Compare ${esc(w.n)} with another ward or borough</a></p><div class="council"></div>
+      <p><a href="${sectionUrl("census", "left=" + w.c + "&right=" + borough.name)}">Compare ${esc(w.n)} with another ward or borough</a></p><div class="council"></div>
       <section><p class="cap">Health and more: the council’s <a href="${borough.profiles}">ward profiles</a>.</p></section></div>`;
 
   function openPart() {
@@ -113,10 +113,11 @@ function ward(code, params) {
     const figure = (v) =>
       key === "decile" ? `<span>${show(key, v)}</span>` : bar((v / top) * 80, OL.COLOURS.bands[2], show(key, v));
     const row = (a) => `<li><span><a href="${placeUrl(a, key)}">${esc(a.n)}</a>${partly(a)}</span>${figure(get(a, key))}</li>`;
-    return `<ol class="rank">${[...inside]
+    const rank = `<ol class="rank">${[...inside]
       .sort((a, b) => order(b) - order(a))
       .map(row)
       .join("")}</ol>`;
+    return key === "price" ? `${newBuilds(w.x)}${rank}` : rank;
   }
   function fill() {
     view.fine = !MEASURES[key].ward;

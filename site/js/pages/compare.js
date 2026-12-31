@@ -79,7 +79,7 @@ function compare(codes, params) {
     }</section>`;
   header("compare");
   main.innerHTML = `<div class="w compare"><h1 tabindex="-1" class="${both ? "hide" : ""}">Compare two streets in Liverpool or Sefton</h1>
-    ${!pair[0] && !pair[1] ? `<p><a href="${sectionUrl("compare", "view=census")}">Compare boroughs and wards</a></p>` : ""}<div class="pair">${pair.map(side).join("")}</div><div class="result"></div>${phone ? `<div class="maps">${pair.map(mapOf).join("")}</div>` : ""}</div>`;
+    ${!pair[0] && !pair[1] ? `<p><a href="${sectionUrl("census")}">Compare boroughs and wards</a></p>` : ""}<div class="pair">${pair.map(side).join("")}</div><div class="result"></div>${phone ? `<div class="maps">${pair.map(mapOf).join("")}</div>` : ""}</div>`;
   const partsAt = (k) => $(`.parts[data-side="${k}"]`);
   const sides = main.querySelectorAll(".pair section");
   pair.forEach((s, k) => {
@@ -311,8 +311,7 @@ function compareCensus(params) {
   const selects = [...main.querySelectorAll(".census-pickers select")];
   selects.forEach(
     (el) =>
-      (el.onchange = () =>
-        go(sectionUrl("compare", new URLSearchParams({ view: "census", left: selects[0].value, right: selects[1].value })))),
+      (el.onchange = () => go(sectionUrl("census", new URLSearchParams({ left: selects[0].value, right: selects[1].value })))),
   );
   $(".history-link").onclick = (e) => {
     e.preventDefault();
@@ -320,5 +319,5 @@ function compareCensus(params) {
     $("#history").focus();
     $("#history").scrollIntoView();
   };
-  return "Compare boroughs and wards | Open Liverpool";
+  return "Compare Liverpool and Sefton wards | Census 2001–2021 | Open Liverpool";
 }

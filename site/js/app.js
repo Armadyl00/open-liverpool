@@ -141,7 +141,7 @@ function modernise(page, codes, query) {
   else if (page === "compare") {
     url = sectionUrl(page);
     if (codes.length) query = `areas=${codes.join(",")}${query ? `&${query}` : ""}`;
-  } else if (page === "food" || page === "sources") url = sectionUrl(page);
+  } else if (page === "food" || page === "sources" || page === "census") url = sectionUrl(page);
   else return;
   history.replaceState(history.state, "", url + (query ? `?${query}` : ""));
 }
@@ -192,11 +192,12 @@ async function route() {
   const place = parts[0] === "sefton" ? PLACES.sefton : PLACES.liverpool;
   if (place.path) parts.shift();
   let [page = "", ...codes] = parts;
+  if (page === "compare" && new URLSearchParams(query).get("view") === "census") page = "census";
   if (page === "compare" && !codes.length) codes = (new URLSearchParams(query).get("areas") || "").split(",").filter(Boolean);
   try {
     await ready(place);
     // Two compared streets can be in different boroughs.
-    if (page === "compare" && (new URLSearchParams(query).get("view") === "census" || codes.some((c) => c !== "-" && !areaIn(c))))
+    if (page === "census" || (page === "compare" && codes.some((c) => c !== "-" && !areaIn(c))))
       await Promise.all(EVERYWHERE.map(ready));
   } catch (e) {
     if (mine === turn) failed(e);
@@ -242,7 +243,8 @@ function draw(page, codes, query) {
     area: () => area(byCode(core.areas, codes[0]), params),
     ward: () => ward(byCode(core.wards, codes[0]), params),
     place: () => sharedName(codes[0]),
-    compare: () => (params.get("view") === "census" ? compareCensus(params) : compare(codes, params)),
+    compare: () => compare(codes, params),
+    census: () => compareCensus(params),
     food: () => food(params),
     sources,
   };
@@ -266,7 +268,7 @@ if (ROOT)
     if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (a.origin !== location.origin || a.hash === "#main") return;
     const path = a.pathname.startsWith(ROOT) ? a.pathname.slice(ROOT.length) : null;
-    if (path === null || !/^(sefton\/)?((area|ward|place)\/|(compare|food|sources)\/$|$)/.test(path)) return;
+    if (path === null || !/^(sefton\/)?((area|ward|place)\/|(compare|census|food|sources)\/$|$)/.test(path)) return;
     e.preventDefault();
     go(a.href);
   });

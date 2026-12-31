@@ -226,6 +226,39 @@ def sold_twice(city):
             }
 
 
+def new_builds(city):
+    """New-build standard sales as a share of recent sales, and their median price against existing homes of each type.
+
+    The same three years, standard (category A) sales and property types as the sold prices, so the premium is between
+    like and like: a new flat against existing flats, never a single mixed-type premium. The city total takes in every
+    sale, including the few postcodes we can't map; areas and wards only get the ones we can place.
+    """
+    sales, built = Counter(), Counter()
+    new_prices, old_prices = defaultdict(list), defaultdict(list)
+    for r in rows("sales.csv"):
+        if r["category"] != "A" or r["type"] not in HOMES or not NOW[0] <= r["date"] < NOW[1]:
+            continue
+        place = city.find(r["postcode"])
+        keys = ["city"] + ([("area", place[0]), ("ward", place[1])] if place else [])
+        bucket = new_prices if r["new"] == "Y" else old_prices
+        for key in keys:
+            sales[key] += 1
+            if r["new"] == "Y":
+                built[key] += 1
+            bucket[key, r["type"]].append(int(r["price"]))
+    for key, x in city.everywhere():
+        x["newBuild"] = [built[key], sales[key]]
+        x["newTypes"] = {
+            kind: [
+                build.median_price(new_prices[key, kind]),
+                len(new_prices[key, kind]),
+                build.median_price(old_prices[key, kind]),
+                len(old_prices[key, kind]),
+            ]
+            for kind in "TSDF"
+        }
+
+
 # Parts of four Census tables, in the order the site shows them. Each group adds up the columns ending in these words.
 PEOPLE = {
     "aged": (
@@ -941,9 +974,9 @@ def pharmacy_name(name):
 
 
 def services(city):
-    """Straight-line distances from every postcode to the nearest bank, Post Office, pharmacy and council library.
+    """Straight-line distances from every postcode to the nearest bank, Post Office, pharmacy, council library and station.
 
-    A place is put in the middle of its own postcode, except for banks, which are on OpenStreetMap.
+    A place is put in the middle of its own postcode, except for banks and stations, which have their own coordinates.
     """
     grid = {}
     with zipfile.ZipFile(RAW / "codepo.zip") as z:
@@ -957,7 +990,18 @@ def services(city):
     on_map = np.array([build.local(float(r["lon"]), float(r["lat"])) for r in branches])
     known, positions = list(grid), np.array(list(grid.values()), float)
     beside = lambda at: known[np.hypot(*(positions - at).T).argmin()]  # a bank's nearest postcode, to tell branches apart
+    with (RAW / "stations.csv").open(encoding="utf-8") as f:
+        stations = list(csv.DictReader(f))
+    year = max(k for k in stations[0] if "/" in k)
+    assert any(r["council"] == "Knowsley" for r in stations), "Refresh stations.csv with pipeline/fetch.py"
     places = {
+        "rail": [
+            (r["station"].removesuffix(" (Merseyside)"), "", (int(r["easting"]), int(r["northing"])))
+            for r in stations
+            if r["council"] not in {"Wirral", "Cheshire West and Chester", "Fylde", "Blackpool"}
+            and r[year].isdigit()
+            and int(r[year]) > 0
+        ],
         "bank": [(r["name"].replace("'", "’"), beside(at), at) for r, at in zip(branches, city.to_grid(on_map))],
         "post": [
             (re.sub(r" \(.*\)$", "", r["name"]).replace(" And ", " and "), r["postcode"])
@@ -1287,6 +1331,7 @@ def main():
         council_tax,
         buy_to_let,
         sold_twice,
+        new_builds,
         people,
         census_detail.detail,
         residents,

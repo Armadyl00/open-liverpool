@@ -177,10 +177,16 @@ def borough(place):
             f"Sources and limits for {place.name}",
             f"Where the figures for {place.name} come from, and what they can’t tell you.",
         ),
+        (
+            "census",
+            "Compare Liverpool and Sefton wards | Census 2001–2021",
+            "Compare households and general health across Liverpool and Sefton wards in 2021. "
+            "See how housing and car ownership changed in each borough from 2001 to 2021.",
+        ),
         ("compare", "Compare", "Compare two streets in Liverpool or Sefton side by side."),
     ):
         text = body(heading, f"{about_it} This page needs JavaScript.", [], [])
-        copy = "compare/" if name == "compare" and place.path else None  # the same page in every borough
+        copy = f"{name}/" if name in ("compare", "census") and place.path else None  # the same page in every borough
         page(f"{place.path}{name}/", f"{heading} | Open Liverpool", about_it, text, copy)
     sentence = lambda rows: ", ".join(f"{name[0].lower()}{name[1:]} {value}" for name, value in rows[:3])
     for i, area in enumerate(areas):

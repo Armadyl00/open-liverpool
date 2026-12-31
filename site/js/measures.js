@@ -367,6 +367,14 @@ const MEASURES = {
     split: [500, 1000],
     legend: ["Under 500 m", "500 m to 1 km", "Over 1 km"],
   }),
+  rail: nearestOf("rail", {
+    name: "Nearest train station",
+    unit: "Straight-line distance to the nearest train station",
+    explain: "Includes nearby stations outside the borough. Routes and step-free access vary.",
+    source: "Office of Rail and Road, station locations and usage in 2025/26, and Ordnance Survey postcode locations",
+    split: [1000, 2000],
+    legend: ["Under 1 km", "1 to 2 km", "Over 2 km"],
+  }),
   library: nearestOf("library", {
     name: "Nearest council library",
     unit: "Distance to the nearest library run by Liverpool or Sefton council",
@@ -550,12 +558,27 @@ const GROUPS = [
   ["Crime", ["crimes", "crime", "stops", "fires"]],
   [
     "Local",
-    ["market", "banks", "post", "pharmacy", "library", "hurt", "take", "bets", "schools", "ofsted", "gps", "stations", "sewage"],
+    [
+      "market",
+      "banks",
+      "post",
+      "pharmacy",
+      "library",
+      "rail",
+      "hurt",
+      "take",
+      "bets",
+      "schools",
+      "ofsted",
+      "gps",
+      "stations",
+      "sewage",
+    ],
   ],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
 const TOPICS = [...CITY_TOPICS, "tax", "bank"]; // these two are only on the street and ward pages
-const SERVICES = ["bank", "post", "pharmacy", "library"];
+const SERVICES = ["bank", "post", "pharmacy", "library", "rail"];
 const DISTANCES = ["market", ...SERVICES]; // a postcode has its own
 const CENSUS = ["owned", "private", "social", "nocar", "crowded"];
 const HOMES = ["nocar", "owned", "private", "social", "fuel", "crowded"];
@@ -578,6 +601,7 @@ const COMPARED = [
   "post",
   "pharmacy",
   "library",
+  "rail",
   "take",
   "fires",
   ...LIFE,
