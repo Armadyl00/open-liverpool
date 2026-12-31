@@ -373,7 +373,7 @@ def test_all_ethnic_groups_open_as_a_table(visit, width):
     page = visit("#/area/E01006553", width=width)
     table = page.locator(".ethnic table")
     expect(table).to_be_hidden()
-    page.get_by_text("All 19 ethnic groups").click()
+    page.locator("summary").get_by_text("Ethnicity", exact=True).click()
     expect(table.locator("tbody tr")).to_have_count(19)
     people = [int(x.replace(",", "")) for x in table.locator("tbody td:nth-child(2)").all_inner_texts()]
     assert people == here["ethnicity"]
