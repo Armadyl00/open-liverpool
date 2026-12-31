@@ -43,7 +43,7 @@ function ward(code, params) {
       );
     }
     const rows = keys.filter((k) => partOf(k) === part && !CHARTED.includes(k));
-    $(".figures").innerHTML = wardFigures(w, rows);
+    $(".figures").innerHTML = wardFigures(w, rows) + (part === "homes" ? wardPricesByType(w) : "");
     $(".extra").innerHTML =
       part === "local"
         ? `${schools.length ? `<section><h2>Schools</h2>${schoolMeals(schools)}</section>${ofsted(schools)}` : ""}
@@ -149,6 +149,14 @@ function ward(code, params) {
   fill();
   council($(".council"), w);
   return `${w.about.ask} | Open Liverpool`;
+}
+
+function wardPricesByType(w) {
+  const result = ([price, count]) =>
+    count ? `${pounds(price)} (${number(count)} ${count === 1 ? "sale" : "sales"})` : "No sales";
+  const kinds = { T: "Terraced", S: "Semi-detached", D: "Detached", F: "Flats" };
+  const rows = Object.entries(kinds).map(([kind, label]) => [label, result(w.sold[4][kind]), result(core.citySold[4][kind])]);
+  return `<section><h2>Median sold prices by property type</h2>${grid(["Property type", "This ward", borough.name], rows)}</section>`;
 }
 
 // The answer to "What is it like to live in?", written by pipeline/about.py.

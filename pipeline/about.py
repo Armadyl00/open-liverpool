@@ -84,6 +84,14 @@ def rate(crimes, people):
     return whole(1000 * crimes / people)
 
 
+def sold_price(sold):
+    price, count = sold[:2]
+    return f"{pounds(price)} from {count:,} {'sale' if count == 1 else 'sales'}"
+
+
+MIX = "These figures use standard sales and can vary with the mix of property types sold."
+
+
 def homes(figures, city):
     """Who lives in the homes, led by the largest group."""
     kinds = {
@@ -98,12 +106,11 @@ def homes(figures, city):
 
 def about(ward, more, core, facts):
     city, say = core["city"], []
-    price, usual = ward["sold"][0], core["citySold"][0]
-    if price:
-        gap = price / usual - 1
-        words = "cost about the same as" if abs(gap) < 0.05 else "are cheaper than" if gap < 0 else "cost more than"
-        typical = f"A typical one sold for {pounds(price)}, compared with {pounds(usual)}."
-        say.append(f"Homes {words} in {HERE.name} overall. {typical}")
+    if ward["sold"][1]:
+        say.append(
+            f"For all property types combined, the median sold price was {sold_price(ward['sold'])} here "
+            f"and {sold_price(core['citySold'])} across {HERE.name}. {MIX}"
+        )
     say.append(homes(ward["v"], city))
     say.append(f"{whole(ward['v'][NOCAR])}% of homes have no car or van. Across {HERE.name} it is {whole(city[NOCAR])}%.")
     crime, here = f"Police recorded {more['crimes']:,} crimes in a year.", None
@@ -128,9 +135,15 @@ def named(name, start, group, kind, counts, rates, core, facts):
         at = lambda v: group[values.index(v)]["n"]
         return f"{what} run from {write(low)} in {at(low)} to {write(high)} in {at(high)}. {there}"
 
-    prices = across("Typical sold prices", [x["sold"][0] for x in group], pounds, core["citySold"][0])
-    if min(x["sold"][1] for x in group) < STEADY:
-        prices += " Few homes sold in some parts, so treat the prices as a guide."
+    prices = " ".join(
+        f"In {x['n']} it was {sold_price(x['sold'])}." if x["sold"][1] else f"No standard sales in {x['n']}." for x in group
+    )
+    prices = (
+        f"For all property types combined, the median sold price was {sold_price(core['citySold'])} across {HERE.name}. "
+        f"{prices} {MIX}"
+    )
+    if any(0 < x["sold"][1] < STEADY for x in group):
+        prices += " Few sales went into some of these prices, so treat them as a guide."
     crime = f"Police recorded {sum(counts):,} crimes in a year across these {NUMBER[len(group)]} {kind}."
     if all(rates):
         usual = rate(facts["city"]["crimes"], facts["city"]["residents"])

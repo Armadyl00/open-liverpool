@@ -12,7 +12,7 @@ import threading
 import pytest
 from periods import for_site
 from playwright.sync_api import expect
-from test_data import core, facts
+from test_data import core, data, facts
 from test_site import BUNDLE, ROOT, Quiet, look_up
 
 
@@ -224,6 +224,44 @@ def test_plain_and_live_pages_say_the_same(web, web_dir, page, path):
     assert f"<p>{first}</p>" in plain
     page.reload()
     expect(page.locator(".like h2")).to_be_visible()
+
+
+@pytest.mark.parametrize(
+    ("path", "dataset", "code"),
+    [
+        ("ward/west-derby-deysbrook/", "core", "E05015336"),
+        ("sefton/ward/dukes/", "sefton/core", "E05016332"),
+    ],
+)
+def test_ward_sold_prices_show_the_mix_and_counts(web, browser, page, path, dataset, code):
+    published = data(dataset)
+    ward = next(w for w in published["wards"] if w["c"] == code)
+    local, borough = ward["sold"], published["citySold"]
+
+    def price(value):
+        return f"£{((value + 500) // 1000) * 1000:,}"
+
+    def result(sold):
+        value, count = sold[:2]
+        return f"{price(value)} ({count:,} {'sale' if count == 1 else 'sales'})" if count else "No sales"
+
+    with browser.new_context(java_script_enabled=False) as context:
+        plain = context.new_page()
+        plain.goto(web + path)
+        page.goto(web + path)
+        summary = page.locator(".like p").first
+        expect(summary).to_contain_text("mix of property types sold")
+        for value, count, *_ in (local, borough):
+            expect(summary).to_contain_text(f"{price(value)} from {count:,} sales")
+        assert summary.inner_text() in plain.locator('meta[name="description"]').get_attribute("content")
+        expect(plain.get_by_text(summary.inner_text(), exact=True)).to_be_visible()
+
+        page.get_by_role("tab", name="Homes").click()
+        for view in (plain, page):
+            table = view.locator("section", has=view.get_by_role("heading", name="Median sold prices by property type"))
+            for kind, label in (("T", "Terraced"), ("S", "Semi-detached"), ("D", "Detached"), ("F", "Flats")):
+                row = table.get_by_role("row").filter(has=view.get_by_role("rowheader", name=label, exact=True))
+                expect(row.get_by_role("cell")).to_have_text([result(sold) for sold in (local[4][kind], borough[4][kind])])
 
 
 def test_every_page_carries_the_same_rules_as_nginx(web_dir):
