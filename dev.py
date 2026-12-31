@@ -30,12 +30,13 @@ def report(branch, files, other):
     print(f"{branch} · {len(other)} files · overlap ({len(overlap)}): {detail}")
 
 
-def status():
+def status(show_all=False):
     git("fetch", "-q", "origin")
     files = changed()
     behind = int(git("rev-list", "--count", f"HEAD..{BASE}"))
     print(f"{git('branch', '--show-current') or 'detached'} · {behind} behind main · {len(files)} changed files")
     local = {git("branch", "--show-current"), "main", "HEAD"}
+    others = {}
     for root in worktrees():
         if root == Path.cwd() or not root.is_dir():
             continue
@@ -43,7 +44,7 @@ def status():
         local.add(branch)
         other = changed(root)
         if other or branch != "main":
-            report(branch, files, other)
+            others[branch] = other
     for line in git("ls-remote", "--heads", "origin").splitlines():
         sha, ref = line.split()
         branch = ref.removeprefix("refs/heads/")
@@ -53,7 +54,14 @@ def status():
                 continue
             other = set(git("diff", "--name-only", f"{BASE}...{sha}").splitlines())
             if other:
-                report(f"origin/{branch}", files, other)
+                others[f"origin/{branch}"] = other
+    matches = {branch: other for branch, other in others.items() if files & other}
+    print(f"{len(matches)} of {len(others)} other branches overlap. Use ./check status --all for the full list.")
+    if not show_all and len(matches) > 5:
+        print("Shared files: " + ", ".join(sorted(files & set.union(*matches.values()))))
+        return behind
+    for branch, other in (others if show_all else matches).items():
+        report(branch, files, other)
     return behind
 
 
@@ -90,7 +98,13 @@ FOCUS = {
     "filters": "test_filters",
     "food": "test_food",
     "trends": "test_trends",
-    "map": "test_every_map_key or test_schools_on_the_map",
+    "map": "test_every_map_key or test_schools_on_the_map or test_tapping_the_map_on_a_phone",
+    "home": "test_choosing_the_years_to_compare or test_tapping_the_map_on_a_phone",
+    "sources": "test_limits_open_by_topic or test_download",
+    "area": "test_street_areas_say_what_deprivation_is_compared_with or test_an_area_with_few_sales",
+    "app": "test_back_returns_to_the_same_place",
+    "charts": "test_choosing_the_years_to_compare or test_a_small_price_change",
+    "measures": "test_every_map_key or test_limits_open_by_topic",
     "picture": "test_share_picture",
     "compare": "test_compare",
     "road": "test_onstreet",
@@ -131,7 +145,14 @@ def affected():
         setup(data=True)
     if any(
         term in expression
-        for term in ("test_pages", "test_site", "test_share_picture", "test_offline_licences", "test_opens_every_way")
+        for term in (
+            "test_back_returns_to_the_same_place",
+            "test_pages",
+            "test_site",
+            "test_share_picture",
+            "test_offline_licences",
+            "test_opens_every_way",
+        )
     ):
         run("pipeline/bundle.py")
     options = ["-m", "pytest", "-q", "-rs", "--tb=short"]
@@ -148,7 +169,7 @@ if __name__ == "__main__":
             case "setup" | "data":
                 setup(sys.argv[1] == "data")
             case "status" | "prepush":
-                if status() and sys.argv[1] == "prepush":
+                if status("--all" in sys.argv[2:]) and sys.argv[1] == "prepush":
                     sys.exit("Main has moved. Update your branch before pushing.")
             case "changed":
                 affected()

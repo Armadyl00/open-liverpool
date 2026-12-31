@@ -43,7 +43,7 @@ def visit(browser, server):
 
     def go(hash="#/", base=None, width=1280, **options):
         page = browser.new_context(viewport={"width": width, "height": 800}, accept_downloads=True, **options).new_page()
-        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("pageerror", lambda e: errors.append(f"{e}\n{e.stack}"))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
         page.goto((base or server) + hash)
         page.wait_for_selector("h1", state="attached")
@@ -53,7 +53,7 @@ def visit(browser, server):
     yield go
     for page in pages:
         page.context.close()
-    assert not errors
+    assert not errors, "\n".join(errors)
 
 
 def look_up(page, text):

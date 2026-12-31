@@ -15,6 +15,9 @@ import dev  # noqa: E402
     [
         ({"README.md", "docs/map.png"}, False, ""),
         ({"DATA-LICENCES.md"}, False, "test_offline_licences"),
+        ({"site/js/pages/sources.js"}, False, "test_limits_open_by_topic"),
+        ({"site/js/pages/home.js"}, False, "test_tapping_the_map_on_a_phone"),
+        ({"site/js/app.js"}, False, "test_back_returns_to_the_same_place"),
         ({"site/style.css"}, False, "smoke"),
         ({"site/js/search.js", "site/js/map.js"}, False, "test_street_search"),
         ({"pipeline/pages.py"}, False, "test_pages"),
@@ -59,6 +62,10 @@ def test_worktree(tmp_path, monkeypatch, capsys):
     dev.setup(data=True)
     assert Path("raw/input").read_text() == "edited"
     assert (root / "raw/input").read_text() == "original"
+    assert dev.status() == 1
+    assert "main · 1 files" not in capsys.readouterr().out
+    assert dev.status(show_all=True) == 1
+    assert "main · 1 files" in capsys.readouterr().out
     Path("shared.js").touch()
     assert dev.status() == 1
     assert "overlap (1): shared.js" in capsys.readouterr().out
