@@ -62,9 +62,9 @@ def test_local_census(visit, kind):
         ("Families, spare bedrooms and cars", "Lone-parent"),
         ("General health", "Very good"),
         ("Disability and unpaid care", "Providing unpaid care"),
-        ("All responses to the religion question", "Sikh"),
+        ("Religion", "Sikh"),
     ]:
-        page.get_by_text(label, exact=True).click()
+        page.locator("summary").get_by_text(label, exact=True).click()
         expect(page.locator(".charted")).to_contain_text(word)
     expect(page.locator(".charted")).to_contain_text("Age-standardised percentages for Liverpool")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")

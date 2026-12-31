@@ -66,7 +66,7 @@ function ethnicTable(x) {
     const [n, all] = [x.ethnicity[i], facts.city.ethnicity[i]];
     return [name, number(n), tenth((100 * n) / here), tenth((100 * all) / city)];
   });
-  return `<details class="more ethnic"><summary>All ${ETHNIC_GROUPS.length} ethnic groups</summary>
+  return `<details class="more ethnic"><summary>Ethnicity</summary>
     <div class="wide">${grid(["", "People", "Here", borough.name], rows)}</div></details>`;
 }
 
@@ -208,5 +208,5 @@ function censusDetails(x) {
  <h3>Age-standardised percentages for ${borough.name}</h3>${healthPercentages([borough.name], [facts.city.healthStandardised])}
  <p class="cap">Adjusted to allow for the population’s age profile. ONS publishes these percentages for boroughs, not small areas or wards.</p></details>
  <details class="more"><summary>Disability and unpaid care</summary>${table(HEALTH_ROWS)}</details>
- <details class="more"><summary>All responses to the religion question</summary>${table(FAITH_ROWS)}</details>`;
+ <details class="more"><summary>Religion</summary>${table(FAITH_ROWS)}</details>`;
 }
