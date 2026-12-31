@@ -450,7 +450,15 @@ def flood(path):
     """Addresses at risk of flooding in each L, PR8 and PR9 postcode. facts.py keeps the ones in each borough."""
     keep = ["Postcode", "HIGH_CNT", "MED_CNT", "LOW_CNT", "GWTR_RISK"]
     found = csv.DictReader(io.StringIO(get(FLOOD).content.decode("utf-8-sig")))
-    save(path, keep, ([x[k] for k in keep] for x in found if re.match(r"L\d|PR[89]", x["Postcode"])))
+
+    def rows():
+        for row in found:
+            code = "".join(row["Postcode"].split()).upper()
+            if re.match(r"L\d|PR[89]", code):
+                row["Postcode"] = f"{code[:-3]} {code[-3:]}"
+                yield [row[k] for k in keep]
+
+    save(path, keep, rows())
 
 
 def output_areas(with_msoa=False):

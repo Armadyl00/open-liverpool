@@ -10,6 +10,7 @@ Census and boundary files are fixed, and map files change daily, so neither is c
 import argparse
 import csv
 import datetime
+import hashlib
 import json
 import re
 import shutil
@@ -146,18 +147,43 @@ def broadband():
     return stated(r"Ofcom, (\w+ \d{4})"), month_name(max(found))
 
 
+def flood_summary(postcodes):
+    """Hash the risk bands alongside the postcode. A missing record is different from three zero counts."""
+    totals = [sum(value[i] for value in postcodes.values() if value is not None) for i in range(3)]
+    listed = sum(value is not None for value in postcodes.values())
+    digest = hashlib.sha256(json.dumps(postcodes, sort_keys=True).encode()).hexdigest()
+    return totals, listed, digest
+
+
 def flood():
-    """The file has no date, so its totals for each borough are compared with the site's."""
+    """Compare the published postcode records with the undated Environment Agency extract."""
+    latest = {}
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "flood.csv"
         fetch.flood(path)
-        rows = list(csv.DictReader(path.open(encoding="utf-8")))
-    totals = []
+        with path.open(encoding="utf-8") as source:
+            for row in csv.DictReader(source):
+                code = "".join(row["Postcode"].split()).upper()
+                if not code or code in latest:
+                    raise ValueError(f"Missing or duplicate flood postcode: {code}")
+                counts = [int(row[k]) for k in ("HIGH_CNT", "MED_CNT", "LOW_CNT")]
+                if min(counts) < 0:
+                    raise ValueError(f"Negative flood count for {code}")
+                latest[code] = counts
+    old, new = {}, {}
     for p in PLACES.values():
-        here = {code.split(":")[0] for code in load(p.path + "search")["postcodes"].split()}
-        found = [r for r in rows if r["Postcode"].replace(" ", "") in here]
-        totals.append([sum(int(r[k]) for r in found) for k in ("HIGH_CNT", "MED_CNT", "LOW_CNT")])
-    return [load(p.path + "facts")["city"]["risk"] for p in PLACES.values()], totals
+        codes = [item.split(":")[0].upper() for item in load(p.path + "search")["postcodes"].split()]
+        if len(set(codes)) != len(codes):
+            raise ValueError(f"Duplicate search postcode in {p.name}")
+        risks = load(p.path + "floodrisk")
+        current = {code: [0, 0, 0] if risk == 0 else risk for code, risk in zip(codes, risks, strict=True)}
+        old[p.name] = flood_summary(current)
+        if old[p.name][0] != load(p.path + "facts")["city"]["risk"]:
+            raise ValueError(f"{p.name} flood totals disagree with published postcode counts")
+        new[p.name] = flood_summary({code: latest.get(code) for code in codes})
+        if not new[p.name][1]:
+            raise ValueError(f"No flood records for {p.name}")
+    return old, new
 
 
 def shops():
