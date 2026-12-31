@@ -149,6 +149,7 @@ def page(path, title, description, content=None, canonical=None):
         (r'<meta charset="utf-8">', f'<meta charset="utf-8">\n{SAFETY}'),
         (r"<title>.*?</title>", f"<title>{escape(title)}</title>"),
         (r'<meta name="description"[^>]*>', "\n".join([f'<meta name="description" content="{escape(description)}">', *tags])),
+        (r'href="#/contact"', f'href="{up}contact/"'),
         (r'href="#/sources"', f'href="{up}{"sefton/" if key == "sefton" else ""}sources/"'),
     ]
     if content:
@@ -271,10 +272,13 @@ shutil.copytree(SITE, OUT)
 (OUT / ".nojekyll").touch()
 # Only Cloudflare reads this. Other hosts can ignore it.
 (OUT / "_headers").write_text(HEADERS, encoding="utf-8")
-summary = re.search(r'name="description" content="([^"]+)"', (SITE / "index.html").read_text(encoding="utf-8"))[1]
+index = (SITE / "index.html").read_text(encoding="utf-8")
+summary = re.search(r'name="description" content="([^"]+)"', index)[1]
 addresses = []
 for each in PLACES.values():
     borough(each)
+contact = re.search(r'<template id="contact-content">\s*(.*?)\s*</template>', index, re.S)[1]
+page("contact/", "Contact Open Liverpool", "Report a data error or suggest an improvement to Open Liverpool.", contact)
 lost = f'<p>The link may be incomplete. <a href="{TOP}">Start from the map</a>.</p>'
 page("404.html", "Not found | Open Liverpool", summary, f'<div class="w text"><h1>We can’t find that page</h1>{lost}</div>')
 if URL:

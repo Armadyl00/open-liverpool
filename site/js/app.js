@@ -141,7 +141,8 @@ function modernise(page, codes, query) {
   else if (page === "compare") {
     url = sectionUrl(page);
     if (codes.length) query = `areas=${codes.join(",")}${query ? `&${query}` : ""}`;
-  } else if (page === "food" || page === "sources" || page === "census") url = sectionUrl(page);
+  } else if (page === "contact") url = sectionUrl(page, "", PLACES.liverpool);
+  else if (page === "food" || page === "sources" || page === "census") url = sectionUrl(page);
   else return;
   history.replaceState(history.state, "", url + (query ? `?${query}` : ""));
 }
@@ -247,6 +248,11 @@ function draw(page, codes, query) {
     census: () => compareCensus(params),
     food: () => food(params),
     sources,
+    contact: () => {
+      header("contact");
+      main.replaceChildren($("#contact-content").content.cloneNode(true));
+      return "Contact Open Liverpool";
+    },
   };
   document.title = (Object.hasOwn(pages, page) ? pages[page] : missing)();
   clearTimeout(scrolled);
@@ -254,6 +260,7 @@ function draw(page, codes, query) {
   if (started) $("h1", main).focus({ preventScroll: true });
   started = true;
 }
+$("#contact-link").href = sectionUrl("contact", "", PLACES.liverpool);
 addEventListener(ROOT ? "popstate" : "hashchange", route);
 // Do not replace the current route with #main when skipping navigation on a keyboard.
 $(".skip").addEventListener("click", (e) => {
@@ -268,7 +275,7 @@ if (ROOT)
     if (!a || a.target || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (a.origin !== location.origin || a.hash === "#main") return;
     const path = a.pathname.startsWith(ROOT) ? a.pathname.slice(ROOT.length) : null;
-    if (path === null || !/^(sefton\/)?((area|ward|place)\/|(compare|census|food|sources)\/$|$)/.test(path)) return;
+    if (path === null || !/^(contact\/$|(sefton\/)?((area|ward|place)\/|(compare|census|food|sources)\/$|$))/.test(path)) return;
     e.preventDefault();
     go(a.href);
   });
