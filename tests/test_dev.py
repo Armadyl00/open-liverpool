@@ -73,6 +73,14 @@ def test_worktree(tmp_path, monkeypatch, capsys):
     assert dev.changed() == {"shared.js"}
     dev.git("commit", "-qm", "change")
     assert dev.changed() == {"shared.js"}
+    dev.git("branch", "published", "HEAD")
+    dev.git("config", "--replace-all", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+    dev.git("config", "--add", "remote.origin.fetch", "+refs/heads/published:refs/remotes/origin/feature")
+    Path("later.js").touch()
+    dev.git("add", "later.js")
+    dev.git("commit", "-qm", "advance feature")
+    dev.status(show_all=True)
+    assert "origin/feature" not in capsys.readouterr().out
     Path("requirements.txt").write_text("two")
     with pytest.raises(SystemExit, match="environment"):
         dev.setup()

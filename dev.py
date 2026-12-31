@@ -108,20 +108,22 @@ def status(show_all=False):
     files = changed(base=pending_base(branch, tip, merged))
     behind = int(git("rev-list", "--count", f"HEAD..{BASE}"))
     print(f"{branch or 'detached'} · {behind} behind main · {len(files)} changed files")
-    local_tips = {(branch, tip)}
+    local_tips = {branch: [(tip, Path.cwd())]}
     others = {}
     for root in local_checkouts():
         if not root.is_dir():
             continue
         branch = git("branch", "--show-current", cwd=root) or root.name
         tip = git("rev-parse", "HEAD", cwd=root)
-        local_tips.add((branch, tip))
+        local_tips.setdefault(branch, []).append((tip, root))
         other = changed(root, pending_base(branch, tip, merged, root))
         if other:
             others[f"{branch} ({root.name})"] = other
     for line in git("for-each-ref", "--format=%(objectname) %(refname:lstrip=3)", "refs/remotes/origin").splitlines():
         tip, branch = line.split()
-        if branch in {"HEAD", "main"} or (branch, tip) in local_tips:
+        if branch in {"HEAD", "main"} or any(
+            tip == local_tip or is_ancestor(tip, local_tip, root) for local_tip, root in local_tips.get(branch, [])
+        ):
             continue
         base = pending_base(branch, tip, merged) or git("merge-base", BASE, tip)
         other = set(git("diff", "--no-renames", "--name-only", "-z", base, tip).split("\0")) - {""}
