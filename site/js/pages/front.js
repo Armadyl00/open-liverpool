@@ -39,11 +39,12 @@ const boroughs = () =>
     (place) => `<a href="${homeOf(place)}"${place === borough ? ' aria-current="true"' : ""}>${place.name}</a>`,
   ).join("")}</p>`;
 function front() {
+  const shortNames = { claims: "Claimant count", btl: "Buy-to-let, firms &amp; repos" };
   const topics = ([name, keys]) =>
     `<section><h3>${name}</h3><ul>${keys
       .map(
         (k) =>
-          `<li><a href="${topicUrl(k)}"><span>${topicName(k)}</span> <b>${answer(k)}</b></a></li>` +
+          `<li><a href="${topicUrl(k)}"><span${shortNames[k] ? ` title="${esc(topicName(k))}"` : ""}>${shortNames[k] || topicName(k)}</span> <b>${answer(k)}</b></a></li>` +
           (k === "take" ? `<li><a href="${foodUrl()}">Food hygiene ratings</a></li>` : ""),
       )
       .join("")}</ul></section>`;
