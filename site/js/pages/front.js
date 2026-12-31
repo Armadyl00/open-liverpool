@@ -40,7 +40,7 @@ const boroughs = () =>
     (place) => `<a href="${homeOf(place)}"${place === borough ? ' aria-current="true"' : ""}>${place.name}</a>`,
   ).join("")}</p>`;
 function front() {
-  const shortNames = { claims: "Claimant count", btl: "Buy-to-let, firms &amp; repos" };
+  const shortNames = { claims: "Jobseeker benefits", btl: "Buy-to-let, firms &amp; repos" };
   const topics = ([name, keys]) =>
     `<section><h3>${name}</h3><ul>${keys
       .map(
