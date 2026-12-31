@@ -168,6 +168,12 @@ def test_front_page_figures(visit):
         "Gigabit broadband": "93% of homes",
         "Flood risk": "12,111 addresses",
         "Ofsted results": f"{sum(bool(s['ofsted']) for s in SCHOOLS)} schools",
+        "Jobseeker benefits": "of working-age people",
     }
     for name, said in figures.items():
         expect(page.locator(".index a", has_text=name)).to_contain_text(said)
+
+
+def test_school_list_says_spare_places(visit):
+    page = visit("#/?show=schools")
+    expect(page.locator(".lists")).to_contain_text("Most spare places")
