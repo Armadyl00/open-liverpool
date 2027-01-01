@@ -205,7 +205,7 @@ def test_deprivation_compare_names_each_level(web, page):
     expect(charts).to_contain_text("Among the 20% most deprived neighbourhoods in England")
     expect(charts).to_contain_text("Among the 10% least deprived neighbourhoods in England")
     row = page.locator(".diff").get_by_role("row", name=re.compile("Deprivation"))
-    expect(row).to_contain_text("Greenbank Drive area is more deprived")
+    expect(row).to_contain_text("Greenbank Drive area ranks as more deprived")
 
 
 def test_picker_shows_whole_names_on_a_phone(web, page):
