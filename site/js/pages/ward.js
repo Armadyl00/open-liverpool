@@ -95,7 +95,7 @@ function ward(code, params) {
       resale: `${homesResold(resold(w.x)[1])} sold in ${RESALES[resaleSpan].from} and again in ${RESALES[resaleSpan].to} typically sold for ${riseWords(resold(w.x)[0])}. Across ${borough.name} it was ${riseWords(cityGet(key))}. Inflation over that time was ${RESALES[resaleSpan].inflation}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
-      flood: `${number(w.x.flood)} addresses are at medium or high risk of flooding. That is ${v} for each postcode, compared with ${city} across ${borough.name}. ${MEASURES.flood.explain}`,
+      flood: `${number(w.x.flood)} addresses are at medium or high risk of flooding. That is ${v} per postcode with data, compared with ${city} across ${borough.name}. ${MEASURES.flood.explain}`,
       claims: `${number(w.x.claimants)} people were claiming in ${WHEN.claims}. That is ${v} of those aged 16 to 64, compared with ${city} across ${borough.name}. ${MEASURES.claims.explain}`,
       crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across ${borough.name}.`,
       stops: `${v} of the ${city} stop and searches in ${borough.name} in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across ${borough.name}.`}`,
@@ -138,7 +138,13 @@ function ward(code, params) {
     view.colour = colour(key);
     m.layer.redraw();
     $(".legend").innerHTML = legend(key);
-    $(".sentence").textContent = sentence();
+    const description = $(".sentence");
+    description.textContent = sentence();
+    if (key === "flood") {
+      const coverage = document.createElement("span");
+      description.append(" ", coverage);
+      showFloodCoverage(coverage, w.at, ([, , ward]) => ward === w);
+    }
     $(".sub").textContent = `${MEASURES[key].name} in ${w.n}`;
     $(".inside").innerHTML = list();
   }
@@ -263,7 +269,7 @@ function wardFigures(w, keys) {
     if (key === "hurt")
       return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalHurt(core.wards))} in a typical ward`];
     const counted = ["take", "bets"].includes(key);
-    const note = { crime: WHEN.outcomes, old: "Ward estimate" }[key];
+    const note = { crime: WHEN.outcomes, old: "Ward estimate", flood: "Per postcode with data" }[key];
     const name = MEASURES[key].name + (note ? `<small>${note}</small>` : "");
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };

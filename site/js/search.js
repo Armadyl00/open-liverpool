@@ -40,6 +40,24 @@ async function loadStreets(place) {
   });
   place.streets = s.streets.map(([n, at], row) => ({ n, p: plain(n), areas: at.map((i) => areas[i]), row }));
 }
+// Count postcode coverage using the same area and ward assignments as the published flood statistics.
+async function showFloodCoverage(el, place, includes) {
+  if (!el) return;
+  try {
+    const [, risk] = await Promise.all([loadStreets(place), OL.load(`${place.path}floodrisk`)]);
+    if (risk.length !== place.codes.length) throw new Error("Incomplete flood risk data");
+    let total = 0;
+    let listed = 0;
+    place.codes.forEach((entry, i) => {
+      if (!includes(entry)) return;
+      total++;
+      if (risk[i] !== null) listed++;
+    });
+    el.textContent = `EA coverage: ${number(listed)} of ${number(total)} postcodes.`;
+  } catch {
+    el.textContent = "EA postcode coverage could not be loaded.";
+  }
+}
 // Search always covers every borough.
 let index = null;
 async function loadSearch() {

@@ -13,7 +13,7 @@ function area(code, params) {
   const lists = { schools, gps: facts.gps.filter((s) => s.i === i) }; // rows that list places instead of giving one figure
   const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
   const own = (k) => DISTANCES.includes(k) && postcode?.near?.[k]; // measured from the postcode, not typical of the area
-  const atRisk = (k) => k === "flood" && postcode?.risk; // the postcode's own risk, not the area's
+  const postcodeFlood = (k) => k === "flood" && postcode; // the postcode’s own risk, including missing data
   const figure = (k) => (own(k) ? postcode.near[k][0][1] : get(place(k), k));
   const requested = params.get("show");
   const known = (k) => {
@@ -44,13 +44,15 @@ function area(code, params) {
     (NAMES[k] || MEASURES[k].name) +
     (k === "crime" ? `<small>${WHEN.outcomes}</small>` : "") +
     (DISTANCES.includes(k) ? `<small>${own(k) ? `From ${spaced(postcode.code)}` : "Typical for this area"}</small>` : "") +
-    (k === "flood" ? `<small>${atRisk(k) ? `At ${spaced(postcode.code)}` : "For each postcode in this area"}</small>` : "") +
+    (k === "flood"
+      ? `<small>${postcodeFlood(k) ? `At ${spaced(postcode.code)}` : "Per postcode with data in this area"}</small>`
+      : "") +
     (LIFE.includes(k) ? `<small class="life">Wider neighbourhood: ${esc(a.x.life.m[1])}</small>` : "") +
     (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
   // The bar in the table, with a line for the borough.
   function meter(k) {
     if (k === "decile") return `<td colspan="2">${levelBoxes(get(a, k))}</td>`;
-    if (atRisk(k)) return `<td class="meter"></td><td class="city"></td>`;
+    if (postcodeFlood(k)) return `<td class="meter"></td><td class="city"></td>`;
     if (lists[k]) return `<td class="meter"></td><td class="city"></td>`;
     const v = figure(k);
     if (v === null) return `<td class="meter"></td><td class="city">${show(k, cityGet(k))}</td>`;
@@ -88,7 +90,7 @@ function area(code, params) {
       <td class="city">${k === "stops" ? `${number(city)} in a typical ward` : k === "hurt" ? `${city} in a typical area` : average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
-    <td class="here">${lists[k] ? lists[k].length || "None listed" : atRisk(k) ? `${floodLevel(postcode.risk)} risk` : show(k, figure(k))}</td>${meter(k)}</tr>`;
+    <td class="here">${lists[k] ? lists[k].length || "None listed" : postcodeFlood(k) ? (postcode.risk ? `${floodLevel(postcode.risk)} risk` : "Not available") : show(k, figure(k))}</td>${meter(k)}</tr>`;
 
   header("area", postcode ? spaced(postcode.code) : areaOnly ? "" : street);
   main.innerHTML = `<div class="hero">
@@ -176,6 +178,7 @@ function area(code, params) {
     if (!CHARTED.includes(key))
       $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ward: w, postcode, ...lists })}
       <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
+    if (key === "flood") showFloodCoverage($(".detail .flood-coverage"), a.at, ([, area]) => area === a);
     bindTrends($(".detail"));
     if (!areaOnly) roadAreas($(".parts"), a, street, key);
     $(".with").href = compareUrl([{ a, street, areaOnly }, null], COMPARED.includes(key) ? key : "nocar");
@@ -437,8 +440,14 @@ const DETAILS = {
       : postcode.risk === null
         ? `<p class="cap">The Environment Agency’s file has no entry for ${spaced(postcode.code)}.</p>`
         : `<p class="cap">Flood risk for ${spaced(postcode.code)} could not be loaded.</p>`;
-    return `<h2>${show("flood", x.floodEach)} addresses at medium or high risk of flooding for each postcode</h2>${missing}
-      <p class="cap">Search for a full postcode to see if it is at high, medium or low risk.</p>${note}<h3>In the whole area</h3>${floodTable(x)}`;
+    const average = `${show("flood", x.floodEach)} addresses at medium or high risk of flooding per postcode with data`;
+    return `${
+      postcode
+        ? `<h2>Flood risk not available</h2>${missing}<h3>Surrounding area: ${average}</h3>`
+        : `<h2>${average}</h2>
+      <p class="cap">Search for a full postcode to see if it is at high, medium or low risk.</p>`
+    }
+      <p class="cap flood-coverage"></p>${note}<h3>In the whole area</h3>${floodTable(x)}`;
   },
   electricity: ({ x }) => energyDetail("electricity", x),
   gas: ({ x }) => energyDetail("gas", x),

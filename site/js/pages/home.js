@@ -457,7 +457,7 @@ const EXPLAINS = {
   claims: () =>
     `That is ${number(facts.city.claimants)} people. Across England it is ${tenth(facts.city.claimsEngland)}. ${MEASURES.claims.explain}`,
   flood: () =>
-    `The map shows how many there are for each postcode. Search for a postcode to see if it is at high, medium or low risk. ${MEASURES.flood.explain}`,
+    `The map shows how many there are per postcode with data. Search for a postcode to see if it is at high, medium or low risk. ${MEASURES.flood.explain}`,
   stations: () =>
     `${facts.city.centre ? `${percent(facts.city.centre, facts.city.stations)}% of that was in the city centre. ` : ""}Going in and coming out count separately.`,
   sewage() {
@@ -793,9 +793,9 @@ const LISTS = {
     ) +
     divideList(key, writeFor(key)),
   flood: (key) =>
-    list("Most for each postcode, by area", ranked(key, 1)) +
+    list("Most per postcode with data, by area", ranked(key, 1)) +
     list(
-      "Most for each postcode, by ward",
+      "Most per postcode with data, by ward",
       top5(core.wards, (w) => get(w, key)).map((w) => [placeLink(w, key), show(key, get(w, key))]),
     ),
   hurt: (key) =>

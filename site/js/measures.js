@@ -238,7 +238,7 @@ const MEASURES = {
   },
   flood: {
     name: "Addresses at risk of flooding",
-    unit: "Addresses at medium or high risk of flooding for each postcode",
+    unit: "Addresses at medium or high risk of flooding per postcode with data",
     explain: "The risk is to the land around an address, not the building itself.",
     get source() {
       return `Environment Agency, risk from rivers, the sea and heavy rain, downloaded ${FLOOD_DATE}`;
