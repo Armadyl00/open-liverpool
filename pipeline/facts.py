@@ -15,6 +15,8 @@ import numpy as np
 import output_areas
 import periods
 import ratings
+import sale_history
+import sales_provenance
 import school_register
 import shapely
 from build import CITY, NOW, RAW, rows
@@ -47,7 +49,7 @@ def percent(part, whole):
 class City:
     """The areas and wards from build.py, with somewhere to put new figures for each."""
 
-    def __init__(self, *, food_only=False):
+    def __init__(self, *, food_only=False, sales_only=False):
         core, search = built("core"), built("search")
         self.areas, self.wards, self.price = core["areas"], core["wards"], core["citySold"][0]
         self.streets = search["streets"]
@@ -58,6 +60,8 @@ class City:
             code, area, *ward = entry.split(":")
             self.postcodes[code] = int(area), int(ward[0]) if ward else self.areas[int(area)]["w"]
         self.out = {"city": {}, "areas": [{} for _ in self.areas], "wards": [{} for _ in self.wards]}
+        if sales_only:
+            return  # Sales already use the published postcode and street index.
         outlines = {}
         for grid in ("wgs84", "bng"):
             shapes = build.features(f"lsoa_{grid}.json")
@@ -1538,24 +1542,17 @@ def ranks_and_years(city):
     imd = {r["LSOA code (2021)"]: r for r in build.table(RAW / "imd.xlsx", "IMD25", "LSOA code")}
     rank = next(k for k in next(iter(imd.values())) if "Rank" in k)
     city.out["rank"], city.out["ranked"] = [int(imd[a["c"]][rank]) for a in city.areas], len(imd)
-    years, local = defaultdict(list), defaultdict(list)
-    for r in rows("sales.csv"):
-        if r["category"] != "A" or r["type"] not in HOMES or not "2013" <= r["date"] < NOW[1]:
-            continue
-        year, price = int(r["date"][:4]), int(r["price"])
-        years[year].append(price)  # All sales here, including postcodes we cannot map.
-        place = city.find(r["postcode"])
-        if place:
-            local[place[0], year].append(price)
+    sales_years(city)
 
-    def summary(prices):
-        return [build.median_price(prices), len(prices)]
 
-    # A missing year gets its own slot. The site leaves gaps instead of joining observations across years.
-    span = range(2013, periods.SALES_YEAR + 1)
-    city.out["years"] = [[year, *summary(years[year])] for year in span]
-    for i, area in enumerate(city.out["areas"]):
-        area["years"] = [summary(local[i, year]) for year in span]
+def sales_years(city):
+    """Sale histories alone use the published postcode index, not the deprivation workbook."""
+    city_years, area_years, city_types, area_types = sale_history.histories(
+        rows("sales.csv"), {pc: area for pc, (area, _) in city.postcodes.items()}, len(city.areas), NOW[1], periods.SALES_YEAR
+    )
+    city.out["years"], city.out["yearTypes"] = city_years, city_types
+    for area, years, types in zip(city.out["areas"], area_years, area_types, strict=True):
+        area["years"], area["yearTypes"] = years, types
 
 
 def main():
@@ -1595,6 +1592,8 @@ def main():
     ):
         step(city)
         print(step.__name__.replace("_", " "))
+    if published := sales_provenance.publication(RAW):
+        city.out["salesPublication"] = published
     print(f"food: {build.write(HERE.path + 'food', city.directory) / 1e6:.2f} MB")
     periods.write()
     print(f"on street: {build.write(HERE.path + 'onstreet', city.on_street) / 1e6:.2f} MB")

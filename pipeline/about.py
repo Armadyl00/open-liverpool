@@ -177,18 +177,22 @@ def quarter(name, inside, start, core, facts):
     return named(name, start, group, "areas", counts, rates, core, facts) | {"areas": ids}
 
 
-def main():
-    core, facts = load("core"), load("facts")
+def generate(core, facts):
+    """Construct the summaries without writing to the published data tree."""
     wards = core["wards"]
     out = [about(w, more, core, facts) for w, more in zip(wards, facts["wards"])]
     dates = periods.for_site()
-    data = {
+    return {
         "city": rate(facts["city"]["crimes"], facts["city"]["residents"]),
         "dates": f"Sold prices {dates['sales']}. Crimes {dates['crimes']}. Homes and cars from the 2021 Census.",
         "wards": out,
         "names": [split_name(name, inside, core, facts, out) for name, inside in NAMES[HERE.name].items()]
         + [quarter(name, inside, start, core, facts) for name, (inside, start) in QUARTERS.get(HERE.name, {}).items()],
     }
+
+
+def main():
+    data = generate(load("core"), load("facts"))
     print(f"about: {build.write(HERE.path + 'about', data) / 1e3:.0f} KB")
 
 
