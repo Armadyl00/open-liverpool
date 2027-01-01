@@ -140,6 +140,8 @@ def test_apply_rebuilds_schools(monkeypatch, tmp_path, fail):
     monkeypatch.setattr(updates.subprocess, "run", run)
     monkeypatch.setattr(updates, "check_whole", lambda *args: None)
     monkeypatch.setattr(updates, "latest_sales", lambda: updates.periods.NOW["sales"])
+    # This school-only fixture has no sales cache; the separate revision tests cover its preflight.
+    monkeypatch.setattr(updates.source_revisions, "sales_refresh_tags", lambda raw: None)
     monkeypatch.setattr(updates, "latest_claims", lambda: updates.periods.NOW["claims"])
     monkeypatch.setattr(updates, "latest_police", lambda stops=False: updates.periods.NOW["stops" if stops else "crimes"])
     monkeypatch.setattr(updates, "inflation", lambda sales: updates.periods.NOW["prices"])
