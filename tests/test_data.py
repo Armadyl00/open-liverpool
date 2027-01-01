@@ -104,7 +104,7 @@ def test_postcodes_use_their_official_ward():
 
 
 def test_facts_line_up_with_the_areas():
-    assert len(facts["areas"]) == len(facts["then"]) == len(facts["rank"]) == 302 and len(facts["wards"]) == 64
+    assert len(facts["areas"]) == len(facts["rank"]) == 302 and len(facts["wards"]) == 64
     for a, x in zip(core["areas"], facts["areas"]):
         assert sum(x["bands"]) == 100 and 1782 <= x["bill"] <= 5347
         assert x["btlSales"] <= x["sales"] and (x["btl"] is None) == (x["sales"] == 0)

@@ -19,7 +19,6 @@ const PLACES = {
     sewage: "Sewage spills into the Mersey",
     lacking: {
       flood: "379 of the 10,618",
-      schools: "Four schools with no published pupil numbers are missing here, but are in the Ofsted results. ",
     },
     profilesNote:
       "have their own ward figures for council tax bands (September 2024) and fuel poverty (2022 data). Ours are newer, so the two won’t match.",
@@ -35,11 +34,10 @@ const PLACES = {
     parishes: "Some places, such as Formby and Maghull, also pay a parish or town council charge, which isn’t included.",
     flood: [5, 7],
     sewage: "Sewage spills",
-    lacking: { flood: "200 of the 6,713", schools: "" },
+    lacking: { flood: "200 of the 6,713" },
     profiles:
       "https://www.sefton.gov.uk/your-council/plans-policies/business-intelligence-insight-performance/sefton-ward-profiles-local-insight/",
     profilesNote: "add up the small areas that fit each ward best. We don’t, so the two won’t always match.",
-    residents: "ONS has no estimates yet for Sefton’s wards, which changed in May 2026, so those have no rate. ",
     busy: "the middle of Southport",
     tries: ["Lord Street", "South Road", "Chapel Lane"],
   },
@@ -435,12 +433,12 @@ const MEASURES = {
   },
   schools: {
     name: "Free school meals",
-    unit: "Pupils who can get free school meals",
+    unit: "Pupils eligible for free school meals in January 2026",
     explain:
-      "Based on low family income. It doesn’t count the free lunches all infants get. Special schools, nurseries and colleges aren’t included.",
+      "All ages at state primary, secondary and all-through schools with a matching January 2026 census record. Excludes universal infant lunches. Eligibility widened from the start of the 2026/27 school year.",
     source: "Department for Education, January 2026",
     city: () => facts.city.fsm,
-    write: whole,
+    write: tenth,
     split: [25, 45],
     keyNote: "Bigger dots are secondary schools",
   },
@@ -624,7 +622,7 @@ const COMPARED = [
 ]; // known for areas as well as wards
 const AREA_ONLY = ["fuel", "decile", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
 const COUNTED = ["price", "tax", "electricity", "gas", "flood", "crimes", "hurt", "market", ...SERVICES, "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
-const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
+const HISTORY_BASE = { nocar: "carsBase", private: "tenureBase", social: "tenureBase", owned: "tenureBase" };
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 
 const get = (place, key) => MEASURES[key].value(place);
@@ -765,22 +763,45 @@ const schoolUrl = (s) =>
 const inspectedSchools = () => [...facts.schools, ...facts.otherSchools];
 
 // Areas that share an edge, as pairs. A shared corner doesn't count.
+function sharedBorders(areas) {
+  const lines = new Map();
+  const pairs = new Map();
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  areas.forEach((area, i) => {
+    for (const ring of area.rings) {
+      for (let j = 0; j < ring.length; j++) {
+        const [x, y] = ring[j];
+        const [u, v] = ring[(j + 1) % ring.length];
+        if (x === u && y === v) continue;
+        // Map coordinates are integers. Reduce the direction to identify the same line
+        // even when the other polygon splits its edge or walks it in reverse.
+        const step = gcd(Math.abs(u - x), Math.abs(v - y)) * (u < x || (u === x && v < y) ? -1 : 1);
+        const dx = (u - x) / step;
+        const dy = (v - y) / step;
+        const key = `${dx},${dy},${dx * y - dy * x}`;
+        const start = dx ? Math.min(x, u) : Math.min(y, v);
+        const end = dx ? Math.max(x, u) : Math.max(y, v);
+        if (!lines.has(key)) lines.set(key, []);
+        const segments = lines.get(key);
+        for (const [other, low, high] of segments) {
+          if (other !== i && low < end && start < high) pairs.set(`${other},${i}`, [areas[other], area]);
+        }
+        segments.push([i, start, end]);
+      }
+    }
+  });
+  return [...pairs.values()];
+}
 function borders() {
-  if (borough.pairs) return borough.pairs;
-  const at = new Map();
-  core.areas.forEach((a, i) => new Set(a.rings.flat().map(String)).forEach((p) => at.set(p, [...(at.get(p) || []), i])));
-  const shared = new Map();
-  at.forEach((l) => l.forEach((i) => l.forEach((j) => i < j && shared.set(`${i},${j}`, (shared.get(`${i},${j}`) || 0) + 1))));
-  borough.pairs = [...shared].filter(([, points]) => points > 2).map(([pair]) => pair.split(",").map((i) => core.areas[i]));
-  return borough.pairs;
+  return (borough.pairs ||= sharedBorders(core.areas));
 }
 function neighbours(area) {
   const corners = new Set(area.rings.flat().map(String));
   return core.areas.filter((a) => a !== area && a.rings.flat().some((p) => corners.has(String(p))));
 }
 // The five biggest differences between areas that share an edge, using each area once.
-function divides(key) {
-  const gap = ([a, b]) => Math.abs(get(a, key) - get(b, key));
+function divides(key, value = (a) => get(a, key)) {
+  const gap = ([a, b]) => Math.abs(value(a) - value(b));
   const used = new Set();
   const found = [];
   for (const pair of borders()
@@ -788,7 +809,7 @@ function divides(key) {
     .sort((p, q) => gap(q) - gap(p))) {
     if (pair.some((a) => used.has(a))) continue;
     pair.forEach((a) => used.add(a));
-    found.push([...pair].sort((a, b) => get(b, key) - get(a, key)));
+    found.push([...pair].sort((a, b) => value(b) - value(a)));
     if (found.length === 5) break;
   }
   return found;

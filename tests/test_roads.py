@@ -72,7 +72,17 @@ def test_schools_nearby(name):
         e, n = int(schools[urn]["Easting"]), int(schools[urn]["Northing"])
         return {i for i, r in enumerate(found) if (float(r["easting"]) - e) ** 2 + (float(r["northing"]) - n) ** 2 <= 200**2}
 
-    by_school = {s["urn"]: near(s["urn"]) for s in FACTS[name]["schools"]}
+    by_school = {
+        urn: near(urn)
+        for urn, s in schools.items()
+        if s["PhaseOfEducation (name)"] in ("Primary", "Secondary", "All-through")
+        and s["EstablishmentTypeGroup (name)"] in ("Academies", "Local authority maintained schools", "Free Schools")
+        and s["Easting"]
+        and s["Northing"]
+    }
+    if name == "Liverpool":
+        old = set().union(*(by_school[s["urn"]] for s in FACTS[name]["schools"]))
+        assert [len(by_school[u] - old) for u in ("152032", "152406", "152623", "152871")] == [1, 1, 1, 6]
     assert FACTS[name]["city"]["hurtNearSchool"] == len(set().union(*by_school.values()))
     top = FACTS[name]["city"]["hurtSchools"]
     assert [n for *_, n in top] == sorted(map(len, by_school.values()), reverse=True)[:5]
@@ -118,3 +128,28 @@ def test_an_area_and_a_ward(visit):
     expect(page.locator(".detail thead")).not_to_contain_text("seriously")
     page = visit(f"#/ward/{core['wards'][5]['c']}?show=hurt")
     expect(page.locator(".sentence")).to_contain_text(f"{facts['wards'][5]['hurt']} people hurt")
+
+
+# DfT STATS20, casualty type (p.49). Recounted from 2023–25 collision/casualty
+# records by ONS district, e-scooter flag first, KSI = severity 1 or 2.
+# https://www.gov.uk/government/statistical-data-sets/road-safety-open-data
+@pytest.mark.parametrize(
+    "name,all_users,ksi",
+    [
+        ("Liverpool", [1300, 1038, 457, 223, 108, 69, 45, 22], [113, 277, 118, 81, 33, 6, 5, 4]),
+        ("Sefton", [632, 234, 216, 86, 8, 26, 23, 11], [62, 69, 52, 37, 5, 9, 1, 3]),
+    ],
+)
+def test_published_road_users(name, all_users, ksi):
+    city = FACTS[name]["city"]
+    assert city["hurtWho"] == all_users
+    assert city["hurtBadlyWho"] == ksi
+
+
+def test_road_user_codes():
+    from facts import road_user
+
+    for index, codes in enumerate(((8, 9), (0,), (1,), (2, 3, 4, 5, 23, 97), (), (10, 11), (19, 20, 21, 98), (-1, 22, 33, 90))):
+        for code in codes:
+            assert road_user({"type": str(code), "escooter": "0"}) == index
+            assert road_user({"type": str(code), "escooter": "1"}) == 4
