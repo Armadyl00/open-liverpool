@@ -198,7 +198,7 @@ def check_results(page, prefix):
 def test_custom_limits_real_results_both_boroughs(visit, width):
     page = visit("#/?show=price", width=width)
     page.get_by_text("Filter the map").click()
-    assert page.locator(".limit-fields input").count() == 4
+    assert page.locator(".limit-fields input").count() == 7
     assert page.locator(".limit-fields input").evaluate_all("(items) => items.every((input) => input.value === '')")
     apply_limits(page, {"maxprice": 200000, "maxmarket": 800, "maxrail": 1000, "mingiga": 90.1})
     expect(page).to_have_url(re.compile(r"show=price&only=maxprice-200000,maxmarket-800,maxrail-1000,mingiga-90\.1$"))
