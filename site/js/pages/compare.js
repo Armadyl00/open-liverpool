@@ -129,6 +129,7 @@ function compare(codes, params) {
       label: k ? "Second street or postcode" : "First street or postcode",
       value: s?.code ? spaced(s.code) : s && !s.areaOnly ? s.street : "",
       pick: (r) => {
+        if (!sides[k].isConnected) return;
         const notes = pair.map((side) => side?.known ?? null);
         notes[k] = r.code ? r : null;
         go(
