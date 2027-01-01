@@ -787,7 +787,8 @@ def food(city):
     files = (ratings.records((RAW / f"food_{name}.xml").read_bytes(), name) for name in names)
     made, (here, beside) = zip(*files)
     city.out["city"]["foodDate"] = made[0]
-    shown = [e for e in here if e.get("PostCode")]
+    reviewed = ratings.reviewed_public_addresses(here, HERE.name)
+    shown = [e for e in here if e.get("PostCode") or str(e["FHRSID"]) in reviewed]
     city.out["city"]["pending"] = [int(e["FHRSID"]) for e in shown if e["NewRatingPending"] == "True"]
     # Use the same Code-Point snapshot as the postcode search and other distance measures.
     raw_points = build.postcode_points()
@@ -796,10 +797,10 @@ def food(city):
     postcode_locations = {code: [round(x), round(y)] for code, (x, y) in zip(codes, local_points)}
     city.directory = {
         "date": made[0],
-        "places": ratings.directory(here, city, FOOD_KINDS),
+        "places": ratings.directory(here, city, FOOD_KINDS, reviewed),
         "locationVersion": 1,
         "postcodeLocations": postcode_locations,
-        "locations": ratings.locations(here, postcode_locations, build.local),
+        "locations": ratings.locations(here, postcode_locations, build.local, reviewed),
     }
     places = city.directory["places"]
     city.out["city"]["foodBusinesses"] = len(places)
