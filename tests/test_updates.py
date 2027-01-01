@@ -232,7 +232,7 @@ def test_cpi_requires_each_month_once(cpi, month):
         updates.inflation("2026-09")
 
 
-@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", ""])
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "", True, None])
 def test_cpi_invalid_observation(cpi, value):
     cpi["months"][17]["value"] = value
     with pytest.raises(ValueError, match="2006 Jun"):

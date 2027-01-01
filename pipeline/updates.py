@@ -304,7 +304,7 @@ def inflation(sales):
                 value = float(index[month])
             except (TypeError, ValueError) as error:
                 raise ValueError(f"Invalid CPI for {label} ({month})") from error
-            if not math.isfinite(value) or value <= 0:
+            if isinstance(index[month], bool) or not math.isfinite(value) or value <= 0:
                 raise ValueError(f"Invalid CPI for {label} ({month})")
             values.append(value)
             month = add(month, 1)
