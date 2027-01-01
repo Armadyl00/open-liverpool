@@ -73,16 +73,18 @@ function finder(box, only, changed) {
 // The areas that fit, with their figures for the topic on the map and for each choice.
 function matchList(into, key, only) {
   const FEW = 10;
-  const keys = [key, ...[...only.keys()].filter((k) => k !== key)];
+  const crime = CRIME_MEASURES.includes(key);
+  const other = crime ? CRIME_MEASURES.filter((k) => k !== key) : [];
+  const keys = [key, ...other, ...[...only.keys()].filter((k) => k !== key)];
   const order = (a) => get(a, key) ?? -1;
   const found = core.areas.filter((a) => fits(only, a)).sort((a, b) => order(b) - order(a));
   if (key === "decile") found.reverse();
-  const row = (a) => [placeLink(a, key), ...keys.map((k) => show(k, get(a, k)))];
+  const row = (a) => [placeLink(a, key), ...keys.map((k) => show(k, get(a, k))), ...(crime ? [crimePopulation(a.x)] : [])];
   const box = document.createElement("section");
   box.className = "matches";
   const fill = (some) => {
     box.innerHTML = found.length
-      ? `<h2>${found.length === 1 ? "1 area" : `${found.length} areas`}</h2>${grid(["Area", ...keys.map((k) => MEASURES[k].name)], some.map(row))}
+      ? `<h2>${found.length === 1 ? "1 area" : `${found.length} areas`}</h2>${crime ? '<div class="wide">' : ""}${grid(["Area", ...keys.map((k) => MEASURES[k].name), ...(crime ? ["Residents"] : [])], some.map(row))}${crime ? "</div>" : ""}
         ${some.length < found.length ? `<button class="btn plain">Show all ${found.length}</button>` : ""}`
       : "<h2>No areas fit all of these</h2>";
     $(".btn", box)?.addEventListener("click", () => {

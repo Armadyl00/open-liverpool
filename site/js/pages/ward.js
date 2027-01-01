@@ -3,7 +3,7 @@ function ward(code, params) {
   const w = core.wards.find((x) => x.c === code);
   if (!w) return missing();
   const keys = [...TOPICS, ...CENSUS].filter(
-    (k) => k === "old" || AREA_ONLY.includes(k) || (MEASURES[k].value && get(w, k) !== null),
+    (k) => ["old", "crimeRate"].includes(k) || AREA_ONLY.includes(k) || (MEASURES[k].value && get(w, k) !== null),
   );
   let key = keys.includes(params.get("show")) ? params.get("show") : keys[0];
   const inside = areasOf(w);
@@ -91,6 +91,7 @@ function ward(code, params) {
       young: `${v} of people are aged 15 to 24, compared with ${city} across ${borough.name}.`,
       older: `${v} of people are aged 65 or over, compared with ${city} across ${borough.name}.`,
       crimes: `${v} crimes mapped to this ward. Police assigned ${city} crimes to ${borough.name} over the same period (${WHEN.crimes}). Anonymised map points can cross borough boundaries.`,
+      crimeRate: `${v} crimes per 1,000 residents: ${number(w.x.crimes)} crimes mapped to this ward (${WHEN.crimes}), ${crimePopulation(w.x)} residents in mid-${facts.city.residentsYear}. Across ${borough.name}, police assigned ${number(facts.city.crimes)} crimes, or ${city} per 1,000 residents. Anonymised map points can cross borough boundaries.`,
       price: `A typical home sold for ${v}, compared with ${city} across ${borough.name}, from ${WHEN.sales}.`,
       resale: `${homesResold(resold(w.x)[1])} sold in ${RESALES[resaleSpan].from} and again in ${RESALES[resaleSpan].to} typically sold for ${riseWords(resold(w.x)[0])}. Across ${borough.name} it was ${riseWords(cityGet(key))}. Inflation over that time was ${RESALES[resaleSpan].inflation}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,

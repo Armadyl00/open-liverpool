@@ -391,7 +391,12 @@ function differences(pair, colours, propertyType = "all") {
     let gap = key === "old" || key === "tax" ? v[0] - v[1] : Math.round((v[0] - v[1]) * 10) / 10;
     let said = words(gap);
     let equal = "About the same";
-    if (DISTANCES.includes(key)) {
+    if (key === "crimeRate") {
+      const shown = v.map(Math.round);
+      gap = shown[0] - shown[1];
+      said = words(gap);
+      if (!gap) equal = v[0] === v[1] ? "Same" : "Same to displayed precision";
+    } else if (DISTANCES.includes(key)) {
       const shown = v.map(displayedDistance);
       if (shown[0] === shown[1]) {
         said = "";
