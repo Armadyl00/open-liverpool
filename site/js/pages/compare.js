@@ -6,6 +6,17 @@ const areaPriceSample = (a, type) => (type === "all" ? a.sold.slice(0, 2) : a.so
 const salesLabel = (count) =>
   count === null ? "Sales count unavailable" : `${number(count)} standard ${count === 1 ? "sale" : "sales"}`;
 const samplePrice = ([price, count]) => (price === null ? (count === 0 ? "No sales" : "Unavailable") : money(price));
+const compareRank = (a) => {
+  const total = a.at.facts.ranked;
+  const rank = a.at.facts.rank?.[a.at.core.areas.indexOf(a)];
+  return Number.isInteger(rank) && rank >= 1 && Number.isInteger(total) && rank <= total ? { rank, total } : null;
+};
+const validDecile = (d) => Number.isInteger(d) && d >= 1 && d <= 10;
+const rankLabel = (a, decile, prefix = "Rank") => {
+  const result = compareRank(a);
+  const rank = result ? `${prefix} ${number(result.rank)} of ${number(result.total)}` : "Rank unavailable";
+  return `${rank} · ${validDecile(decile) ? `Decile ${decile}` : "Decile unavailable"}`;
+};
 function compareUrl(pair, key, propertyType = "all") {
   const q = new URLSearchParams();
   pair.forEach((s, k) => s && !s.areaOnly && q.set("ab"[k], s.street));
@@ -205,15 +216,18 @@ function compare(codes, params) {
           : bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v));
       return `<div class="chart"><p>${unit(s)}</p>${figure}<p>${other}</p><p class="cap">${WHEN.crimes} · <a href="${sectionUrl("sources", "", s.a.at)}">Sources</a></p></div>`;
     }
+    if (key === "decile") {
+      const valid = validDecile(v);
+      return `<div class="chart"><p><b>${valid ? `${deprivationLevel(v)} deprivation` : "Deprivation unavailable"}</b> · 2025</p>
+        ${valid ? `<p>${deprivationDescription(v)}.</p>${levelBoxes(v)}${ends("Very high", "Very low")}` : ""}
+        <p class="cap">${rankLabel(s.a, v, "National rank")}</p></div>`;
+    }
     if (key === "old" && v === null) return `<div class="chart"><p>${unit(s)}</p><b>${show(key, v)}</b></div>`;
     return LIFE.includes(key)
       ? `<div class="chart">${lifePanel(s.a, key)}</div>`
       : !PICTURED.includes(key)
         ? `<div class="chart"><p>${unit(s)}</p>${bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))}</div>`
-        : key === "decile"
-          ? `<div class="chart"><p><b>${deprivationLevel(v)} deprivation</b> · 2025</p>
-          <p>${deprivationDescription(v)}.</p>${levelBoxes(v)}${ends("Very high", "Very low")}</div>`
-          : terrace(v, 25, `<b>${inHundred(v, true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`);
+        : terrace(v, 25, `<b>${inHundred(v, true)}</b> homes ${MEASURES[key].house} in ${MEASURES[key].year}`);
   };
   function fill() {
     $(".charts").innerHTML = pair
@@ -352,6 +366,19 @@ function differences(pair, colours, propertyType = "all") {
       return `<tr><th scope="row">${scope}</th><td>${figures}</td><td>${answer}</td></tr>`;
     }
     let v = pair.map((s) => figureOf(s, key));
+    if (key === "decile") {
+      const ranks = pair.map((s) => compareRank(s.a));
+      const levels = v
+        .map((d, k) => `<div>${name(k)}${validDecile(d) ? ` · ${deprivationLevel(d)}` : ""}<br>${rankLabel(pair[k].a, d)}</div>`)
+        .join("");
+      const answer =
+        !ranks[0] || !ranks[1] || ranks[0].total !== ranks[1].total
+          ? "No comparison"
+          : ranks[0].rank === ranks[1].rank
+            ? "Same national rank"
+            : `${name(ranks[0].rank < ranks[1].rank ? 0 : 1)} ranks as more deprived`;
+      return `<tr><th scope="row">${MEASURES[key].name}</th><td>${levels}</td><td>${answer}</td></tr>`;
+    }
     if (["old", "crimeRate"].includes(key) && v.includes(null))
       return `<tr><th scope="row">${MEASURES[key].unit}</th><td>${v.map((x, i) => `${name(i)} · ${show(key, x)}`).join(", ")}</td><td>No comparison</td></tr>`;
     if (v.includes(null)) return "";
@@ -360,11 +387,6 @@ function differences(pair, colours, propertyType = "all") {
     const scope =
       key === "price" ? "<small>Surrounding areas</small>" : DISTANCES.includes(key) ? `<small>${nearNote(pair)}</small>` : "";
     const heading = `<th scope="row">${key === "old" ? MEASURES.old.unit : MEASURES[key].name}${scope}</th>`;
-    if (key === "decile") {
-      const levels = v.map((d, k) => `${name(k)} · ${deprivationLevel(d)}`).join(", ");
-      const answer = levelOf(v[0]) === levelOf(v[1]) ? "Same level" : `${name(v[0] < v[1] ? 0 : 1)} is more deprived`;
-      return `<tr>${heading}<td>${levels}</td><td>${answer}</td></tr>`;
-    }
     const top = widest || Math.max(...v, 0.1);
     let gap = key === "old" || key === "tax" ? v[0] - v[1] : Math.round((v[0] - v[1]) * 10) / 10;
     let said = words(gap);
