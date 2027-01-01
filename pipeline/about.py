@@ -114,7 +114,7 @@ def about(ward, more, core, facts):
     say.append(homes(ward["v"], city))
     say.append(f"{whole(ward['v'][NOCAR])}% of homes have no car or van. Across {HERE.name} it is {whole(city[NOCAR])}%.")
     crime, here = f"Police recorded {more['crimes']:,} crimes in a year.", None
-    if more["residents"]:  # ONS has no estimates yet for wards as new as Sefton's
+    if more["residents"]:
         here, there = (rate(x["crimes"], x["residents"]) for x in (more, facts["city"]))
         year = facts["city"]["residentsYear"]
         crime += f" That’s {here:,} per 1,000 residents in mid-{year}, compared with {there} across {HERE.name}."

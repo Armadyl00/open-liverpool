@@ -11,6 +11,7 @@ import argparse
 import csv
 import datetime
 import json
+import math
 import re
 import shutil
 import statistics
@@ -23,6 +24,7 @@ from pathlib import Path
 import build
 import fetch
 import periods
+import school_register
 from periods import add
 from places import PLACES
 
@@ -118,13 +120,26 @@ def patients():
     return month_name(used), month_name(newest)
 
 
+def checked_register(path):
+    with path.open(encoding="utf-8") as source:
+        records = list(csv.DictReader(source))
+    latest = school_register.signature(records)
+    published = [load(p.path + "facts")["city"] for p in PLACES.values()]
+    if len({(c["schoolRegister"], c["schoolDate"]) for c in published}) != 1:
+        raise ValueError("Boroughs were built from different school registers")
+    used = published[0]
+    if records[0]["register_date"] < used["schoolDate"]:
+        raise ValueError("GIAS returned an older school register")
+    return records, used, latest
+
+
 def schools():
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "schools.csv"
         fetch.schools(path)
-        dates = [r["CensusDate"] for r in build.csv.DictReader(path.open(encoding="utf-8")) if r["CensusDate"]]
-    newest = max(datetime.datetime.strptime(d, "%d-%m-%Y") for d in dates)
-    return stated(r"Department for Education, (\w+ \d{4})"), f"{newest:%B %Y}"
+        records, used, latest = checked_register(path)
+    newest = max(datetime.datetime.strptime(r["CensusDate"], "%d-%m-%Y") for r in records if r["CensusDate"])
+    return (stated(r"Department for Education, (\w+ \d{4})"), used["schoolRegister"]), (f"{newest:%B %Y}", latest)
 
 
 def inspections():
@@ -282,10 +297,33 @@ def check():
 
 def inflation(sales):
     """The average Consumer Prices Index in each repeat sale period, up to the last month of sales."""
-    found = fetch.get(CPI).json()["months"]
-    index = {f"{datetime.datetime.strptime(m['date'], '%Y %b'):%Y-%m}": float(m["value"]) for m in found}
-    average = lambda first, last: round(statistics.mean(v for month, v in index.items() if first <= month <= last), 2)
-    assert max(index) >= sales, f"no Consumer Prices Index for {sales} yet"
+    series = fetch.get(CPI).json()
+    if series.get("description", {}).get("cdid") != "D7BT":
+        raise ValueError("Expected ONS CPI series D7BT")
+    index = {}
+    for row in series["months"]:
+        month = datetime.datetime.strptime(row["date"], "%Y %b").strftime("%Y-%m")
+        if month in index:
+            raise ValueError(f"Duplicate CPI for {row['date']} ({month})")
+        index[month] = row.get("value")
+
+    def average(first, last):
+        values = []
+        month = first
+        while month <= last:
+            label = datetime.datetime.strptime(month, "%Y-%m").strftime("%Y %b")
+            if month not in index:
+                raise ValueError(f"Missing CPI for {label} ({month})")
+            try:
+                value = float(index[month])
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"Invalid CPI for {label} ({month})") from error
+            if isinstance(index[month], bool) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"Invalid CPI for {label} ({month})")
+            values.append(value)
+            month = add(month, 1)
+        return statistics.mean(values)
+
     year = int(sales[:4])
     return [average("2005-01", "2007-12"), average(f"{year - 12}-01", f"{year - 10}-12"), average(f"{year - 2}-01", sales)]
 
@@ -307,6 +345,7 @@ def check_whole(now, root):
     ]
     if found:
         raise ValueError("; ".join(found))
+    checked_register(root / "raw/schools.csv")
 
 
 def publish(stage):
@@ -349,7 +388,8 @@ def apply():
         "claims": "claimants.csv",
         "betting": "gambling.csv",
     }
-    stale = [file for k, file in files.items() if now[k] != periods.NOW[k]]
+    # School sites and capacity can change independently of the annual pupil census.
+    stale = ["schools.csv", *(file for k, file in files.items() if now[k] != periods.NOW[k])]
     # Each subprocess resolves its inputs relative to its own pipeline directory.
     # Keep the working snapshot untouched until all six stages have succeeded.
     with tempfile.TemporaryDirectory(dir=ROOT) as temporary:

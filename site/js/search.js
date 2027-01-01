@@ -327,7 +327,7 @@ function openResult(r) {
   let url = areaUrl(r.a, r.street);
   if (r.code) url += "?areaOnly=1";
   if (r.numberIgnored) url += (url.includes("?") ? "&" : "?") + "streetOnly=1";
-  if (key) url += (url.includes("?") ? "&" : "?") + "show=" + key;
+  if (key) url += (url.includes("?") ? "&" : "?") + topicQuery(key);
   note = r.code ? { url, code: r.code, a: r.a, codeWard: r.codeWard } : null;
   go(url);
 }

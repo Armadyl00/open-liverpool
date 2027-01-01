@@ -198,7 +198,7 @@ const schoolSize = (s) => (["Secondary", "All-through"].includes(s.k) ? 9 : 6) *
 const schoolDots = () =>
   L.layerGroup(
     facts.schools.map((s) =>
-      linksTo(dot("schools", s, s.fsm, schoolSize(s), `${esc(s.n)} <b>${s.fsm}%</b>`), schoolUrl(s), "school"),
+      linksTo(dot("schools", s, s.fsm, schoolSize(s), `${esc(s.n)} <b>${tenth(s.fsm)}</b>`), schoolUrl(s), "school"),
     ),
   );
 const CITY_SERVICES = ["post", "pharmacy", "library", "rail"]; // banks have a page of their own
@@ -434,7 +434,7 @@ const HEADLINES = {
     return `${rated === all ? `All ${all}` : `${rated} of ${all}`} state schools in ${borough.name} have an Ofsted result`;
   },
   schools: () =>
-    `${facts.city.fsm}% of pupils in ${borough.name}’s state primary and secondary schools can get free school meals`,
+    `${tenth(facts.city.fsm)} of pupils were eligible for free school meals in January 2026 · ${number(facts.city.eligible)} of ${number(facts.city.schoolPupils)} pupils at ${facts.schools.length} ${borough.name} schools`,
   gps: () =>
     `${borough.name} has ${number(facts.city.gps)} patients for each full-time GP. England has ${number(facts.city.gpsEngland)}`,
   sewage: () =>
@@ -668,7 +668,7 @@ const CHARTS = {
     );
   },
   schools() {
-    const bars = Array.from({ length: 8 }, (_, i) => [0, i === 7 ? "70%+" : `${i * 10}–${i * 10 + 9}%`]);
+    const bars = Array.from({ length: 8 }, (_, i) => [0, i === 7 ? "70%+" : `${i * 10}–<${i * 10 + 10}%`]);
     facts.schools.forEach((s) => bars[Math.min(7, Math.floor(s.fsm / 10))][0]++);
     const independent = `<details class="more"><summary>Independent schools in ${borough.name}</summary>
       ${grid(
@@ -685,8 +685,8 @@ const CHARTS = {
           bars.map(([n, label]) => [label, bar((65 * n) / Math.max(...bars.map(([v]) => v)), BLUE, n)]),
         ) + independent
       );
-    return `${columns(bars, String, "Schools by share of pupils who can get free school meals")}
-      <p class="axis">Schools, by share of pupils who can get free school meals</p>${independent}`;
+    return `${columns(bars, String, "Schools by share of pupils eligible for free school meals in January 2026")}
+      <p class="axis">Schools, by share of pupils eligible for free school meals in January 2026</p>${independent}`;
   },
   stations() {
     const years = facts.city.stationYears;
@@ -726,10 +726,10 @@ const top5 = (items, value) => [...items].sort((a, b) => value(b) - value(a)).sl
 const placesIn = (key) => (MEASURES[key].ward ? core.wards : core.areas).filter((x) => steady(x, key));
 const ranked = (key, direction) =>
   top5(placesIn(key), (x) => direction * get(x, key)).map((x) => [placeLink(x, key), show(key, get(x, key))]);
-function divideList(key, write, title = "Biggest gaps between next-door areas") {
+function divideList(key, write, title = "Biggest gaps between next-door areas", value) {
   const row = ([a, b]) =>
     `<li><span>${placeLink(a, key)}</span><b>${write(a)}</b><span>${placeLink(b, key)}</span><b>${write(b)}</b></li>`;
-  return `<section class="divides"><h2>${title}</h2><ol>${divides(key).map(row).join("")}</ol></section>`;
+  return `<section class="divides"><h2>${title}</h2><ol>${divides(key, value).map(row).join("")}</ol></section>`;
 }
 const writeFor = (key) => (place) => show(key, get(place, key));
 const highAndLow = (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)) + divideList(key, writeFor(key));
@@ -790,11 +790,11 @@ const LISTS = {
       top5(core.wards, (w) => get(w, key)).map((w) => [placeLink(w, key), show(key, get(w, key))]),
     ) +
     list(
-      "Most within 200 metres of a school, at any time",
-      facts.city.hurtSchools.map(([name, urn, n]) => [
-        `<a href="${schoolUrl(facts.schools.find((s) => s.urn === urn))}">${esc(name)}</a>`,
-        number(n),
-      ]),
+      "Most people hurt within 200 metres of a state school, at any time",
+      facts.city.hurtSchools.map(([name, urn, n]) => {
+        const school = inspectedSchools().find((s) => s.urn === urn);
+        return [school ? `<a href="${schoolUrl(school)}">${esc(name)}</a>` : esc(name), number(n)];
+      }),
     ),
   ...Object.fromEntries(["market", ...CITY_SERVICES].map((k) => [k, furthest])),
   take: (key) =>
@@ -806,17 +806,17 @@ const LISTS = {
     ),
   schools() {
     const link = (s) => `<a href="${schoolUrl(s)}">${esc(s.n)}</a> <small>${s.k}, ${esc(core.wards[s.w].n)}</small>`;
-    const empty = (s) => s.places - s.pupils;
-    const meals = (direction) => top5(facts.schools, (s) => direction * s.fsm).map((s) => [link(s), whole(s.fsm)]);
+    const empty = (s) => s.capacity[0] - s.capacity[1];
+    const meals = (direction) => top5(facts.schools, (s) => direction * s.fsm).map((s) => [link(s), tenth(s.fsm)]);
     return (
-      list("Most on free school meals", meals(1)) +
-      list("Fewest", meals(-1)) +
+      list("Highest share eligible for free school meals", meals(1)) +
+      list("Lowest share", meals(-1)) +
       list(
-        "Most spare places",
+        "Most unfilled places in May 2025 (not current vacancies)",
         top5(
-          facts.schools.filter((s) => s.places),
+          facts.schools.filter((s) => s.capacity && empty(s) > 0),
           empty,
-        ).map((s) => [link(s), `${number(empty(s))} of ${number(s.places)}`]),
+        ).map((s) => [link(s), `${number(empty(s))} of ${number(s.capacity[0])}`]),
       )
     );
   },
@@ -838,7 +838,7 @@ const LISTS = {
     return (
       list("Most deprived, rank in England", rows(-1)) +
       list("Least deprived, rank in England", rows(1)) +
-      divideList(key, (a) => number(rank(a)), "Biggest gaps between next-door areas, rank in England")
+      divideList(key, (a) => number(rank(a)), "Biggest gaps between next-door areas, rank in England", rank)
     );
   },
 };

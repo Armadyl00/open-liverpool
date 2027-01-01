@@ -66,7 +66,11 @@ function front() {
       if (mine === turn && found) openResult(found);
     }),
   );
-  const m = addMap($(".front .map"), { kind: "city", colour: () => "#a9cad0" }, { box: () => core.box, pad: [20, 20] });
+  const view = { kind: "city", fine: false, colour: () => "#a9cad0" };
+  const m = addMap($(".front .map"), view, { box: () => core.box, pad: [20, 20] });
+  m.map.on("zoomend", () => {
+    if (m.map.getZoom() >= OL.STREETS_FROM) addStreets(m);
+  });
   pickable(
     m,
     () => core.wards,
