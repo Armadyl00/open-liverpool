@@ -116,13 +116,14 @@ function missing() {
 
 // ---------- start ----------
 const isHere = (url) => new URL(url, location.href).href === location.href;
-function go(url) {
-  if (isHere(url)) {
+function go(url, state = null) {
+  if (isHere(url) && !state) {
     history.replaceState(null, "", location.href);
     return route();
   }
-  if (!ROOT) return (location.hash = url);
-  history.pushState(null, "", url);
+  if (!ROOT && !state) return (location.hash = url);
+  // Two postcodes can resolve to the same area URL but be distinct comparisons.
+  history.pushState(state, "", url);
   route();
 }
 // The part of the address that names the page: the path, or what follows the # when there is only one page.
@@ -188,6 +189,11 @@ let started = false;
 async function route() {
   if (started && location.hash === "#main") return;
   const mine = ++turn;
+  // A new route may wait for an uncached postcode. The old comparison controls
+  // would still act on the previous pair and could discard the new selection.
+  if ($(".compare", main))
+    main.innerHTML =
+      '<div class="w"><h1 tabindex="-1">Compare two streets in Liverpool or Sefton</h1><p role="status">Loading comparison…</p></div>';
   const [path, query] = address().split("?");
   const parts = path.split("/").filter(Boolean);
   const place = parts[0] === "sefton" ? PLACES.sefton : PLACES.liverpool;
@@ -209,6 +215,18 @@ async function route() {
   use(place);
   modernise(page, codes, query);
   draw(page, codes, query);
+}
+// The same private search result can be restored by Back/Forward before its
+// first distance lookup has finished. Wait for that lookup rather than treating
+// the initially empty nearest-place object as completed data.
+const pendingNearest = new WeakMap();
+function waitForNearest(n) {
+  if (!pendingNearest.has(n))
+    pendingNearest.set(
+      n,
+      findNearest(n).finally(() => pendingNearest.delete(n)),
+    );
+  return pendingNearest.get(n);
 }
 function draw(page, codes, query) {
   maps.forEach((m) => m.map.remove());
@@ -233,11 +251,18 @@ function draw(page, codes, query) {
     );
     return;
   }
+  // Restore the history entry's private comparison choices before measuring distances.
+  if (page === "compare") restoreComparison();
   // A postcode has its own distances to supermarkets and other services, so work them out before showing the page.
-  const near = (page === "area" ? [note] : page === "compare" ? comparisonNotes : []).filter((n) => n?.code && !n.near);
+  const near = (page === "area" ? [note] : page === "compare" ? comparisonNotes : []).filter(
+    (n) => n?.code && (!n.near || pendingNearest.has(n)),
+  );
   if (near.length) {
     const current = turn;
-    Promise.all(near.map(findNearest)).then(() => turn === current && route());
+    Promise.all(near.map(waitForNearest)).then(
+      () => turn === current && route(),
+      (e) => turn === current && failed(e),
+    );
     return;
   }
   const pages = {
@@ -262,7 +287,19 @@ function draw(page, codes, query) {
   started = true;
 }
 $("#contact-link").href = sectionUrl("contact", "", PLACES.liverpool);
-addEventListener(ROOT ? "popstate" : "hashchange", route);
+// A hash-mode comparison can have two history entries with exactly the same URL.
+// Popstate covers those entries; avoid drawing twice when a hash also changes.
+let poppedUrl;
+addEventListener("popstate", () => {
+  poppedUrl = location.href;
+  route();
+});
+if (!ROOT)
+  addEventListener("hashchange", (event) => {
+    const alreadyRouted = poppedUrl === event.newURL;
+    poppedUrl = null;
+    if (!alreadyRouted) route();
+  });
 // Do not replace the current route with #main when skipping navigation on a keyboard.
 $(".skip").addEventListener("click", (e) => {
   e.preventDefault();

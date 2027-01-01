@@ -1,6 +1,26 @@
 /* Two streets side by side. */
-// Exact postcodes stay in memory. Links only identify the surrounding areas.
+// Exact postcodes stay in this tab's memory, never in links or history.state.
+// An opaque token identifies a bounded set of private Back/Forward choices.
+// Reloading or pasting an area-only link cannot recover those postcodes.
 let comparisonNotes = [];
+const comparisonHistory = new Map();
+const MAX_COMPARISON_HISTORY = 32;
+function comparisonEntry(notes) {
+  if (!notes.some(Boolean)) return null;
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) => v.toString(16).padStart(2, "0")).join("");
+  comparisonHistory.set(token, notes.slice(0, 2));
+  if (comparisonHistory.size > MAX_COMPARISON_HISTORY) comparisonHistory.delete(comparisonHistory.keys().next().value);
+  return { comparison: token };
+}
+function restoreComparison() {
+  comparisonNotes = comparisonHistory.get(history.state?.comparison)?.slice() || [];
+}
+function discardComparisonSlot(k) {
+  comparisonNotes[k] = null;
+  const token = history.state?.comparison;
+  if (comparisonHistory.has(token)) comparisonHistory.set(token, comparisonNotes.slice());
+}
+const ordinaryClick = (e) => !e.defaultPrevented && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 const PROPERTY_TYPES = { all: "All", T: "Terraced", S: "Semi-detached", D: "Detached", F: "Flats" };
 const areaPriceSample = (a, type) => (type === "all" ? a.sold.slice(0, 2) : a.sold[4]?.[type] || [null, null]);
 const salesLabel = (count) =>
@@ -70,7 +90,7 @@ function compare(codes, params) {
     pair[0].code === pair[1].code;
   if (duplicate) {
     pair[1] = null;
-    comparisonNotes[1] = null;
+    discardComparisonSlot(1);
     history.replaceState(history.state, "", compareUrl(pair, key, propertyType));
   }
   const both = pair[0] && pair[1];
@@ -109,7 +129,9 @@ function compare(codes, params) {
       label: k ? "Second street or postcode" : "First street or postcode",
       value: s?.code ? spaced(s.code) : s && !s.areaOnly ? s.street : "",
       pick: (r) => {
-        comparisonNotes[k] = r.code ? r : null;
+        if (!sides[k].isConnected) return;
+        const notes = pair.map((side) => side?.known ?? null);
+        notes[k] = r.code ? r : null;
         go(
           swap(k, {
             a: r.a,
@@ -117,10 +139,20 @@ function compare(codes, params) {
             areaOnly: !!r.code,
             numberIgnored: r.numberIgnored,
           }),
+          comparisonEntry(notes),
         );
       },
     });
     if (!s) return;
+    // A different section of one street should preserve the other slot's postcode.
+    partsAt(k)?.addEventListener("click", (e) => {
+      const link = e.target.closest("a[href]");
+      if (!link || !ordinaryClick(e)) return;
+      const notes = pair.map((side) => side?.known ?? null);
+      notes[duplicate ? 1 : k] = null;
+      e.preventDefault();
+      go(link.getAttribute("href"), comparisonEntry(notes));
+    });
     // Going back to a postcode's area keeps its ward and distances.
     if (s.known) $("h2 a", sides[k]).addEventListener("click", (e) => (note = { ...s.known, url: e.currentTarget.href }));
     const view = {
