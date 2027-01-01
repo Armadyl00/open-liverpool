@@ -1,28 +1,27 @@
 {
-  "source": "https://ea-edubase-api-prod.azurewebsites.net/edubase/downloads/public/edubasealldata20261230.csv",
-  "vintage": "GIAS open establishments, 30 December 2026. SHA-256 of national CSV before filtering.",
-  "sha256": "8c01d41e50e1e14ecdfc0392dfcff78568d1f4c57d2719ad221dc9c3c4fcf2c3",
+  "source": "https://policeuk-data.s3.amazonaws.com/archive/2026-10.zip",
+  "vintage": "October 2026 Merseyside street records. SHA-256 of the extracted 36-month crime.csv, with outcomes for May 2025 to April 2026.",
+  "sha256": "11e13c8ea231b799fb92592d919e8ae722111f53d0530b5f895dde31a4fe1591",
   "tests": [
-    "tests/test_school_register.py::test_published_register",
-    "tests/test_school_register.py::test_detect_roster_changes",
-    "tests/test_school_register.py::test_invalid_register",
-    "tests/test_school_register.py::test_apply_rebuilds_schools"
+    "tests/test_police_status.py::test_police_outcomes",
+    "tests/test_police_status.py::test_court_categories",
+    "tests/test_police_status.py::test_border_records"
   ],
   "changes": {
     "liverpool": {
-      "facts.city.schoolRegister": {
+      "facts.city.outcomeCounts": {
         "added": [
           "city"
         ],
-        "sha256": "794fe6769f3ea808ca0d527ab0b27b38d4101474abb257924559b265bcd4b039"
+        "sha256": "6e59e8a937bc7d93fe582c0d3b1bbcc78bbefebf7f76ce6c352e28782d5da721"
       }
     },
     "sefton": {
-      "facts.city.schoolRegister": {
+      "facts.city.outcomeCounts": {
         "added": [
           "city"
         ],
-        "sha256": "794fe6769f3ea808ca0d527ab0b27b38d4101474abb257924559b265bcd4b039"
+        "sha256": "aeed8171dd3fd35d660f3e9ccc17d4655e340590c88f219607aee3e504b492ae"
       }
     }
   }

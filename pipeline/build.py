@@ -258,17 +258,51 @@ ERAS = [
 NOW, THEN = periods.SALES, periods.SALES_BEFORE
 
 
+def voa_count(value):
+    if value == "[c]":
+        return None
+    if not value.isdecimal():
+        raise ValueError(f"Unexpected VOA count {value!r}")
+    return int(value)
+
+
+def age_profile(row):
+    """Keep the published subtotal and suppression status for each period separately."""
+    later = ["bp_2000_2008", *(f"bp_{y}" for y in range(2009, 2027))]
+    expected = set().union(*ERAS, later, {"bp_unkw"})
+    if {k for k in row if k.startswith("bp_")} != expected:
+        raise ValueError("Unexpected VOA building periods")
+    counts, suppressed = [], []
+    for era in [*ERAS, later]:
+        cells = [voa_count(row[k]) for k in era]
+        published = [v for v in cells if v is not None]
+        counts.append(sum(published) if published else None)
+        suppressed.append(cells.count(None))
+    known = sum(v for v in counts if v is not None)
+    shares = [
+        100 * v / known if known and v is not None and (v or not hidden) else None
+        for v, hidden in zip(counts, suppressed, strict=True)
+    ]
+    return dict(
+        counts=counts,
+        suppressed=suppressed,
+        known=known,
+        unknown=voa_count(row["bp_unkw"]),
+        total=int(row["all_properties"]),
+        shares=shares,
+        icons=in_hundred([v or 0 for v in counts]) if known else [],
+    )
+
+
 def house_ages(codes):
-    """Homes in each of five building periods. The source rounds to the nearest 10 and hides counts under 5."""
-    number = lambda v: int(v) if v.isdigit() else 0
     out = {}
     with zipfile.ZipFile(RAW / "built.zip") as z:
-        name = next(n for n in z.namelist() if n.endswith(".csv"))
+        name = next(n for n in z.namelist() if n.endswith("2026_03_31.csv"))
         for r in csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig")):
             if r["band"] == "All" and (r["ecode"] == CITY or r["ecode"] in codes):
-                known = [k for k in r if k.startswith("bp_") and k != "bp_unkw"]
-                old = [sum(number(r[k]) for k in era) for era in ERAS]
-                out[r["ecode"]] = old + [sum(number(r[k]) for k in known) - sum(old)]
+                if r["ecode"] in out:
+                    raise ValueError(f"Duplicate VOA age row for {r['ecode']}")
+                out[r["ecode"]] = age_profile(r)
     assert len(out) == len(codes) + 1
     return out
 
@@ -647,7 +681,7 @@ def main():
                 "w": ward_names.index(ward_of[i]),
                 "pc": " and ".join(p for p, count in outcode[i].most_common(2) if count >= 0.1 * outcode[i].total()),
                 "v": shares(n[c]),
-                "age": in_hundred(ages[c]),
+                "age": ages[c],
                 "sold": typical([s for s in sales if s[0] == i]),
                 "g": encode(rings(simple[i])),
             }
@@ -704,7 +738,7 @@ def main():
             {
                 "origin": ORIGIN,
                 "city": city_figures,
-                "cityAge": in_hundred(ages[CITY]),
+                "cityAge": ages[CITY],
                 "citySold": typical(sales),
                 "areas": area_rows,
                 "wards": ward_rows,

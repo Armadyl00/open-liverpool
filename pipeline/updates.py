@@ -26,6 +26,7 @@ import build
 import fetch
 import periods
 import school_register
+import shapely
 from periods import add
 from places import PLACES
 
@@ -354,21 +355,89 @@ def inflation(sales):
     return [average("2005-01", "2007-12"), average(f"{year - 12}-01", f"{year - 10}-12"), average(f"{year - 2}-01", sales)]
 
 
-def thin(name, column, months, root=None):
-    """Months with under half the usual number of records, which suggests a file that isn't finished."""
-    with ((root or ROOT) / "raw" / name).open(encoding="utf-8") as f:
-        count = Counter(r[column][:7] for r in csv.DictReader(f))
+def thin(count, months):
+    """Report unusually low volume separately from evidence of a missing borough."""
     usual = statistics.median(count[m] for m in months)
-    low = [m for m in months if not count[m] or count[m] * 2 < usual]
-    return [f"{name} has {count[m]:,} records for {month_name(m)}, against a usual {usual:,.0f}" for m in low]
+    return [m for m in months if 0 < count[m] * 2 < usual]
+
+
+def sales_months(last):
+    """All annual Land Registry extracts used for current sales and historical comparisons."""
+    years = sorted({*fetch.PRICE_YEARS, *range(periods.SALES_YEAR, int(last[:4]) + 1)})
+    return [m for y in years for m in periods.year_to(f"{y}-12") if m <= last]
+
+
+def borough_records(raw, name):
+    """Sales use district, crime uses LSOA, and stops use the point inside a 2026 ward."""
+    councils = {p.name: p.code for p in PLACES.values()}
+    if name == "crime.csv":
+        areas = {}
+        for feature in json.loads((raw / "lsoa_wgs84.json").read_text())["features"]:
+            p = feature["properties"]
+            code = p["LSOA21CD"]
+            if not code or code in areas:
+                raise ValueError(f"Invalid LSOA identifier {code}")
+            areas[code] = councils[p["LSOA21NM"].rsplit(" ", 1)[0]]
+    elif name == "stops.csv":
+        features = json.loads((raw / "wards.json").read_text())["features"]
+        wards = [f["properties"]["LAD26CD"] for f in features]
+        tree = shapely.STRtree([build.shape(f["geometry"]).buffer(0) for f in features])
+    elif name != "sales.csv":
+        raise ValueError(f"Unknown monthly source {name}")
+
+    with (raw / name).open(encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        if name == "stops.csv":
+            located = [r for r in reader if r["longitude"] and r["latitude"]]
+            if located:
+                points = shapely.points([(float(r["longitude"]), float(r["latitude"])) for r in located])
+                indices, matches = tree.query(points, predicate="within")
+                if len(set(indices)) != len(indices):
+                    raise ValueError("Stop and search matched overlapping wards")
+                for i, w in zip(indices, matches, strict=True):
+                    yield located[i]["month"], wards[w]
+            return
+        for row in reader:
+            if name == "sales.csv":
+                if row["council"] not in councils:
+                    raise ValueError(f"Invalid sales council {row['council']!r}")
+                yield row["date"][:7], councils[row["council"]]
+            elif row["lsoa"] in areas:
+                # Force-wide files also contain unlocated crimes and neighbouring boroughs.
+                yield row["month"], areas[row["lsoa"]]
+
+
+# Key any verified zero to its source, borough and month, with a publication reference.
+CONFIRMED_ZERO = {}
+
+
+def missing_months(raw, name, months, confirmed_zero=None):
+    """Reject missing or unusually incomplete borough-months before installation."""
+    counts = Counter(borough_records(raw, name))
+    evidence = CONFIRMED_ZERO if confirmed_zero is None else confirmed_zero
+    errors = []
+    for place in PLACES.values():
+        local = {m: counts[m, place.code] for m in months}
+        for month, n in local.items():
+            if not n and not evidence.get((name, place.code, month)):
+                errors.append(f"{name}: no records for {place.name} ({place.code}) in {month}")
+        # Historical sales can vary sharply over decades. Compare the latest year only.
+        recent = months[-12:] if name == "sales.csv" else months
+        usual = statistics.median(local[m] for m in recent)
+        for month in thin(local, recent):
+            errors.append(
+                f"{name}: only {local[month]:,} records for {place.name} ({place.code}) in {month}, against a usual {usual:,.0f}"
+            )
+    return errors
 
 
 def check_whole(now, root):
-    found = [
-        *thin("sales.csv", "date", periods.year_to(now["sales"]), root),
-        *thin("crime.csv", "month", periods.police_months(now["crimes"]), root),
-        *thin("stops.csv", "month", periods.year_to(now["stops"]), root),
-    ]
+    windows = {
+        "sales.csv": sales_months(now["sales"]),
+        "crime.csv": periods.police_months(now["crimes"]),
+        "stops.csv": periods.year_to(now["stops"]),
+    }
+    found = [error for name, months in windows.items() for error in missing_months(root / "raw", name, months)]
     if found:
         raise ValueError("; ".join(found))
     checked_register(root / "raw/schools.csv")

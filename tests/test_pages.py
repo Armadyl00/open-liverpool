@@ -380,6 +380,20 @@ def test_plain_area_pages_compare_with_the_borough(web_dir):
         assert "<td>This area</td><td>Liverpool</td>" in html
 
 
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+def test_static_council_tax_estimates_round_to_pounds(web_dir, prefix):
+    local_facts = data(prefix + "facts")
+    for area, extra in zip(data(prefix + "core")["areas"], local_facts["areas"], strict=True):
+        slug = re.sub(r"[^a-z0-9]+", "-", re.sub(r"['’]", "", area["n"].lower())).strip("-")
+        html = (web_dir / prefix / "area" / slug / "index.html").read_text()
+        label = '<th scope="row">Estimated average council tax bill before discounts, 2026/27</th>'
+        if extra["bill"] is None:
+            assert label not in html
+        else:
+            expected = f"<td>£{int(extra['bill'] + 0.5):,}</td><td>£{int(local_facts['city']['bill'] + 0.5):,}</td>"
+            assert label + expected in html
+
+
 def test_release_carries_licences_and_no_source_downloads(web, web_dir, page):
     assert (web_dir / ".nojekyll").is_file()
     assert {p.name for p in web_dir.iterdir() if p.is_dir()} == {

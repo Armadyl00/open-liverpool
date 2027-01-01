@@ -161,30 +161,60 @@ def ward_house_ages(city):
     if weights.keys() != city.index.keys():
         raise ValueError("Missing household weights for some small areas")
 
-    older, known = Counter(), Counter()
+    older, known, unknown = Counter(), Counter(), Counter()
+    hidden, hidden_old, hidden_unknown = set(), set(), set()
     for area, wards in weights.items():
         area_households = wards.total()
         for ward, homes in wards.items():
             fraction = homes / area_households
-            older[ward] += ages[area][0] * fraction
-            known[ward] += sum(ages[area]) * fraction
+            if not fraction:
+                continue
+            age = ages[area]
+            if any(age["suppressed"]):
+                hidden.add(ward)
+            if age["counts"][0] is None:
+                hidden_old.add(ward)
+            else:
+                older[ward] += age["counts"][0] * fraction
+            if age["unknown"] is None:
+                hidden_unknown.add(ward)
+            else:
+                unknown[ward] += age["unknown"] * fraction
+            known[ward] += age["known"] * fraction
     for ward, x in zip(city.wards, city.out["wards"], strict=True):
         code = ward["c"]
-        x["old"] = percent(older[code], known[code])
+        x["old"] = 100 * older[code] / known[code] if known[code] and (older[code] or code not in hidden_old) else None
+        x["ageCoverage"] = dict(
+            known=known[code],
+            unknown=unknown[code],
+            suppressed=code in hidden,
+            pre1900Suppressed=code in hidden_old,
+            unknownSuppressed=code in hidden_unknown,
+        )
 
 
 def council_tax(city):
     """The average full bill, and what share of the typical sold price it is. Not published for wards."""
-    number = lambda v: int(v) if v.isdigit() else 0  # the source hides counts under 5
+    codes = {CITY, *(a["c"] for a in city.areas)}
+    bands = {}
     with zipfile.ZipFile(RAW / "bands.zip") as z:
         name = next(n for n in z.namelist() if n.endswith("2026_03_31.csv"))
         table = csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig"))
-        bands = {r["ecode"]: [number(r[f"band_{b}"]) for b in "abcdefgh"] for r in table}
+        for row in table:
+            code = row["ecode"]
+            if code in codes:
+                if code in bands:
+                    raise ValueError(f"Duplicate VOA band row for {code}")
+                counts = [build.voa_count(row[f"band_{b}"]) for b in "abcdefgh"]
+                bands[code] = counts, int(row["all_properties"])
 
-    def add(x, homes, price):
-        bill = sum(n * b for n, b in zip(homes, HERE.bills)) / sum(homes)
-        x["bill"], x["bands"] = round(bill), build.in_hundred(homes)
-        x["tax"] = round(100 * bill / price, 2) if price else None
+    def add(x, record, price):
+        counts, total = record
+        published = [(n, b) for n, b in zip(counts, HERE.bills, strict=True) if n is not None]
+        known = sum(n for n, _ in published)
+        bill = sum(n * b for n, b in published) / known if known else None
+        x.update(bandCounts=counts, bandTotal=total, bill=bill)
+        x["tax"] = 100 * bill / price if price and bill is not None else None
 
     add(city.out["city"], bands[CITY], city.price)
     for a, x in zip(city.areas, city.out["areas"]):
@@ -470,6 +500,33 @@ def police_wards(city, records):
     return {coords[i]: int(w) for i, w in zip(found, ward, strict=True)}
 
 
+NO_SUSPECT = "Investigation complete; no suspect identified"
+COURT_MISSING = {"Court result unavailable", "Awaiting court outcome"}
+OTHER_OUTCOMES = {
+    "",
+    "Unable to prosecute suspect",
+    "Local resolution",
+    "Status update unavailable",
+    "Further investigation is not in the public interest",
+    "Offender given a caution",
+    "Further action is not in the public interest",
+    "Action to be taken by another organisation",
+    "Formal action is not in the public interest",
+    "Suspect charged as part of another case",
+    "Offender sent to prison",
+}
+
+
+def outcome_group(status):
+    if status == NO_SUSPECT:
+        return "none"
+    if status in COURT_MISSING:
+        return "court"
+    if status in OTHER_OUTCOMES:
+        return "other"
+    raise ValueError(f"Unrecognised police outcome: {status!r}")
+
+
 def crime(city):
     """Count the newest year of records. Measure results for a separate year ending six months earlier.
 
@@ -485,6 +542,7 @@ def crime(city):
     wards = police_wards(city, records)
     counts, antisocial, monthly = defaultdict(Counter), Counter(), defaultdict(Counter)
     outcomes, results = defaultdict(Counter), defaultdict(Counter)
+    statuses = defaultdict(Counter)
     ours = missing = 0
     for r in records:
         here = r["lsoa"] in city.index
@@ -507,9 +565,11 @@ def crime(city):
                 for place in places:
                     counts[place][kind] += 1
         if r["month"] in settled and kind != "Anti-social behaviour":
-            result = (
-                "none" if "no suspect identified" in r["outcome"] else "court" if "court" in r["outcome"].lower() else "other"
-            )
+            if not places:
+                continue
+            result = outcome_group(r["outcome"])
+            if here:
+                statuses[kind][r["outcome"] or "No status supplied"] += 1
             for place in places:
                 results[place][result] += 1
                 outcomes[place, kind][result] += 1
@@ -526,6 +586,7 @@ def crime(city):
         x["crime"], x["court"] = (percent(n[k], n.total()) for k in ("none", "court"))
         if key == "city":
             x["crimeMonths"] = [[periods.words(m, True), monthly[key][m]] for m in months]
+            x["outcomeCounts"] = {k: dict(sorted(statuses[k].items())) for k in order}
             x["crimeTypes"] = [[k, counts[key][k]] for k in order]
             x["outcomeTypes"] = [
                 [k, o.total(), percent(o["none"], o.total()), percent(o["court"], o.total())]
