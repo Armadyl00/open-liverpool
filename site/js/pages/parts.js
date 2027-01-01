@@ -15,6 +15,32 @@ const PARTS = {
 const CHARTED = ["alone", "young", "older", "shared", "crimes", "crimeRate"]; // drawn in the charts, so not repeated in the table
 const partOf = (key) => Object.keys(PARTS).find((p) => PARTS[p][1].includes(key));
 
+// Official address-level checks, separate from the neighbourhood statistics. No searched address is passed to them.
+function homeChecks(place) {
+  const sefton = place === PLACES.sefton;
+  const links = [
+    ["Check Council Tax band", "https://www.gov.uk/council-tax-bands"],
+    ["Find an energy performance certificate (EPC)", "https://www.gov.uk/find-energy-certificate"],
+    [
+      "Search planning applications",
+      sefton
+        ? "https://www.sefton.gov.uk/planapps"
+        : "https://liverpool.gov.uk/planning-and-building-control/search-and-track-planning-applications/search-for-planning-applications/",
+    ],
+    sefton
+      ? [
+          "Request the housing licence register",
+          "https://www.sefton.gov.uk/housing/private-sector-housing/landlord-licensing-and-accreditation/public-register-of-housing-licences/",
+        ]
+      : [
+          "Search the housing licence register",
+          "https://liverpool.gov.uk/business/licences-and-permits/landlord-licensing/register-licensed-properties/",
+        ],
+  ];
+  return `<section class="names" aria-labelledby="official-home-checks"><h2 id="official-home-checks">Official checks for a home</h2>
+    <ul>${links.map(([name, url]) => `<li><a href="${url}" referrerpolicy="no-referrer">${name}</a></li>`).join("")}</ul></section>`;
+}
+
 const AGES = ["Under 15", "15 to 24", "25 to 44", "45 to 64", "65 and over"];
 const LIVING = ["Living alone", "Couples and families", MEASURES.shared.name, "Other households with dependent children"];
 const RELIGIONS = ["No religion", "Christian", "Muslim", "Other religions", "Didn’t answer"];
