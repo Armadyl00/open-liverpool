@@ -211,9 +211,9 @@ const MEASURES = {
     unit: "Homes built before 1900",
     house: "were built before 1900",
     source: "Council Tax records, 2026",
-    value: (x) => x.age?.[0] ?? null,
+    value: (x) => x.age?.[0] ?? x.x.old ?? null,
     city: () => core.cityAge[0],
-    write: (v) => (v > 95 ? "Over 95%" : v < 5 ? "Under 5%" : whole(v)),
+    write: whole,
     split: [10, 50],
   },
   giga: {
@@ -512,10 +512,10 @@ const MEASURES = {
     split: [30, 40],
   }),
   shared: outOf("living", 2, {
-    name: "Shared or student homes",
-    unit: "Homes shared by people who aren’t one family",
-    explain: "These are homes shared by students, housemates or others who aren’t one family.",
-    house: "were shared by people who weren’t one family",
+    name: "Other households without dependent children",
+    unit: "Other households without dependent children",
+    explain: "Includes groups of adults who live together, such as housemates or all-student households.",
+    house: "were in the Census’s other households group and had no dependent children",
     split: [4, 10],
   }),
   young: outOf("aged", 1, {
@@ -622,7 +622,7 @@ const COMPARED = [
   ...OUT_OF_100,
   ...PICTURED,
 ]; // known for areas as well as wards
-const AREA_ONLY = ["fuel", "decile", "old", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
+const AREA_ONLY = ["fuel", "decile", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
 const COUNTED = ["price", "tax", "electricity", "gas", "flood", "crimes", "hurt", "market", ...SERVICES, "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
 const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
@@ -765,22 +765,45 @@ const schoolUrl = (s) =>
 const inspectedSchools = () => [...facts.schools, ...facts.otherSchools];
 
 // Areas that share an edge, as pairs. A shared corner doesn't count.
+function sharedBorders(areas) {
+  const lines = new Map();
+  const pairs = new Map();
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  areas.forEach((area, i) => {
+    for (const ring of area.rings) {
+      for (let j = 0; j < ring.length; j++) {
+        const [x, y] = ring[j];
+        const [u, v] = ring[(j + 1) % ring.length];
+        if (x === u && y === v) continue;
+        // Map coordinates are integers. Reduce the direction to identify the same line
+        // even when the other polygon splits its edge or walks it in reverse.
+        const step = gcd(Math.abs(u - x), Math.abs(v - y)) * (u < x || (u === x && v < y) ? -1 : 1);
+        const dx = (u - x) / step;
+        const dy = (v - y) / step;
+        const key = `${dx},${dy},${dx * y - dy * x}`;
+        const start = dx ? Math.min(x, u) : Math.min(y, v);
+        const end = dx ? Math.max(x, u) : Math.max(y, v);
+        if (!lines.has(key)) lines.set(key, []);
+        const segments = lines.get(key);
+        for (const [other, low, high] of segments) {
+          if (other !== i && low < end && start < high) pairs.set(`${other},${i}`, [areas[other], area]);
+        }
+        segments.push([i, start, end]);
+      }
+    }
+  });
+  return [...pairs.values()];
+}
 function borders() {
-  if (borough.pairs) return borough.pairs;
-  const at = new Map();
-  core.areas.forEach((a, i) => new Set(a.rings.flat().map(String)).forEach((p) => at.set(p, [...(at.get(p) || []), i])));
-  const shared = new Map();
-  at.forEach((l) => l.forEach((i) => l.forEach((j) => i < j && shared.set(`${i},${j}`, (shared.get(`${i},${j}`) || 0) + 1))));
-  borough.pairs = [...shared].filter(([, points]) => points > 2).map(([pair]) => pair.split(",").map((i) => core.areas[i]));
-  return borough.pairs;
+  return (borough.pairs ||= sharedBorders(core.areas));
 }
 function neighbours(area) {
   const corners = new Set(area.rings.flat().map(String));
   return core.areas.filter((a) => a !== area && a.rings.flat().some((p) => corners.has(String(p))));
 }
 // The five biggest differences between areas that share an edge, using each area once.
-function divides(key) {
-  const gap = ([a, b]) => Math.abs(get(a, key) - get(b, key));
+function divides(key, value = (a) => get(a, key)) {
+  const gap = ([a, b]) => Math.abs(value(a) - value(b));
   const used = new Set();
   const found = [];
   for (const pair of borders()
@@ -788,7 +811,7 @@ function divides(key) {
     .sort((p, q) => gap(q) - gap(p))) {
     if (pair.some((a) => used.has(a))) continue;
     pair.forEach((a) => used.add(a));
-    found.push([...pair].sort((a, b) => get(b, key) - get(a, key)));
+    found.push([...pair].sort((a, b) => value(b) - value(a)));
     if (found.length === 5) break;
   }
   return found;

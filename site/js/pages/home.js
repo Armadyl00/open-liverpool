@@ -726,10 +726,10 @@ const top5 = (items, value) => [...items].sort((a, b) => value(b) - value(a)).sl
 const placesIn = (key) => (MEASURES[key].ward ? core.wards : core.areas).filter((x) => steady(x, key));
 const ranked = (key, direction) =>
   top5(placesIn(key), (x) => direction * get(x, key)).map((x) => [placeLink(x, key), show(key, get(x, key))]);
-function divideList(key, write, title = "Biggest gaps between next-door areas") {
+function divideList(key, write, title = "Biggest gaps between next-door areas", value) {
   const row = ([a, b]) =>
     `<li><span>${placeLink(a, key)}</span><b>${write(a)}</b><span>${placeLink(b, key)}</span><b>${write(b)}</b></li>`;
-  return `<section class="divides"><h2>${title}</h2><ol>${divides(key).map(row).join("")}</ol></section>`;
+  return `<section class="divides"><h2>${title}</h2><ol>${divides(key, value).map(row).join("")}</ol></section>`;
 }
 const writeFor = (key) => (place) => show(key, get(place, key));
 const highAndLow = (key) => list("Highest", ranked(key, 1)) + list("Lowest", ranked(key, -1)) + divideList(key, writeFor(key));
@@ -838,7 +838,7 @@ const LISTS = {
     return (
       list("Most deprived, rank in England", rows(-1)) +
       list("Least deprived, rank in England", rows(1)) +
-      divideList(key, (a) => number(rank(a)), "Biggest gaps between next-door areas, rank in England")
+      divideList(key, (a) => number(rank(a)), "Biggest gaps between next-door areas, rank in England", rank)
     );
   },
 };
