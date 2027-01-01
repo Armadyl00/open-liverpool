@@ -16,7 +16,7 @@ function sources() {
       <li>A ward page lists every small area with homes in that ward, using the same ONS lookup. “Partly in this ward” means some of its homes are matched to another ward. The lookup puts each Census output area in one ward, so edges are approximate.</li>
       <li>The council’s ${link(borough.profiles, "ward profiles")} ${borough.profilesNote}</li>
       <li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li>
-      <li>2011 figures appear only where the area has the same boundary and a similar number of households, so rebuilt places don’t look like change.</li>
+      <li>We compare the same land in both censuses. Where whole 2011 areas merged, we add their counts before calculating percentages. We leave 2011 blank where an area split. Household numbers can change even when boundaries stay the same. Each percentage uses the household total for that question.</li>
     </ul>
     <div class="limits">
     <details class="more"><summary>Ages, who shares a home, ethnic group and religion</summary>
@@ -139,6 +139,7 @@ function sources() {
     </div>
     <h2>Where it comes from</h2><table class="credits"><thead><tr><th>Used for</th><th>Source</th><th>Date</th></tr></thead><tbody>
     <tr><td>Cars and housing tenure</td><td>${link("https://www.nomisweb.co.uk/datasets/ks017", "ONS KS017")} and ${link("https://www.nomisweb.co.uk/datasets/ks018", "KS018")}</td><td>April 2001</td></tr>
+    <tr><td>Cars and housing tenure</td><td>${link("https://www.nomisweb.co.uk/datasets/c2011ks404ew", "ONS KS404EW")} and ${link("https://www.nomisweb.co.uk/datasets/c2011ks402ew", "KS402EW")} · ${link("https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/LSOA11_LSOA21_LAD22_EW_LU_v5/FeatureServer/0", "ONS 2011 to 2021 area lookup (2022 districts)")}</td><td>27 March 2011</td></tr>
     <tr><td>General health, disability, care, main language, people, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
     <tr><td>Life expectancy</td><td>${link(LIFE_SOURCE, "Health state life expectancy estimates for MSOAs, Office for National Statistics")}</td><td>2019 to 2023</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
@@ -187,6 +188,7 @@ function sources() {
     <h2>Download the figures</h2>
     <p class="cap">The Post Office distance column in both CSVs is for non-commercial use only.</p>
     <p><button class="btn csv">Download all ${core.areas.length} ${borough.name} areas (CSV)</button> <button class="btn csv-wards">Download all ${core.wards.length} ${borough.name} wards (CSV)</button></p>
+    <p class="cap">The area CSV includes household counts from the 27 March 2011 Census (ONS KS404EW for cars and KS402EW for tenure). Blank 2011 cells mark split boundaries.</p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
     <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. Opening a result loads the page or map for that area or street, so the web host can see which one you opened. If you open or refresh a link to a topic, filter or comparison, it can see that link too. There are no cookies or adverts. The public site is hosted by Cloudflare, which ${link("https://www.cloudflare.com/privacypolicy/", "handles visitors’ IP addresses")} to deliver and protect it. ${link("https://www.cloudflare.com/web-analytics/", "Cloudflare Web Analytics")} counts visits and page speed without cookies.</p></div>`;
   const credits = $(".notices");
@@ -259,6 +261,13 @@ const COLUMNS = {
   living_alone_pct_2021: (a) => a.x.living[0],
   shared_or_student_homes_pct_2021: (a) => a.x.living[2],
   deprivation_decile_2025: (a) => get(a, "decile"),
+  census_cars_households_2011: (a) => a.x.census2011?.carsBase,
+  census_no_car_2011: (a) => a.x.census2011?.nocar,
+  census_tenure_households_2011: (a) => a.x.census2011?.tenureBase,
+  census_private_rented_2011: (a) => a.x.census2011?.private,
+  census_social_rented_2011: (a) => a.x.census2011?.social,
+  census_owned_2011: (a) => a.x.census2011?.owned,
+  census_tenure_households_2021: (a) => a.x.census.tenureBase,
   no_car_pct_2021: (a) => get(a, "nocar"),
   private_rented_pct_2021: (a) => get(a, "private"),
   social_rented_pct_2021: (a) => get(a, "social"),
@@ -311,7 +320,7 @@ const COLUMNS = {
 };
 // The same columns, without those that describe an area or have no figure for a whole ward.
 const NOT_FOR_WARDS =
-  /^(area_code|named_after|ward_with|postcode_district|deprivation|fuel_poverty|life_expectancy|built_|average_council_tax|council_tax|electricity|gas_|deliberate_outdoor_fires)/;
+  /^(census_.*_2011$|area_code|named_after|ward_with|postcode_district|deprivation|fuel_poverty|life_expectancy|built_|average_council_tax|council_tax|electricity|gas_|deliberate_outdoor_fires)/;
 const WARD_COLUMNS = {
   ward_code: (w) => w.c,
   ward: (w) => w.n,

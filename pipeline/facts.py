@@ -1327,32 +1327,56 @@ def stations(city):
 
 
 def census_2011(city):
-    """Cars and tenure in 2011, in the same order as the 2021 figures."""
-    shares = [("No cars or vans in household", "All categories: Car or van availability")]
-    shares += [(k, "All households") for k in ("Private rented", "Social rented", "Owned")]
+    """Sum 2011 Census counts for whole predecessors of each 2021 area."""
+    fields = {
+        "carsBase": "All categories: Car or van availability",
+        "tenureBase": "All households",
+        "nocar": "No cars or vans in household",
+        "private": "Private rented",
+        "social": "Social rented",
+        "owned": "Owned",
+    }
     old = defaultdict(dict)
     for name in ("census2011_cars.csv", "census2011_tenure.csv"):
         for r in rows(name):
-            old[r["GEOGRAPHY_CODE"]][r["CELL_NAME"]] = int(r["OBS_VALUE"])
-    mix = lambda codes: [round(100 * sum(old[c][a] for c in codes) / sum(old[c][b] for c in codes), 1) for a, b in shares]
+            code, label = r["GEOGRAPHY_CODE"], r["CELL_NAME"]
+            if label in old[code]:
+                raise ValueError(f"Duplicate 2011 Census cell: {code} {label}")
+            old[code][label] = int(r["OBS_VALUE"])
+
+    def counts(codes):
+        totals = {key: sum(old[c][label] for c in codes) for key, label in fields.items()}
+        if min(totals["carsBase"], totals["tenureBase"]) <= 0:
+            raise ValueError(f"Invalid 2011 Census denominator for {codes}")
+        return totals
 
     came_from, became = defaultdict(set), defaultdict(set)
     for f in json.loads((RAW / "lsoa_changes.json").read_text())["features"]:
         before, after = f["attributes"]["LSOA11CD"], f["attributes"]["LSOA21CD"]
         came_from[after].add(before)
         became[before].add(after)
-    households = build.census("ts054")
-    total = build.column(next(iter(households.values())), "Total: All households")
 
-    def then(code):
-        """Only where the edge is the same and so, roughly, is the number of homes. A rebuilt place isn't a changed one."""
+    # The lookup and both tables cover the same two boroughs. A lost merger
+    # predecessor would otherwise leave a plausible but incomplete denominator.
+    if set(became) != {code for code in old if code.startswith("E01")}:
+        raise ValueError("2011 Census areas disagree with the ONS boundary lookup")
+    for area, target in zip(city.areas, city.out["areas"], strict=True):
+        code = area["c"]
         before = came_from[code]
-        if not before or any(len(became[c]) > 1 for c in before):
-            return None
-        growth = int(households[code][total]) / sum(old[c]["All households"] for c in before)
-        return mix(before) if 0.8 < growth < 1.25 else None
+        if not before:
+            raise ValueError(f"Missing ONS boundary lookup for {code}")
+        if any(len(became[c]) > 1 for c in before):
+            target["census2011"] = None
+        elif before == {code} or len(before) > 1:
+            target["census2011"] = counts(before)
+        else:
+            raise ValueError(f"Unrecognised 2011 boundary mapping for {code}")
 
-    city.out["then"], city.out["cityThen"] = [then(a["c"]) for a in city.areas], mix([CITY])
+    borough = counts([CITY])
+    city.out["cityThen"] = [
+        round(100 * borough[key] / borough["carsBase" if key == "nocar" else "tenureBase"], 1)
+        for key in ("nocar", "private", "social", "owned")
+    ]
 
 
 def ranks_and_years(city):
