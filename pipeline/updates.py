@@ -23,6 +23,7 @@ from pathlib import Path
 import build
 import fetch
 import periods
+import school_register
 from periods import add
 from places import PLACES
 
@@ -118,13 +119,26 @@ def patients():
     return month_name(used), month_name(newest)
 
 
+def checked_register(path):
+    with path.open(encoding="utf-8") as source:
+        records = list(csv.DictReader(source))
+    latest = school_register.signature(records)
+    published = [load(p.path + "facts")["city"] for p in PLACES.values()]
+    if len({(c["schoolRegister"], c["schoolDate"]) for c in published}) != 1:
+        raise ValueError("Boroughs were built from different school registers")
+    used = published[0]
+    if records[0]["register_date"] < used["schoolDate"]:
+        raise ValueError("GIAS returned an older school register")
+    return records, used, latest
+
+
 def schools():
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "schools.csv"
         fetch.schools(path)
-        dates = [r["CensusDate"] for r in build.csv.DictReader(path.open(encoding="utf-8")) if r["CensusDate"]]
-    newest = max(datetime.datetime.strptime(d, "%d-%m-%Y") for d in dates)
-    return stated(r"Department for Education, (\w+ \d{4})"), f"{newest:%B %Y}"
+        records, used, latest = checked_register(path)
+    newest = max(datetime.datetime.strptime(r["CensusDate"], "%d-%m-%Y") for r in records if r["CensusDate"])
+    return (stated(r"Department for Education, (\w+ \d{4})"), used["schoolRegister"]), (f"{newest:%B %Y}", latest)
 
 
 def inspections():
@@ -316,6 +330,7 @@ def check_whole(now):
     ]
     if found:
         raise ValueError("; ".join(found))
+    checked_register(ROOT / "raw/schools.csv")
 
 
 def apply():
@@ -335,7 +350,8 @@ def apply():
         "claims": "claimants.csv",
         "betting": "gambling.csv",
     }
-    stale = [file for k, file in files.items() if now[k] != periods.NOW[k]]
+    # School sites and capacity can change independently of the annual pupil census.
+    stale = ["schools.csv", *(file for k, file in files.items() if now[k] != periods.NOW[k])]
     if now["sales"] != periods.NOW["sales"]:
         stale.append("cpi.json")
     raw = ROOT / "raw"
