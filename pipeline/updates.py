@@ -386,7 +386,7 @@ CONFIRMED_ZERO = {}
 
 
 def missing_months(raw, name, months, confirmed_zero=None):
-    """Only a source-confirmed zero can excuse an empty borough within the published window."""
+    """Reject missing or unusually incomplete borough-months before installation."""
     counts = Counter(borough_records(raw, name))
     evidence = CONFIRMED_ZERO if confirmed_zero is None else confirmed_zero
     errors = []
@@ -397,8 +397,11 @@ def missing_months(raw, name, months, confirmed_zero=None):
                 errors.append(f"{name}: no records for {place.name} ({place.code}) in {month}")
         # Historical sales can vary sharply over decades. Compare the latest year only.
         recent = months[-12:] if name == "sales.csv" else months
+        usual = statistics.median(local[m] for m in recent)
         for month in thin(local, recent):
-            print(f"LOOK AT THIS: {name} has {local[month]:,} records for {place.name} in {month_name(month)}")
+            errors.append(
+                f"{name}: only {local[month]:,} records for {place.name} ({place.code}) in {month}, against a usual {usual:,.0f}"
+            )
     return errors
 
 

@@ -20,6 +20,11 @@ def test_borough_sales(tmp_path):
     assert updates.missing_months(raw, "sales.csv", months) == ["sales.csv: no records for Sefton (E08000014) in 2026-12"]
     with sales.open("a") as f:
         f.write("2026-12-01,Sefton\n")
+    assert updates.missing_months(raw, "sales.csv", months) == [
+        "sales.csv: only 1 records for Sefton (E08000014) in 2026-12, against a usual 300"
+    ]
+    with sales.open("a") as f:
+        f.write("2026-12-01,Sefton\n" * 299)
     assert updates.missing_months(raw, "sales.csv", months) == []
 
 
@@ -69,16 +74,20 @@ def test_no_inferred_zero(tmp_path):
         updates.missing_months(tmp_path, "sales.csv", ["2026-09"])
 
 
-def test_staged_refresh_stops_before_publish(tmp_path, monkeypatch):
+@pytest.mark.parametrize("missing,partial", [("2014-01", 0), ("2026-09", 0), ("2026-09", 1)])
+def test_staged_refresh_stops_before_publish(tmp_path, monkeypatch, missing, partial):
     raw = tmp_path / "raw"
     raw.mkdir()
     (raw / "sales.csv").write_text(
         "date,council\n"
-        + "".join(f"{m}-01,Liverpool\n" + ("" if m == "2014-01" else f"{m}-01,Sefton\n") for m in updates.sales_months("2026-09"))
+        + "".join(
+            f"{m}-01,Liverpool\n" * 10 + f"{m}-01,Sefton\n" * (partial if m == missing else 10)
+            for m in updates.sales_months("2026-09")
+        )
     )
     check = updates.missing_months
     monkeypatch.setattr(
         updates, "missing_months", lambda raw, name, months: check(raw, name, months) if name == "sales.csv" else []
     )
-    with pytest.raises(ValueError, match="Sefton .*2014-01"):
+    with pytest.raises(ValueError, match=f"Sefton .*{missing}"):
         updates.check_whole(dict(sales="2026-09", crimes="2026-10", stops="2026-10"), tmp_path)
