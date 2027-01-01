@@ -31,7 +31,7 @@ CI runs browser-independent checks once and splits browser tests across Chromium
 
 ### Reviewing generated figures
 
-For changes to either borough’s core or facts, run
+For changes to either borough’s core, facts or food directory/location data, run
 `python tests/snapshot.py origin/main --report`. Review the affected metrics and
 geographical codes against the source. The digest covers both old and new values.
 Investigate unexpected differences before recording the reviewed report as
@@ -43,8 +43,7 @@ values from the source so these tests can run without private downloads.
 Run `python tests/snapshot.py origin/main` to check the evidence. The required
 static job repeats this against the merge commit’s first parent. A changed
 value, missing field or skipped evidence test fails the check. Recheck against
-current main after integrating other data changes. This check covers core and
-facts only. It does not establish the validity of the source or replace a rebuild.
+current main after integrating other data changes. This check covers core, facts and the food directory, locations and street food counts. It does not establish the validity of the source or replace a rebuild.
 
 Area and ward positions are foreign keys. Keep their order stable. If a rebuild
 changes positions, the report also compares the resolved ward of each area,

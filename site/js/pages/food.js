@@ -39,7 +39,7 @@ function food(params) {
           box.innerHTML = `<p class="pad" role="status">No food businesses could be matched to this area.</p>`;
           return;
         }
-        foodTable(box, rows);
+        foodTable(box, rows, data);
       },
       () => {
         if (mine !== turn) return;
@@ -52,7 +52,9 @@ function food(params) {
   return `Food hygiene ratings in ${title} | Open Liverpool`;
 }
 
-function foodTable(box, rows) {
+function foodTable(box, rows, data) {
+  const mine = turn;
+  const locationReady = data.locationVersion === 1 && data.postcodeLocations && data.locations;
   const chunk = 20;
   const options = (names) => names.map((s) => `<option>${esc(s)}</option>`).join("");
   const kinds = [...new Set(rows.map((s) => s[4]))].sort();
@@ -62,7 +64,13 @@ function foodTable(box, rows) {
     <label>Rating<select name="rating"><option value="">All ratings</option>${options([5, 4, 3, 2, 1, 0])}
       <option value="AwaitingInspection">Awaiting</option><option>Exempt</option></select></label>
     <label>Order<select name="sort"><option value="new">Newest rating</option><option value="low">Lowest rating</option>
-      <option value="high">Highest rating</option><option value="old">Oldest rating</option><option value="name">A to Z</option></select></label>
+      <option value="high">Highest rating</option><option value="old">Oldest rating</option><option value="name">A to Z</option>
+      <option value="nearest"${locationReady ? "" : " disabled"}>Nearest</option></select></label>
+    </form>
+    <form class="food-nearest" hidden autocomplete="off">
+      <label>Full postcode<input type="text" maxlength="10" placeholder="e.g. L1 8JQ"></label>
+      <button type="submit" class="btn">Find nearest</button>
+      <p class="cap" aria-live="polite"></p>
     </form>
     <div class="matches"><p role="status"></p><button type="button" hidden>Clear filters</button></div>
     <table><thead><tr><th scope="col">Business</th><th scope="col">Location</th><th scope="col">Hygiene rating</th>
@@ -72,6 +80,11 @@ function foodTable(box, rows) {
        A business awaiting inspection has no score. <a href="${sectionUrl("sources")}">Sources and limits</a></p>`;
   const form = $("form", box);
   const [query, kind, rating, sort] = [...form.elements];
+  const nearest = $(".food-nearest", box);
+  const postcode = $("input", nearest);
+  const nearMessage = $("p", nearest);
+  let distances = null;
+  let request = 0;
   const clear = $(".matches button", box);
   const more = $(".morefood", box);
   // Search only the public labels, with punctuation and accents folded. Free text stays out of the URL.
@@ -81,20 +94,28 @@ function foodTable(box, rows) {
   const streets = new Set(search.map(([, street]) => street).filter(Boolean));
   const name = (a, b) => a[0].localeCompare(b[0], "en-GB") || a[3] - b[3];
   function order(a, b) {
+    if (sort.value === "nearest" && distances) {
+      return (distances.get(a[3]) ?? Infinity) - (distances.get(b[3]) ?? Infinity) || name(a, b);
+    }
     if (sort.value === "name") return name(a, b);
     const rated = (s) => typeof s[1] === "number";
     if (rated(a) !== rated(b)) return rated(a) ? -1 : 1;
     if (!rated(a)) return name(a, b);
     if (sort.value === "low") return a[1] - b[1] || name(a, b);
     if (sort.value === "high") return b[1] - a[1] || name(a, b);
-    return (sort.value === "new" ? -1 : 1) * a[2].localeCompare(b[2]) || name(a, b);
+    return (["new", "nearest"].includes(sort.value) ? -1 : 1) * a[2].localeCompare(b[2]) || name(a, b);
   }
   function line(s) {
     const [, score, date, , type, , , street] = s;
     const location = [street, wardName(s) && wardName(s) + " ward"].filter(Boolean).map(esc).join(", ") || "Location unavailable";
     const value = typeof score === "number" ? `<b>${score}</b> / 5` : score === "Exempt" ? "Exempt" : "Awaiting inspection";
+    const metres = distances?.get(s[3]);
+    const from =
+      sort.value === "nearest" && distances
+        ? `<small class="food-distance">${metres === undefined ? "Distance unavailable" : esc(distance(metres)) + (data.locations[s[3]][2] ? " · postcode estimate" : "")}</small>`
+        : "";
     return `<tr><th scope="row">${business(s)}<small>${esc(type)}</small></th>
-      <td>${location}</td><td>${value}</td>
+      <td>${location}${from}</td><td>${value}</td>
       <td>${date ? `<time datetime="${date}">${day(date)}</time>` : ""}</td></tr>`;
   }
   let found, shown;
@@ -112,6 +133,9 @@ function foodTable(box, rows) {
         : `Showing ${shown} of ${count} businesses`;
   };
   function filter() {
+    nearest.hidden = sort.value !== "nearest";
+    if (!nearest.hidden && !distances && !nearMessage.textContent)
+      nearMessage.textContent = "Enter a full postcode. Showing newest ratings until then.";
     const text = normal(query.value);
     const exact = streets.has(text);
     const matches = (i) => (exact ? search[i][1] === text : search[i].some((part) => part.includes(text)));
@@ -131,9 +155,59 @@ function foodTable(box, rows) {
   };
   clear.onclick = () => {
     form.reset();
+    nearest.reset();
+    request++;
+    distances = null;
+    nearMessage.textContent = "";
     query.focus();
     filter();
   };
+  nearest.onsubmit = async (e) => {
+    e.preventDefault();
+    const run = ++request;
+    const code = postcode.value.replace(/\s/g, "").toUpperCase();
+    distances = null;
+    nearMessage.textContent = "Finding postcode…";
+    filter();
+    const stillHere = () => mine === turn && box.isConnected && run === request;
+    try {
+      let point = null;
+      if (/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(code)) {
+        for (const place of [borough, ...EVERYWHERE.filter((p) => p !== borough)]) {
+          const [otherFacts, other] = await Promise.all([OL.load(`${place.path}facts`), OL.load(`${place.path}food`)]);
+          if (!stillHere()) return;
+          if (other.date !== otherFacts.city.foodDate || other.locationVersion !== 1)
+            throw new Error("Postcode locations unavailable");
+          if (Object.hasOwn(other.postcodeLocations, code)) {
+            point = other.postcodeLocations[code];
+            break;
+          }
+        }
+      }
+      if (!stillHere()) return;
+      if (!point) {
+        nearMessage.textContent = "Enter a full Liverpool or Sefton postcode. Showing newest ratings.";
+      } else {
+        const origin = OL.toLatLng(...point);
+        distances = new Map(
+          rows
+            .filter((s) => data.locations[s[3]])
+            .map((s) => [s[3], origin.distanceTo(OL.toLatLng(...data.locations[s[3]].slice(0, 2)))]),
+        );
+        nearMessage.textContent = "Straight-line distance from the postcode centre.";
+      }
+    } catch {
+      if (!stillHere()) return;
+      nearMessage.textContent = "Postcode locations unavailable. Showing newest ratings.";
+    }
+    filter();
+  };
+  postcode.addEventListener("input", () => {
+    request++;
+    distances = null;
+    nearMessage.textContent = "";
+    filter();
+  });
   form.addEventListener("input", filter);
   form.onsubmit = (e) => e.preventDefault();
   filter();

@@ -103,3 +103,27 @@ def test_school_snapshot_by_urn():
     facts["schools"].append({"urn": "A"})
     with pytest.raises(ValueError, match="Duplicate school"):
         metrics(core, facts)
+
+
+def test_food_snapshot_binds_visible_ids_and_postcode_locations():
+    from snapshot import food_metrics
+
+    source = {
+        "date": "2027-01-01",
+        "locationVersion": 1,
+        "places": [["A", 5, "", 1], ["B", 3, "", 2]],
+        "locations": {"1": [1, 2]},
+        "postcodeLocations": {"L11AA": [3, 4]},
+    }
+    old = food_metrics(source, [[1, 100000, 2, 1]])
+    source["places"].reverse()
+    assert not differences(old, food_metrics(source, [[1, 100000, 2, 1]]))
+    source["places"][0][1] = 4
+    source["locations"]["1"][0] = 9
+    source["postcodeLocations"]["L11AA"][0] = 0
+    changed = differences(old, food_metrics(source, [[1, 100000, 3, 1]]))
+    assert set(changed) == {"food.places", "food.locations", "food.postcodeLocations", "onstreet.food"}
+    assert changed["food.places"]["changed"] == ["2"]
+    source["locations"]["10"] = [0, 1]
+    with pytest.raises(ValueError, match="without public food record"):
+        food_metrics(source, [])

@@ -47,7 +47,7 @@ def percent(part, whole):
 class City:
     """The areas and wards from build.py, with somewhere to put new figures for each."""
 
-    def __init__(self):
+    def __init__(self, *, food_only=False):
         core, search = built("core"), built("search")
         self.areas, self.wards, self.price = core["areas"], core["wards"], core["citySold"][0]
         self.streets = search["streets"]
@@ -68,6 +68,8 @@ class City:
         )
         self.shapes = [outlines["bng"][a["c"]].buffer(0) for a in self.areas]
         self.outline = shapely.union_all(self.shapes)  # reaches into the river
+        if food_only:
+            return  # Food only needs the small area shapes, not the surrounding land.
 
         lands = [json.loads((RAW / f"land_{c}.json").read_text())["features"] for c in HERE.beside if c in ACROSS_THE_RIVER]
         self.across = shapely.union_all([build.to_local(build.shape(f["geometry"])).buffer(0) for land in lands for f in land])
@@ -639,6 +641,18 @@ def street_sale_flags(used):
     return flats, len(addresses) if concentrated else 0
 
 
+def food_street_counts(city):
+    """Food counts share the directory's street matching; duplicated names have no separate link."""
+    named = defaultdict(list)
+    for i, (name, _) in enumerate(city.streets):
+        named[street_key(name)].append(i)
+    counts = Counter()
+    for row in city.directory["places"]:
+        if row[7] and len(named[street_key(row[7])]) == 1:
+            counts[named[street_key(row[7])][0]] += 1
+    return [None if len(named[street_key(name)]) > 1 else counts[i] for i, (name, _) in enumerate(city.streets)]
+
+
 def on_street(city):
     """[Residential sales, median, food businesses, standard sales, all flats, address count] in street order.
 
@@ -658,7 +672,7 @@ def on_street(city):
 
     # Keep additional sales separate. Only use their prices when the street has no standard sales.
     # In that case the fourth column is zero and the site labels the price as non-standard.
-    prices, others, food = defaultdict(list), defaultdict(list), Counter()
+    prices, others = defaultdict(list), defaultdict(list)
     for r in rows("sales.csv"):
         if r["type"] in HOMES and NOW[0] <= r["date"] < NOW[1]:
             place = city.find(r["postcode"])
@@ -667,18 +681,14 @@ def on_street(city):
                     prices[i].append(r)
                 else:
                     others[i].append(r)
-    for row in city.directory["places"]:
-        # The food page looks streets up by name alone, so a shared name gets no count.
-        if row[7] and len(named[street_key(row[7])]) == 1:
-            food[named[street_key(row[7])][0][0]] += 1
+    food = food_street_counts(city)
     city.on_street = []
-    for i, (name, _) in enumerate(city.streets):
-        shared = len(named[street_key(name)]) > 1
+    for i in range(len(city.streets)):
         used = prices[i] or others[i]
         middle = build.median_price([int(r["price"]) for r in used])
         sold = len(prices[i]) + len(others[i])
         flats, addresses = street_sale_flags(used)
-        city.on_street.append([sold, middle, None if shared else food[i], len(prices[i]), flats, addresses])
+        city.on_street.append([sold, middle, food[i], len(prices[i]), flats, addresses])
     # Carry sales across two spellings of the same road, without copying unrelated food links.
     original = [r[:] for r in city.on_street]
     for i, (name, areas) in enumerate(city.streets):
@@ -779,7 +789,18 @@ def food(city):
     city.out["city"]["foodDate"] = made[0]
     shown = [e for e in here if e.get("PostCode")]
     city.out["city"]["pending"] = [int(e["FHRSID"]) for e in shown if e["NewRatingPending"] == "True"]
-    city.directory = {"date": made[0], "places": ratings.directory(here, city, FOOD_KINDS)}
+    # Use the same Code-Point snapshot as the postcode search and other distance measures.
+    raw_points = build.postcode_points()
+    codes = list(city.postcodes)
+    local_points = city.to_map(np.array([raw_points[code] for code in codes], float))
+    postcode_locations = {code: [round(x), round(y)] for code, (x, y) in zip(codes, local_points)}
+    city.directory = {
+        "date": made[0],
+        "places": ratings.directory(here, city, FOOD_KINDS),
+        "locationVersion": 1,
+        "postcodeLocations": postcode_locations,
+        "locations": ratings.locations(here, postcode_locations, build.local),
+    }
     places = city.directory["places"]
     city.out["city"]["foodBusinesses"] = len(places)
     city.out["city"]["foodStreets"] = sorted({row[7] for row in places if row[7]})

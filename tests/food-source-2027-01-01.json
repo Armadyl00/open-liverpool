@@ -1,0 +1,48 @@
+{
+  "liverpool": {
+    "date": "2027-01-01",
+    "public": 4180,
+    "coordinates": 4159,
+    "postcode_origins": 10618,
+    "directory": "baec1cefee52a983fc110c62acdc4da13bd1fc5614c167557c3f95ff64244e18",
+    "locations": "6778fe2a2c40917abcba72808e2d53c9505ed211f92295ea7da928edc01d01a2",
+    "postcodeLocations": "f0f1512ef6c492c330a79d720867b07f3ca29d97483ae9d7ca2d3c118d902e36",
+    "cityFields": [
+      "ages",
+      "foodBusinesses",
+      "foodDate",
+      "low",
+      "old",
+      "pending",
+      "ratings",
+      "take",
+      "unrated"
+    ],
+    "city": "57ff7160db13cc0643f010132c591b23bbedf38130ad573812ef002deaf0eed8",
+    "areas": "08d921d0f5c16e6c9a76a59c347ca410ab015dbc6aafcd9f69d1b76c231b31a6",
+    "wards": "1c6f13b0d0ec1dd980813aab971a6b6fb8a88011405be8a844a8957208c1616e"
+  },
+  "sefton": {
+    "date": "2027-01-01",
+    "public": 2051,
+    "coordinates": 2041,
+    "postcode_origins": 6713,
+    "directory": "c43bdc6a4d08bfe913425b7dd05c2560ed21ef9f7ad50905e0e29b15b0c0d698",
+    "locations": "ca9130125e4b260816af0c14f9dde41e82a123ba4986b346e2b2f80a1206fb64",
+    "postcodeLocations": "155995ff1cacab6bc1a5c26d7fd36fde2e5bdb57a54925bc5c5a9a916b28e252",
+    "cityFields": [
+      "ages",
+      "foodBusinesses",
+      "foodDate",
+      "low",
+      "old",
+      "pending",
+      "ratings",
+      "take",
+      "unrated"
+    ],
+    "city": "4c76f24b647a970a832021f8bc21a773de53886f41f80ba7bd75ae106ee4a86d",
+    "areas": "565ffc0cd7376834acb10015d3167cdd7266f153ecde310b2c674e6043d395c9",
+    "wards": "e5ec8f26836951d7c610e8a8bf0bf2cd5495e273bb9bd4e07255c73e357fea90"
+  }
+}

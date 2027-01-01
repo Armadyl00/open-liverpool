@@ -1,4 +1,4 @@
-"""Compare the integrated core and facts with the PR base, by geographical code."""
+"""Compare integrated core, facts and food with the PR base, by geography and public identifiers."""
 
 import copy
 import hashlib
@@ -77,6 +77,30 @@ def references(core, search):
     return result
 
 
+def food_metrics(directory, onstreet):
+    """Bind public directory records and locations to IDs, and postcode origins to postcode codes."""
+    result = {}
+    public = set()
+    for row in directory["places"]:
+        identifier = str(row[3])
+        if identifier in public:
+            raise ValueError(f"Duplicate food identifier {identifier}")
+        public.add(identifier)
+        result["food.places", identifier] = copy.deepcopy(row)
+    for identifier, point in directory.get("locations", {}).items():
+        if identifier not in public:
+            raise ValueError(f"Location without public food record {identifier}")
+        result["food.locations", identifier] = copy.deepcopy(point)
+    for postcode, point in directory.get("postcodeLocations", {}).items():
+        result["food.postcodeLocations", postcode] = copy.deepcopy(point)
+    for key, value in directory.items():
+        if key not in ("places", "locations", "postcodeLocations"):
+            result[f"food.{key}", "city"] = value
+    for i, row in enumerate(onstreet):
+        result["onstreet.food", str(i)] = row[2]
+    return result
+
+
 def compare(base):
     changes = {}
     for prefix in ("", "sefton/"):
@@ -88,6 +112,8 @@ def compare(base):
 
         before, after = (metrics(read("core", rev), read("facts", rev)) for rev in (base, None))
         diff = differences(before, after)
+        food_before, food_after = (food_metrics(read("food", rev), read("onstreet", rev)) for rev in (base, None))
+        diff.update(differences(food_before, food_after))
         if any(key.startswith("position.") for key in diff):
             links = (references(read("core", rev), read("search", rev)) for rev in (base, None))
             diff.update(differences(*links))
