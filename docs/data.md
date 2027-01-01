@@ -28,7 +28,7 @@ python -m venv .venv
 
 `pipeline/places.py` lists the boroughs and everything that differs between them. The downloads hold both. `build.py`, `facts.py`, `about.py` and `council.py` run once for each: Liverpool goes in `site/data/` and Sefton in `site/data/sefton/`. Set `PLACE=sefton` to run one of them for Sefton only. The website's own settings for each borough are in `PLACES` in `measures.js`.
 
-Run `fetch.py` before rebuilding an older checkout. It adds `oa_wards.csv` from ONS and replaces a police cache that lacks map coordinates or any of the 36 months. It records the address, date and checksum of the cached files in `raw/manifest.json`. Keep `raw/` private. Only the built files in `dist/web/` belong on a public host.
+Run `fetch.py` before rebuilding an older checkout. It adds `oa_wards.csv` and `oa_lsoa.csv` from ONS and replaces a police cache that lacks map coordinates or any of the 36 months. It records the address, date and checksum of the cached files in `raw/manifest.json`. The two ONS lookups must cover the same output areas. Ofcom residential data must include each of those areas once, including zero-premises rows, and reconcile to the published local authority counts. Keep `raw/` private. Only the built files in `dist/web/` belong on a public host.
 
 Before reusing a cache, `fetch.py` checks sizes and SHA-256 digests against the manifest. It checks file formats on download and on first use of older direct downloads. If a check fails, restore the matching file and manifest from backup, or move the affected file aside and rerun the fetch. Legacy food extracts are checked against their FSA records and retain an unknown retrieval date until refreshed.
 

@@ -149,9 +149,9 @@ def test_ward_pages_list_every_area_with_homes_in_the_ward(borough):
     name, core, facts = borough
     with source("oa_wards.csv").open() as f:
         ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
-    with source("broadband.csv").open() as f:
+    with source("oa_lsoa.csv").open() as f:
         areas = {a["c"] for a in core["areas"]}
-        pairs = {(r["lsoa"], ward_of[r["output_area"]]) for r in csv.DictReader(f) if r["lsoa"] in areas}
+        pairs = {(r["lsoa"], ward_of[r["oa"]]) for r in csv.DictReader(f) if r["lsoa"] in areas}
     wards_each = Counter(area for area, _ in pairs)
     assert (len(wards_each), len(pairs)) == {"Liverpool": (302, 436), "Sefton": (191, 214)}[name]
     for ward, built in zip(core["wards"], facts["wards"], strict=True):
@@ -200,8 +200,8 @@ def test_an_area_belongs_to_the_ward_with_most_of_its_homes(borough):
     name, core, facts = borough
     with source("oa_wards.csv").open() as f:
         ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
-    with source("broadband.csv").open() as f:
-        area_of = {r["output_area"]: r["lsoa"] for r in csv.DictReader(f) if r["lsoa"]}
+    with source("oa_lsoa.csv").open() as f:
+        area_of = {r["oa"]: r["lsoa"] for r in csv.DictReader(f) if r["lsoa"]}
     homes = Counter()
     with zipfile.ZipFile(source("ts045.zip")) as z, z.open("census2021-ts045-oa.csv") as f:
         for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")):
@@ -225,10 +225,10 @@ def test_ward_housing_age_estimates_split_dwelling_counts_before_dividing(boroug
         }
     area_codes = {a["c"] for a in core["areas"]}
     by_area = defaultdict(list)
-    with source("broadband.csv").open() as f:
+    with source("oa_lsoa.csv").open() as f:
         for r in csv.DictReader(f):
             if r["lsoa"] in area_codes:
-                by_area[r["lsoa"]].append(r["output_area"])
+                by_area[r["lsoa"]].append(r["oa"])
 
     pre1900, known = Counter(), Counter()
     with zipfile.ZipFile(source("built.zip")) as z, z.open("CTSOP_4_1/CTSOP4_1_2026_03_31.csv") as f:

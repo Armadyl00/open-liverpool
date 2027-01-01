@@ -20,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import osmium
+import output_areas
 import periods
 import shapely
 from places import HERE, each
@@ -169,13 +170,11 @@ def output_wards():
 
 def main_wards():
     """The ward with most of each small area's Census households. The ward covering most land can have none of its homes."""
-    mapping, households = output_wards(), census("ts045", "oa")
+    households = census("ts045", "oa")
     total = column(next(iter(households.values())), "Total: All households")
     homes = defaultdict(Counter)
-    with (RAW / "broadband.csv").open(encoding="utf-8") as f:  # each output area with the small area it is part of
-        for r in csv.DictReader(f):
-            if r["lsoa"]:
-                homes[r["lsoa"]][mapping[r["output_area"]]] += int(households[r["output_area"]][total])
+    for oa, (lsoa, ward, _) in output_areas.geography(RAW).items():
+        homes[lsoa][ward] += int(households[oa][total])
     return {area: max(sorted(found), key=found.get) for area, found in homes.items()}
 
 
