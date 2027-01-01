@@ -623,7 +623,7 @@ const COMPARED = [
 ]; // known for areas as well as wards
 const AREA_ONLY = ["fuel", "decile", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
 const COUNTED = ["price", "tax", "electricity", "gas", "flood", "crimes", "hurt", "market", ...SERVICES, "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
-const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
+const HISTORY_BASE = { nocar: "carsBase", private: "tenureBase", social: "tenureBase", owned: "tenureBase" };
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 
 const get = (place, key) => MEASURES[key].value(place);
