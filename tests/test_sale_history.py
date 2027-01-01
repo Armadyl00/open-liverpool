@@ -95,20 +95,68 @@ def test_staged_requires_provenance_and_both_boroughs_reconciliation(tmp_path, m
     assert (out / "sefton/facts.js").read_text().startswith('OL.data("sefton/facts",')
 
 
-def test_hpi_independent_borough_index_partial_and_missing_month():
+@pytest.mark.parametrize("full_schema", [False, True])
+def test_hpi_independent_borough_index_partial_and_missing_month(full_schema):
     from hpi_benchmark import benchmark
 
-    rows = [
-        {"AreaCode": code, "Date": f"01/{month:02d}/2013", "Index": str(90 + month)}
-        for code in ("E08000012", "E08000014")
-        for month in range(1, 13)
-    ] + [
-        {"AreaCode": code, "Date": f"01/{month:02d}/2014", "Index": str(100 + month)}
-        for code in ("E08000012", "E08000014")
-        for month in range(1, 4)
-    ]
+    rows = (
+        [
+            {"Area_Code": code, "Date": f"2013-{month:02d}-01", "Index": str(90 + month)}
+            for code in ("E08000012", "E08000014")
+            for month in range(1, 13)
+        ]
+        + [
+            {"Area_Code": code, "Date": f"2014-{month:02d}-01", "Index": str(100 + month)}
+            for code in ("E08000012", "E08000014")
+            for month in range(1, 4)
+        ]
+        + [{"Area_Code": code, "Date": "2023-01-01", "Index": "100"} for code in ("E08000012", "E08000014")]
+    )
+    if full_schema:
+        # The full official HPI file uses DD/MM/YYYY and AreaCode.
+        rows = [
+            {"AreaCode": row["Area_Code"], "Date": "/".join(reversed(row["Date"].split("-"))), "Index": row["Index"]}
+            for row in rows
+        ]
     assert benchmark(rows, "2014-02") == {code: [[2013, 96.5, 12], [2014, 101.5, 2]] for code in ("E08000012", "E08000014")}
     with pytest.raises(ValueError, match="Duplicate"):
         benchmark([*rows, rows[0]], "2014-02")
     with pytest.raises(ValueError, match="Incomplete"):
         benchmark(rows[1:], "2014-02")
+
+
+@pytest.mark.parametrize("through", ["2012-06", "2013-00", "2013-13", "2013-1", "2013-01-01", "2013-01 ", ""])
+def test_hpi_rejects_invalid_reporting_month(through):
+    from hpi_benchmark import benchmark
+
+    with pytest.raises(ValueError, match="YYYY-MM"):
+        benchmark([], through)
+
+
+def test_hpi_includes_first_valid_month():
+    from hpi_benchmark import benchmark
+
+    rows = [
+        {"Area_Code": code, "Date": date, "Index": "100"}
+        for code in ("E08000012", "E08000014")
+        for date in ("2013-01-01", "2023-01-01")
+    ]
+    assert benchmark(rows, "2013-01") == {code: [[2013, 100.0, 1]] for code in ("E08000012", "E08000014")}
+
+
+def test_hpi_requires_verified_january_2023_base_even_before_cutoff():
+    from hpi_benchmark import benchmark
+
+    rows = [
+        {"Area_Code": code, "Date": date, "Index": "100"}
+        for code in ("E08000012", "E08000014")
+        for date in ("2013-01-01", "2023-01-01")
+    ]
+    with pytest.raises(ValueError, match="Missing January 2023 HPI"):
+        benchmark(rows[:-1], "2013-01")
+    with pytest.raises(ValueError, match="Invalid or duplicate January 2023 HPI"):
+        benchmark([*rows[:-1], rows[-1] | {"Index": "99.9"}], "2013-01")
+    with pytest.raises(ValueError, match="Invalid or duplicate January 2023 HPI"):
+        benchmark([*rows, rows[-1]], "2013-01")
+    with pytest.raises(ValueError, match="Invalid HPI monthly date"):
+        benchmark([rows[0] | {"Date": "2013-01-02"}, *rows[1:]], "2013-01")

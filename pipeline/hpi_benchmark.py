@@ -8,6 +8,7 @@ import argparse
 import csv
 import datetime
 import json
+import re
 from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
@@ -18,18 +19,41 @@ CODES = {"E08000012": "Liverpool", "E08000014": "Sefton"}
 
 
 def benchmark(rows, last_month):
+    if not isinstance(last_month, str) or not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", last_month) or last_month < "2013-01":
+        raise ValueError("HPI reporting month must be YYYY-MM from 2013-01 onwards")
     months = defaultdict(dict)
+    base = set()
     for row in rows:
-        if row["AreaCode"] not in CODES:
+        # The official index-only and full UK HPI CSVs have different schemas.
+        fields = {"Area_Code", "AreaCode"} & row.keys()
+        if len(fields) != 1:
+            raise ValueError("Unexpected HPI area code schema")
+        field = fields.pop()
+        code = row[field]
+        if code not in CODES:
             continue
-        date = datetime.datetime.strptime(row["Date"], "%d/%m/%Y").date().isoformat()[:7]
+        if field == "Area_Code":
+            parsed = datetime.date.fromisoformat(row["Date"])
+            canonical = parsed.isoformat()
+        else:
+            parsed = datetime.datetime.strptime(row["Date"], "%d/%m/%Y").date()
+            canonical = parsed.strftime("%d/%m/%Y")
+        if parsed.day != 1 or row["Date"] != canonical:
+            raise ValueError(f"Invalid HPI monthly date {row['Date']}")
+        date = parsed.isoformat()[:7]
+        if date == "2023-01":
+            if code in base or Decimal(row["Index"]) != 100:
+                raise ValueError(f"Invalid or duplicate January 2023 HPI base for {code}")
+            base.add(code)
         if not "2013-01" <= date <= last_month:
             continue
-        city = months[row["AreaCode"]]
+        city = months[code]
         value = Decimal(row["Index"])
         if date in city or not value.is_finite() or value <= 0:
-            raise ValueError(f"Duplicate or invalid HPI month {row['AreaCode']} {date}")
+            raise ValueError(f"Duplicate or invalid HPI month {code} {date}")
         city[date] = value
+    if base != set(CODES):
+        raise ValueError("Missing January 2023 HPI reference base")
     last_year, end_month = map(int, last_month.split("-"))
     expected = {
         f"{year}-{month:02d}"
