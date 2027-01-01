@@ -810,6 +810,8 @@ def inspections(city):
     )
     found = {}
     for r in rows("ofsted.csv"):
+        if not r["URN"] or r["URN"] in found:
+            raise ValueError("Missing or duplicate Ofsted URN")
         city.out["city"]["ofstedDate"] = r["As at"]
         dated = []
         for i, (when, same) in enumerate(kinds):
@@ -853,15 +855,21 @@ def schools(city):
             continue
         kind = r["PhaseOfEducation (name)"]
         mainstream = kind in ("Primary", "Secondary", "All-through")
-        counted = mainstream and r["URN"] in census
-        if not counted and r["URN"] not in inspected:
+        # GIAS changes between monthly Ofsted releases. Match only the current URN.
+        state = mainstream and r["EstablishmentTypeGroup (name)"] in (
+            "Academies",
+            "Free Schools",
+            "Local authority maintained schools",
+        )
+        counted = state and r["URN"] in census
+        if not state and r["URN"] not in inspected:
             continue
         area, place = city.index.get(r["LSOA (code)"]), city.find(r["Postcode"])
         [[x, y]] = city.to_map(np.array([[int(r["Easting"]), int(r["Northing"])]], float))
         school = {
             "n": r["EstablishmentName"], "k": kind if mainstream else phases[r["URN"]],
             "i": area, "w": place[1] if place else city.areas[area]["w"], "x": round(x), "y": round(y),
-            "urn": r["URN"], "ofsted": inspected[r["URN"]],
+            "urn": r["URN"], "ofsted": inspected.get(r["URN"]),
         }  # fmt: skip
         if not counted:
             others.append(school)
@@ -890,7 +898,11 @@ def schools(city):
         censusEligible=sum(int(r["eligible"]) for r in census.values()),
         censusPupils=sum(int(r["pupils"]) for r in census.values()),
     )
-    assert len(out) + len(others) == len(inspected), "a school Ofsted inspects is missing"
+    current = {s["urn"] for s in out + others}
+    if not current.intersection(inspected):
+        raise ValueError("No Ofsted identifiers match the open school register")
+    if retired := inspected.keys() - current:
+        print(f"Ofsted identifiers outside the current school register: {', '.join(sorted(retired))}")
 
 
 def flood(city):

@@ -151,3 +151,30 @@ def test_apply_rebuilds_schools(monkeypatch, tmp_path, fail):
         updates.apply()
         assert "L2 2BB" in register.read_text()
     assert steps == ["build.py", "facts.py"]
+
+
+@pytest.mark.parametrize("has_census", [False, True])
+def test_register_replaces_school_before_ofsted(monkeypatch, has_census):
+    """A new URN at an existing site cannot inherit the predecessor's result."""
+    from types import SimpleNamespace
+
+    import facts
+
+    old, current = sample()[:2]
+    new = current | {"URN": "999999"}
+    census = [{"urn": current["URN"], "eligible": "20", "pupils": "100", "pt_eligible": "20", "pt_pupils": "90"}]
+    if has_census:
+        census.append(census[0] | {"urn": new["URN"]})
+    tables = {
+        "school_census.csv": census,
+        "school_capacity.csv": [],
+        "schools.csv": [current, new],
+        "ofsted.csv": [r | {"Ofsted phase": "Secondary"} for r in (old, current)],
+    }
+    monkeypatch.setattr(facts, "rows", lambda name: tables[name])
+    monkeypatch.setattr(facts, "inspections", lambda city: {old["URN"]: {"d": "2023-01-01"}, current["URN"]: {"d": "2024-01-01"}})
+    city = SimpleNamespace(out={"city": {}}, find=lambda code: (0, 0), index={}, to_map=lambda points: points)
+    facts.schools(city)
+    shown = {s["urn"]: s["ofsted"] for s in city.out["schools"] + city.out["otherSchools"]}
+    assert shown == {current["URN"]: {"d": "2024-01-01"}, new["URN"]: None}
+    assert city.out["city"]["schoolPupils"] == (200 if has_census else 100)
