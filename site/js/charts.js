@@ -279,12 +279,12 @@ const floodLevel = (risk) => ["High", "Medium", "Low"].find((_, i) => risk[i]) |
 // Average bills are published for the region and for a fixed amount of energy, so they are the same for every area.
 const energyBills = () => {
   const { electricityBill, gasBill } = facts.city;
-  return `<h2>Average bills in Merseyside and North Wales, ${electricityBill[0]}</h2>${grid(
+  return `<h2>Average bills in Merseyside and North Wales</h2>${grid(
     ["", "Bill for a year", "If a home used"],
     [
       ["Electricity", ...electricityBill],
       ["Gas", ...gasBill],
-    ].map(([name, , bill, used]) => [name, `<b>${money(bill)}</b>`, kwh(used)]),
+    ].map(([name, year, bill, used]) => [`${name} (${year})`, `<b>${money(bill)}</b>`, kwh(used)]),
   )}<p class="cap">The government works these out for a set amount of energy, with VAT and standing charges. They aren’t what homes here paid.</p>`;
 };
 const FLOOD_LINK = `<a href="https://www.gov.uk/check-long-term-flood-risk">Check an address on GOV.UK</a>`;

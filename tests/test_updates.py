@@ -151,7 +151,7 @@ def test_low_nonzero_volume_is_flagged_for_review():
 def test_no_page_types_in_a_date_that_moves():
     """These come from dates.js, so that one update changes them everywhere."""
     words = periods.for_site()
-    moving = [v for k, v in words.items() if k not in ("resales", "salesYear", "bettingMonth", "claims") and v]
+    moving = [v for k, v in words.items() if k not in ("resales", "salesYear", "electricityYear", "bettingMonth", "claims") and v]
     moving += [span[k] for name, span in words["resales"].items() for k in ("label", "from", "to") if span[k] != "2005–07"]
     for path in (ROOT / "site/js").rglob("*.js"):
         # The flood file is refreshed by hand, so its date can match one of these by chance.
@@ -286,3 +286,36 @@ def test_cpi_wrong_series(cpi):
     cpi["description"]["cdid"] = "L522"
     with pytest.raises(ValueError, match="D7BT"):
         updates.inflation("2026-09")
+
+
+ENERGY_CHECKS = (
+    ("Electricity use", "electricity_areas.xlsx", updates.GOV_UK + "lower-and-middle-super-output-areas-electricity-consumption"),
+    (
+        "Electricity use (councils)",
+        "electricity_councils.xlsx",
+        updates.GOV_UK + "regional-and-local-authority-electricity-consumption-statistics",
+    ),
+    ("Gas use", "gas_areas.xlsx", updates.GOV_UK + "lower-and-middle-super-output-areas-gas-consumption"),
+    ("Gas use (councils)", "gas_councils.xlsx", updates.GOV_UK + "regional-and-local-authority-gas-consumption-statistics"),
+    ("Electricity bills", "electricity_bills.xlsx", updates.GOV_UK_SETS + "annual-domestic-energy-price-statistics"),
+    ("Gas bills", "gas_bills.xlsx", updates.GOV_UK_SETS + "annual-domestic-energy-price-statistics"),
+)
+
+
+@pytest.mark.parametrize("changed", [name for _, name, _ in ENERGY_CHECKS])
+def test_energy_check_detects_each_source_independently(monkeypatch, changed):
+    class Response:
+        def __init__(self, url):
+            self.url = url
+
+        def json(self):
+            return {
+                "attachments": [
+                    updates.fetch.SOURCES[name][0] for _, name, page in ENERGY_CHECKS if page == self.url and name != changed
+                ]
+            }
+
+    monkeypatch.setattr(updates.fetch, "get", Response)
+    for label, name, _ in ENERGY_CHECKS:
+        used, newest = updates.CHECKS[label]()
+        assert (used != newest) == (name == changed)

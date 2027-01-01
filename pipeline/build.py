@@ -121,6 +121,18 @@ def worksheet_part(z, title):
     return part
 
 
+def energy_sheet(path):
+    """The intended DESNZ release must be the latest year tab in the actual workbook."""
+    kind = path.name.split("_", 1)[0]
+    intended = periods.NOW["energy"][kind]
+    with zipfile.ZipFile(path) as z:
+        tabs = ET.fromstring(z.read("xl/workbook.xml")).findall(".//{*}sheet")
+        years = [int(s.get("name")) for s in tabs if re.fullmatch(r"20\d{2}", s.get("name", ""))]
+    if not years or max(years) != intended:
+        raise ValueError(f"{path.name}: expected latest energy year {intended}, found {max(years, default=None)}")
+    return str(intended)
+
+
 def sheet(path, title):
     with zipfile.ZipFile(path) as z:
         part = worksheet_part(z, title)
