@@ -331,7 +331,14 @@ function comparisonStreetPrice(el, { a, street }, propertyType = "all") {
 function comparisonPostcodeFlood(s) {
   if (!s.code) return "";
   const code = spaced(s.code);
-  const risk = s.known?.risk;
+  // A later postcode can load the same borough's flood asset after an earlier failure.
+  // Read the recovered data without retrying or treating a missing entry as zero.
+  let risk = s.known?.risk;
+  if (risk === undefined) {
+    const place = s.a.at;
+    risk = OL.store[`${place.path}floodrisk`]?.[place.codes?.findIndex(([c]) => c === s.code)];
+    if (risk === 0) risk = [0, 0, 0];
+  }
   const note = `<p class="cap">${MEASURES.flood.explain} ${FLOOD_LINK}.</p>`;
   const detail = Array.isArray(risk)
     ? `<h4>${floodLevel(risk)} risk at ${code}</h4>${

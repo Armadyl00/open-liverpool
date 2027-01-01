@@ -153,3 +153,47 @@ def test_missing_distance_asset_keeps_exact_flood(visit):
     pair(page, "L10 1LB", "L10 1AA")
     counts(flood_chart(page, "L10 1LB").locator(".postcode-flood"), [2, 0, 0])
     counts(flood_chart(page, "L10 1AA").locator(".postcode-flood"), [0, 0, 0])
+
+
+@pytest.mark.parametrize(
+    "first,second,first_counts,second_counts",
+    [
+        ("L10 1LB", "L10 1AA", [2, 0, 0], [0, 0, 0]),
+        ("L10 2JD", "L10 3JG", [2, 0, 0], [0, 0, 0]),
+        ("L3 4DJ", "L3 4DH", None, [0, 0, 0]),
+        ("L3 4DH", "L3 4DJ", [0, 0, 0], None),
+    ],
+)
+def test_compare_flood_recovers_first_postcode_after_later_load(visit, first, second, first_counts, second_counts):
+    page = visit("#/?show=flood", width=390)
+    page.evaluate(
+        """() => {
+            window.failFlood = true;
+            const original = OL.load;
+            OL.load = (name, ...args) =>
+                name.endsWith('floodrisk') && window.failFlood ? Promise.reject() : original(name, ...args);
+        }"""
+    )
+    box = page.get_by_role("combobox", name="Street or postcode")
+    box.fill(first)
+    box.press("Enter")
+    expect(page.locator(".title")).to_contain_text(first)
+    row = page.locator("tr[data-key=flood]")
+    expect(row.locator(".here")).to_have_text("Not available")
+    row.get_by_role("button").click()
+    expect(page.locator(".detail")).to_contain_text("could not be loaded")
+    page.get_by_role("link", name="Compare with another street").click()
+    expect(page.locator(".pair h2").filter(has_text=first)).to_be_visible()
+    page.evaluate("window.failFlood = false")
+    pick(page, "Second street or postcode", second)
+    expect(page.locator("#show")).to_have_value("flood")
+    for code, expected in ((first, first_counts), (second, second_counts)):
+        card = flood_chart(page, code).locator(".postcode-flood")
+        if expected is None:
+            expect(card).to_contain_text(f"has no entry for {code}")
+            expect(card.locator("table")).to_have_count(0)
+        else:
+            counts(card, expected)
+        expect(card).not_to_contain_text("could not be loaded")
+    # The retry stays in this tab, never in a sharable URL.
+    assert first.replace(" ", "") not in re.sub(r"\s|\+|%20", "", page.url.upper())
