@@ -199,7 +199,7 @@ function compare(codes, params) {
     .join("");
   $(".result").innerHTML = `${
     pair[0].a === pair[1].a
-      ? `<p class="lead">Surrounding-area figures are the same. Street sales and postcode distances can differ.</p>`
+      ? `<p class="lead">Surrounding-area figures are the same. Street sales, postcode distances and postcode flood risk can differ.</p>`
       : ""
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select>
     <div class="property-type"${key === "price" ? "" : " hidden"}><label for="property-type">Property type</label><select id="property-type">${typeOptions}</select></div></div>
@@ -233,6 +233,13 @@ function compare(codes, params) {
           : bar((price / Math.max(...pair.map((x) => areaPriceSample(x.a, propertyType)[0] || 0), 0.1)) * 80, colours[k], label);
       return `<div class="chart price-card"><p>${unit(s)}</p>${figure}
         <p class="cap">${salesLabel(count)}</p>${s.areaOnly ? "" : '<div class="street-price"><p>Loading street sales…</p></div>'}</div>`;
+    }
+    if (key === "flood") {
+      const figure = Number.isFinite(v)
+        ? bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))
+        : "<b>Not available</b>";
+      return `<div class="chart"><div class="area-flood"><p>Surrounding area: ${MEASURES.flood.unit}</p>${figure}
+        <p class="cap flood-coverage"></p></div>${comparisonPostcodeFlood(s)}</div>`;
     }
     if (key === "crimes" || key === "crimeRate") {
       const { crimes, residents } = s.a.x;
@@ -269,6 +276,8 @@ function compare(codes, params) {
       pair.forEach((s, k) => {
         if (!s.areaOnly) comparisonStreetPrice($(".street-price", $(".charts").children[k]), s, propertyType);
       });
+    if (key === "flood")
+      pair.forEach((s, k) => showFloodCoverage($(".flood-coverage", $(".charts").children[k]), s.a.at, ([, a]) => a === s.a));
     history.replaceState(history.state, "", compareUrl(pair, key, propertyType));
     pair.forEach((s, k) => !s.areaOnly && showParts(partsAt(k), s.a, s.street, (x) => swap(k, { a: x, street: s.street })));
   }
@@ -318,7 +327,25 @@ function comparisonStreetPrice(el, { a, street }, propertyType = "all") {
   }, unavailable);
 }
 
-// A postcode has its own distances to supermarkets and other services. Every other figure is for the area around it.
+// The area average stays comparable; exact-postcode risk is a distinct source count, not another area average.
+function comparisonPostcodeFlood(s) {
+  if (!s.code) return "";
+  const code = spaced(s.code);
+  const risk = s.known?.risk;
+  const note = `<p class="cap">${MEASURES.flood.explain} ${FLOOD_LINK}.</p>`;
+  const detail = Array.isArray(risk)
+    ? `<h4>${floodLevel(risk)} risk at ${code}</h4>${
+        risk.some(Boolean)
+          ? '<p class="cap">This is the highest risk any address there has. Others can be lower.</p>'
+          : '<p class="cap">No address there has a yearly chance of 1 in 1,000 or more.</p>'
+      }${floodTable({ risk })}`
+    : `<h4>Flood risk not available</h4><p class="cap">${
+        risk === null ? `The Environment Agency’s file has no entry for ${code}.` : `Flood risk for ${code} could not be loaded.`
+      }</p>`;
+  return `<section class="postcode-flood">${detail}${note}</section>`;
+}
+
+// The chart values and ranking table use surrounding-area figures, except exact postcode distances.
 const figureOf = (s, key) => (DISTANCES.includes(key) && s.near ? s.near[key][0][1] : get(s.a, key));
 const nearNote = (pair) => {
   const own = pair.filter((s) => s.near);
@@ -417,8 +444,12 @@ function differences(pair, colours, propertyType = "all") {
     // Prices have always used the rounded displayed values for the gap.
     if (key === "price") v = v.map((x) => Math.round(x / 1000) * 1000);
     const scope =
-      key === "price" ? "<small>Surrounding areas</small>" : DISTANCES.includes(key) ? `<small>${nearNote(pair)}</small>` : "";
-    const heading = `<th scope="row">${key === "old" ? MEASURES.old.unit : MEASURES[key].name}${scope}</th>`;
+      key === "price" || key === "flood"
+        ? "<small>Surrounding areas</small>"
+        : DISTANCES.includes(key)
+          ? `<small>${nearNote(pair)}</small>`
+          : "";
+    const heading = `<th scope="row">${["old", "flood"].includes(key) ? MEASURES[key].unit : MEASURES[key].name}${scope}</th>`;
     const top = widest || Math.max(...v, 0.1);
     let gap = key === "old" || key === "tax" ? v[0] - v[1] : Math.round((v[0] - v[1]) * 10) / 10;
     let said = words(gap);
