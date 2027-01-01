@@ -4,6 +4,10 @@
 
 Explore Liverpool and Sefton by street, postcode or ward. Search for a road to see matching home sales and food businesses, then use the map to explore the surrounding area. Police records cover an area or a ward and can't give a reliable count for a single street.
 
+Covers **493 neighbourhoods, 86 council wards and 17,331 postcodes** across Liverpool and Sefton. The figures describe their published statistical geography, not individual households.
+
+**Try it:** [Aigburth Road street sales](https://openliverpool.org/area/minehead-road/?street=Aigburth%20Road) · [Ainsdale ward](https://openliverpool.org/sefton/ward/ainsdale/) · [Compare places](https://openliverpool.org/compare/).
+
 ![Aigburth Road with the Minehead Road area outlined on the map. The street and the surrounding area each have their own sold price.](docs/street.png)
 
 Map © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Source: Office for National Statistics. Contains OS data © Crown copyright and database right 2026. Contains HM Land Registry data © Crown copyright and database right 2021. Food ratings from the Food Standards Agency. [Data credits and licences](DATA-LICENCES.md).
@@ -45,6 +49,12 @@ For any other web server or static host, run `python pipeline/pages.py` (with `S
 | `tests/` | Checks on the data and the website |
 
 Run `./check smoke` for a quick check. See [Contributing](CONTRIBUTING.md) for setup and the full test workflow.
+
+## Contribute
+
+Found a discrepancy in the data, a website bug or something that could be better? [Report it on GitHub](https://github.com/Armadyl00/open-liverpool/issues/new/choose) or use the [contact page](https://openliverpool.org/contact/). Where possible, include the place or page, measure, date and source so the result can be reproduced.
+
+If you'd like to help with the code, start with the [good first issues](https://github.com/Armadyl00/open-liverpool/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [help wanted](https://github.com/Armadyl00/open-liverpool/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Comment on an issue before starting so work can be coordinated, fork the repository, and open a focused pull request. [Contributing](CONTRIBUTING.md) explains how to run the checks and verify changes to published figures.
 
 ## Licences
 
