@@ -90,3 +90,16 @@ def test_positional_references(level):
 def test_boolean_is_not_a_numeric_count():
     key = ("facts.areas.count", "A")
     assert differences({key: [0]}, {key: [False]})
+
+
+def test_school_snapshot_by_urn():
+    core, facts = sample()
+    facts["schools"] = [{"urn": "A", "eligible": 0}, {"urn": "B", "eligible": 5}]
+    old = metrics(core, facts)
+    facts["schools"].reverse()
+    assert differences(old, metrics(core, facts)) == {}
+    facts["schools"][1].pop("eligible")
+    assert differences(old, metrics(core, facts))["facts.schools"]["changed"] == ["A"]
+    facts["schools"].append({"urn": "A"})
+    with pytest.raises(ValueError, match="Duplicate school"):
+        metrics(core, facts)

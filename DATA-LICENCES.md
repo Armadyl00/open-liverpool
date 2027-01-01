@@ -22,7 +22,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Council Tax: stock of properties 2026** (Valuation Office Agency, council tax bands and when homes were built). Open Government Licence v3.0.
 
-**[data.police.uk](https://data.police.uk/data/)** (crimes and their results, and stop and searches, Merseyside Police) and **Get Information about Schools** (Department for Education). Open Government Licence v3.0.
+**[data.police.uk](https://data.police.uk/data/)** (crimes and their results, and stop and searches, Merseyside Police) and **Get Information about Schools**, [January 2026 school census](https://explore-education-statistics.service.gov.uk/find-statistics/school-pupils-and-their-characteristics/2025-26) and [May 2025 school capacity](https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/d99443e1-1258-4894-b705-5bfb51751a37) (Department for Education). Open Government Licence v3.0.
 
 **Ofsted, management information on state-funded schools** (latest inspections). © Crown copyright 2026. Open Government Licence v3.0.
 

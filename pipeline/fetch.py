@@ -394,6 +394,56 @@ def stops(path):
 SCHOOL_DISTRICTS = NAMES + ["Knowsley", "St. Helens", "Halton", "West Lancashire", "Wigan"]
 
 
+DFE_RELEASES = "https://content.explore-education-statistics.service.gov.uk/api/releases/"
+SCHOOL_CENSUS = DFE_RELEASES + "3169400e-e208-4e6c-be15-77f49efcb9c0/files/3d6359e3-0733-4a4c-a829-66aec003966d"
+SCHOOL_CAPACITY = DFE_RELEASES + "960750dd-6ed7-4e32-a9df-3cc9132bb1a4/files?fileIds=2faf23b6-3943-4254-c5f6-08de7dbfba67"
+
+
+def school_extract(path, source, capacity):
+    """Check both authorities against the pinned releases before replacing either extract."""
+    result = {}
+    period = "202425" if capacity else "202526"
+    for row in csv.DictReader(source):
+        if row["time_period"] != period or row["new_la_code"] not in CODES:
+            continue
+        if not capacity and row["phase_type_grouping"] not in ("State-funded primary", "State-funded secondary"):
+            continue
+        urn = row["school_urn" if capacity else "urn"]
+        council = NAMES[CODES.index(row["new_la_code"])]
+        if not urn.isdigit() or urn in result or row["geographic_level"] != "School":
+            raise ValueError(f"Invalid or duplicate school {urn}")
+        if capacity:
+            places, roll = int(row["school_places"]), int(row["pupils_on_roll_count"])
+            if min(places, roll) < 0 or max(0, places - roll) != int(row["unfilled_places_count"]):
+                raise ValueError(f"Inconsistent capacity for {urn}")
+            values = places, roll
+        else:
+            eligible = int(row["number of pupils known to be eligible for free school meals"])
+            pupils = int(row["headcount of pupils"])
+            if not 0 <= eligible <= pupils or not pupils:
+                raise ValueError(f"Inconsistent school census for {urn}")
+            pt_eligible = int(row["number of pupils known to be eligible for free school meals (Performance Tables)"])
+            pt_pupils = int(row["Number of pupils (used for FSM calculation in Performance Tables)"])
+            if not 0 <= pt_eligible <= pt_pupils:
+                raise ValueError(f"Inconsistent performance table for {urn}")
+            values = eligible, pupils, pt_eligible, pt_pupils
+        result[urn] = [urn, council, *values]
+    if Counter(r[1] for r in result.values()) != {"Liverpool": 147 if capacity else 150, "Sefton": 92}:
+        raise ValueError(f"Incomplete school coverage for {period}")
+    columns = ["places", "roll"] if capacity else ["eligible", "pupils", "pt_eligible", "pt_pupils"]
+    save(path, ["urn", "council", *columns], sorted(result.values()))
+
+
+def school_census(path):
+    school_extract(path, io.StringIO(get(SCHOOL_CENSUS).content.decode("utf-8-sig")), False)
+
+
+def school_capacity(path):
+    with zipfile.ZipFile(io.BytesIO(get(SCHOOL_CAPACITY).content)) as archive:
+        with archive.open("data/capacity_school_200910-202425.csv") as f:
+            school_extract(path, io.TextIOWrapper(f, "utf-8-sig"), True)
+
+
 def schools(path):
     today = datetime.date.today()
     for back in range(10):  # a new file appears most days
@@ -401,6 +451,10 @@ def schools(path):
         if r.ok:
             break
     r.raise_for_status()
+    school_register(path, r.content, today - datetime.timedelta(back))
+
+
+def school_register(path, content, dated):
     keep = [
         "URN",
         "EstablishmentName",
@@ -419,10 +473,10 @@ def schools(path):
     ]
     save(
         path,
-        [*keep, "council"],
+        [*keep, "council", "register_date"],
         (
-            [*(x[k] for k in keep), x["LA (name)"]]
-            for x in csv.DictReader(io.StringIO(r.content.decode("cp1252")))
+            [*(x[k] for k in keep), x["LA (name)"], str(dated)]
+            for x in csv.DictReader(io.StringIO(content.decode("cp1252")))
             if x["DistrictAdministrative (name)"] in SCHOOL_DISTRICTS and x["EstablishmentStatus (name)"].startswith("Open")
         ),
     )
@@ -792,6 +846,8 @@ PARTS = {
     "crime.csv": (crime, POLICE),
     "stops.csv": (stops, STOPS),
     "schools.csv": (schools, SCHOOLS),
+    "school_census.csv": (school_census, SCHOOL_CENSUS),
+    "school_capacity.csv": (school_capacity, SCHOOL_CAPACITY),
     "ofsted.csv": (ofsted, INSPECTIONS),
     "flood.csv": (flood, FLOOD),
     "msoa.csv": (msoa, OUTPUT_AREAS),
@@ -840,7 +896,10 @@ def main():
         local_only = False
         if make in (stations, schools) and path.exists():
             with path.open(encoding="utf-8") as f:
-                local_only = all(row["council"] in NAMES for row in csv.DictReader(f))
+                reader = csv.DictReader(f)
+                local_only = (make is schools and "register_date" not in reader.fieldnames) or all(
+                    row["council"] in NAMES for row in reader
+                )
         # Old population extracts could omit every ward in a borough.
         missing_wards = False
         if make is population and path.exists():

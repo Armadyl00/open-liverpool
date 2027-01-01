@@ -19,7 +19,7 @@ const PLACES = {
     sewage: "Sewage spills into the Mersey",
     lacking: {
       flood: "379 of the 10,618",
-      schools: "Four schools with no published pupil numbers are missing here, but are in the Ofsted results. ",
+      schools: "Four current schools have no matching January census record. They remain in the Ofsted results. ",
     },
     profilesNote:
       "have their own ward figures for council tax bands (September 2024) and fuel poverty (2022 data). Ours are newer, so the two won’t match.",
@@ -434,12 +434,12 @@ const MEASURES = {
   },
   schools: {
     name: "Free school meals",
-    unit: "Pupils who can get free school meals",
+    unit: "Pupils eligible for free school meals in January 2026",
     explain:
-      "Based on low family income. It doesn’t count the free lunches all infants get. Special schools, nurseries and colleges aren’t included.",
+      "All ages at state primary, secondary and all-through schools with a matching January 2026 census record. Excludes universal infant lunches. Eligibility widened from the start of the 2026/27 school year.",
     source: "Department for Education, January 2026",
     city: () => facts.city.fsm,
-    write: whole,
+    write: tenth,
     split: [25, 45],
     keyNote: "Bigger dots are secondary schools",
   },
