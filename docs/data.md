@@ -36,6 +36,14 @@ For a public build, set `SITE_URL` to the full site address when running `pages.
 
 To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.py --refresh-food` and then `.venv/bin/python pipeline/facts.py`. The download checks all the files before replacing the cached copies. Rebuild the pages or the single file if you use them.
 
+When the full raw cache is unavailable, stage a food-only refresh instead:
+
+```sh
+.venv/bin/python pipeline/refresh_food.py --download --raw /tmp/open-liverpool-food-inputs --output /tmp/open-liverpool-food-snapshot
+```
+
+Both directories must be new. This downloads the eleven food authority extracts, the current Code-Point Open source and the two LSOA geometry files, then compares **every** postcode's relative location and area/ward assignment against the existing published snapshot. If the geography changed, use the normal full rebuild. It regenerates both boroughs' food directories and just the food fields in facts and street data, records source, baseline and output checksums, and installs the six staged files as a directory only when both boroughs succeed. It does not modify the repository or publish anything. Review the generated files, transfer them together into site/data only after validation, and run the food and site tests. Use `--raw` without `--download` to reproduce a staged build with the same private input files.
+
 ## Keep it up to date
 
 ```sh

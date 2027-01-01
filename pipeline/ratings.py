@@ -1,5 +1,6 @@
 """Validate the FSA's daily files and build a local index without publishing street addresses."""
 
+import math
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -9,7 +10,13 @@ from datetime import date
 def records(content, council):
     root = ET.fromstring(content)
     made = date.fromisoformat(root.findtext("Header/ExtractDate"))
-    rows = [{field.tag: field.text for field in entry} for entry in root.iter("EstablishmentDetail")]
+    rows = []
+    for entry in root.iter("EstablishmentDetail"):
+        r = {field.tag: field.text for field in entry}
+        geo = entry.find("Geocode")
+        if geo is not None:
+            r["Geocode"] = {field.tag: field.text for field in geo}
+        rows.append(r)
     if root.findtext("Header/ReturnCode") != "Success" or not rows or len(rows) != int(root.findtext("Header/ItemCount")):
         raise ValueError(f"Incomplete food hygiene file for {council}")
     seen = set()
@@ -74,4 +81,24 @@ def directory(rows, city, kinds):
                 street(r),
             ]
         )
+    return out
+
+
+def locations(rows, postcodes, project):
+    """Locations of public directory records only. A postcode centre is a distinct, approximate fallback."""
+    out = {}
+    for r in rows:
+        postcode = r.get("PostCode")
+        if not postcode or not any((r.get(f"AddressLine{i}") or "").strip() for i in range(1, 5)):
+            continue
+        geo = r.get("Geocode") or {}
+        try:
+            lat, lon = float(geo["Latitude"]), float(geo["Longitude"])
+        except (KeyError, ValueError, TypeError):
+            lat, lon = math.nan, math.nan
+        # UK coordinates only: reject missing, non-finite or placeholder (0, 0) points.
+        if 49 <= lat <= 61 and -9 <= lon <= 3:
+            out[str(r["FHRSID"])] = [round(v) for v in project(lon, lat)]
+        elif (code := postcode.replace(" ", "").upper()) in postcodes:
+            out[str(r["FHRSID"])] = [*postcodes[code], 1]
     return out

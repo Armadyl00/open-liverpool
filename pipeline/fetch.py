@@ -691,9 +691,9 @@ def stations(path):
     )
 
 
-def food(path):
+def food(path, audit=None):
     """Keep the last complete set if any authority is unavailable or its file is incomplete."""
-    unrated, keep = {}, {}
+    unrated, keep, sources = {}, {}, {}
     authorities = get(FOOD, headers={"x-api-version": "2", "accept": "application/json"}).json()["authorities"]
     for a in authorities:
         name = a["Name"]
@@ -706,6 +706,13 @@ def food(path):
         if not count or header.findtext("ReturnCode") != "Success" or int(header.findtext("ItemCount")) != count:
             raise ValueError(f"Incomplete food hygiene file for {name}")
         unrated[name] = [len(re.findall(rb"<RatingValue>Awaiting ?Inspection", body)), count]
+        sources[name] = {
+            "url": url,
+            "sha256": hashlib.sha256(body).hexdigest(),
+            "date": header.findtext("ExtractDate"),
+            "count": count,
+            "waiting": unrated[name][0],
+        }
         if name in NAMES:
             made, _ = ratings.records(body, name)
             target = RAW / f"food_{name}.xml"
@@ -722,6 +729,8 @@ def food(path):
         (staged / path.name).write_text(json.dumps(unrated, indent=1))
         for target in [*keep, path]:
             (staged / target.name).replace(target)
+    if audit is not None:
+        audit.update(sources)
     return {
         target.name: {
             "url": url,

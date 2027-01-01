@@ -499,6 +499,9 @@ dialog .actions { margin-top: 16px; }
 .food .lead a { display: inline-block; margin-left: 12px; font-size: 1rem; }
 .food .cap { margin: 12px 0 24px; }
 .food form { display: grid; grid-template-columns: 2fr 1.2fr 1.1fr 1fr; gap: 14px; }
+.food .food-nearest { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 14px; margin-top: 14px; }
+.food .food-nearest[hidden] { display: none; }
+.food .food-nearest .cap { flex-basis: 100%; margin: 0; }
 .food label { min-width: 0; font-size: 0.94rem; font-weight: 600; }
 .food input, .food select {
   display: block; margin-top: 5px; border: 1px solid var(--field); border-radius: 0; background: #fff;
