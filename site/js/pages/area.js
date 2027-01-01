@@ -166,6 +166,7 @@ function area(code, params) {
       .map(row)
       .join("");
     $(".extra").innerHTML = part === "local" ? localFood(a, street) : part === "homes" ? homeChecks(a.at) : "";
+    if (part === "homes") $(".extra").append(lhaSection(a, postcode));
     main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
   }
   function fill() {

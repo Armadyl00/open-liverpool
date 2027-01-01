@@ -44,6 +44,17 @@ When the full raw cache is unavailable, stage a food-only refresh instead:
 
 Both directories must be new. This downloads the eleven food authority extracts, the current Code-Point Open source and the two LSOA geometry files, then compares **every** postcode's relative location and area/ward assignment against the existing published snapshot. If the geography changed, use the normal full rebuild. It regenerates both boroughs' food directories and just the food fields in facts and street data, records source, baseline and output checksums, and installs the six staged files as a directory only when both boroughs succeed. It does not modify the repository or publish anything. Review the generated files, transfer them together into site/data only after validation, and run the food and site tests. Use `--raw` without `--download` to reproduce a staged build with the same private input files. The public no-postcode address review in `pipeline/food-public-addresses.json` contains the reviewed FSA record links and address/map fingerprints only. When a new substantive no-postcode address appears or a reviewed address/map changes, check the current official FSA public display and update this review before building. Never fill missing postcodes, area or ward codes from other data.
 
+## Local Housing Allowance
+
+The Homes pages use the separate `site/data/lha.js` asset. For a manual annual refresh, download the [DWP England monthly UC rate CSV](https://www.gov.uk/government/publications/universal-credit-local-housing-allowance-rates-2026-to-2027) to `raw/lha-uc.csv` and the [effective BRMA boundary archive](https://www.gov.uk/government/publications/broad-rental-market-area-boundary-data) to `raw/lha-brma.zip`. Use the Code-Point Open snapshot (`raw/codepo.zip`) matching the existing published postcode index.
+
+```sh
+.venv/bin/python pipeline/lha.py
+.venv/bin/python -m pytest tests/test_lha.py
+```
+
+The builder requires every indexed postcode to have the same district and ward in Code-Point Open and exactly one BRMA polygon. It stores the official monthly UC amounts (pence) by BRMA, the BRMAs represented by postcodes in each published area/ward, and exact postcode assignments for mixed areas only, with source checksums. It does not edit any existing statistical snapshot. Do not substitute council-level means or Housing Benefit weekly conversions. On a new rate year, update the source URLs and period in `pipeline/lha.py` and Sources, and review the independent source receipt and tests. Rerun after any postcode geography rebuild.
+
 ## Keep it up to date
 
 ```sh

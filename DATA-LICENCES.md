@@ -60,6 +60,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **OS OpenMap Local** (homes missing from OpenStreetMap, in `homes/`). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026.
 
+**[Universal Credit Local Housing Allowance rates, April 2026 to March 2027](https://www.gov.uk/government/publications/universal-credit-local-housing-allowance-rates-2026-to-2027)** (Department for Work and Pensions) and **[Broad Rental Market Area boundary data, 1 April 2026](https://www.gov.uk/government/publications/broad-rental-market-area-boundary-data)** (HM Revenue & Customs). Open Government Licence v3.0. The postcode join in `lha.js` also uses OS Code-Point Open, credited below.
+
 **OS Code-Point Open** (postcodes, and the middle of each one in `points.js`). Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.
 
 Bundled software: [Leaflet](site/vendor/leaflet-LICENSE.txt) (BSD 2-Clause) and the [Cabin](site/vendor/cabin-OFL.txt) typeface (SIL Open Font Licence).
