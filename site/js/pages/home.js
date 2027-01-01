@@ -396,7 +396,7 @@ const HEADLINES = {
   resale: () =>
     `Homes sold around ${RESALES[resaleSpan].first} typically sold for ${riseWords(cityGet("resale"))} around ${RESALES[resaleSpan].last}. Inflation was ${RESALES[resaleSpan].inflation}%`,
   btl: () => `${cityGet("btl")}% of residential sales were buy-to-lets, company purchases or repossessions`,
-  old: () => `${show("old", cityGet("old"))} of ${borough.name} homes ${MEASURES.old.house}`,
+  old: () => `${show("old", cityGet("old"))} of ${borough.name} homes of known age ${MEASURES.old.house}`,
   giga: () => `${show("giga", cityGet("giga"))} of ${borough.name} homes ${MEASURES.giga.house}`,
   electricity: () => `A typical ${borough.name} home uses ${show("electricity", cityGet("electricity"))} of electricity a year`,
   gas: () => `A typical ${borough.name} home with gas uses ${show("gas", cityGet("gas"))} of it a year`,
@@ -767,7 +767,10 @@ const LISTS = {
     list("Built before 1900", ranked(key, 1)) +
     list(
       "Built since 2000",
-      top5(core.areas, (a) => a.age[4]).map((a) => [placeLink(a, key), whole(a.age[4])]),
+      top5(
+        core.areas.filter((a) => a.age.shares[4] !== null),
+        (a) => a.age.shares[4],
+      ).map((a) => [placeLink(a, key), show("old", a.age.shares[4])]),
     ) +
     divideList(key, writeFor(key)),
   giga: (key) =>

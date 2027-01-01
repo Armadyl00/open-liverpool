@@ -92,8 +92,8 @@ def area_figures(area, extra, core, facts, name):
     for found, place, more in ((here, area["v"], extra), (there, core["city"], facts["city"])):
         found["Homes rented from the council or a housing association"] = f"{whole(place[4])}%"
         found["Homes without a car or van"] = f"{whole(place[2])}%"
-        if more["bill"]:
-            found["Average full council tax bill, 2026/27"] = f"£{more['bill']:,}"
+        if more["bill"] is not None:
+            found["Estimated average council tax bill before discounts, 2026/27"] = f"£{whole(more['bill']):,}"
         found["Crimes recorded in a year"] = f"{more['crimes']:,}"
     return [("Figure", "This area", name)] + [(label, value, there[label]) for label, value in here.items()]
 
