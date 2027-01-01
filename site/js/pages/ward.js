@@ -79,6 +79,7 @@ function ward(code, params) {
       crimes: `${v} of the ${city} crimes police recorded in ${borough.name} from ${WHEN.crimes}.`,
       price: `A typical home sold for ${v}, compared with ${city} across ${borough.name}, from ${WHEN.sales}.`,
       resale: `${homesResold(resold(w.x)[1])} sold in ${RESALES[resaleSpan].from} and again in ${RESALES[resaleSpan].to} typically sold for ${riseWords(resold(w.x)[0])}. Across ${borough.name} it was ${riseWords(cityGet(key))}. Inflation over that time was ${RESALES[resaleSpan].inflation}%.`,
+      old: `An estimated ${v} of homes in this ward were built before 1900, compared with ${city} across ${borough.name}.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
       flood: `${number(w.x.flood)} addresses are at medium or high risk of flooding. That is ${v} for each postcode, compared with ${city} across ${borough.name}. ${MEASURES.flood.explain}`,
@@ -191,7 +192,6 @@ function rangeSentence(w, key) {
     fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range}${w.x.areas.length === 1 ? "" : " in each area"}. ${borough.name} had ${city}.`,
     electricity: `Electricity used by a typical home in 2025: ${range}. Across ${borough.name} it was ${city}.`,
     gas: `Gas used by a typical home with gas in the year to mid-May 2026: ${range}. Across ${borough.name} it was ${city}.`,
-    old: `Homes built before 1900: ${range}. Across ${borough.name} it is ${city}.`,
     fuel: `Homes in fuel poverty in 2024: ${range}. Across ${borough.name} it was ${city}.`,
   };
   const listed = w.x.areas.length === 1 ? "The one small area" : `The ${areaCount(w)}`;
@@ -219,7 +219,8 @@ function wardFigures(w, keys) {
     if (key === "hurt")
       return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalHurt(core.wards))} in a typical ward`];
     const counted = ["take", "bets"].includes(key);
-    const name = key === "crime" ? `${MEASURES[key].name}<small>${WHEN.outcomes}</small>` : MEASURES[key].name;
+    const note = { crime: WHEN.outcomes, old: "Ward estimate" }[key];
+    const name = MEASURES[key].name + (note ? `<small>${note}</small>` : "");
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };
   const rows = keys.map(row);
