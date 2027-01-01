@@ -1359,7 +1359,7 @@ def census_2011(city):
 
 def ranks_and_years(city):
     """Each area's place among all areas in England for deprivation, and the city's typical price each year."""
-    imd = {r["LSOA code (2021)"]: r for r in build.table(RAW / "imd.xlsx", "IoD2025 IMD", "LSOA code")}
+    imd = {r["LSOA code (2021)"]: r for r in build.table(RAW / "imd.xlsx", "IMD25", "LSOA code")}
     rank = next(k for k in next(iter(imd.values())) if "Rank" in k)
     city.out["rank"], city.out["ranked"] = [int(imd[a["c"]][rank]) for a in city.areas], len(imd)
     years, local = defaultdict(list), defaultdict(list)

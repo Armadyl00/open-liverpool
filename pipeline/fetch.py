@@ -12,6 +12,7 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter, defaultdict
+from itertools import chain
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -808,6 +809,56 @@ PARTS = {
 }
 
 
+def validate_workbook(path):
+    """Check the named tables and the geographic keys used by the build."""
+    name = path.name
+    if name == "life_expectancy.xlsx":
+        keys = ("Period", "Area code", "Sex")
+        excluded = {(r["Area code"], r["Sex"]) for r in table(path, "4", "Period", keys)}
+        rows = table(path, "1", "Period", (*keys, "LE", "LCI", "UCI", "LE imputed"))
+        seen = Counter((r["Area code"], r["Sex"]) for r in rows)
+        if (RAW / "msoa.csv").exists():
+            with (RAW / "msoa.csv").open(encoding="utf-8") as source:
+                areas = {r["msoa"] for r in csv.DictReader(source)}
+        else:
+            areas = {code for _, code, _ in output_areas(with_msoa=True).values()}
+        expected = {(code, sex) for code in areas for sex in ("Male", "Female")}
+        if not expected or any(seen[key] != 1 for key in expected - excluded):
+            raise ValueError("Incomplete life expectancy coverage")
+        return
+    electricity = name.startswith("electricity")
+    if name.endswith("_bills.xlsx"):
+        title = "2.2.3" if electricity else "2.3.3"
+        bill = "Overall: Bill (Pounds)" if electricity else "Overall: Bill (pounds)"
+        rows = table(path, title, "Year", ("Year", "Region", bill))
+        if not any(r.get("Region") == "Merseyside & North Wales" and r.get(bill) for r in rows):
+            raise ValueError("Missing regional bill coverage")
+        return
+    if name.endswith("_councils.xlsx"):
+        column = "Median consumption (kWh per meter): " + ("All Domestic" if electricity else "Domestic")
+        rows = table(path, "2025", "Code", (column,))
+        expected = {*CODES, ENGLAND}
+        code = "Code"
+    else:
+        expected = {r["LSOA21CD"] for r in shapes("lsoa_wgs84.json")}
+        if name == "imd.xlsx":
+            code = "LSOA code (2021)"
+            rows = table(path, "IMD25", code)
+            first = next(rows, {})
+            if not all(any(label in column for column in first) for label in ("IMD) Rank", "IMD) Decile")):
+                raise ValueError("Missing IMD rank or decile")
+            rows = chain([first], rows)
+        elif name == "fuel.xlsx":
+            code = "LSOA Code"
+            rows = table(path, "Table 4", code, ("Number of households", "Number of households in fuel poverty"))
+        else:
+            code = "LSOA code"
+            rows = table(path, "2025", code, ("Number of meters", "Median consumption (kWh per meter)"))
+    seen = Counter(r.get(code) for r in rows)
+    if not expected or any(seen[key] != 1 for key in expected):
+        raise ValueError(f"Incomplete or duplicate geographic coverage in {name}")
+
+
 def validate_archive(path):
     name = path.name
     with zipfile.ZipFile(path) as archive:
@@ -815,18 +866,7 @@ def validate_archive(path):
             raise ValueError("failed archive checksum")
         files = {item.filename for item in archive.infolist() if item.file_size}
         if path.suffix == ".xlsx":
-            sheet, key = {
-                "fuel.xlsx": ("Table 4", "LSOA Code"),
-                "imd.xlsx": ("IMD25", "LSOA code"),
-                "life_expectancy.xlsx": ("1", "Period"),
-                "electricity_bills.xlsx": ("2.2.3", "Year"),
-                "gas_bills.xlsx": ("2.3.3", "Year"),
-                **{f"{kind}_areas.xlsx": ("2025", "LSOA code") for kind in ("gas", "electricity")},
-                **{f"{kind}_councils.xlsx": ("2025", "Code") for kind in ("gas", "electricity")},
-            }[name]
-            sheets = ET.fromstring(archive.read("xl/workbook.xml")).findall(".//{*}sheet")
-            if sheet not in {s.get("name") for s in sheets} or not any(table(path, sheet, key)):
-                raise ValueError(f"missing table {sheet} or {key} rows")
+            validate_workbook(path)
         elif name.startswith("ts"):
             levels = {"ltla"} if path.stem in {"ts024", "ts037asp"} else {"lsoa", "ltla"}
             if path.stem in {"ts001", "ts045", "ts052", "ts054"}:
@@ -922,10 +962,15 @@ def save_manifest(log):
         staged.replace(RAW / staged.name)
 
 
+def validation_version(name):
+    # Earlier workbook validation relied on tab position. Recheck those receipts once.
+    return 2 if name.endswith(".xlsx") else 1
+
+
 def record(path, url, log):
     entry = {"url": url, "fetched": str(datetime.date.today()), **fingerprint(path)}
     if path.name in SOURCES:
-        entry["validated"] = True
+        entry["validated"] = validation_version(path.name)
     log[path.name] = entry
     save_manifest(log)
 
@@ -944,9 +989,9 @@ def main():
         # Older manifests predate format checks and sometimes omit the two FSA extracts.
         changed = False
         for name in SOURCES:
-            if (RAW / name).exists() and not log[name].get("validated"):
+            if (RAW / name).exists() and log[name].get("validated") != validation_version(name):
                 validate_source(RAW / name)
-                log[name]["validated"] = True
+                log[name]["validated"] = validation_version(name)
                 changed = True
         for council in NAMES:
             path = RAW / f"food_{council}.xml"
