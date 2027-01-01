@@ -11,7 +11,6 @@ import argparse
 import csv
 import datetime
 import json
-import math
 import re
 import shutil
 import statistics
@@ -35,7 +34,7 @@ RAIL = "https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usag
 COVERAGE = "https://www.ofcom.org.uk/phones-and-broadband/coverage-and-speeds/infrastructure-research"
 SPILLS = "https://www.data.gov.uk/api/action/package_show?id=19f6064d-7356-466f-844e-d20ea10ae9fd"
 LATEST_SALES = fetch.PRICES.format("monthly-update-new-version")
-CPI = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data"
+CPI = fetch.CPI
 
 read = lambda name: (ROOT / name).read_text(encoding="utf-8")
 date = lambda text: datetime.datetime.strptime(text, "%d %B %Y").date()
@@ -337,10 +336,12 @@ def apply():
         "betting": "gambling.csv",
     }
     stale = [file for k, file in files.items() if now[k] != periods.NOW[k]]
+    if now["sales"] != periods.NOW["sales"]:
+        stale.append("cpi.json")
     raw = ROOT / "raw"
     kept = Path(tempfile.mkdtemp(prefix="kept-", dir=ROOT / "raw"))
-    # Fetch also upgrades caches from before the police map points and ONS ward lookup.
-    saved = {*stale, *(p.name for p in raw.glob("food_*")), "manifest.json", "crime.csv", "oa_wards.csv"}
+    # Fetch also upgrades caches from before the police map points, ONS ward lookup and monthly CPI.
+    saved = {*stale, *(p.name for p in raw.glob("food_*")), "manifest.json", "crime.csv", "oa_wards.csv", "cpi.json"}
     absent = {name for name in saved if not (raw / name).exists()}
     try:
         for name in saved - absent:

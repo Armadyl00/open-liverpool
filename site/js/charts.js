@@ -92,19 +92,29 @@ const business = ([name, , , id]) =>
 // The three comparisons side by side, then houses and flats in each.
 function resaleTables({ twice }) {
   const spans = Object.entries(RESALES);
+  const hasReal = spans.every(([span]) => !twice[span].all || twice[span].all[3] != null);
+  const headers = [
+    "Same homes resold",
+    "Typical change",
+    hasReal ? "Period CPI" : "Inflation",
+    hasReal ? "Median real change" : "After inflation",
+    "Homes",
+  ];
   const periods = grid(
-    ["Same homes resold", "Typical change", "Period CPI", "Median real change", "Homes"],
+    headers,
     spans.map(([span, { label, inflation }]) => {
       const [change, homes, , realPct] = twice[span].all || [null, 0];
-      const real =
-        change === null ? "" : signed(realPct ?? afterInflation(change, inflation));
+      const real = change === null ? "" : signed(realPct ?? afterInflation(change, inflation));
       return [label, `<b>${show("resale", change)}</b>`, signed(inflation), real, number(homes)];
     }),
   );
   const kinds = ([span, { label, from, to }]) =>
     `<details${span === resaleSpan ? " open" : ""}><summary>Houses and flats, ${label}</summary>
       <p class="cap">Homes sold in ${from} and again in ${to}.</p>${resaleKinds(twice[span])}</details>`;
-  return `<div class="resales">${periods}<p class="cap">“Median real change” is the median real change in matched homes, using each transaction’s own CPI month rather than the period-wide CPI benchmark; it summarises the group rather than any individual home. The homes aren’t all the same in each row, so the two shorter periods don’t add up to the longest one.</p>
+  const realNote = hasReal
+    ? "“Median real change” is the median real change in matched homes, using each transaction’s own CPI month rather than the period-wide CPI benchmark; it summarises the group rather than any individual home. "
+    : "“After inflation” applies the period-wide CPI benchmark to the typical change; it is not a transaction-month median. ";
+  return `<div class="resales">${periods}<p class="cap">${realNote}The homes aren’t all the same in each row, so the two shorter periods don’t add up to the longest one.</p>
     ${spans.map(kinds).join("")}</div>`;
 }
 function resaleKinds(found) {

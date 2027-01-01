@@ -32,6 +32,7 @@ WARD_SEATS = f"{ARC}/WD26_PCON24_LAD26_CTYUA26_UK_LU/FeatureServer/0/query"
 SEATS = f"{ARC}/Westminster_Parliamentary_Constituencies_July_2024_Boundaries_UK_BFC/FeatureServer/0/query"
 COUNCILLORS = "https://opencouncildata.co.uk/csv2.php"
 MEMBERS = "https://members-api.parliament.uk/api/Location/Constituency/Search"
+CPI = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data"
 GOV = "https://assets.publishing.service.gov.uk/media"
 NAMES = [p.name for p in PLACES.values()]
 CODES = [p.code for p in PLACES.values()]
@@ -837,9 +838,17 @@ def seats(path):
     path.write_text(json.dumps(shapes), encoding="utf-8")
 
 
+def cpi(path):
+    """Fetch and validate ONS monthly CPI series D7BT for transaction-month real-change calculations."""
+    series = get(CPI).json()
+    periods.parse_cpi(series)
+    path.write_text(json.dumps(series), encoding="utf-8")
+
+
 # Files made from part of a much larger source.
 PARTS = {
     "sales.csv": (sales, PRICES),
+    "cpi.json": (cpi, CPI),
     "oa_wards.csv": (census_wards, OA_WARDS),
     "population.csv": (population, POPULATION),
     "claimants.csv": (claimants, CLAIMANTS),
