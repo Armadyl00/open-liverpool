@@ -267,19 +267,33 @@ def save(path, head, rows):
         staged.replace(path)
 
 
+def strong_etag(headers):
+    """Only a quoted strong HTTP entity tag can identify a representation."""
+    tag = headers.get("ETag", "").strip()
+    return tag if re.fullmatch(r'"[^"\r\n]*"', tag) else None
+
+
 def sales(path):
     """Sales in each borough. House numbers are only used to find homes that sold twice, and never reach the site."""
+    annual_sources = {}
 
     def rows():
         for year in PRICE_YEARS:
-            with get(PRICES.format(year), stream=True) as r:
+            url = PRICES.format(year)
+            # Compare the same representation on a later HEAD request.
+            with get(url, stream=True, headers={"Accept-Encoding": "identity"}) as r:
+                if r.status_code != 200:
+                    raise ValueError(f"Incomplete annual sales response for {year}")
+                receipt = {"url": url, "etag": strong_etag(r.headers), "last_modified": r.headers.get("Last-Modified")}
                 r.encoding = "utf-8"
                 for x in csv.reader(r.iter_lines(chunk_size=1 << 20, decode_unicode=True)):
                     if (council := x[12].title()) in NAMES:
                         yield [x[1], x[2][:10], x[3], x[4], x[14], x[5], x[7], x[8], x[9], council]
+                annual_sources[str(year)] = receipt
             print("sold prices", year)
 
     save(path, ["price", "date", "postcode", "type", "category", "new", "number", "flat", "street", "council"], rows())
+    return annual_sources
 
 
 def census_wards(path):
@@ -1160,8 +1174,10 @@ def validation_version(name):
     return 2 if name in CENSUS_HISTORY or name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
 
 
-def record(path, url, log):
+def record(path, url, log, annual_sources=None):
     entry = {"url": url, "fetched": str(datetime.date.today()), **fingerprint(path)}
+    if annual_sources is not None:
+        entry["annual_sources"] = annual_sources
     if path.name in SOURCES:
         entry["validated"] = validation_version(path.name)
     log[path.name] = entry
@@ -1225,11 +1241,14 @@ def main():
                 cached = {r["code"] for r in csv.DictReader(f)}
             missing_wards = any(p["WD26CD"] not in cached for p in shapes("wards.json"))
         if refresh or missing_food or missing_wards or not path.exists() or local_only or (make is crime and old_crime(path)):
+            annual_sources = None
             if make is food:
                 log.update(food(path))
             else:
-                make(path)
-            record(path, url, log)
+                result = make(path)
+                if make is sales:
+                    annual_sources = result
+            record(path, url, log, annual_sources)
         print(f"{name:22} {path.stat().st_size:>11,}")
 
 
