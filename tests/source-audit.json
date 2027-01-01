@@ -1,153 +1,39 @@
 {
-  "source": "https://www.gov.uk/government/statistical-data-sets/road-safety-open-data",
-  "vintage": "2023\u20132025, Liverpool and Sefton, roads.csv",
-  "sha256": "7d0f7e8fd9da0579ada37555948293ae158fd3713ff20d57cc466120b2cc81c9",
+  "source": "https://www.nomisweb.co.uk/datasets/pestoa2021",
+  "vintage": "Mid-2025 on May 2026 ward boundaries, population.csv",
+  "sha256": "36a0bd51126694f7d7e6c010d5cbb67dc82f8a48fc46496969c6078fab52bcdc",
   "tests": [
-    "tests/test_roads.py::test_published_road_users",
-    "tests/test_roads.py::test_road_user_codes"
+    "tests/test_population.py::test_ward_estimates_match_output_area_totals",
+    "tests/test_population.py::test_ward_group_requires_complete_matching_estimates"
   ],
   "changes": {
-    "liverpool": {
-      "facts.areas.hurtWho": {
-        "changed": [
-          "E01006541",
-          "E01006542",
-          "E01006544",
-          "E01006546",
-          "E01006547",
-          "E01006548",
-          "E01006553",
-          "E01006558",
-          "E01006566",
-          "E01006570",
-          "E01006571",
-          "E01006573",
-          "E01006585",
-          "E01006590",
-          "E01006593",
-          "E01006596",
-          "E01006612",
-          "E01006616",
-          "E01006622",
-          "E01006627",
-          "E01006640",
-          "E01006657",
-          "E01006660",
-          "E01006662",
-          "E01006663",
-          "E01006672",
-          "E01006674",
-          "E01006675",
-          "E01006678",
-          "E01006690",
-          "E01006692",
-          "E01006703",
-          "E01006710",
-          "E01006716",
-          "E01006721",
-          "E01006722",
-          "E01006725",
-          "E01006726",
-          "E01006727",
-          "E01006734",
-          "E01006747",
-          "E01006756",
-          "E01006757",
-          "E01006759",
-          "E01006760",
-          "E01006776",
-          "E01006778",
-          "E01006783",
-          "E01033760",
-          "E01033762",
-          "E01034401",
-          "E01034405"
-        ],
-        "sha256": "7a7c859db6f75b1c27e69bfe40e12061298e1048c80075a54808d81c1f27f839"
-      },
-      "facts.city.hurtBadlyWho": {
-        "changed": [
-          "city"
-        ],
-        "sha256": "c26dabe051ba1cc856475c42ec5d5578069d41434e28ce0842504355a73c3b94"
-      },
-      "facts.city.hurtWho": {
-        "changed": [
-          "city"
-        ],
-        "sha256": "c777e769d7b3e0cbb825ae77d60228a6dc88c9a17f9a0be8e70e923426aeff55"
-      },
-      "facts.wards.hurtWho": {
-        "changed": [
-          "E05015279",
-          "E05015281",
-          "E05015282",
-          "E05015283",
-          "E05015287",
-          "E05015288",
-          "E05015291",
-          "E05015293",
-          "E05015295",
-          "E05015296",
-          "E05015297",
-          "E05015300",
-          "E05015302",
-          "E05015308",
-          "E05015309",
-          "E05015311",
-          "E05015314",
-          "E05015315",
-          "E05015316",
-          "E05015318",
-          "E05015319",
-          "E05015320",
-          "E05015322",
-          "E05015323",
-          "E05015327",
-          "E05015328",
-          "E05015331",
-          "E05015332",
-          "E05015334",
-          "E05015335",
-          "E05015336",
-          "E05015337",
-          "E05015338"
-        ],
-        "sha256": "4a7172e2c457f5b6ad7a5ba498fbe3fc78af52d70b88dda89a4492bebb02b326"
-      }
-    },
     "sefton": {
-      "facts.areas.hurtWho": {
+      "facts.wards.residents": {
         "changed": [
-          "E01006964",
-          "E01006995",
-          "E01007000",
-          "E01007026",
-          "E01007086"
-        ],
-        "sha256": "8b184c5ed870fde9f49a7ea2a4cee265af2587a842c1f3438982d6d6e0cb4871"
-      },
-      "facts.city.hurtBadlyWho": {
-        "changed": [
-          "city"
-        ],
-        "sha256": "b25fa4127e4e4347808751d7c95e7a6d79803ce81685a7bf3251583188ec34ce"
-      },
-      "facts.city.hurtWho": {
-        "changed": [
-          "city"
-        ],
-        "sha256": "3057cf8c4459ac56474b7a3ccfe2472dba0d2b763b95baba2138427eb95f7dc4"
-      },
-      "facts.wards.hurtWho": {
-        "changed": [
+          "E05016325",
+          "E05016326",
+          "E05016327",
+          "E05016328",
           "E05016329",
+          "E05016330",
+          "E05016331",
+          "E05016332",
+          "E05016333",
+          "E05016334",
+          "E05016335",
           "E05016336",
           "E05016337",
+          "E05016338",
+          "E05016339",
+          "E05016340",
+          "E05016341",
           "E05016342",
-          "E05016345"
+          "E05016343",
+          "E05016344",
+          "E05016345",
+          "E05016346"
         ],
-        "sha256": "227a71f57526d91fdf846cda36d4a3af1105109ad45c6df1a8e1cd0a86e748d3"
+        "sha256": "88c9937343dc1886eeb2c4e7bf71d7ae8821c2d06769e21ad791147fde50387a"
       }
     }
   }

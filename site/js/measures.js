@@ -39,7 +39,6 @@ const PLACES = {
     profiles:
       "https://www.sefton.gov.uk/your-council/plans-policies/business-intelligence-insight-performance/sefton-ward-profiles-local-insight/",
     profilesNote: "add up the small areas that fit each ward best. We don’t, so the two won’t always match.",
-    residents: "ONS has no estimates yet for Sefton’s wards, which changed in May 2026, so those have no rate. ",
     busy: "the middle of Southport",
     tries: ["Lord Street", "South Road", "Chapel Lane"],
   },

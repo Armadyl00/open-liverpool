@@ -360,15 +360,12 @@ def people(city):
 
 
 def residents(city):
-    """How many people live in each place now, by ONS estimate. Only crime rates use this: the rest is from the Census.
-
-    A ward has None until ONS publishes an estimate for it, as with those Sefton elected its council by in May 2026.
-    """
+    """Use ONS mid-year estimates for crime rates. Census measures keep their own bases."""
     found = {r["code"]: r for r in rows("population.csv")}
     city.out["city"] |= {"residents": int(found[CITY]["people"]), "residentsYear": int(found[CITY]["year"])}
     for places in ("areas", "wards"):
         for place, x in zip(getattr(city, places), city.out[places], strict=True):
-            x["residents"] = int(found[place["c"]]["people"]) if place["c"] in found or places == "areas" else None
+            x["residents"] = int(found[place["c"]]["people"])
 
 
 def claimants(city):

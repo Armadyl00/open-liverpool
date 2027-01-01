@@ -306,23 +306,25 @@ def shapes(file):
 
 
 def population(path):
-    """Everyone living in each borough, ward and small area, from the latest ONS mid-year estimates.
-
-    ONS had no estimates for Sefton's 2026 wards in December 2026. Those wards are left out, never worked out from others.
-    """
+    """ONS mid-year estimates on the same ward and LSOA boundaries as the site."""
     every = {"date": "latest", "gender": 0, "c_age": 200, "measures": 20100, "select": "DATE_NAME,GEOGRAPHY_CODE,OBS_VALUE"}
     found = {}
     for borough in PLACES.values():
         wards = [p["WD26CD"] for p in shapes("wards.json") if p["LAD26CD"] == borough.code]
         areas = [p["LSOA21CD"] for p in shapes("lsoa_wgs84.json") if p["LSOA21NM"].startswith(f"{borough.name} ")]
-        for places in ([borough.code], wards, areas):
-            sent = csv.DictReader(io.StringIO(get(POPULATION, params=every | {"geography": ",".join(places)}).text))
-            rows = {r["GEOGRAPHY_CODE"]: (r["DATE_NAME"], int(r["OBS_VALUE"])) for r in sent}
-            if places is wards and not rows:
-                print(f"ONS has no population estimates yet for the wards of {borough.name}")
-                continue
+        if len(set(wards)) != borough.wards or len(set(areas)) != borough.areas:
+            raise ValueError(f"Incomplete boundary codes for {borough.name}")
+        # Individual ward codes can select an older geography. Request the May 2026 group.
+        for places, selector in (([borough.code], borough.code), (wards, borough.code + "TYPE183"), (areas, ",".join(areas))):
+            sent = csv.DictReader(io.StringIO(get(POPULATION, params=every | {"geography": selector}).text))
+            rows = {}
+            for row in sent:
+                code = row["GEOGRAPHY_CODE"]
+                if code in rows:
+                    raise ValueError(f"Duplicate population estimate for {code}")
+                rows[code] = row["DATE_NAME"], int(row["OBS_VALUE"])
             if set(rows) != set(places):
-                raise ValueError("ONS population estimates don't cover every place")
+                raise ValueError(f"ONS population codes do not match the boundaries of {borough.name}")
             found |= rows
             if sum(people for _, people in rows.values()) != found[borough.code][1]:
                 raise ValueError("ONS population estimates disagree with each other")
@@ -839,7 +841,13 @@ def main():
         if make in (stations, schools) and path.exists():
             with path.open(encoding="utf-8") as f:
                 local_only = all(row["council"] in NAMES for row in csv.DictReader(f))
-        if refresh or missing_food or not path.exists() or local_only or (make is crime and old_crime(path)):
+        # Old population extracts could omit every ward in a borough.
+        missing_wards = False
+        if make is population and path.exists():
+            with path.open(encoding="utf-8") as f:
+                cached = {r["code"] for r in csv.DictReader(f)}
+            missing_wards = any(p["WD26CD"] not in cached for p in shapes("wards.json"))
+        if refresh or missing_food or missing_wards or not path.exists() or local_only or (make is crime and old_crime(path)):
             if make is food:
                 log.update(food(path))
             else:
