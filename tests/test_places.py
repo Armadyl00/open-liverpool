@@ -190,7 +190,11 @@ def test_businesses_with_a_hidden_address_are_nowhere():
     if not path.exists():
         pytest.skip("run pipeline/fetch.py first")
     rows = [{f.tag: f.text for f in e} for e in ET.parse(path).iter("EstablishmentDetail")]
-    hidden = {int(r["FHRSID"]) for r in rows if not r.get("PostCode")}
+    hidden = {
+        int(r["FHRSID"])
+        for r in rows
+        if not r.get("PostCode") and not any((r.get(f"AddressLine{i}") or "").strip() for i in range(1, 5))
+    }
     shown = {p[3] for p in data("sefton/food")["places"]} | {s[3] for k in ("low", "old") for s in city[k]}
     shown |= {s[3] for x in facts["areas"] for s in x["shops"]} | set(city["pending"])
     assert hidden and not hidden & shown

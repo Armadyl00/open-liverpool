@@ -1,0 +1,521 @@
+{
+  "reviewed": "2027-01-01",
+  "source": "https://ratings.food.gov.uk/open-data",
+  "extracts": {
+    "Liverpool": {
+      "date": "2027-01-01",
+      "sha256": "822c8964c0d8533b1b1f93b9d25c602caef467bfbaa191de7e4fdb78ead0c96a"
+    },
+    "Sefton": {
+      "date": "2027-01-01",
+      "sha256": "ed49d5142ec2ec209735638dd769f7a23ad86f86459a4415e1e582d98dca6815"
+    }
+  },
+  "records": {
+    "Liverpool": [
+      {
+        "id": 496311,
+        "source": "https://ratings.food.gov.uk/business/496311",
+        "source_fingerprint": "447cb746f982be025f66599d05395ba59ab4b52a52ef1c51df1e154dddb5d824",
+        "map_fingerprint": "3e096886a24e17efbcbd5d40f987032725e2864dc85536408875f220ec099c62"
+      },
+      {
+        "id": 497393,
+        "source": "https://ratings.food.gov.uk/business/497393",
+        "source_fingerprint": "4ebc7a2d07c0efee9066e8ab65e9a12c0f7b5838f061b6148d67c2bb1dbd0b3d",
+        "map_fingerprint": "67866f70dc1e24ccff09495948262868c9e9f7bafc56c55e74366835c4d80fae"
+      },
+      {
+        "id": 497630,
+        "source": "https://ratings.food.gov.uk/business/497630",
+        "source_fingerprint": "f82d38bce5ef2c9d4ce5b7dbffff8e98b50ee56d09d2117454ec7cfc68be8680",
+        "map_fingerprint": "5b69d825194fcc051178f7716e8ca866aa143038822c3940a8906bc763560acb"
+      },
+      {
+        "id": 497944,
+        "source": "https://ratings.food.gov.uk/business/497944",
+        "source_fingerprint": "a8025416de4434d48ea98bef627d8524efe159ae9864cc5733d5d3ea069d118b"
+      },
+      {
+        "id": 498503,
+        "source": "https://ratings.food.gov.uk/business/498503",
+        "source_fingerprint": "bd77bd95ca02dd373e1d29f3d6964475c2c3f11f0768bc0fab3663b352f8b2e1",
+        "map_fingerprint": "5b69d825194fcc051178f7716e8ca866aa143038822c3940a8906bc763560acb"
+      },
+      {
+        "id": 606068,
+        "source": "https://ratings.food.gov.uk/business/606068",
+        "source_fingerprint": "8b39953e143a9a1e86a1f1c95366aed938e461ffa333d350de2033a44a9c5428",
+        "map_fingerprint": "3e096886a24e17efbcbd5d40f987032725e2864dc85536408875f220ec099c62"
+      },
+      {
+        "id": 683833,
+        "source": "https://ratings.food.gov.uk/business/683833",
+        "source_fingerprint": "27e0c1f7fe910c18944ca9ebec78060919370be6215973b408f5f0366eebe3d9"
+      },
+      {
+        "id": 779710,
+        "source": "https://ratings.food.gov.uk/business/779710",
+        "source_fingerprint": "82cf47bc064df5a37642ce9cb3b74c68c7e04f43ece1532ba76dd5135b9b63d8",
+        "map_fingerprint": "5b69d825194fcc051178f7716e8ca866aa143038822c3940a8906bc763560acb"
+      },
+      {
+        "id": 1219302,
+        "source": "https://ratings.food.gov.uk/business/1219302",
+        "source_fingerprint": "576a0d4c91a01747f41479fd63e459a37bcf3f3cb0e4c3595eff8c75162da8de",
+        "map_fingerprint": "fd769f7e98ab1bd5d83ce56435f35492cbc51f21067f4832dbdd51a929bd02f1"
+      },
+      {
+        "id": 1243649,
+        "source": "https://ratings.food.gov.uk/business/1243649",
+        "source_fingerprint": "896684189cec86fb6c667d66ce18747e9e2b24a6c142eba6fdadd6c212e8df73"
+      },
+      {
+        "id": 1243835,
+        "source": "https://ratings.food.gov.uk/business/1243835",
+        "source_fingerprint": "55c550e8005bdf1371102b078e6aa1de8f80d6d01a157103e0299cf3f28bc044",
+        "map_fingerprint": "8644dd89bc46046b434b06a3b1e1feb8f2baa68e2c5217227500d7b95389ac3a"
+      },
+      {
+        "id": 1244154,
+        "source": "https://ratings.food.gov.uk/business/1244154",
+        "source_fingerprint": "9726e06f3f6c5bb1a542e0c3b77cc9bac739dca5e9430fdcf77900827684cf07",
+        "map_fingerprint": "a2db981205f19312589d5e5a03600d915bf346956bf3dc016039c4a56e35fb38"
+      },
+      {
+        "id": 1319517,
+        "source": "https://ratings.food.gov.uk/business/1319517",
+        "source_fingerprint": "6798d9aae0880d8b67aad527559ca78ca34d2b939a8e9060a6b444a72f1df08d"
+      },
+      {
+        "id": 1345471,
+        "source": "https://ratings.food.gov.uk/business/1345471",
+        "source_fingerprint": "fbce10c5d369e48f84bfef82ea40f8b5eeca8c2fba7120d4da6770a317155e47",
+        "map_fingerprint": "a48c85b758b158606541da3593c014670a9baa97c1e970ee42a7b88385cb8809"
+      },
+      {
+        "id": 1381907,
+        "source": "https://ratings.food.gov.uk/business/1381907",
+        "source_fingerprint": "e426b5aa668b2deca23ef9fb7e8628fee01018e904d192c49003efeb735a02f4"
+      },
+      {
+        "id": 1402401,
+        "source": "https://ratings.food.gov.uk/business/1402401",
+        "source_fingerprint": "c13963e16db50f61da7de0e0fa6e78896a6202d2aa6a611b646011e0e969e2f0",
+        "map_fingerprint": "66d03c902019262b94beb92d194a57696a72ce5c1d1e2c3a86558e36aab604f0"
+      },
+      {
+        "id": 1418638,
+        "source": "https://ratings.food.gov.uk/business/1418638",
+        "source_fingerprint": "65f18b4fb15b19f8a98f2f082a755fe8f785aca34ef79575b9e6466a9310c8a3",
+        "map_fingerprint": "7e205de0fade45204129a2df519f00cf630841607331453a5cb49ccc08e4cb12"
+      },
+      {
+        "id": 1418645,
+        "source": "https://ratings.food.gov.uk/business/1418645",
+        "source_fingerprint": "3c8f3aa920ed5898cc1e9d827207bcc1cf086d2fc71595008febbf15daccf7ca",
+        "map_fingerprint": "0b933463fc4039167d1f03fe991b460e6b732d624f4387fbf23ba3cb76526fa0"
+      },
+      {
+        "id": 1495175,
+        "source": "https://ratings.food.gov.uk/business/1495175",
+        "source_fingerprint": "ce78ac5713b53a5512b4509f49a948bd522632599ae25dfa8ac802ea5e139bfb",
+        "map_fingerprint": "25929ccbb5b144c647935bcbf6690fbf013b059db9459819dcc255f4e95e5e6a"
+      },
+      {
+        "id": 1495195,
+        "source": "https://ratings.food.gov.uk/business/1495195",
+        "source_fingerprint": "24d255ae52b6ca6d013d0327013dd3f3ec1d60aff116f52737f71c504ed3fb38",
+        "map_fingerprint": "7ceb401ad417bc64a1df956db74b5d8ab9e7aad7d2eee2eb5ee3509df961c47a"
+      },
+      {
+        "id": 1520198,
+        "source": "https://ratings.food.gov.uk/business/1520198",
+        "source_fingerprint": "11e297839e246ed2387052831b5ea8740566ddd3b05681f53e5f421760e6b9d5",
+        "map_fingerprint": "a3c97bab59547b3c0e4e7932382e8c7cf4782efb394b141bf0ed758a98c3bf09"
+      },
+      {
+        "id": 1550780,
+        "source": "https://ratings.food.gov.uk/business/1550780",
+        "source_fingerprint": "361c514da6a6e965dbf019e33231194b6da9bc8a402d79565d768694939b10e9",
+        "map_fingerprint": "3ea6d1c98c590308938094f28d389f388fa7e8563a468cb6694d07a764cf7997"
+      },
+      {
+        "id": 1582070,
+        "source": "https://ratings.food.gov.uk/business/1582070",
+        "source_fingerprint": "3735cefaebcd15a1480848b83ac6d3ebd7f2672d6dcee6f946e553cd44f641b0",
+        "map_fingerprint": "b007d966bf369ca9b4f5a025fa9d477002c783170118aaef760f5669eeb26abc"
+      },
+      {
+        "id": 1589119,
+        "source": "https://ratings.food.gov.uk/business/1589119",
+        "source_fingerprint": "97d329104aa07ff712fb30458050f60efbf7bca15d4c365ccb9b323a71bf1c4c",
+        "map_fingerprint": "c61b19f2ebd6abd95582be5e8a568eb0c2b4c0af5bf47a5fd324574c937321ec"
+      },
+      {
+        "id": 1625834,
+        "source": "https://ratings.food.gov.uk/business/1625834",
+        "source_fingerprint": "bee842e2bcab30da42ebdc69844e6df1abff72ee4239e808264f62a9fe2f8027",
+        "map_fingerprint": "7ceb401ad417bc64a1df956db74b5d8ab9e7aad7d2eee2eb5ee3509df961c47a"
+      },
+      {
+        "id": 1630840,
+        "source": "https://ratings.food.gov.uk/business/1630840",
+        "source_fingerprint": "bcc0da0a8c2c8e97cf3c46f9acf49a80be1e505bcd372cf6386d8a8f141e619c",
+        "map_fingerprint": "3dde74fa0f02c475134ddb4c4dde42b32b82c3fe16305aaf78bf14dfeaea9a96"
+      },
+      {
+        "id": 1677562,
+        "source": "https://ratings.food.gov.uk/business/1677562",
+        "source_fingerprint": "27591386c0e208e6899f42b4cdb9fcc431f3019b141cfb6a9d2bdc26e478996d",
+        "map_fingerprint": "d387b8e868536b08bd405fe317fe65761c4289ac926ead5b72d927ce39eb481e"
+      },
+      {
+        "id": 1677578,
+        "source": "https://ratings.food.gov.uk/business/1677578",
+        "source_fingerprint": "f6e585886a098f7579100e41676bbee26334baca595124717fe5738589978bcd",
+        "map_fingerprint": "53cc673f0cd24eed64355504b6159a25af571f4198b2df372f55bae1028af468"
+      },
+      {
+        "id": 1693019,
+        "source": "https://ratings.food.gov.uk/business/1693019",
+        "source_fingerprint": "6e77b022acac9403807d90a9e28d84776ab17e04c3d3e4b6ef0a7654ba049125"
+      },
+      {
+        "id": 1707939,
+        "source": "https://ratings.food.gov.uk/business/1707939",
+        "source_fingerprint": "8d1621effdbf7608450333940d7b663a23978e5b9d2eb96e68dd64283db156e1",
+        "map_fingerprint": "5425a168110035965c354c4a628704baabb960d2e7551966978707fa6c533625"
+      },
+      {
+        "id": 1793769,
+        "source": "https://ratings.food.gov.uk/business/1793769",
+        "source_fingerprint": "ed3fda7bdfc6d6fe2640b7a92e20d2f3f071752699b4392b14ae9fa01cc6296e"
+      },
+      {
+        "id": 1802353,
+        "source": "https://ratings.food.gov.uk/business/1802353",
+        "source_fingerprint": "77b15b30a68d535da673f14d351636868d6a60804a638c0444bb1b18e6040e67",
+        "map_fingerprint": "11c7d7c5babe1b728f46e164f7cd7fb2946a53c73e042b7e07911b18a5a0e939"
+      },
+      {
+        "id": 1802373,
+        "source": "https://ratings.food.gov.uk/business/1802373",
+        "source_fingerprint": "45d1d5794cda3e67f0abad03537681987b9415a75d984b3236635657c5bcc480"
+      },
+      {
+        "id": 1811393,
+        "source": "https://ratings.food.gov.uk/business/1811393",
+        "source_fingerprint": "00207b58cf1e42cddbcae0f9cbf9a4af1f8a9f216f8a454b95cc98410c1f7ee6",
+        "map_fingerprint": "d81e400aa24adcee501f247fb7c80ef61e91ecb8dc18b0b90d9db34074259097"
+      },
+      {
+        "id": 1811410,
+        "source": "https://ratings.food.gov.uk/business/1811410",
+        "source_fingerprint": "41e18173d3e569b1517c34c0c5b36bae106019d2576057175ab97f6f4eb8164d",
+        "map_fingerprint": "cf970dfa4e1f7fb4375e3ac91e835662084a3c1ff788f5b47ffe5b58eedf0f6c"
+      },
+      {
+        "id": 1828822,
+        "source": "https://ratings.food.gov.uk/business/1828822",
+        "source_fingerprint": "61911d7b134334699a64534701fc8cb9c3ffe78207c1a9c5beb29d217229ce42",
+        "map_fingerprint": "f7986444537323d83cf74d9beb768dfd5d16f9ba07f25dad61c1f7b73c854ceb"
+      },
+      {
+        "id": 1828827,
+        "source": "https://ratings.food.gov.uk/business/1828827",
+        "source_fingerprint": "76dfbe6d3f7a50a652abed65af855f2598d6c8e8a95487d7ccf44e4853b349ee",
+        "map_fingerprint": "57c4a3c778fd170ca7eb0f09b371ec487b6c42ea13097d94e01c50ed98870a64"
+      },
+      {
+        "id": 1855538,
+        "source": "https://ratings.food.gov.uk/business/1855538",
+        "source_fingerprint": "ac185bf966bf7b85eab22bd7921fdfbf3a9e38369afe58e62f31a3f19dd36de9",
+        "map_fingerprint": "2a0b2bdfb4a4b58584090eff6f94a832ee65d184b815c561500b97fbbf5ff0a2"
+      },
+      {
+        "id": 1870406,
+        "source": "https://ratings.food.gov.uk/business/1870406",
+        "source_fingerprint": "ea99c859e680d464f9b7066427a1cf9d0df37b311d9c4d838c8f297814ee45d0",
+        "map_fingerprint": "6fe39650229b9f101a91fe199fe5d39423dfaf6417b46dc43592a742805b608c"
+      },
+      {
+        "id": 1872949,
+        "source": "https://ratings.food.gov.uk/business/1872949",
+        "source_fingerprint": "efd3b78d957ddb4fb579fecef82597709469cdbef4218f86af7558ccf4ad7d92"
+      },
+      {
+        "id": 1890572,
+        "source": "https://ratings.food.gov.uk/business/1890572",
+        "source_fingerprint": "8e168e824b761586085c242910d59fd78b739a69fe298ff8b8564ec8c2c61091",
+        "map_fingerprint": "8f57b193a5c712ddae77ed0f10b44ac33a9ce32529d30d88d33c2fb579348eae"
+      },
+      {
+        "id": 1919310,
+        "source": "https://ratings.food.gov.uk/business/1919310",
+        "source_fingerprint": "40da14df3cbd24ae214c59a71b8ee57b83499e3a0a3e6497a3fbf95232047199"
+      },
+      {
+        "id": 1937620,
+        "source": "https://ratings.food.gov.uk/business/1937620",
+        "source_fingerprint": "acc187fe575a3a652706f51e0644cf7e3983435c9adcd064ef209a12427d586d",
+        "map_fingerprint": "e7f1162976339e9588478df0130a2bc98817f6bab146d221f1f451466b1c1964"
+      },
+      {
+        "id": 1948835,
+        "source": "https://ratings.food.gov.uk/business/1948835",
+        "source_fingerprint": "9655b068acef4c24b661a54b3e82fefab54193f311a1fb3906cdfa618e4d6c85",
+        "map_fingerprint": "a5fd53467c0fee40eae525a584be80cc2cb13183411449c6316e9c2ab8f3333c"
+      },
+      {
+        "id": 1963152,
+        "source": "https://ratings.food.gov.uk/business/1963152",
+        "source_fingerprint": "93e2af743002b3a37264f67a4bb2d57b12699e9e5b400fbe9ae10b1ca8ccd002",
+        "map_fingerprint": "5c5efb6e6fb4cd1da6e970bce6a2c97b56e722058aadf4ec14fe4f8d184e9825"
+      },
+      {
+        "id": 1971030,
+        "source": "https://ratings.food.gov.uk/business/1971030",
+        "source_fingerprint": "f4079c933ab069304af6ef8906070a7f88ead6668b09030a5bcfe51ebfd3aa25",
+        "map_fingerprint": "01e7f21807cb9c3ada8cedc6d2251b8279275a44abfc0c29e6879802b5661db3"
+      },
+      {
+        "id": 1978628,
+        "source": "https://ratings.food.gov.uk/business/1978628",
+        "source_fingerprint": "4a1d65613a5ffc805ff9f62c677eb652d13991df60eeca208b2d6d96d1f818fc"
+      },
+      {
+        "id": 1978637,
+        "source": "https://ratings.food.gov.uk/business/1978637",
+        "source_fingerprint": "d653769d926bfb44aa6eedaac9b3960f7bff6022836f9d0e169c8185ddea21e0",
+        "map_fingerprint": "a4712bf75f53f64699944989605a7d9500e27a06c0745b27417a4731493ff544"
+      },
+      {
+        "id": 2001115,
+        "source": "https://ratings.food.gov.uk/business/2001115",
+        "source_fingerprint": "9045fa83369a8d807792f920091654bd460a0f5992c7b31384c272b8fd33b116",
+        "map_fingerprint": "7562ef756bfb33a593cccc65ff9d44e1c0ef50546ca9bf89c840f0c02dcddc79"
+      },
+      {
+        "id": 2001797,
+        "source": "https://ratings.food.gov.uk/business/2001797",
+        "source_fingerprint": "c39e023963050aeac664b10eb0d15f44eefeb444997a270fca42e31959676265"
+      },
+      {
+        "id": 2001799,
+        "source": "https://ratings.food.gov.uk/business/2001799",
+        "source_fingerprint": "f66c67e2104b6ac3c9fccee50da72cc90a24ebee03cd85b11d0f783bf67cb862",
+        "map_fingerprint": "5a4c929fd9fefcb18a2b6a28fcaff3fbf9d43e243ee491939dbf4c00664927ca"
+      },
+      {
+        "id": 2009148,
+        "source": "https://ratings.food.gov.uk/business/2009148",
+        "source_fingerprint": "9430a51aa9de08f0ce4816f43350c717d568ea4ca85e0cc91a3af852984135ec",
+        "map_fingerprint": "160fbfb829888c360c78b885d891f92ecb661efb9f7bf6e90fb7aeba0b552939"
+      },
+      {
+        "id": 2009161,
+        "source": "https://ratings.food.gov.uk/business/2009161",
+        "source_fingerprint": "48c67e337b8ade03d311a3020abac12982feacc82f20408856153d43d738309f",
+        "map_fingerprint": "3dde74fa0f02c475134ddb4c4dde42b32b82c3fe16305aaf78bf14dfeaea9a96"
+      },
+      {
+        "id": 2009199,
+        "source": "https://ratings.food.gov.uk/business/2009199",
+        "source_fingerprint": "bce86bb121ea6b1fb650aaf9610ef19e06076ded843536d651f16a6ab2343122",
+        "map_fingerprint": "7562ef756bfb33a593cccc65ff9d44e1c0ef50546ca9bf89c840f0c02dcddc79"
+      },
+      {
+        "id": 2009201,
+        "source": "https://ratings.food.gov.uk/business/2009201",
+        "source_fingerprint": "0805aca48fae6d83ae206f897e6affad87e609920a2cfc66bacb1de50b18a0f2"
+      },
+      {
+        "id": 2013968,
+        "source": "https://ratings.food.gov.uk/business/2013968",
+        "source_fingerprint": "35216ac06634168edb65ffa3bddb90378a37994637d3e767396b2499f3a68f7d",
+        "map_fingerprint": "fcee98774496e31456c391f98b5145c1bdefb38f5820676feacab9d435ff8cf9"
+      },
+      {
+        "id": 2015291,
+        "source": "https://ratings.food.gov.uk/business/2015291",
+        "source_fingerprint": "69f18897aafd94335d203e80d3c1bf23a60a0c3cb1ecb17af849c3dbd682da80",
+        "map_fingerprint": "05f58b6951f6a34b80a51bb55535cc96f51748f454b9d5f9f32953157cf021aa"
+      },
+      {
+        "id": 2023663,
+        "source": "https://ratings.food.gov.uk/business/2023663",
+        "source_fingerprint": "ed3760e0f546eede9a2d45e8320cce79f8ea5e1148102aca750310304a8dc77c",
+        "map_fingerprint": "93f2e4d2c4dc7f2bcde33783c6c9e7ca38be2a2d10f4752faa834f9f0cd271e8"
+      }
+    ],
+    "Sefton": [
+      {
+        "id": 70958,
+        "source": "https://ratings.food.gov.uk/business/70958",
+        "source_fingerprint": "e422498ff4a80aec5e685fd5256324f67df9911825fac8677ecff21408a1be13",
+        "map_fingerprint": "b07b0c4a9a43d4a4da649bdeae67f447721fcfdc900c9bf6508f1adafcc407d6"
+      },
+      {
+        "id": 71039,
+        "source": "https://ratings.food.gov.uk/business/71039",
+        "source_fingerprint": "80c5e494d44b4f94c7814429bd0ae1fb4cb45e65a14bd0b7e8e1c091b74716b3"
+      },
+      {
+        "id": 119476,
+        "source": "https://ratings.food.gov.uk/business/119476",
+        "source_fingerprint": "4420959ad1e8e5a3668bafccdf35b17766216e6b8228b5876fdb99be72425b0d",
+        "map_fingerprint": "793d4f93cd7be6d8ea9e1099e0f6da6e89ba64f10503d469e5783ad46b4bc795"
+      },
+      {
+        "id": 133122,
+        "source": "https://ratings.food.gov.uk/business/133122",
+        "source_fingerprint": "d6381bf8278429363e63796ef97a7d8cbd0c1728ca5821522dc6e42ffe5b893a"
+      },
+      {
+        "id": 146415,
+        "source": "https://ratings.food.gov.uk/business/146415",
+        "source_fingerprint": "e19a090d1052756bcbf0f29a901c3efeb255f1d44ce5d8cfad14846a6605b29b",
+        "map_fingerprint": "2ff110123fa580d6817540a6e99e57ee531d462ff0acc2722bc8432a836136f6"
+      },
+      {
+        "id": 148434,
+        "source": "https://ratings.food.gov.uk/business/148434",
+        "source_fingerprint": "82d34e99e70d6e16e89f347104aeea7c96804cf57948e3d733cc319400173d4e",
+        "map_fingerprint": "cbc2fdc21f7051343c82cce0a4e11b99fd6ee546ad5e6e0db1a4d117be957a12"
+      },
+      {
+        "id": 148961,
+        "source": "https://ratings.food.gov.uk/business/148961",
+        "source_fingerprint": "a40d7f2db2cc848aaea306328e0a98dd77f70ab553d7aff61a3a3598fcdb203f"
+      },
+      {
+        "id": 508344,
+        "source": "https://ratings.food.gov.uk/business/508344",
+        "source_fingerprint": "68f8b7ec3b00998e4b85e0dee4afc32667d4e170a53b07479921e4d03f30ddf0",
+        "map_fingerprint": "9bb02d1d92ae62c8820b4533dd7dc039b35038f194d4eab14c4fbad03dbcee70"
+      },
+      {
+        "id": 906989,
+        "source": "https://ratings.food.gov.uk/business/906989",
+        "source_fingerprint": "a209560af8c238a1e9829ae9f20db12f721f4f29073e4ab48e2498286fbcf0e0",
+        "map_fingerprint": "f16027c75cfd0123b72f1877140dd366b983c4b689d5b287d519b46ccc0cd513"
+      },
+      {
+        "id": 976331,
+        "source": "https://ratings.food.gov.uk/business/976331",
+        "source_fingerprint": "6018a332e03b57a6e1118f3907669bf33cd837302abcd9df7af09970b55c449e"
+      },
+      {
+        "id": 1173778,
+        "source": "https://ratings.food.gov.uk/business/1173778",
+        "source_fingerprint": "273e554c234082ca85681f182ff42be89371b5ca3c2e72f81b99eb22b5788a4a",
+        "map_fingerprint": "2d7ad560d174bf35a7ecb076720c75ecc35daa757cf667665d2dda3fc75ea2bc"
+      },
+      {
+        "id": 1177733,
+        "source": "https://ratings.food.gov.uk/business/1177733",
+        "source_fingerprint": "68743361020a420c1a95f742accedbc220369a07e36f9f9e3da9768451447063",
+        "map_fingerprint": "b0679019b2a70f7b7cfb9d7f36b8f1dc7ff489f7eabf8dcf79a295690b121486"
+      },
+      {
+        "id": 1346458,
+        "source": "https://ratings.food.gov.uk/business/1346458",
+        "source_fingerprint": "71cc99608533807662bd4a6f2e03215869d8c8121bb253380982cc7f6a9115d9",
+        "map_fingerprint": "740c1f98fd822628c808d46279a18745366da689a0c8c0b62fe9fc9b872b4d82"
+      },
+      {
+        "id": 1435092,
+        "source": "https://ratings.food.gov.uk/business/1435092",
+        "source_fingerprint": "633f3b4b3d356397b0e6dabeae313628eaa21e87eb30dec4bdd5532b147b5036",
+        "map_fingerprint": "e5ad48da50f0e28dbfe816d9e7a56b57e6104493584a872bb9ba619ed8b1dc1f"
+      },
+      {
+        "id": 1471753,
+        "source": "https://ratings.food.gov.uk/business/1471753",
+        "source_fingerprint": "e4f19d8e9e8ea2be22c590fc79b5ec252610b5e451e3c08c21499724dd6ae4ad",
+        "map_fingerprint": "7eb194a100f0d9b28255f920f6de5e84189f1f7d6a6f075e78ec9c52915a6da2"
+      },
+      {
+        "id": 1486488,
+        "source": "https://ratings.food.gov.uk/business/1486488",
+        "source_fingerprint": "e250479372d5cc38ecd0b933144fa5666ff7dc43c9b43d486d448a29c410709f",
+        "map_fingerprint": "e5ad48da50f0e28dbfe816d9e7a56b57e6104493584a872bb9ba619ed8b1dc1f"
+      },
+      {
+        "id": 1560648,
+        "source": "https://ratings.food.gov.uk/business/1560648",
+        "source_fingerprint": "3a9a687b7c4e694b3127e75cf75c80b4c1f203155913d3137d25084e0f1ba2e9"
+      },
+      {
+        "id": 1587093,
+        "source": "https://ratings.food.gov.uk/business/1587093",
+        "source_fingerprint": "95517af3bb1bbef906e7e1cc00c387609768180cf363114d4fd1cc757418dbdf"
+      },
+      {
+        "id": 1610263,
+        "source": "https://ratings.food.gov.uk/business/1610263",
+        "source_fingerprint": "a57ca4bbbf6ae2684da2329e61aaefe3370f65b56586dd8183d25ee4f9b145cc"
+      },
+      {
+        "id": 1636854,
+        "source": "https://ratings.food.gov.uk/business/1636854",
+        "source_fingerprint": "dbd64c9e5b43ea3957e454391a363c5cf372fb56261ac204dcf62bda91819564"
+      },
+      {
+        "id": 1667758,
+        "source": "https://ratings.food.gov.uk/business/1667758",
+        "source_fingerprint": "3a85cd2972e56f4208e980d9c2fb01f5ab1ccfbe04c7b2d48582cf36e57cadd4",
+        "map_fingerprint": "bd75668ea27a901b74dbc4dfca947bc2583d054a8a7d3f3d0d14ad0e16603774"
+      },
+      {
+        "id": 1722111,
+        "source": "https://ratings.food.gov.uk/business/1722111",
+        "source_fingerprint": "3103c2303ecb388d623c1f65ae437386abcf725e16da64cf00fcc39b8a566488",
+        "map_fingerprint": "d67ecc523c116b1aba596f2aa9747c8773a9b0c37f9ccee8e3ec96082c7d56e3"
+      },
+      {
+        "id": 1726249,
+        "source": "https://ratings.food.gov.uk/business/1726249",
+        "source_fingerprint": "7a46a98dae8bb8de4ebf96ef9525501e6180127b65a4bdf0540ff21f3c0f408d",
+        "map_fingerprint": "a31b87ba9bc51ed763520561ef2c1d7818f76ec8bf499c32861b7540ed5c54cc"
+      },
+      {
+        "id": 1730564,
+        "source": "https://ratings.food.gov.uk/business/1730564",
+        "source_fingerprint": "9c1f45466e311463a5971de0055f4dacc8b24c484e6901263f40956d0e2a512f"
+      },
+      {
+        "id": 1762005,
+        "source": "https://ratings.food.gov.uk/business/1762005",
+        "source_fingerprint": "b0777abb0f17c750bb707efc430bee381ea1c8d45b04efbd7a6abc99ba5355c1"
+      },
+      {
+        "id": 1780240,
+        "source": "https://ratings.food.gov.uk/business/1780240",
+        "source_fingerprint": "b3308648e158036b23feb0d2a961186de9345be2e0663e0ce08cd6695dbb38f8",
+        "map_fingerprint": "7eee0bb3b1b4d43f0466ec3cad817e84bc8823681e6884c11a4c6999a69b9a47"
+      },
+      {
+        "id": 1797357,
+        "source": "https://ratings.food.gov.uk/business/1797357",
+        "source_fingerprint": "7672f08269b0465cfc7aa386e590b271be2bd8aeb67f8e76c63893cb904341a3"
+      },
+      {
+        "id": 1829699,
+        "source": "https://ratings.food.gov.uk/business/1829699",
+        "source_fingerprint": "fc8def71a92c966150aaf1727b612fbffada44f1985a8e9d200d7c880ee6bba4"
+      },
+      {
+        "id": 1881727,
+        "source": "https://ratings.food.gov.uk/business/1881727",
+        "source_fingerprint": "083b4cd87df5310808c4f12fdb5c312d621d6a428d0e91ee5646a96934af47bd"
+      },
+      {
+        "id": 1891935,
+        "source": "https://ratings.food.gov.uk/business/1891935",
+        "source_fingerprint": "a90587add7b271b133d76f9030c6251afa4b43deadc9d1dd8aed924d7b367d5e"
+      }
+    ]
+  }
+}

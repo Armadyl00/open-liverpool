@@ -30,7 +30,10 @@ def test_register_keeps_status_and_drops_private_address_fields():
     assert {row[3] for area in facts["areas"] for row in area["shops"]} <= public_ids
     assert {s[7] for s in places if s[7]} == set(facts["city"]["foodStreets"]) <= names
     assert len(facts["city"]["foodStreets"]) > 600
-    for name, score, rated, key, kind, area, ward, _street in places:
+    for row in places:
+        name, score, rated, key, kind, area, ward, street = row[:8]
+        if len(row) == 9:
+            assert area is None and ward is None and street is None and any(row[8])
         assert name and kind and key > 0
         assert (area is None) == (ward is None)
         if type(score) is int:
@@ -51,8 +54,11 @@ def test_every_business_agrees_with_fsa():
     assert food["date"] == doc.findtext("Header/ExtractDate")
     entries = {int(e.findtext("FHRSID")): e for e in doc.iter("EstablishmentDetail")}
     assert len(entries) == int(doc.findtext("Header/ItemCount"))
-    assert {s[3] for s in places} == {key for key, e in entries.items() if e.findtext("PostCode")}  # none with a hidden address
-    for name, score, rated, key, _, area, ward, street in places:
+    review = json.loads((ROOT / "pipeline/food-public-addresses.json").read_text())["records"]["Liverpool"]
+    reviewed_ids = {entry["id"] for entry in review}
+    assert {s[3] for s in places} == {key for key, e in entries.items() if e.findtext("PostCode")} | reviewed_ids
+    for row in places:
+        name, score, rated, key, _, area, ward, street = row[:8]
         e = entries[key]
         assert (name, str(score), rated) == (
             e.findtext("BusinessName").strip(),
@@ -67,7 +73,8 @@ def test_every_business_agrees_with_fsa():
         else:
             assert area is None and ward is None
         if not code:
-            assert street is None
+            assert key in reviewed_ids and street is None
+            assert row[8] == [(e.findtext(f"AddressLine{i}") or "").strip() for i in range(1, 5)]
     assert sum(s[7] == "Lark Lane" for s in places) == sum(
         any((e.findtext(f"AddressLine{i}") or "").endswith("Lark Lane") for i in range(1, 5)) and bool(e.findtext("PostCode"))
         for e in entries.values()
@@ -79,7 +86,7 @@ def test_food_search_on_disk_and_online(visit, base):
     page.get_by_role("link", name="Food hygiene ratings").click()
     search = page.get_by_role("searchbox")
     search.fill("lark ln")
-    expected = [s for s in places if s[7] == "Lark Lane"]
+    expected = [s for s in places if s[7] == "Lark Lane" or len(s) == 9 and "lark lane" in " ".join(s[8]).lower()]
     expect(page.get_by_role("status")).to_contain_text(f"of {len(expected)} businesses")
     while page.locator(".morefood").is_visible():
         page.locator(".morefood").click()
@@ -282,12 +289,14 @@ def test_generated_food_locations_match_raw_source(council):
     assert doc.findtext("Header/ExtractDate") == directory["date"]
     origin = data(path + "core")["origin"]
     size = 256 * 2**18
+    review = json.loads((ROOT / "pipeline/food-public-addresses.json").read_text())["records"][council]
+    public_maps = {str(r["id"]) for r in review if "map_fingerprint" in r}
     expected = {}
     for row in doc.iter("EstablishmentDetail"):
         code = row.findtext("PostCode")
-        if not code or not any((row.findtext(f"AddressLine{i}") or "").strip() for i in range(1, 5)):
-            continue
         key = row.findtext("FHRSID")
+        if not any((row.findtext(f"AddressLine{i}") or "").strip() for i in range(1, 5)) or not code and key not in public_maps:
+            continue
         try:
             latitude = float(row.findtext("Geocode/Latitude"))
             longitude = float(row.findtext("Geocode/Longitude"))
@@ -297,7 +306,7 @@ def test_generated_food_locations_match_raw_source(council):
             x = (longitude + 180) * size / 360
             y = (1 - math.asinh(math.tan(math.radians(latitude))) / math.pi) * size / 2
             expected[key] = [round(x - origin[0]), round(y - origin[1])]
-        elif code.replace(" ", "").upper() in directory["postcodeLocations"]:
+        elif code and code.replace(" ", "").upper() in directory["postcodeLocations"]:
             expected[key] = [*directory["postcodeLocations"][code.replace(" ", "").upper()], 1]
     assert directory["locations"] == expected
 
@@ -351,6 +360,11 @@ def test_food_nearest_orders_all_ratings_and_keeps_origin_private(visit, council
         )
     requests = []
     page.on("request", lambda request: requests.append((request.url, request.post_data)))
+    page.evaluate(
+        """async (path) => { const place = EVERYWHERE.find(p => p.path === path);
+            await ready(place); place.facts.city.foodBusinesses = 5; }""",
+        path,
+    )
     page.evaluate("(path) => go(HOME + path + 'food')", path)
     page.get_by_role("combobox", name="Order").select_option("nearest")
     page.get_by_role("textbox", name="Full postcode").fill(origin)
@@ -489,6 +503,7 @@ def test_food_audited_source_snapshot():
         assert len(directory["locations"]) == expected["coordinates"]
         assert len(directory["postcodeLocations"]) == expected["postcode_origins"]
         assert digest(sorted((row[:7] for row in directory["places"]), key=lambda r: r[3])) == expected["directory"]
+        assert digest({str(row[3]): row[8] for row in directory["places"] if len(row) == 9}) == expected["public_addresses"]
         assert digest(directory["locations"]) == expected["locations"]
         assert digest(directory["postcodeLocations"]) == expected["postcodeLocations"]
         city = {key: values["city"][key] for key in expected["cityFields"]}
@@ -496,3 +511,147 @@ def test_food_audited_source_snapshot():
         assert digest(city) == expected["city"]
         assert digest([{key: row[key] for key in ("food", "take", "shops")} for row in values["areas"]]) == expected["areas"]
         assert digest([{key: row[key] for key in ("food", "take")} for row in values["wards"]]) == expected["wards"]
+
+
+def test_public_no_postcode_review_cannot_be_used_for_a_changed_address_or_map():
+    import copy
+
+    import ratings
+
+    row = {
+        "FHRSID": "123",
+        "LocalAuthorityName": "Liverpool",
+        "BusinessName": "Public café",
+        "BusinessType": "Restaurant/Cafe/Canteen",
+        "RatingValue": "2",
+        "RatingDate": "2026-12-01",
+        "PostCode": None,
+        "AddressLine1": "",
+        "AddressLine2": "The Public Market",
+        "AddressLine3": "Liverpool",
+        "Geocode": {"Longitude": "-3", "Latitude": "53.4"},
+    }
+    entry = {
+        "id": 123,
+        "source": "https://ratings.food.gov.uk/business/123",
+        "source_fingerprint": ratings.address_fingerprint(row, "Liverpool"),
+        "map_fingerprint": ratings.map_fingerprint(row),
+    }
+    review = {"records": {"Liverpool": [entry]}}
+    approved = ratings.reviewed_public_addresses([row], "Liverpool", review)
+    city = SimpleNamespace(patterns={"Market": None}, find=lambda _: pytest.fail("must not infer geography"))
+    records = ratings.directory([row], city, {}, approved)
+    assert records == [
+        ["Public café", 2, "2026-12-01", 123, "Other", None, None, None, ["", "The Public Market", "Liverpool", ""]]
+    ]
+    assert ratings.locations([row], {}, lambda x, y: [round(x * 100), round(y * 100)], approved) == {"123": [-300, 5340]}
+    no_map = copy.deepcopy(review)
+    no_map["records"]["Liverpool"][0].pop("map_fingerprint")
+    assert ratings.locations([row], {}, lambda x, y: [x, y], ratings.reviewed_public_addresses([row], "Liverpool", no_map)) == {}
+    with pytest.raises(ValueError, match="address 123 changed"):
+        ratings.reviewed_public_addresses([row | {"AddressLine2": "New address"}], "Liverpool", review)
+    with pytest.raises(ValueError, match="map 123 changed"):
+        ratings.reviewed_public_addresses([row | {"Geocode": {"Longitude": "-2", "Latitude": "53.4"}}], "Liverpool", review)
+    with pytest.raises(ValueError, match="requires source review"):
+        ratings.reviewed_public_addresses([row | {"FHRSID": "124"}], "Liverpool", review)
+    hidden = row | {"FHRSID": "124", "AddressLine2": "", "AddressLine3": "Private address"}
+    assert ratings.reviewed_public_addresses([hidden], "Liverpool", review) == {}
+    assert ratings.directory([hidden], city, {}, approved) == []
+    assert ratings.locations([hidden], {}, lambda x, y: [x, y], approved) == {}
+
+
+@pytest.mark.parametrize("prefix,count,geocoded", [("", 58, 45), ("sefton/", 30, 16)])
+def test_public_no_postcode_directory_matches_review(prefix, count, geocoded):
+    directory = data(prefix + "food")
+    review = json.loads((ROOT / "pipeline/food-public-addresses.json").read_text())["records"]
+    entries = review["Sefton" if prefix else "Liverpool"]
+    city = data(prefix + "facts")["city"]
+    rows = [r for r in directory["places"] if len(r) == 9]
+    assert len(rows) == count
+    assert {r[3] for r in rows} == {e["id"] for e in entries}
+    assert {r[3] for r in rows if str(r[3]) in directory["locations"]} == {e["id"] for e in entries if "map_fingerprint" in e}
+    assert len([r for r in rows if str(r[3]) in directory["locations"]]) == geocoded
+    assert city["foodBusinesses"] == len(directory["places"])
+    for row in rows:
+        assert row[5:8] == [None, None, None]
+        assert len(row[8]) == 4 and len(set(x for x in row[8] if x)) >= 2
+        if str(row[3]) in directory["locations"]:
+            assert len(directory["locations"][str(row[3])]) == 2  # never a postcode estimate
+        if row[1] in (0, 1, 2):
+            assert row[3] in {low[3] for low in city["low"]}
+
+
+@pytest.mark.parametrize(
+    "prefix,ident,postcode,has_map",
+    [
+        ("", 498503, "L18JQ", True),
+        ("", 1243649, "L18JQ", False),
+        ("sefton/", 1780240, "PR84BL", True),
+        ("sefton/", 1891935, "PR84BL", False),
+    ],
+)
+def test_no_postcode_public_address_search_and_nearest(visit, prefix, ident, postcode, has_map):
+    d = data(prefix + "food")
+    row = next(r for r in d["places"] if r[3] == ident)
+    page = visit(f"#/{prefix}food", width=320)
+    page.get_by_role("searchbox").fill(" ".join(x for x in row[8] if x))
+    target = page.locator(f".food tbody tr:has(a[href$='/{ident}'])")
+    expect(target).to_be_visible()
+    expect(target.locator("td").first).to_contain_text(", ".join(x for x in row[8] if x))
+    expect(target.locator("td").first).not_to_contain_text("ward")
+    page.get_by_role("combobox", name="Order").select_option("nearest")
+    page.get_by_role("textbox", name="Full postcode").fill(postcode)
+    page.get_by_role("button", name="Find nearest").click()
+    expect(page.locator(".food-nearest .cap")).to_contain_text("Straight-line distance")
+    if has_map:
+        expect(target.locator(".food-distance")).not_to_have_text("Distance unavailable")
+        expect(target.locator(".food-distance")).not_to_contain_text("postcode estimate")
+    else:
+        expect(target.locator(".food-distance")).to_have_text("Distance unavailable")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert postcode not in page.url
+
+
+def test_same_day_stale_food_directory_is_not_displayed(visit):
+    page = visit()
+    page.route(
+        "**/data/food.js",
+        lambda route: route.fulfill(
+            content_type="application/javascript", body=f"OL.data('food',{json.dumps(food | {'places': food['places'][:-1]})});"
+        ),
+    )
+    page.evaluate("go(HOME + 'food')")
+    expect(page.get_by_role("alert")).to_contain_text("different snapshots")
+    expect(page.locator(".food tbody")).to_have_count(0)
+
+
+@pytest.mark.parametrize("prefix,ident,postcode", [("", 497393, "L18JQ"), ("sefton/", 146415, "PR84BL")])
+def test_public_business_can_be_found_by_fhrs_identifier(visit, prefix, ident, postcode):
+    directory = data(prefix + "food")
+    row = next(r for r in directory["places"] if r[3] == ident)
+    assert row[5:8] == [None, None, None] and len(row) == 9
+    page = visit(f"#/{prefix}food", width=320)
+    query = page.get_by_role("searchbox")
+    target = page.locator(f".food tbody tr:has(a[href$='/{ident}'])")
+    query.fill(str(ident))
+    expect(target).to_be_visible()
+    expect(page.locator(".food tbody tr")).to_have_count(1)
+    expect(target.get_by_role("link", name=row[0])).to_be_visible()
+    expect(page.locator(".matches [role=status]")).to_have_text("1 business")
+    page.get_by_role("combobox", name="Type").select_option(row[4])
+    page.get_by_role("combobox", name="Rating").select_option(str(row[1]))
+    page.get_by_role("combobox", name="Order").select_option("name")
+    expect(target).to_be_visible()
+    page.get_by_role("combobox", name="Rating").select_option(str((row[1] + 1) % 6))
+    expect(target).to_have_count(0)
+    page.get_by_role("combobox", name="Rating").select_option(str(row[1]))
+    page.get_by_role("combobox", name="Order").select_option("nearest")
+    page.get_by_role("textbox", name="Full postcode").fill(postcode)
+    page.get_by_role("button", name="Find nearest").click()
+    expect(page.locator(".food-nearest .cap")).to_contain_text("Straight-line distance")
+    expect(target.locator(".food-distance")).not_to_have_text("Distance unavailable")
+    query.fill(row[0])
+    expect(target).to_be_visible()
+    query.fill(" ".join(x for x in row[8] if x))
+    expect(target).to_be_visible()
+    assert postcode not in page.url and str(ident) not in page.url

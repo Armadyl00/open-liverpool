@@ -139,6 +139,7 @@ def stage_food(raw, output):
             raise ValueError(f"{place.name}: food comparison does not match its raw extract")
     before = {name: digest(raw / name) for name in INPUTS}
     baseline = {name: digest(build.DATA / name) for name in BASE_FILES}
+    review_hash = digest(facts.ratings.PUBLIC_ADDRESS_REVIEW)
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         stage = Path(temporary) / "snapshot"
         stage.mkdir()
@@ -150,12 +151,14 @@ def stage_food(raw, output):
             )
         if before != {name: digest(raw / name) for name in INPUTS}:
             raise ValueError("The food refresh input changed while building")
+        if review_hash != digest(facts.ratings.PUBLIC_ADDRESS_REVIEW):
+            raise ValueError("Public food address review changed while building")
         if baseline != {name: digest(build.DATA / name) for name in BASE_FILES}:
             raise ValueError("The published snapshot changed while building")
         output_files = {str(file.relative_to(stage)): digest(file) for file in stage.rglob("*.js")}
         if len(output_files) != 6:
             raise ValueError("Incomplete two-borough food output")
-        receipt = {"inputs": before, "baseline": baseline, "outputs": output_files}
+        receipt = {"inputs": before, "baseline": baseline, "public_address_review": review_hash, "outputs": output_files}
         source = raw / "food-source-receipt.json"
         if source.exists():
             published = json.loads(source.read_text())

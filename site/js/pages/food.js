@@ -28,9 +28,9 @@ function food(params) {
     OL.load(`${borough.path}food`).then(
       (data) => {
         if (mine !== turn) return;
-        if (data.date !== facts.city.foodDate) {
+        if (data.date !== facts.city.foodDate || data.places.length !== facts.city.foodBusinesses) {
           box.innerHTML =
-            '<p role="alert" class="pad">The ratings and area figures are from different dates. Reload for the latest copy.</p>';
+            '<p role="alert" class="pad">The ratings and area figures are from different snapshots. Reload for the latest copy.</p>';
           return;
         }
         const i = (ward ? core.wards : core.areas).indexOf(place);
@@ -76,7 +76,7 @@ function foodTable(box, rows, data) {
     <table><thead><tr><th scope="col">Business</th><th scope="col">Location</th><th scope="col">Hygiene rating</th>
       <th scope="col">Rated on</th></tr></thead><tbody></tbody></table>
     <button class="btn plain morefood" hidden>Show more</button>
-    <p class="cap">Street names come from published business addresses. Businesses with a hidden address, often someone’s home, are left out.
+    <p class="cap">Public business addresses without a postcode are included. Hidden addresses are left out.
        A business awaiting inspection has no score. <a href="${sectionUrl("sources")}">Sources and limits</a></p>`;
   const form = $("form", box);
   const [query, kind, rating, sort] = [...form.elements];
@@ -90,7 +90,7 @@ function foodTable(box, rows, data) {
   // Search only the public labels, with punctuation and accents folded. Free text stays out of the URL.
   const normal = (s) => plain(s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
   const wardName = (s) => core.wards[s[6]]?.n || "";
-  const search = rows.map((s) => [s[0], s[7] || "", wardName(s)].map(normal));
+  const search = rows.map((s) => [s[0], s[7] || "", wardName(s), (s[8] || []).join(" "), String(s[3])].map(normal));
   const streets = new Set(search.map(([, street]) => street).filter(Boolean));
   const name = (a, b) => a[0].localeCompare(b[0], "en-GB") || a[3] - b[3];
   function order(a, b) {
@@ -107,7 +107,8 @@ function foodTable(box, rows, data) {
   }
   function line(s) {
     const [, score, date, , type, , , street] = s;
-    const location = [street, wardName(s) && wardName(s) + " ward"].filter(Boolean).map(esc).join(", ") || "Location unavailable";
+    const location =
+      (s[8] || [street, wardName(s) && wardName(s) + " ward"]).filter(Boolean).map(esc).join(", ") || "Location unavailable";
     const value = typeof score === "number" ? `<b>${score}</b> / 5` : score === "Exempt" ? "Exempt" : "Awaiting inspection";
     const metres = distances?.get(s[3]);
     const from =
@@ -138,7 +139,8 @@ function foodTable(box, rows, data) {
       nearMessage.textContent = "Enter a full postcode. Showing newest ratings until then.";
     const text = normal(query.value);
     const exact = streets.has(text);
-    const matches = (i) => (exact ? search[i][1] === text : search[i].some((part) => part.includes(text)));
+    const matches = (i) =>
+      exact ? search[i][1] === text || search[i][3].includes(text) : search[i].some((part) => part.includes(text));
     found = rows
       .filter((s, i) => (!kind.value || s[4] === kind.value) && (!rating.value || String(s[1]) === rating.value) && matches(i))
       .sort(order);
