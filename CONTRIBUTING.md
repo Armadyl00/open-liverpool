@@ -45,3 +45,9 @@ static job repeats this against the merge commit’s first parent. A changed
 value, missing field or skipped evidence test fails the check. Recheck against
 current main after integrating other data changes. This check covers core and
 facts only. It does not establish the validity of the source or replace a rebuild.
+
+Area and ward positions are foreign keys. Keep their order stable. If a rebuild
+changes positions, the report also compares the resolved ward of each area,
+postcode destinations and street area indices by geographical code. Review
+any changed destinations and include evidence tests for all other dependent
+assets, including services and flood risk, before approving position changes.

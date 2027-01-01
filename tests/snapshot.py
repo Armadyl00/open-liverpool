@@ -21,6 +21,7 @@ def metrics(core, facts):
             code = row["c"]
             if code in seen:
                 raise ValueError(f"Duplicate {level} code {code}")
+            result[f"position.{level}", code] = len(seen)
             seen.add(code)
             for dataset, record in (("core", row), ("facts", extra)):
                 for key, value in record.items():
@@ -43,7 +44,7 @@ def differences(old, new):
             action = "added"
         elif key not in new:
             action = "removed"
-        elif old[key] != new[key]:
+        elif json.dumps(old[key], sort_keys=True) != json.dumps(new[key], sort_keys=True):
             action = "changed"
         else:
             continue
@@ -53,6 +54,20 @@ def differences(old, new):
         pairs = [(action, code, old.get((metric, code)), new.get((metric, code))) for action in group for code in group[action]]
         group["sha256"] = hashlib.sha256(json.dumps(pairs, sort_keys=True).encode()).hexdigest()
     return dict(groups)
+
+
+def references(core, search):
+    """Resolve positional references using the same indices as the browser."""
+    areas, wards = core["areas"], core["wards"]
+    result = {("links.ward", a["c"]): wards[a["w"]]["c"] for a in areas}
+    for entry in search["postcodes"].split():
+        postcode, index, *override = entry.split(":")
+        area = areas[int(index)]
+        ward = wards[int(override[0]) if override else area["w"]]
+        result["links.postcode", postcode] = [area["c"], ward["c"]]
+    for row, (_, indices) in enumerate(search["streets"]):
+        result["links.street", str(row)] = [areas[i]["c"] for i in indices]
+    return result
 
 
 def compare(base):
@@ -66,6 +81,9 @@ def compare(base):
 
         before, after = (metrics(read("core", rev), read("facts", rev)) for rev in (base, None))
         diff = differences(before, after)
+        if any(key.startswith("position.") for key in diff):
+            links = (references(read("core", rev), read("search", rev)) for rev in (base, None))
+            diff.update(differences(*links))
         if diff:
             changes[prefix.rstrip("/") or "liverpool"] = diff
     return changes

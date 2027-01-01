@@ -13,7 +13,8 @@ def test_align_by_code():
     old = metrics(core, facts)
     core["areas"].reverse()
     facts["areas"].reverse()
-    assert differences(old, metrics(core, facts)) == {}
+    assert differences(old, metrics(core, facts))["position.areas"]["changed"] == ["A", "B"]
+    old = metrics(core, facts)
     facts["areas"][1].pop("n")
     facts["wards"][0]["ages"] = {}
     facts["city"]["count"] = 0
@@ -59,3 +60,33 @@ def test_audit_rejects_skipped_tests(monkeypatch):
     evidence = {"changes": {}, "source": "ONS", "vintage": "2021", "sha256": "a" * 64, "tests": ["tests/test_data.py::test_x"]}
     with pytest.raises(ValueError, match="no skips"):
         snapshot.verify(evidence, {})
+
+
+@pytest.mark.parametrize("level", ["areas", "wards"])
+def test_positional_references(level):
+    from snapshot import references
+
+    core, facts = sample()
+    core["wards"].append({"c": "X"})
+    facts["wards"].append({})
+    for i, row in enumerate(core["areas"]):
+        row["w"] = i
+    search = {"postcodes": "P:0 Q:1:0", "streets": [["Road", [0, 1]]]}
+    before = references(core, search)
+    old = metrics(core, facts)
+    core[level].reverse()
+    facts[level].reverse()
+    assert f"position.{level}" in differences(old, metrics(core, facts))
+    assert references(core, search) != before
+    if level == "areas":
+        search = {"postcodes": "P:1 Q:0:0", "streets": [["Road", [1, 0]]]}
+    else:
+        for row in core["areas"]:
+            row["w"] = 1 - row["w"]
+        search["postcodes"] = "P:0 Q:1:1"
+    assert references(core, search) == before
+
+
+def test_boolean_is_not_a_numeric_count():
+    key = ("facts.areas.count", "A")
+    assert differences({key: [0]}, {key: [False]})
