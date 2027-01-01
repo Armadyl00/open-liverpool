@@ -94,3 +94,5 @@ Then run the tests. If a fixed total fails, recount it from the source before ch
 - **Speeches:** run `pipeline/hansard.py`. It writes new speeches that name one of our places to `raw/mentions_to_check.csv`. Read each one, delete those about something else and add the rest to `pipeline/mentions.csv`. Then move the last date in `CHECKED` in `council.py`.
 
 Then run `fetch.py` and `council.py`.
+
+See [neighbourhood indicators](indicators.md) for the separate rent, income, education, bus and air quality snapshot.

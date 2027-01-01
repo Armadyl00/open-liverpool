@@ -1,0 +1,50 @@
+{
+  "priceindexofprivaterentsukmonthlypricestatistics.xlsx": {
+    "url": "https://www.ons.gov.uk/file?uri=/economy/inflationandpriceindices/datasets/priceindexofprivaterentsukmonthlypricestatistics/16december2026/priceindexofprivaterentsukmonthlypricestatistics.xlsx",
+    "sha256": "5eeaa376ed19835f0d40bf3d5cdf83e408b165befdfdf2b8ec7d6101e766328f"
+  },
+  "datasetfinal.xlsx": {
+    "url": "https://www.ons.gov.uk/file?uri=/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/smallareaincomeestimatesformiddlelayersuperoutputareasenglandandwales/financialyearending2023/datasetfinal.xlsx",
+    "sha256": "9f17da5c218d2edd336106e1f219e0f7f25e82373afa8be5d0dc7622e18c7ab7"
+  },
+  "housingpurchaseaffordabilitylocalauthorityew2025.xlsx": {
+    "url": "https://www.ons.gov.uk/file?uri=/peoplepopulationandcommunity/housing/datasets/housingpurchaseaffordabilitylocalauthorityareasenglandandwales/2025/housingpurchaseaffordabilitylocalauthorityew2025.xlsx",
+    "sha256": "3abc6f99e7a72af80ccfce79c975d48727e4fd6d8a17568a4931cfa05e5c687b"
+  },
+  "privaterentalaffordability2025.xlsx": {
+    "url": "https://www.ons.gov.uk/file?uri=/peoplepopulationandcommunity/housing/datasets/privaterentalaffordabilityengland/2025/privaterentalaffordability2025.xlsx",
+    "sha256": "e6a1e358ba7a035272969f90d47369645650a7a566726a78ef112564d358a938"
+  },
+  "ks2.zip": {
+    "url": "https://content.explore-education-statistics.service.gov.uk/api/releases/7d598ae0-d1bc-4f04-95a1-00497dc4f237/files/2da7c15d-d87d-4734-969f-c990b00e4304",
+    "sha256": "7d0ad42112b63d63f5b4e81aeb2e94b33fe31dafaa19b00bde79449e26a6b47e"
+  },
+  "ks4.csv.gz": {
+    "url": "https://api.education.gov.uk/statistics/v1/data-sets/19e39901-a96c-be76-b9c2-6af54ae076d2/csv",
+    "sha256": "0f2e490d98cfe994aedac16fb3331c60414d628c643f7e3233ad3f295e31f18d"
+  },
+  "abs.zip": {
+    "url": "https://content.explore-education-statistics.service.gov.uk/api/releases/bc053a9f-7963-4523-9e7b-08df18a929bb/files?fileIds=8ce59885-8402-49b6-ddcf-08df188ac684",
+    "sha256": "1f3a2c719bd932ef8ab001d01609b95db291d55c6aa50ace333e46d5db01cf15"
+  },
+  "bus.zip": {
+    "url": "https://data.bus-data.dft.gov.uk/timetable/download/gtfs-file/north_west/",
+    "sha256": "252b4262b65f7f936e2c1f2ccabe423a737096fc0cf6e175a7ef1a03d8218e5c"
+  },
+  "stops.csv": {
+    "url": "https://naptan.api.dft.gov.uk/v1/access-nodes?atcoAreaCodes=280&dataFormat=csv",
+    "sha256": "3c3d46b2a6a777bfa36dd04945983bcf3a0b0eecbf9fe32c61bf39153b55ffb5"
+  },
+  "nitrogen.zip": {
+    "url": "https://assets.publishing.service.gov.uk/media/6abce521943e890cb55e5cf4/Nitrogen_dioxide_annual_mean_2025__1kmx1km_.zip",
+    "sha256": "6e7cea572d149d3de1c8ea36fb129aa4ecf469d4b681e6d4bfa3681ca2fbc5a4"
+  },
+  "pm.zip": {
+    "url": "https://assets.publishing.service.gov.uk/media/6abce63526660e5f62a7f123/PM2.5_annual_mean_2025__1kmx1km_.zip",
+    "sha256": "a1b9015711ac23b9bd6d8ba7c45a50e342beffe499feb636e3d2444ae920722d"
+  },
+  "codepo.zip": {
+    "url": "https://api.os.uk/downloads/v1/products/CodePointOpen/downloads?area=GB&format=CSV&redirect",
+    "sha256": "2b1718d5f63d4eabb44c61c7b801586908f0cc7cf820844affa97ed2ce4c439a"
+  }
+}

@@ -165,14 +165,17 @@ addEventListener("scroll", () => {
 // Loads a borough's main data the first time it is needed.
 async function ready(place) {
   if (place.core) return;
-  const [core, facts, about] = await Promise.all(["core", "facts", "about"].map((name) => OL.load(place.path + name)));
+  const [core, facts, about, indicators] = await Promise.all([
+    ...["core", "facts", "about"].map((name) => OL.load(place.path + name)),
+    OL.load(place.path + "indicators").catch(() => null),
+  ]);
   if (place.core) return; // two pages asked for it at once
   core.areas.forEach((a, i) => Object.assign(a, { x: facts.areas[i], ward: core.wards[a.w], at: place }));
   core.wards.forEach((w, i) => Object.assign(w, { x: facts.wards[i], about: about.wards[i], at: place }));
   about.names.forEach((name) => Object.assign(name, { c: slug(name.n), at: place }));
   [...core.areas, ...core.wards].forEach(OL.prepare);
   core.box = OL.bounds(core.wards.flatMap((w) => w.rings));
-  Object.assign(place, { core, facts, about });
+  Object.assign(place, { core, facts, about, indicators });
 }
 // Makes this borough the one every figure, average and link is about.
 function use(place) {
