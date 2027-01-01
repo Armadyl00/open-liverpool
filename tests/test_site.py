@@ -604,7 +604,10 @@ def test_compare_starts_with_neighbours(visit):
 
 def test_ward_always_lists_its_areas(visit):
     page = visit("#/ward/E05015280?show=resale")
-    page.locator(".names a").first.click()
+    areas = page.locator(".names", has=page.get_by_role("heading", name=re.compile("^Small areas in ")))
+    link = areas.locator("a").first
+    expect(link).to_have_attribute("href", re.compile("^#/area/E01"))
+    link.click()
     page.wait_for_url(re.compile("#/area/E01"))
 
 

@@ -162,7 +162,7 @@ function area(code, params) {
       .filter((k) => !CHARTED.includes(k))
       .map(row)
       .join("");
-    $(".extra").innerHTML = part === "local" ? localFood(a, street) : "";
+    $(".extra").innerHTML = part === "local" ? localFood(a, street) : part === "homes" ? homeChecks(a.at) : "";
     main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
   }
   function fill() {

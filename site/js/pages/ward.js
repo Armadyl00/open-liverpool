@@ -52,7 +52,9 @@ function ward(code, params) {
       part === "local"
         ? `${showSchools ? schoolDetails + ofsted(schools) : ""}
           <p class="actions"><a href="${foodUrl(w)}">Food hygiene ratings in ${esc(w.n)}</a></p>`
-        : "";
+        : part === "homes"
+          ? homeChecks(w.at)
+          : "";
   }
   // On phones the key goes under the map, as on the city map.
   if (innerWidth <= 760) {
