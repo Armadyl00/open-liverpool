@@ -317,13 +317,16 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
   });
 }
 
+// The two school maps share a local list. For banks and stations, local pages show distances.
+const LOCAL_TOPIC = { ofsted: "schools", banks: "bank", stations: "rail" };
+
 // The postcode stays in this tab. Copying the link only shares the surrounding area.
 let note = null;
 function openResult(r) {
   const requested = new URLSearchParams(address().split("?")[1]).get("show");
-  const key = TOPICS.includes(requested) || CENSUS.includes(requested) ? requested : null;
+  const key = TOPICS.includes(requested) || CENSUS.includes(requested) ? LOCAL_TOPIC[requested] || requested : null;
   if (r.name) return go(nameUrl(r.name));
-  if (r.ward) return go(key && MEASURES[key].value ? placeUrl(r.ward, key) : wardUrl(r.ward));
+  if (r.ward) return go(key && (MEASURES[key].value || key === "schools") ? placeUrl(r.ward, key) : wardUrl(r.ward));
   let url = areaUrl(r.a, r.street);
   if (r.code) url += "?areaOnly=1";
   if (r.numberIgnored) url += (url.includes("?") ? "&" : "?") + "streetOnly=1";

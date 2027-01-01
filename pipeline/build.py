@@ -9,6 +9,7 @@ import csv
 import io
 import json
 import math
+import posixpath
 import re
 import statistics
 import struct
@@ -19,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import osmium
+import output_areas
 import periods
 import shapely
 from places import HERE, each
@@ -98,31 +100,62 @@ def paths(g):
 
 
 # ---------- tables ----------
+def worksheet_part(z, title):
+    """Follow the workbook relationship. Tab order and physical file names are independent."""
+    sheets = ET.fromstring(z.read("xl/workbook.xml")).findall(".//{*}sheet")
+    matches = [s for s in sheets if s.get("name") == title]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one worksheet named {title!r}")
+    rel_id = next((v for k, v in matches[0].items() if k.endswith("}id")), None)
+    rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+    links = [rel for rel in rels if rel_id and rel.get("Id") == rel_id]
+    if (
+        len(links) != 1
+        or not links[0].get("Type", "").endswith("/worksheet")
+        or links[0].get("TargetMode", "Internal") != "Internal"
+    ):
+        raise ValueError(f"Invalid worksheet relationship for {title!r}")
+    part = posixpath.normpath(posixpath.join("xl", links[0].get("Target", ""))).lstrip("/")
+    if part not in z.namelist():
+        raise ValueError(f"Missing worksheet part for {title!r}: {part}")
+    return part
+
+
 def sheet(path, title):
     with zipfile.ZipFile(path) as z:
-        text = [
-            "".join(t.text or "" for t in s.iter() if t.tag.endswith("}t")) for s in ET.fromstring(z.read("xl/sharedStrings.xml"))
-        ]
-        names = [e.get("name") for e in ET.fromstring(z.read("xl/workbook.xml")).findall(".//{*}sheet")]
-        root = ET.fromstring(z.read(f"xl/worksheets/sheet{names.index(title) + 1 if title in names else 2}.xml"))
+        part = worksheet_part(z, title)
+        text = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            text = [
+                "".join(t.text or "" for t in s.iter() if t.tag.endswith("}t"))
+                for s in ET.fromstring(z.read("xl/sharedStrings.xml"))
+            ]
+        root = ET.fromstring(z.read(part))
     for row in root.findall(".//{*}row"):
         cells = {}
-        for c in row:
+        for c in row.findall("{*}c"):
             v = c.findtext("{*}v")
+            if c.get("t") == "inlineStr":
+                v = "".join(t.text or "" for t in c.iter() if t.tag.endswith("}t"))
             if v is not None:
                 cells[re.sub(r"\d", "", c.get("r"))] = text[int(v)] if c.get("t") == "s" else v
         yield cells
 
 
-def table(path, title, key):
-    """Rows as dictionaries, using whichever row contains the key as the header."""
+def table(path, title, key, required=()):
+    """Rows as dictionaries. Distinguish a named, empty table from a missing header."""
     header = None
     for cells in sheet(path, title):
         if header is None:
             if any(str(v).startswith(key) for v in cells.values()):
                 header = cells
+                missing = set(required) - {" ".join(v.split()) for v in header.values()}
+                if missing:
+                    raise ValueError(f"Worksheet {title!r} lacks columns {sorted(missing)}")
         else:
             yield {header[c]: v for c, v in cells.items() if c in header}
+    if header is None:
+        raise ValueError(f"Worksheet {title!r} lacks header {key!r}")
 
 
 def census(name, level="lsoa"):
@@ -137,13 +170,11 @@ def output_wards():
 
 def main_wards():
     """The ward with most of each small area's Census households. The ward covering most land can have none of its homes."""
-    mapping, households = output_wards(), census("ts045", "oa")
+    households = census("ts045", "oa")
     total = column(next(iter(households.values())), "Total: All households")
     homes = defaultdict(Counter)
-    with (RAW / "broadband.csv").open(encoding="utf-8") as f:  # each output area with the small area it is part of
-        for r in csv.DictReader(f):
-            if r["lsoa"]:
-                homes[r["lsoa"]][mapping[r["output_area"]]] += int(households[r["output_area"]][total])
+    for oa, (lsoa, ward, _) in output_areas.geography(RAW).items():
+        homes[lsoa][ward] += int(households[oa][total])
     return {area: max(sorted(found), key=found.get) for area, found in homes.items()}
 
 
@@ -561,7 +592,7 @@ def main():
 
     # figures
     read = counts()
-    imd = {r["LSOA code (2021)"]: r for r in table(RAW / "imd.xlsx", "IoD2025 IMD", "LSOA code")}
+    imd = {r["LSOA code (2021)"]: r for r in table(RAW / "imd.xlsx", "IMD25", "LSOA code")}
     decile_col = next(k for k in next(iter(imd.values())) if "Decile" in k)
     fuel = {r["LSOA Code"]: r for r in table(RAW / "fuel.xlsx", "Table 4", "LSOA Code") if r.get("LSOA Code") in raw}
     assert set(codes) <= set(imd) and set(codes) == set(fuel)
