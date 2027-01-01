@@ -180,7 +180,15 @@ def test_compare_uses_each_postcodes_own_distance(visit, width):
     expect(row).to_contain_text("From each postcode")
     for text in map(said, away):
         expect(row).to_contain_text(text)
-    expect(row.locator("td").last).to_have_text(f"{said(away[0] - away[1])} further in {far}")
+
+    # Compare the figure labels, not the more precise measurements underneath.
+    def displayed_metres(measured):
+        amount, unit = said(measured).split()
+        return round(float(amount) * (1000 if unit == "km" else 1))
+
+    gap = displayed_metres(away[0]) - displayed_metres(away[1])
+    assert gap == 1450
+    expect(row.locator("td").last).to_have_text(f"1.45 km further in {far}")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     # The link, and so a refresh, only knows the areas.
     page.reload()

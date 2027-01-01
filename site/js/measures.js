@@ -62,9 +62,13 @@ const millions = (v) => `${(v / 1e6).toFixed(1)}m`;
 const kwh = (v) => `${number(v)} kWh`;
 const signed = (v) => `${v < 0 ? "−" : "+"}${Math.abs(v)}%`;
 // Rounded to 50 metres, as a postcode covers several homes.
-function distance(metres) {
+function displayedDistance(metres) {
   const near = Math.round(metres / 50) * 50;
-  return near < 50 ? "Under 50 m" : near < 1000 ? `${near} m` : `${(metres / 1000).toFixed(1)} km`;
+  return near < 1000 ? near : Math.round(Number((metres / 1000).toFixed(1)) * 1000);
+}
+function distance(metres) {
+  const near = displayedDistance(metres);
+  return near < 50 ? "Under 50 m" : near < 1000 ? `${near} m` : `${(near / 1000).toFixed(1)} km`;
 }
 // The same homes sold in two periods. Each comparison has its own years, inflation and map colours.
 const RESALES = WHEN.resales;
