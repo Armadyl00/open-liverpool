@@ -194,3 +194,52 @@ def test_repeat_sale_groups_move_on_together(monkeypatch):
     assert middle == (last[0] - 10, last[1] - 10) and last[1] == periods.SALES_YEAR
     monkeypatch.setattr(periods, "NOW", periods.NOW | {"prices": [80, 100, 150]})
     assert [span["inflation"] for span in periods.resales().values()] == [50, 25, 88]
+
+
+@pytest.fixture
+def cpi(monkeypatch):
+    import datetime
+    from types import SimpleNamespace
+
+    months = [
+        {"date": datetime.date(year, month, 1).strftime("%Y %b"), "value": "100"}
+        for year in range(2005, 2027)
+        for month in range(1, 13)
+    ]
+    series = {"description": {"cdid": "D7BT"}, "months": months}
+    monkeypatch.setattr(updates.fetch, "get", lambda url: SimpleNamespace(json=lambda: series))
+    return series
+
+
+def test_cpi_windows(cpi):
+    months = cpi["months"]
+    months[17]["value"] = "200"
+    months[108]["value"] = "136"
+    months[-4]["value"] = "166"
+    months[-3]["value"] = "999"
+    assert updates.inflation("2026-09") == [100 + 100 / 36, 101, 102]
+
+
+@pytest.mark.parametrize("month", ["2006 Jun", "2015 Jan", "2026 Sep"])
+def test_cpi_requires_each_month_once(cpi, month):
+    months = cpi["months"]
+    row = next(m for m in months if m["date"] == month)
+    months.remove(row)
+    with pytest.raises(ValueError, match="Missing.*" + month):
+        updates.inflation("2026-09")
+    months.extend([row, row | {"value": "99"}])
+    with pytest.raises(ValueError, match="Duplicate.*" + month):
+        updates.inflation("2026-09")
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "", True, None])
+def test_cpi_invalid_observation(cpi, value):
+    cpi["months"][17]["value"] = value
+    with pytest.raises(ValueError, match="2006 Jun"):
+        updates.inflation("2026-09")
+
+
+def test_cpi_wrong_series(cpi):
+    cpi["description"]["cdid"] = "L522"
+    with pytest.raises(ValueError, match="D7BT"):
+        updates.inflation("2026-09")
