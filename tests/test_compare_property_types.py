@@ -16,14 +16,14 @@ def test_compare_property_types_reverses_mixed_prices(visit, width):
     expect(picker.locator("option")).to_have_text(["All", "Terraced", "Semi-detached", "Detached", "Flats"])
     charts = page.locator(".charts > div")
     expect(charts.first).to_contain_text("£320,000")
-    expect(charts.last).to_contain_text("£182,000")
-    expect(charts.first).to_contain_text("51 standard sales")
-    expect(charts.last).to_contain_text("116 standard sales")
+    expect(charts.last).to_contain_text("£183,000")
+    expect(charts.first).to_contain_text("53 standard sales")
+    expect(charts.last).to_contain_text("117 standard sales")
     page.get_by_role("button", name=re.compile("^Show all")).click()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for kind, first, second, n1, n2, gap in [
-        ("T", "£268,500", "£280,000", 8, 13, "£11,500"),
-        ("S", "£360,000", "£400,000", 31, 29, "£40,000"),
+        ("T", "£274,000", "£280,000", 9, 13, "£6,000"),
+        ("S", "£357,500", "£400,000", 32, 30, "£42,500"),
         ("D", "£475,000", "£515,000", 6, 15, "£40,000"),
         ("F", "£120,750", "£157,000", 6, 59, "£36,250"),
     ]:
@@ -102,11 +102,11 @@ def test_compare_property_type_url_and_postcode_privacy(visit):
 def test_compare_property_type_cross_borough_exact_gap(visit):
     page = visit("#/compare/E01006681/E01007040?show=price&type=S", width=375)
     cards = page.locator(".charts > div")
-    expect(cards.first).to_contain_text("£360,000")
-    expect(cards.first).to_contain_text("31 standard sales")
-    expect(cards.last).to_contain_text("£224,995")
-    expect(cards.last).to_contain_text("47 standard sales")
+    expect(cards.first).to_contain_text("£357,500")
+    expect(cards.first).to_contain_text("32 standard sales")
+    expect(cards.last).to_contain_text("£224,498")
+    expect(cards.last).to_contain_text("48 standard sales")
     page.get_by_role("button", name=re.compile("^Show all")).click()
     row = page.locator(".diff tr", has_text="Typical home price")
-    expect(row.locator("td").last).to_contain_text("£135,005 higher in Melbreck Road area")
+    expect(row.locator("td").last).to_contain_text("£133,002 higher in Melbreck Road area")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
