@@ -174,19 +174,29 @@ def test_full_rebuild_retains_only_proven_publication(tmp_path, monkeypatch):
     monkeypatch.setattr(refresh_sales.fetch, "PRICE_YEARS", [2026])
     rows = [[100000, "2026-01-04", "L1 1AA", "F", "A", "N", "1", "1", "ROAD", c] for c in ("Liverpool", "Sefton")]
     receipt = sale_receipt(tmp_path, rows)
-    receipt["sales.csv"]["fetched"] = "2027-01-01"
-    (tmp_path / refresh_sales.SOURCE).write_text(json.dumps(receipt))
+    monkeypatch.setattr(refresh_sales.updates, "missing_months", lambda *args: [])
+    assert "fetched" not in receipt["sales.csv"]
+    assert refresh_sales.validate(tmp_path) == receipt
     assert sales_provenance.publication(tmp_path) == "2026-12-30"
+    # A redundant nested date cannot substitute for the required top-level receipt date.
+    receipt["sales.csv"]["fetched"] = receipt.pop("fetched")
+    (tmp_path / refresh_sales.SOURCE).write_text(json.dumps(receipt))
+    assert sales_provenance.publication(tmp_path) is None
     (tmp_path / refresh_sales.SOURCE).unlink()
     assert sales_provenance.publication(tmp_path) is None
     manifest = {"sales.csv": receipt["sales.csv"] | {"annual_sources": receipt["annual"]}}
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     assert sales_provenance.publication(tmp_path) == "2026-12-30"
+    # The cache manifest has the inverse schema: per-file retrieval date only.
+    fetched = manifest["sales.csv"].pop("fetched")
+    manifest["fetched"] = fetched
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    assert sales_provenance.publication(tmp_path) is None
+    manifest["sales.csv"]["fetched"] = fetched
     manifest["sales.csv"]["annual_sources"]["2026"]["etag"] = "invalid"
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
     assert sales_provenance.publication(tmp_path) is None
     receipt = sale_receipt(tmp_path, rows)
-    receipt["sales.csv"]["fetched"] = "2027-01-01"
     receipt["publication_date"] = "2026-11-30"
     (tmp_path / refresh_sales.SOURCE).write_text(json.dumps(receipt))
     assert sales_provenance.publication(tmp_path) is None

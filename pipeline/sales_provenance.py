@@ -19,7 +19,8 @@ def publication(raw):
         try:
             receipt = json.loads((raw / name).read_text())
             entry = receipt["sales.csv"]
-            if not entry.get("fetched") or entry.get("sha256") != sha or entry.get("bytes") != size:
+            fetched = receipt.get("fetched") if name == "sales-source-receipt.json" else entry.get("fetched")
+            if not fetched or entry.get("sha256") != sha or entry.get("bytes") != size:
                 continue
             annual = receipt["annual"] if name == "sales-source-receipt.json" else entry["annual_sources"]
             if set(annual) != {str(year) for year in fetch.PRICE_YEARS}:
