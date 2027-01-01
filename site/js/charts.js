@@ -93,17 +93,18 @@ const business = ([name, , , id]) =>
 function resaleTables({ twice }) {
   const spans = Object.entries(RESALES);
   const periods = grid(
-    ["Same homes resold", "Typical change", "Inflation", "After inflation", "Homes"],
+    ["Same homes resold", "Typical change", "Period CPI", "Median real change", "Homes"],
     spans.map(([span, { label, inflation }]) => {
-      const [change, homes] = twice[span].all || [null, 0];
-      const real = change === null ? "" : signed(afterInflation(change, inflation));
+      const [change, homes, , realPct] = twice[span].all || [null, 0];
+      const real =
+        change === null ? "" : signed(realPct ?? afterInflation(change, inflation));
       return [label, `<b>${show("resale", change)}</b>`, signed(inflation), real, number(homes)];
     }),
   );
   const kinds = ([span, { label, from, to }]) =>
     `<details${span === resaleSpan ? " open" : ""}><summary>Houses and flats, ${label}</summary>
       <p class="cap">Homes sold in ${from} and again in ${to}.</p>${resaleKinds(twice[span])}</details>`;
-  return `<div class="resales">${periods}<p class="cap">The homes aren’t all the same in each row, so the two shorter periods don’t add up to the longest one.</p>
+  return `<div class="resales">${periods}<p class="cap">“Median real change” is the median real change in matched homes, using each transaction’s own CPI month rather than the period-wide CPI benchmark; it summarises the group rather than any individual home. The homes aren’t all the same in each row, so the two shorter periods don’t add up to the longest one.</p>
     ${spans.map(kinds).join("")}</div>`;
 }
 function resaleKinds(found) {
