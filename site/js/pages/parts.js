@@ -104,9 +104,16 @@ const CHARTS_OF = {
     const rows = facts.city.crimeTypes.map(([name], i) => [name, counts.get(i) ?? 0]).sort((a, b) => b[1] - a[1]);
     const [places, name] = place.w === undefined ? [core.wards, "ward"] : [core.areas, "area"];
     const reports = `${number(x.antisocial)} report${x.antisocial === 1 ? "" : "s"}`;
+    const rate = residentCrimeRate(x);
+    const rateLine =
+      name === "area"
+        ? rate === null
+          ? '<p class="cap">Crimes per 1,000 residents: unavailable.</p>'
+          : `<p><strong>${number(rate)} crimes per 1,000 residents</strong> · ${number(x.residents)} residents in mid-${facts.city.residentsYear}. <a href="${sectionUrl("sources")}">Sources</a></p>`
+        : "";
     return `<section><h2>Crimes recorded in this ${name}</h2><p class="cap">${WHEN.crimes}</p><p class="figure"><b>${number(x.crimes)}</b>
         <span>${number(Math.round(middle(places.map((p) => p.x.crimes))))} in a typical ${borough.name} ${name}</span></p>
-        <p class="cap">There were also ${reports} of anti-social behaviour, which police count separately.</p>
+        ${rateLine}<p class="cap">There were also ${reports} of anti-social behaviour, which police count separately.</p>
         <h3>Years ending in ${WHEN.crimes.split(" ").at(-2)}</h3>${columns(crimeYears(x), number, "Crimes in each year")}</section>
       ${mix(
         "What they were",

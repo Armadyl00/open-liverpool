@@ -1,5 +1,7 @@
 """Comparison words should agree with the figures visitors actually see."""
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 from test_supermarkets import compare_postcodes
@@ -11,7 +13,7 @@ pytest_plugins = ["test_site"]
 def test_comparison_gap_matches_displayed_postcode_distances(visit, width):
     page = visit(width=width)
     compare_postcodes(page, "L4 4EJ", "PR8 3HR")
-    page.get_by_role("button", name="Show all 32").click()
+    page.get_by_role("button", name=re.compile("^Show all")).click()
     pharmacy = page.locator(".diff tr", has_text="Nearest pharmacy")
     expect(pharmacy).to_contain_text("200 m")
     expect(pharmacy).to_contain_text("150 m")
@@ -26,7 +28,7 @@ def test_comparison_gap_matches_displayed_postcode_distances(visit, width):
 def test_percentage_gap_matches_displayed_values(visit, width):
     page = visit(width=width)
     compare_postcodes(page, "L4 4EJ", "PR8 3HR")
-    page.get_by_role("button", name="Show all 32").click()
+    page.get_by_role("button", name=re.compile("^Show all")).click()
     crowded = page.locator(".diff tr", has_text="Overcrowded homes")
     expect(crowded).to_contain_text("4.3%")
     expect(crowded).to_contain_text("2.4%")

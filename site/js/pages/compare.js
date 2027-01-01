@@ -163,6 +163,20 @@ function compare(codes, params) {
       return `<div class="chart"><p>${unit(s)}</p>${bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))}
         <p class="cap">${number(count)} standard ${count === 1 ? "sale" : "sales"}</p>${s.areaOnly ? "" : '<div class="street-price"><p>Loading street sales…</p></div>'}</div>`;
     }
+    if (key === "crimes" || key === "crimeRate") {
+      const { crimes, residents } = s.a.x;
+      const year = s.a.at.facts.city.residentsYear;
+      const rate = residentCrimeRate(s.a.x);
+      const label = rate === null ? "Crimes per 1,000 residents: unavailable" : `${number(rate)} crimes per 1,000 residents`;
+      const context = rate === null ? "" : ` · ${number(residents)} residents in mid-${year}`;
+      const countLabel = Number.isFinite(crimes) ? `${number(crimes)} crimes recorded` : "Recorded crimes: unavailable";
+      const other = key === "crimes" ? label + context : countLabel + context;
+      const figure =
+        v === null
+          ? `<b>${show(key, v)}</b>`
+          : bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v));
+      return `<div class="chart"><p>${unit(s)}</p>${figure}<p>${other}</p><p class="cap">${WHEN.crimes} · <a href="${sectionUrl("sources", "", s.a.at)}">Sources</a></p></div>`;
+    }
     if (key === "old" && v === null) return `<div class="chart"><p>${unit(s)}</p><b>${show(key, v)}</b></div>`;
     return LIFE.includes(key)
       ? `<div class="chart">${lifePanel(s.a, key)}</div>`
@@ -260,6 +274,7 @@ function differences(pair, colours) {
     tax: [null, (gap) => (Math.abs(gap) >= 25 ? `${money(Math.round(Math.abs(gap)))} higher in` : "")],
     btl: [100, points],
     crimes: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
+    crimeRate: [null, (gap) => (gap ? `${number(Math.abs(gap))} more per 1,000 residents in` : "")],
     crime: [100, points],
     ...Object.fromEntries(OUT_OF_100.map((k) => [k, [100, points]])),
     hurt: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
@@ -278,8 +293,8 @@ function differences(pair, colours) {
   };
   const row = ([key, [widest, words]]) => {
     let v = pair.map((s) => figureOf(s, key));
-    if (key === "old" && v.includes(null))
-      return `<tr><th scope="row">${MEASURES.old.unit}</th><td>${v.map((x, i) => `${name(i)} · ${show(key, x)}`).join(", ")}</td><td>No comparison</td></tr>`;
+    if (["old", "crimeRate"].includes(key) && v.includes(null))
+      return `<tr><th scope="row">${MEASURES[key].unit}</th><td>${v.map((x, i) => `${name(i)} · ${show(key, x)}`).join(", ")}</td><td>No comparison</td></tr>`;
     if (v.includes(null)) return "";
     // Prices have always used the rounded displayed values for the gap.
     if (key === "price") v = v.map((x) => Math.round(x / 1000) * 1000);
