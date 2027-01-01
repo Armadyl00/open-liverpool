@@ -67,29 +67,77 @@ def test_periods_move_together(monkeypatch):
     assert (words["sales"], words["salesYearLabel"], words["salesYearNote"]) == ("January 2024 to December 2026", "2026", "")
 
 
-def test_a_failed_update_puts_everything_back(monkeypatch, tmp_path):
-    (tmp_path / "raw").mkdir()
-    for name in ("sales.csv", "crime.csv", "stops.csv", "gambling.csv", "food_Liverpool.xml", "manifest.json"):
+@pytest.mark.parametrize("failure", ["fetch.py", "facts.py", "council.py", None])
+def test_refresh_is_all_or_nothing(monkeypatch, tmp_path, failure):
+    for directory in ("raw", "site/data", "site/js", "pipeline"):
+        (tmp_path / directory).mkdir(parents=True)
+    for name in ("sales.csv", "crime.csv", "stations.csv", "food_Liverpool.xml", "manifest.json"):
         (tmp_path / "raw" / name).write_text("old")
-    calls = []
+    (tmp_path / "site/js/dates.js").write_text("old")
+    dates = tmp_path / "pipeline/periods.json"
+    dates.write_text(json.dumps(periods.NOW))
+    (tmp_path / "site/data/core.js").write_text("old")
 
-    def run(command, **_):
-        calls.append(command)
-        if "pipeline/fetch.py" in command:
-            raise RuntimeError("download failed")
-        return type("Done", (), {"stdout": b""})
+    def snapshot():
+        return {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    before = snapshot()
+
+    def run(command, cwd, **_):
+        if command[0] == "git":
+            return type("Done", (), {"stdout": b""})
+        step = command[1].split("/")[-1]
+        if step == "fetch.py":
+            for name in ("stations.csv", "schools.csv", "manifest.json", "sales.csv"):
+                (cwd / "raw" / name).write_text("new")
+            (cwd / "raw/food_Liverpool.xml").unlink(missing_ok=True)
+        if step == "build.py":
+            (cwd / "site/data/core.js").write_text("new")
+            (cwd / "site/data/new.js").write_text("new")
+        if step == failure:
+            raise RuntimeError(step)
 
     monkeypatch.setattr(updates, "ROOT", tmp_path)
-    monkeypatch.setattr(periods, "FILE", tmp_path / "periods.json")
+    monkeypatch.setattr(periods, "FILE", dates)
     monkeypatch.setattr(updates.subprocess, "run", run)
+    monkeypatch.setattr(updates, "check_whole", lambda *args: None)
     monkeypatch.setattr(updates, "latest_sales", lambda: "2099-12")
     monkeypatch.setattr(updates, "latest_police", lambda stops=False: "2099-12")
     monkeypatch.setattr(updates, "latest_claims", lambda: "2099-12")
     monkeypatch.setattr(updates, "inflation", lambda sales: [1, 2, 3])
-    with pytest.raises(RuntimeError):
+    if failure:
+        with pytest.raises(RuntimeError, match=failure):
+            updates.apply()
+        assert snapshot() == before
+    else:
         updates.apply()
-    assert all(p.read_text() == "old" for p in (tmp_path / "raw").iterdir()) and len(list((tmp_path / "raw").iterdir())) == 6
-    assert calls[-1][:2] == ["git", "restore"]
+        assert json.loads(dates.read_text())["sales"] == "2099-12"
+        for name in ("raw/stations.csv", "raw/schools.csv", "raw/manifest.json", "site/data/core.js", "site/data/new.js"):
+            assert (tmp_path / name).read_text() == "new"
+
+
+def test_publication_failure_restores_earlier_replacements(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setattr(updates, "ROOT", tmp_path)
+    stage = tmp_path / "stage"
+    paths = ("raw/manifest.json", "site/data/core.js", "site/js/dates.js", "pipeline/periods.json")
+    for root, value in ((stage, "new"), (tmp_path, "old")):
+        for name in paths:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(value)
+    replace = Path.replace
+
+    def fail_last(path, target):
+        if path == stage / "pipeline/periods.json":
+            raise OSError("final rename failed")
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", fail_last)
+    with pytest.raises(OSError, match="final rename"):
+        updates.publish(stage)
+    assert all((tmp_path / name).read_text() == "old" for name in paths)
+    assert not list(tmp_path.glob("previous-*"))
 
 
 def test_a_half_published_month_stops_the_update(monkeypatch, tmp_path):
@@ -194,3 +242,52 @@ def test_repeat_sale_groups_move_on_together(monkeypatch):
     assert middle == (last[0] - 10, last[1] - 10) and last[1] == periods.SALES_YEAR
     monkeypatch.setattr(periods, "NOW", periods.NOW | {"prices": [80, 100, 150]})
     assert [span["inflation"] for span in periods.resales().values()] == [50, 25, 88]
+
+
+@pytest.fixture
+def cpi(monkeypatch):
+    import datetime
+    from types import SimpleNamespace
+
+    months = [
+        {"date": datetime.date(year, month, 1).strftime("%Y %b"), "value": "100"}
+        for year in range(2005, 2027)
+        for month in range(1, 13)
+    ]
+    series = {"description": {"cdid": "D7BT"}, "months": months}
+    monkeypatch.setattr(updates.fetch, "get", lambda url: SimpleNamespace(json=lambda: series))
+    return series
+
+
+def test_cpi_windows(cpi):
+    months = cpi["months"]
+    months[17]["value"] = "200"
+    months[108]["value"] = "136"
+    months[-4]["value"] = "166"
+    months[-3]["value"] = "999"
+    assert updates.inflation("2026-09") == [100 + 100 / 36, 101, 102]
+
+
+@pytest.mark.parametrize("month", ["2006 Jun", "2015 Jan", "2026 Sep"])
+def test_cpi_requires_each_month_once(cpi, month):
+    months = cpi["months"]
+    row = next(m for m in months if m["date"] == month)
+    months.remove(row)
+    with pytest.raises(ValueError, match="Missing.*" + month):
+        updates.inflation("2026-09")
+    months.extend([row, row | {"value": "99"}])
+    with pytest.raises(ValueError, match="Duplicate.*" + month):
+        updates.inflation("2026-09")
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "nan", "inf", "", True, None])
+def test_cpi_invalid_observation(cpi, value):
+    cpi["months"][17]["value"] = value
+    with pytest.raises(ValueError, match="2006 Jun"):
+        updates.inflation("2026-09")
+
+
+def test_cpi_wrong_series(cpi):
+    cpi["description"]["cdid"] = "L522"
+    with pytest.raises(ValueError, match="D7BT"):
+        updates.inflation("2026-09")

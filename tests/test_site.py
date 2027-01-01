@@ -650,6 +650,12 @@ def test_downloads(visit):
         table = list(csv.DictReader(got.value.path().read_text(encoding="utf-8").splitlines()))
         assert all(r["median_metres_to_post_office_straight_line_non_commercial_use_only"].isdigit() for r in table)
         assert len(table) == rows and not any("undefined" in r.values() or None in r for r in table)
+        if rows == 302:
+            areas = {r["area_code"]: r for r in table}
+            assert areas["E01006512"]["census_private_rented_2011"] == "401"
+            assert areas["E01006512"]["census_tenure_households_2011"] == "799"
+            assert areas["E01034403"]["census_owned_2011"] == ""
+    assert not any(k.endswith("_2011") for k in table[0])
     assert not [k for k in table[0] if re.search("fuel|depriv|built|tax|fire", k)]
     assert [int(r["residents_2021"]) for r in table] == [w["v"][0] for w in core["wards"]]
     columns = ["crimes_two_years_earlier", "crimes_one_year_earlier", f"crimes_{for_site()['crimesColumns']}"]
@@ -1108,3 +1114,21 @@ def test_tapping_a_dot_on_a_phone_opens_a_card(visit, topic, link):
     if link:
         page.locator(".mapcard").get_by_role("link", name=link).tap()
         expect(page.locator(".home")).to_have_count(0)
+
+
+@pytest.mark.parametrize(
+    "path,old,current",
+    [
+        ("area/E01006512?show=private", "50.2% · 799 households", "544 households"),
+        ("sefton/area/E01007002?show=nocar", "16.4% · 585 households", "907 households"),
+        ("sefton/area/E01007002?show=owned", "87.9% · 585 households", "906 households"),
+        ("area/E01034404?show=owned", "20.4% · 1,463 households", "429 households"),
+        ("area/E01034403?show=owned", "2011 area was split", "2021"),
+    ],
+)
+def test_history_detail(visit, path, old, current):
+    page = visit("#/" + path, width=360)
+    detail = page.locator(".detail")
+    expect(detail).to_contain_text(old)
+    expect(detail.locator("figcaption").first).to_contain_text(current)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
