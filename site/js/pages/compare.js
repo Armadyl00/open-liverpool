@@ -1,7 +1,12 @@
 /* Two streets side by side. */
 // Exact postcodes stay in memory. Links only identify the surrounding areas.
 let comparisonNotes = [];
-function compareUrl(pair, key) {
+const PROPERTY_TYPES = { all: "All", T: "Terraced", S: "Semi-detached", D: "Detached", F: "Flats" };
+const areaPriceSample = (a, type) => (type === "all" ? a.sold.slice(0, 2) : a.sold[4]?.[type] || [null, null]);
+const salesLabel = (count) =>
+  count === null ? "Sales count unavailable" : `${number(count)} standard ${count === 1 ? "sale" : "sales"}`;
+const samplePrice = ([price, count]) => (price === null ? (count === 0 ? "No sales" : "Unavailable") : money(price));
+function compareUrl(pair, key, propertyType = "all") {
   const q = new URLSearchParams();
   pair.forEach((s, k) => s && !s.areaOnly && q.set("ab"[k], s.street));
   pair.forEach((s, k) => {
@@ -9,6 +14,7 @@ function compareUrl(pair, key) {
     if (s?.numberIgnored) q.set("streetOnly" + k, "1");
   });
   if (key !== "nocar") q.set("show", key);
+  if (key === "price" && propertyType !== "all" && Object.hasOwn(PROPERTY_TYPES, propertyType)) q.set("type", propertyType);
   const codes = pair.map((s) => (s ? s.a.c : "-"));
   // A web server only has the one compare page, so there the two areas go in the query.
   if (ROOT) return sectionUrl("compare", `areas=${codes.join(",")}${q.size ? `&${q}` : ""}`);
@@ -41,6 +47,7 @@ function compare(codes, params) {
   if (pair.some((s) => s && !s.street)) return missing();
   const compared = comparedFor(pair);
   let key = compared.includes(params.get("show")) ? params.get("show") : "nocar";
+  let propertyType = key === "price" && Object.hasOwn(PROPERTY_TYPES, params.get("type")) ? params.get("type") : "all";
   if (pair.some((s) => s && s.ward !== s.a.ward))
     history.replaceState({ ...history.state, wards: pair.map((s) => s?.ward.c) }, "", location.href);
   const duplicate =
@@ -53,7 +60,7 @@ function compare(codes, params) {
   if (duplicate) {
     pair[1] = null;
     comparisonNotes[1] = null;
-    history.replaceState(history.state, "", compareUrl(pair, key));
+    history.replaceState(history.state, "", compareUrl(pair, key, propertyType));
   }
   const both = pair[0] && pair[1];
   const names = pair.map((s) => s && streetLabel(s, pair));
@@ -62,6 +69,7 @@ function compare(codes, params) {
     compareUrl(
       pair.map((x, j) => (j === k ? s : x)),
       key,
+      propertyType,
     );
   // On phones the maps go below the figures, so each needs its name again.
   const phone = innerWidth <= 760;
@@ -136,32 +144,52 @@ function compare(codes, params) {
     const first = pair[0];
     if (!first.areaOnly) showParts(partsAt(0), first.a, first.street, (a) => swap(1, { a, street: first.street }));
   }
-  if (!both) return "Compare | Open Liverpool";
+  if (!both) {
+    // An incomplete comparison still keeps a valid price selection for the next search.
+    if (params.has("type")) history.replaceState(history.state, "", compareUrl(pair, key, propertyType));
+    return "Compare | Open Liverpool";
+  }
 
   const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
+  const typeOptions = Object.entries(PROPERTY_TYPES)
+    .map(([type, label]) => `<option value="${type}"${type === propertyType ? " selected" : ""}>${label}</option>`)
+    .join("");
   $(".result").innerHTML = `${
     pair[0].a === pair[1].a
       ? `<p class="lead">Surrounding-area figures are the same. Street sales and postcode distances can differ.</p>`
       : ""
-  }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select></div>
+  }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select>
+    <div class="property-type"${key === "price" ? "" : " hidden"}><label for="property-type">Property type</label><select id="property-type">${typeOptions}</select></div></div>
     <div class="pair charts" aria-live="polite"></div>
-    <section><h2>How they differ</h2>${differences(pair, colours)}
+    <section><h2>How they differ</h2><div class="comparison-differences">${differences(pair, colours, propertyType)}</div>
       <p class="cap">Census 2021, except life expectancy (2019 to 2023), fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (reporting year ${WHEN.electricityYear}) and gas (${WHEN.gasPeriod}).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
+  const refreshDifferences = () => {
+    const box = $(".comparison-differences");
+    const expanded = !$("button", box);
+    box.innerHTML = differences(pair, colours, propertyType);
+    if (!expanded) shorten($(".diff", box));
+  };
   const unit = (s) =>
     key === "price"
-      ? `Surrounding area median, ${WHEN.sales}`
+      ? `Surrounding area median${propertyType === "all" ? "" : ` · ${PROPERTY_TYPES[propertyType]}`}, ${WHEN.sales}`
       : DISTANCES.includes(key)
         ? `${MEASURES[key].name}, ${nearScope(s)}`
         : MEASURES[key].unit;
   const chart = (s, k) => {
     const v = figureOf(s, key);
     if (key === "price") {
-      const count = s.a.sold[1];
-      return `<div class="chart"><p>${unit(s)}</p>${bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))}
-        <p class="cap">${number(count)} standard ${count === 1 ? "sale" : "sales"}</p>${s.areaOnly ? "" : '<div class="street-price"><p>Loading street sales…</p></div>'}</div>`;
+      const sample = areaPriceSample(s.a, propertyType);
+      const [price, count] = sample;
+      const label = propertyType === "all" && price !== null ? show(key, price) : samplePrice(sample);
+      const figure =
+        price === null
+          ? `<b>${label}</b>`
+          : bar((price / Math.max(...pair.map((x) => areaPriceSample(x.a, propertyType)[0] || 0), 0.1)) * 80, colours[k], label);
+      return `<div class="chart price-card"><p>${unit(s)}</p>${figure}
+        <p class="cap">${salesLabel(count)}</p>${s.areaOnly ? "" : '<div class="street-price"><p>Loading street sales…</p></div>'}</div>`;
     }
     if (key === "crimes" || key === "crimeRate") {
       const { crimes, residents } = s.a.x;
@@ -193,13 +221,24 @@ function compare(codes, params) {
       .join("");
     if (key === "price")
       pair.forEach((s, k) => {
-        if (!s.areaOnly) comparisonStreetPrice($(".street-price", $(".charts").children[k]), s);
+        if (!s.areaOnly) comparisonStreetPrice($(".street-price", $(".charts").children[k]), s, propertyType);
       });
-    history.replaceState(history.state, "", compareUrl(pair, key));
+    history.replaceState(history.state, "", compareUrl(pair, key, propertyType));
     pair.forEach((s, k) => !s.areaOnly && showParts(partsAt(k), s.a, s.street, (x) => swap(k, { a: x, street: s.street })));
   }
   $("#show").addEventListener("change", (e) => {
     key = e.target.value;
+    $(".property-type").hidden = key !== "price";
+    if (key !== "price" && propertyType !== "all") {
+      propertyType = "all";
+      $("#property-type").value = "all";
+      refreshDifferences();
+    }
+    fill();
+  });
+  $("#property-type").addEventListener("change", (e) => {
+    propertyType = e.target.value;
+    refreshDifferences();
     fill();
   });
   fill();
@@ -207,8 +246,9 @@ function compare(codes, params) {
 }
 
 // The street sample covers its whole matched length, not only the selected area.
-function comparisonStreetPrice(el, { a, street }) {
+function comparisonStreetPrice(el, { a, street }, propertyType = "all") {
   const mine = turn;
+  const whole = propertyType === "all" ? "Whole street" : "Whole street (all types)";
   const unavailable = () => {
     if (mine === turn && el.isConnected) el.innerHTML = "<p>Street sales unavailable</p>";
   };
@@ -219,7 +259,7 @@ function comparisonStreetPrice(el, { a, street }) {
     if (!Array.isArray(row) || !Number.isInteger(row[0])) return unavailable();
     const [sales, price, , standard, flats, addresses] = row;
     if (sales === 0) {
-      el.innerHTML = "<p>Whole street · No sales matched</p>";
+      el.innerHTML = `<p>${whole} · No sales matched</p>`;
       return;
     }
     if (!Number.isFinite(price) || !Number.isInteger(standard)) return unavailable();
@@ -228,7 +268,7 @@ function comparisonStreetPrice(el, { a, street }) {
     const basis = `${number(used)} ${standard ? "standard" : "additional"} ${used === 1 ? "sale" : "sales"}`;
     const total = sales !== used ? ` · ${number(sales)} residential sales matched` : "";
     const at = addresses ? ` · ${number(addresses)} ${addresses === 1 ? "address" : "addresses"}` : "";
-    el.innerHTML = `<p>Whole street · ${kind}</p><p><b>${money(price)}</b></p><p class="cap">${basis}${total}${at}</p>`;
+    el.innerHTML = `<p>${whole} · ${kind}</p><p><b>${money(price)}</b></p><p class="cap">${basis}${total}${at}</p>`;
   }, unavailable);
 }
 
@@ -255,7 +295,7 @@ const streetLabel = ({ a, street, code, areaOnly }, pair) =>
         : `${street} area`;
 
 // The table of figures for both streets, biggest difference first, each with the gap in words.
-function differences(pair, colours) {
+function differences(pair, colours, propertyType = "all") {
   const name = (k) => `<b style="color:${colours[k]}">${esc(streetLabel(pair[k], pair))}</b>`;
   const points = (gap) => {
     if (!gap) return "";
@@ -292,6 +332,25 @@ function differences(pair, colours) {
     flood: [null, (gap) => (Math.abs(gap) >= 0.1 ? `${show("flood", Math.abs(gap))} more in` : "")],
   };
   const row = ([key, [widest, words]]) => {
+    if (key === "price" && propertyType !== "all") {
+      const samples = pair.map((s) => areaPriceSample(s.a, propertyType));
+      const prices = samples.map(([price]) => price);
+      const scope = `${MEASURES.price.name}<small>Surrounding areas · ${PROPERTY_TYPES[propertyType]}</small>`;
+      const top = Math.max(...prices, 0.1);
+      const figures = samples
+        .map(
+          ([price, count], k) =>
+            `<div class="price-sample">${price === null ? `${name(k)} · ${samplePrice(samples[k])}` : bar((price / top) * 84, colours[k], samplePrice(samples[k]))}<small>${salesLabel(count)}</small></div>`,
+        )
+        .join("");
+      const gap = prices[0] - prices[1];
+      const answer = prices.includes(null)
+        ? "No comparison"
+        : gap
+          ? `${money(Math.abs(gap))} higher in ${name(gap > 0 ? 0 : 1)}`
+          : "Same";
+      return `<tr><th scope="row">${scope}</th><td>${figures}</td><td>${answer}</td></tr>`;
+    }
     let v = pair.map((s) => figureOf(s, key));
     if (["old", "crimeRate"].includes(key) && v.includes(null))
       return `<tr><th scope="row">${MEASURES[key].unit}</th><td>${v.map((x, i) => `${name(i)} · ${show(key, x)}`).join(", ")}</td><td>No comparison</td></tr>`;
@@ -344,11 +403,13 @@ function differences(pair, colours) {
   };
   // Gaps are in different units, so each is measured against how much that figure varies across the city.
   const size = ([key]) => {
-    if (pair.some((s) => figureOf(s, key) === null)) return -Infinity;
-    const values = core.areas.map((a) => get(a, key)).filter((v) => v !== null);
+    const typed = key === "price" && propertyType !== "all";
+    const compared = pair.map((s) => (typed ? areaPriceSample(s.a, propertyType)[0] : figureOf(s, key)));
+    if (compared.includes(null)) return -Infinity;
+    const values = core.areas.map((a) => (typed ? areaPriceSample(a, propertyType)[0] : get(a, key))).filter((v) => v !== null);
     const middle = sum(values) / values.length;
     const spread = Math.sqrt(sum(values.map((v) => (v - middle) ** 2)) / values.length);
-    return Math.abs(figureOf(pair[0], key) - figureOf(pair[1], key)) / spread;
+    return typed && !spread ? 0 : Math.abs(compared[0] - compared[1]) / spread;
   };
   const rows = Object.entries(ROWS)
     .filter(([key]) => comparedFor(pair).includes(key))
