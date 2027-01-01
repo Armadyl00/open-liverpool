@@ -150,6 +150,47 @@ const CHARTS_OF = {
   },
 };
 
+// Rate bands follow the official rental market boundary, not a borough average.
+function lhaSection(place, postcode = null) {
+  const section = document.createElement("section");
+  section.className = "lha-rates";
+  const heading = "<h2>Local Housing Allowance</h2>";
+  const official = '<a href="https://lha-direct.voa.gov.uk/">Check an address and eligible bedrooms</a>';
+  section.innerHTML = heading + '<p class="cap">Loading rates…</p>';
+  OL.load("lha").then(
+    (data) => {
+      if (!section.isConnected) return;
+      const ids = data.areas[place.c] || data.wards[place.c] || [];
+      const exact = postcode && ids.length > 1 ? data.mixedPostcodes[postcode.code.replace(/ /g, "")] : null;
+      const showIds = exact != null && ids.includes(exact) ? [exact] : ids;
+      if (!showIds.length) {
+        section.innerHTML = heading + "<p>Rates unavailable. " + official + ".</p>";
+        return;
+      }
+      const categories = ["Shared accommodation", "1 bedroom", "2 bedrooms", "3 bedrooms", "4 bedrooms or more"];
+      const rows = categories.map((label, i) => [
+        label,
+        ...showIds.map((id) =>
+          (data.rates[id].monthlyPence[i] / 100).toLocaleString("en-GB", { style: "currency", currency: "GBP" }),
+        ),
+      ]);
+      const scope =
+        showIds.length > 1
+          ? `This ${place.w === undefined ? "ward" : "area"} spans two rental market areas. Search a full postcode to see its rental market area. `
+          : "";
+      section.innerHTML =
+        heading +
+        `<p>${scope}Monthly Universal Credit rates for ${data.period}.</p>` +
+        grid(["Accommodation", ...showIds.map((id) => esc(data.rates[id].name))], rows) +
+        `<p class="cap">For eligible private renters; these are rent limits, not market rents or payment estimates. ${official}.</p>`;
+    },
+    () => {
+      if (section.isConnected) section.innerHTML = heading + "<p>Rates unavailable. " + official + ".</p>";
+    },
+  );
+  return section;
+}
+
 // Two plain sentences: the age group that stands out most, and what homes sell for.
 function summary(place) {
   const here = place.w === undefined ? "in this ward" : "in this area";

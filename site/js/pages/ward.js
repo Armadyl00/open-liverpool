@@ -55,6 +55,7 @@ function ward(code, params) {
         : part === "homes"
           ? homeChecks(w.at)
           : "";
+    if (part === "homes") $(".extra").append(lhaSection(w));
   }
   // On phones the key goes under the map, as on the city map.
   if (innerWidth <= 760) {
