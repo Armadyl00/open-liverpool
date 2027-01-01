@@ -828,9 +828,7 @@ def validate_archive(path):
             if sheet not in {s.get("name") for s in sheets} or not any(table(path, sheet, key)):
                 raise ValueError(f"missing table {sheet} or {key} rows")
         elif name.startswith("ts"):
-            levels = {"ltla"} if path.stem in {"ts024", "ts037asp"} else {"lsoa", "ltla"}
-            if path.stem in {"ts001", "ts045", "ts052", "ts054"}:
-                levels.add("oa")
+            levels = {"ltla"} if path.stem in {"ts024", "ts037asp"} else {"oa", "lsoa", "ltla"}
             for level in levels:
                 with archive.open(f"census2021-{path.stem}-{level}.csv") as f:
                     rows = csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
@@ -922,10 +920,14 @@ def save_manifest(log):
         staged.replace(RAW / staged.name)
 
 
+def validation_version(name):
+    return 2 if name.startswith("ts") and name.endswith(".zip") else 1
+
+
 def record(path, url, log):
     entry = {"url": url, "fetched": str(datetime.date.today()), **fingerprint(path)}
     if path.name in SOURCES:
-        entry["validated"] = True
+        entry["validated"] = validation_version(path.name)
     log[path.name] = entry
     save_manifest(log)
 
@@ -944,9 +946,9 @@ def main():
         # Older manifests predate format checks and sometimes omit the two FSA extracts.
         changed = False
         for name in SOURCES:
-            if (RAW / name).exists() and not log[name].get("validated"):
+            if (RAW / name).exists() and log[name].get("validated") != validation_version(name):
                 validate_source(RAW / name)
-                log[name]["validated"] = True
+                log[name]["validated"] = validation_version(name)
                 changed = True
         for council in NAMES:
             path = RAW / f"food_{council}.xml"
