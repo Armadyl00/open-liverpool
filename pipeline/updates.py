@@ -11,6 +11,7 @@ import argparse
 import csv
 import datetime
 import hashlib
+import io
 import json
 import re
 import shutil
@@ -18,12 +19,14 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import zipfile
 from collections import Counter
 from pathlib import Path
 
 import build
 import fetch
 import periods
+import releases
 import school_register
 import shapely
 import source_revisions
@@ -33,7 +36,7 @@ from places import PLACES
 ROOT = Path(__file__).resolve().parent.parent
 GOV_UK = "https://www.gov.uk/api/content/government/statistics/"
 GOV_UK_SETS = "https://www.gov.uk/api/content/government/statistical-data-sets/"
-NHS = "https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/"
+NHS = "https://digital.nhs.uk/data-and-information/publications/statistical/"
 RAIL = "https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage"
 COVERAGE = "https://www.ofcom.org.uk/phones-and-broadband/coverage-and-speeds/infrastructure-research"
 SPILLS = "https://www.data.gov.uk/api/action/package_show?id=19f6064d-7356-466f-844e-d20ea10ae9fd"
@@ -108,18 +111,52 @@ def betting():
     return f"{used}", f"{datetime.date.today()}" if due else f"{used}"
 
 
-def patients():
-    used = f"{date('1 ' + stated(r'patients on 1 (\w+ \d{4})')):%Y-%m}"
+def archive_revision(name, url, period):
+    response = fetch.get(url)
+    if response.status_code != 200 or not zipfile.is_zipfile(io.BytesIO(response.content)):
+        raise ValueError("Expected a complete archive response")
+    if hashlib.sha256(response.content).hexdigest() != releases.SHA256[name]:
+        return period, f"{period} (archive changed)"
+    return period, period
+
+
+def nhs(name):
+    patients = name == "patients"
+    url = fetch.PATIENTS if patients else fetch.GPS
+    used = releases.NHS[name]
+    base = NHS + ("patients-registered-at-a-gp-practice/" if patients else "general-and-personal-medical-services/")
+
+    def page(day):
+        return base + day.strftime("%B-%Y" if patients else "%d-%B-%Y").lower()
+
+    if url not in fetch.get(page(used)).text:
+        return str(used), f"{used} (publication link changed)"
+    result = archive_revision(name, url, str(used))
+    if result[0] != result[1]:
+        return result
     newest = used
-    for n in range(1, 13):
-        month = add(used, n)
-        r = fetch.requests.get(NHS + month_name(month).lower().replace(" ", "-"), timeout=60, headers=fetch.HEADERS)
-        if r.status_code != 404:
-            r.raise_for_status()
-        if "gp-reg-pat-prac-all" not in r.text:  # a page with no file is only an announcement
+    for offset in range(1, 13):
+        month = add(used.strftime("%Y-%m"), offset if patients else offset + 1)
+        day = datetime.date.fromisoformat(month + "-01")
+        if not patients:
+            day -= datetime.timedelta(days=1)
+        response = fetch.requests.get(page(day), timeout=60, headers=fetch.HEADERS)
+        if response.status_code == 404:
             break
-        newest = month
-    return month_name(used), month_name(newest)
+        response.raise_for_status()
+        if ("gp-reg-pat-prac-all" if patients else "GPWPracticeCSV") not in response.text:
+            break
+        newest = day
+    return str(used), str(newest)
+
+
+def stock(name):
+    year = releases.STOCK.year
+    title = "council-tax-stock-of-properties-"
+    before, after = yearly(title + str(year), title + str(year + 1), name)()
+    if before != after:
+        return before, after
+    return archive_revision(name, fetch.SOURCES[name][0], str(releases.STOCK))
 
 
 def checked_register(path):
@@ -285,7 +322,8 @@ CHECKS = {
     "Benefit claimants": claims,
     "Food hygiene": food,
     "Betting shops": betting,
-    "Patients per GP": patients,
+    "GP registered patients": lambda: nhs("patients"),
+    "GP workforce": lambda: nhs("workforce"),
     "Schools": schools,
     "Ofsted": inspections,
     "Broadband": broadband,
@@ -309,7 +347,8 @@ CHECKS = {
     "Gas use (councils)": energy("regional-and-local-authority-gas-consumption-statistics", "gas_councils.xlsx"),
     "Electricity bills": energy("annual-domestic-energy-price-statistics", "electricity_bills.xlsx", GOV_UK_SETS),
     "Gas bills": energy("annual-domestic-energy-price-statistics", "gas_bills.xlsx", GOV_UK_SETS),
-    "Council tax bands": yearly("council-tax-stock-of-properties-2026", "council-tax-stock-of-properties-2027", "bands.zip"),
+    "Council tax bands": lambda: stock("bands.zip"),
+    "Housing age": lambda: stock("built.zip"),
     "Council tax bills": bills,
 }
 

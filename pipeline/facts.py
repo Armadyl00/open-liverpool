@@ -15,6 +15,7 @@ import numpy as np
 import output_areas
 import periods
 import ratings
+import releases
 import sale_history
 import sales_provenance
 import school_register
@@ -219,7 +220,7 @@ def council_tax(city):
     codes = {CITY, *(a["c"] for a in city.areas)}
     bands = {}
     with zipfile.ZipFile(RAW / "bands.zip") as z:
-        name = next(n for n in z.namelist() if n.endswith("2026_03_31.csv"))
+        name = releases.member(z, "bands.zip")
         table = csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig"))
         for row in table:
             code = row["ecode"]
