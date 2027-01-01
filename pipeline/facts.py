@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 
 import build
 import census_detail
+import fuel_poverty
 import numpy as np
 import output_areas
 import periods
@@ -190,6 +191,21 @@ def ward_house_ages(city):
             pre1900Suppressed=code in hidden_old,
             unknownSuppressed=code in hidden_unknown,
         )
+
+
+def ward_fuel_poverty(city):
+    """The DESNZ 2024 counts are published for LSOAs, not wards."""
+    path = RAW / "fuel.xlsx"
+    counts = fuel_poverty.counts(build.table(path, "Table 4", "LSOA Code"), "LSOA Code", city.index)
+    borough_field = "Local Authority code [Note 4]"
+    published = fuel_poverty.counts(build.table(path, "Table 2", "Local Authority code"), borough_field, [CITY])[CITY]
+    if tuple(map(sum, zip(*counts.values(), strict=True))) != published:
+        raise ValueError("LSOA fuel poverty counts do not reconcile to the published borough")
+    estimates = fuel_poverty.ward_estimates(
+        counts, output_areas.geography(build.RAW), build.census_rows("ts045", "oa"), CITY, (w["c"] for w in city.wards)
+    )
+    for ward, x in zip(city.wards, city.out["wards"], strict=True):
+        x["fuelEstimate"] = {k: float(v) for k, v in estimates[ward["c"]].items()}
 
 
 def council_tax(city):
@@ -1524,6 +1540,7 @@ def main():
     for step in (
         ward_areas,
         ward_house_ages,
+        ward_fuel_poverty,
         council_tax,
         buy_to_let,
         sold_twice,

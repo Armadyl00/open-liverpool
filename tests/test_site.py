@@ -660,7 +660,14 @@ def test_downloads(visit):
             assert areas["E01006512"]["census_tenure_households_2011"] == "799"
             assert areas["E01034403"]["census_owned_2011"] == ""
     assert not any(k.endswith("_2011") for k in table[0])
-    assert not [k for k in table[0] if re.search("fuel|depriv|built|tax|fire", k)]
+    estimated = {"fuel_poverty_estimated_ward_pct_2024", "fuel_poverty_estimated_split_household_share_pct_2024"}
+    assert {k for k in table[0] if re.search("fuel|depriv|built|tax|fire", k)} == estimated
+    for row, ward in zip(table, facts["wards"], strict=True):
+        expected = ward["fuelEstimate"]
+        assert int(row["fuel_poverty_estimated_ward_pct_2024"]) == int(100 * expected["poor"] / expected["households"] + 0.5)
+        assert int(row["fuel_poverty_estimated_split_household_share_pct_2024"]) == int(
+            100 * expected["splitHouseholds"] / expected["households"] + 0.5
+        )
     assert [int(r["residents_2021"]) for r in table] == [w["v"][0] for w in core["wards"]]
     columns = ["crimes_two_years_earlier", "crimes_one_year_earlier", f"crimes_{for_site()['crimesColumns']}"]
     assert [[int(r[k]) for k in columns] for r in table] == [x["crimeYears"] for x in facts["wards"]]

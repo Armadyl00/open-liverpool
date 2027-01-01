@@ -194,8 +194,18 @@ function rangeOf(w, key) {
   return first === last ? first : `${first} to ${key === "decile" ? last.toLowerCase() : last}`;
 }
 const areaCount = (w) => `${w.x.areas.length} small area${w.x.areas.length === 1 ? "" : "s"}`;
+const wardFuelRate = (w) => (w.x.fuelEstimate ? Math.round((100 * w.x.fuelEstimate.poor) / w.x.fuelEstimate.households) : null);
+const wardFuelSplit = (w) =>
+  w.x.fuelEstimate ? Math.round((100 * w.x.fuelEstimate.splitHouseholds) / w.x.fuelEstimate.households) : null;
 function rangeSentence(w, key) {
   const range = rangeOf(w, key);
+  if (key === "fuel" && w.x.fuelEstimate) {
+    const split = wardFuelSplit(w);
+    const coverage = w.x.fuelEstimate.splitHouseholds
+      ? `About ${split}% of the estimated household count comes from small areas assigned to more than one ward.`
+      : "No contributing small area is split between wards in the ONS lookup.";
+    return `About ${wardFuelRate(w)}% of households in this ward were estimated to be in fuel poverty in 2024, compared with ${show(key, cityGet(key))} across ${borough.name}. This is an OpenLiverpool ward estimate, not official ward data. The published small-area counts are allocated using 2021 Census household shares, assuming similar fuel poverty rates and household growth within each split area. ${coverage} Published small-area range: ${range}.`;
+  }
   if (key === "decile") {
     const subject =
       w.x.areas.length === 1 ? "The neighbourhood with homes in this ward has" : "Neighbourhoods with homes in this ward have";
@@ -223,6 +233,12 @@ const rateName = () => `Crimes per 1,000 residents in mid-${facts.city.residents
 function wardFigures(w, keys) {
   const each = (key) => `${(cityGet(key) / core.wards.length).toFixed(1)} a ward`;
   const row = (key) => {
+    if (key === "fuel" && w.x.fuelEstimate)
+      return [
+        `${MEASURES[key].name}<small>Ward estimate, 2024</small>`,
+        `<b>About ${wardFuelRate(w)}%</b><small>Small-area range: ${rangeOf(w, key)}</small>`,
+        show(key, cityGet(key)),
+      ];
     if (AREA_ONLY.includes(key)) {
       const city = {
         decile: `${mostDeprived()} of ${core.areas.length} areas are very high`,

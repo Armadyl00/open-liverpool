@@ -1,38 +1,111 @@
 {
-  "source": "https://www.gov.uk/government/statistical-data-sets/annual-domestic-energy-price-statistics (DESNZ workbooks 2.2.3 and 2.3.3)",
-  "vintage": "December 2026 annual provisional bills, SHA-256 of concatenated original electricity table_223.xlsx then gas table_233.xlsx bytes. Both 2026 values and provisional cell formats verified against source: electricity \u00a31,164/3,400 kWh; gas \u00a3844/11,200 kWh.",
-  "sha256": "22a3736c10408265412acb2a44fc203a1a551614bd928f5ad4464e7123bf44cf",
+  "source": "https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data; https://www.nomisweb.co.uk/output/census/2021/census2021-ts045.zip; ONS OA21 to LSOA21 and 2026 ward best-fit lookups",
+  "vintage": "DESNZ 2024 modelled fuel poverty counts (2026 release), 2021 Census TS045 households, ONS best-fit 2026 ward geography. SHA-256 concatenated fuel.xlsx, ts045.zip, normalized oa_wards.csv and oa_lsoa.csv in that order. All 493 LSOAs and 2566 OAs independently reconciled to 86 ward estimates; borough counts preserved.",
+  "sha256": "61a81ed358e0922880242c0ab36a3fbdd2df365a31f47b589a3f7faf3b94d7d2",
   "tests": [
-    "tests/test_trends_and_bills.py::test_published_bills_retain_provisional_marker",
-    "tests/test_workbooks.py::test_bill_provisional_status_uses_the_selected_fuel_year_and_cell"
+    "tests/test_fuel_ward.py::test_published_ward_estimates_preserve_borough_counts",
+    "tests/test_fuel_ward.py::test_weighted_denominator_not_a_mean",
+    "tests/test_fuel_ward.py::test_split_allocates_both_counts_and_conserves_exact_fractions"
   ],
   "changes": {
     "liverpool": {
-      "facts.city.electricityBill": {
-        "changed": [
-          "city"
+      "facts.wards.fuelEstimate": {
+        "added": [
+          "E05015277",
+          "E05015278",
+          "E05015279",
+          "E05015280",
+          "E05015281",
+          "E05015282",
+          "E05015283",
+          "E05015284",
+          "E05015285",
+          "E05015286",
+          "E05015287",
+          "E05015288",
+          "E05015289",
+          "E05015290",
+          "E05015291",
+          "E05015292",
+          "E05015293",
+          "E05015294",
+          "E05015295",
+          "E05015296",
+          "E05015297",
+          "E05015298",
+          "E05015299",
+          "E05015300",
+          "E05015301",
+          "E05015302",
+          "E05015303",
+          "E05015304",
+          "E05015305",
+          "E05015306",
+          "E05015307",
+          "E05015308",
+          "E05015309",
+          "E05015310",
+          "E05015311",
+          "E05015312",
+          "E05015313",
+          "E05015314",
+          "E05015315",
+          "E05015316",
+          "E05015317",
+          "E05015318",
+          "E05015319",
+          "E05015320",
+          "E05015321",
+          "E05015322",
+          "E05015323",
+          "E05015324",
+          "E05015325",
+          "E05015326",
+          "E05015327",
+          "E05015328",
+          "E05015329",
+          "E05015330",
+          "E05015331",
+          "E05015332",
+          "E05015333",
+          "E05015334",
+          "E05015335",
+          "E05015336",
+          "E05015337",
+          "E05015338",
+          "E05015339",
+          "E05015340"
         ],
-        "sha256": "632efb6e69a880f2cf3f284605f5ab8c84929c9a0faa0d5d99f54cfd76409ab0"
-      },
-      "facts.city.gasBill": {
-        "changed": [
-          "city"
-        ],
-        "sha256": "255fc6215d1855e1222417b416e008e405a46b37962a1c9288227175315ca05a"
+        "sha256": "b2ca6cfdd507a5666ab188e7ff5d781d2928ce686785e39a4bec6e1c12efe016"
       }
     },
     "sefton": {
-      "facts.city.electricityBill": {
-        "changed": [
-          "city"
+      "facts.wards.fuelEstimate": {
+        "added": [
+          "E05016325",
+          "E05016326",
+          "E05016327",
+          "E05016328",
+          "E05016329",
+          "E05016330",
+          "E05016331",
+          "E05016332",
+          "E05016333",
+          "E05016334",
+          "E05016335",
+          "E05016336",
+          "E05016337",
+          "E05016338",
+          "E05016339",
+          "E05016340",
+          "E05016341",
+          "E05016342",
+          "E05016343",
+          "E05016344",
+          "E05016345",
+          "E05016346"
         ],
-        "sha256": "632efb6e69a880f2cf3f284605f5ab8c84929c9a0faa0d5d99f54cfd76409ab0"
-      },
-      "facts.city.gasBill": {
-        "changed": [
-          "city"
-        ],
-        "sha256": "255fc6215d1855e1222417b416e008e405a46b37962a1c9288227175315ca05a"
+        "sha256": "fe1a0f4659afa0673e5184626232a1fc2694bc78bb29349d406e5296bde6f9d7"
       }
     }
   }

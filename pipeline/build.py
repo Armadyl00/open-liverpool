@@ -18,6 +18,7 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import fuel_poverty
 import numpy as np
 import osmium
 import output_areas
@@ -222,9 +223,13 @@ def regional_bill(path, title, column, region="Merseyside & North Wales"):
     return year, *bills[year]
 
 
-def census(name, level="lsoa"):
+def census_rows(name, level):
     with zipfile.ZipFile(RAW / f"{name}.zip") as z, z.open(f"census2021-{name}-{level}.csv") as f:
-        return {r["geography code"]: r for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))}
+        yield from csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
+
+
+def census(name, level="lsoa"):
+    return {r["geography code"]: r for r in census_rows(name, level)}
 
 
 def output_wards():
@@ -692,14 +697,14 @@ def main():
     read = counts()
     imd = {r["LSOA code (2021)"]: r for r in table(RAW / "imd.xlsx", "IMD25", "LSOA code")}
     decile_col = next(k for k in next(iter(imd.values())) if "Decile" in k)
-    fuel = {r["LSOA Code"]: r for r in table(RAW / "fuel.xlsx", "Table 4", "LSOA Code") if r.get("LSOA Code") in raw}
-    assert set(codes) <= set(imd) and set(codes) == set(fuel)
+    fuel = fuel_poverty.counts(table(RAW / "fuel.xlsx", "Table 4", "LSOA Code"), "LSOA Code", codes)
+    assert set(codes) <= set(imd)
     n = {}
     for c in codes:
         n[c] = read(c) | {
             "decile": int(imd[c][decile_col]),
-            "fuel_homes": int(fuel[c]["Number of households"]),
-            "fuel_poor": int(fuel[c]["Number of households in fuel poverty"]),
+            "fuel_homes": fuel[c][1],
+            "fuel_poor": fuel[c][0],
         }
     everyone = {k: sum(n[c][k] for c in codes) for k in n[codes[0]] if k != "decile"}
     city_figures = shares(read() | {k: everyone[k] for k in ("fuel_homes", "fuel_poor")})

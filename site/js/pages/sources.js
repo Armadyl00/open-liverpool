@@ -11,7 +11,8 @@ function sources() {
     <h2>What the figures can’t tell you</h2><ul>
       <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
       <li>Postcodes use their official ward. For Census and broadband figures, we use the ONS best fit of Census output areas to wards. These are smaller than the areas on the map.</li>
-      <li>Fuel poverty, council tax, gas and electricity use, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
+      <li>Council tax, gas and electricity use, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
+      <li>The 2024 fuel poverty ward estimate uses the DESNZ modelled small-area household and fuel-poor household counts. Both are allocated to 2026 wards using the 2021 Census household shares in the ONS output-area lookup. This assumes similar rates and household growth within each split small area. It is not official ward-level data or a count of individual households. We retain the published small-area figures and report how much of each estimate relies on split areas. DESNZ cautions that small-area modelled estimates have substantial uncertainty and are unsuitable for fine rankings, comparisons of similar rates or detailed time trends.</li>
       <li>The ward estimate for homes built before 1900 uses published 2026 Council Tax counts for homes of known age. Suppressed counts are excluded. We split each small area’s counts using the share of 2021 Census households matched to each ward. The estimate assumes homes of different ages are distributed in the same proportions within each small area.</li>
       <li>A ward page lists every small area with homes in that ward, using the same ONS lookup. “Partly in this ward” means some of its homes are matched to another ward. The lookup puts each Census output area in one ward, so edges are approximate.</li>
       <li>The council’s ${link(borough.profiles, "ward profiles")} ${borough.profilesNote}</li>
@@ -336,6 +337,8 @@ const NOT_FOR_WARDS =
 const WARD_COLUMNS = {
   ward_code: (w) => w.c,
   ward: (w) => w.n,
+  fuel_poverty_estimated_ward_pct_2024: (w) => wardFuelRate(w),
+  fuel_poverty_estimated_split_household_share_pct_2024: (w) => wardFuelSplit(w),
   ...Object.fromEntries(Object.entries(COLUMNS).filter(([name]) => !NOT_FOR_WARDS.test(name))),
   [`stop_and_searches_${WHEN.stopsColumns}`]: (w) => w.x.stopCount,
   [`stop_and_searches_no_further_action_pct_${WHEN.stopsColumns}`]: (w) => w.x.stops,
