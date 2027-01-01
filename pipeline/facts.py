@@ -13,6 +13,7 @@ import census_detail
 import numpy as np
 import periods
 import ratings
+import school_register
 import shapely
 from build import CITY, NOW, RAW, rows
 from places import BLACKPOOL, CHESHIRE_WEST, FYLDE, HERE, PLACES, WIRRAL, each
@@ -1173,10 +1174,8 @@ def road_injuries(city):
     # The register contains open establishments in both boroughs and adjacent districts.
     with (RAW / "schools.csv").open(encoding="utf-8") as f:
         register = list(csv.DictReader(f))
-    dates = {r["register_date"] for r in register}
-    if len(dates) != 1 or not any(r["council"] == "Knowsley" for r in register):
-        raise ValueError("Incomplete school register for road distances")
-    city.out["city"]["schoolDate"] = dates.pop()
+    city.out["city"]["schoolRegister"] = school_register.signature(register)
+    city.out["city"]["schoolDate"] = register[0]["register_date"]
     schools = [r for r in register if school_site(r)]
     near = {r["URN"]: shapely.dwithin(points, shapely.Point(int(r["Easting"]), int(r["Northing"])), NEAR_SCHOOL) for r in schools}
     order = sorted(schools, key=lambda r: (-int(near[r["URN"]].sum()), r["EstablishmentName"]))

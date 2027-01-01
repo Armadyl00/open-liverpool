@@ -19,6 +19,7 @@ import osmium
 import periods
 import ratings
 import requests
+import school_register as gias
 from build import table
 from places import PLACES
 
@@ -455,31 +456,13 @@ def schools(path):
 
 
 def school_register(path, content, dated):
-    keep = [
-        "URN",
-        "EstablishmentName",
-        "PhaseOfEducation (name)",
-        "EstablishmentTypeGroup (name)",
-        "SchoolCapacity",
-        "NumberOfPupils",
-        "PercentageFSM",
-        "CensusDate",
-        "Postcode",
-        "LSOA (code)",
-        "Easting",
-        "Northing",
-        "ReligiousCharacter (name)",
-        "OfficialSixthForm (name)",
+    records = [
+        {k: x[k] for k in gias.FIELDS} | {"council": x["LA (name)"], "register_date": str(dated)}
+        for x in csv.DictReader(io.StringIO(content.decode("cp1252")))
+        if x["DistrictAdministrative (name)"] in SCHOOL_DISTRICTS and x["EstablishmentStatus (name)"].startswith("Open")
     ]
-    save(
-        path,
-        [*keep, "council", "register_date"],
-        (
-            [*(x[k] for k in keep), x["LA (name)"], str(dated)]
-            for x in csv.DictReader(io.StringIO(content.decode("cp1252")))
-            if x["DistrictAdministrative (name)"] in SCHOOL_DISTRICTS and x["EstablishmentStatus (name)"].startswith("Open")
-        ),
-    )
+    gias.signature(records)
+    save(path, [*gias.FIELDS, "council", "register_date"], (r.values() for r in records))
 
 
 def latest_inspections():
