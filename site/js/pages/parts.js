@@ -64,6 +64,15 @@ function mix(title, names, here, city, format = whole) {
 const agesOf = (x, city) => mix("Ages", AGES, x.aged, city && city.aged);
 
 const ethnicShare = (v) => (v > 0 && v < 0.01 ? "&lt;0.01%" : `${v.toLocaleString("en-GB", { maximumFractionDigits: 2 })}%`);
+const religionShare = (v) => (v > 0 && v < 0.1 ? "&lt;0.1%" : tenth(v));
+const religionShares = ({ census: c }) =>
+  [
+    c["No religion"],
+    c.Christian,
+    c.Muslim,
+    c.Buddhist + c.Hindu + c.Jewish + c.Sikh + c["Other religion"],
+    c["Not answered"],
+  ].map((n) => (100 * n) / c.religionBase);
 const ethnicShares = (counts) => {
   const total = sum(counts);
   return counts.map((n) => (100 * n) / total);
@@ -86,7 +95,7 @@ const CHARTS_OF = {
   people: ({ x }) => `<div class="mixes">${agesOf(x, facts.city)}
       ${mix("Who shares a home", LIVING, x.living, facts.city.living)}
       ${mix("Ethnic group", ETHNIC, ethnicShares(x.ethnic), ethnicShares(facts.city.ethnic), ethnicShare)}
-      ${mix("Religion", RELIGIONS, x.religion, facts.city.religion)}</div>
+      ${mix("Religion", RELIGIONS, religionShares(x), religionShares(facts.city), religionShare)}</div>
     ${censusDetails(x)}${ethnicTable(x)}
     <p class="src">Census 2021. Ages, ethnic group and religion are out of 100 people, and homes are out of 100 homes.</p>`,
   crime(place) {
@@ -198,14 +207,17 @@ const FAITH_ROWS = [
   "No religion",
   "Not answered",
 ].map((k) => [k, "religionBase", k]);
-function censusCell(count, total) {
+function censusCell(count, total, format = tenth) {
   if (!total) return "No base";
-  return `<b>${tenth((100 * count) / total)}</b><small>${number(count)} of ${number(total)}</small>`;
+  return `<b>${format((100 * count) / total)}</b><small>${number(count)} of ${number(total)}</small>`;
 }
 const censusTable = (names, places, rows) =>
   `<div class="wide census-table">${grid(
     ["", ...names],
-    rows.map(([key, base, title]) => [title, ...places.map((d) => censusCell(d[key], d[base]))]),
+    rows.map(([key, base, title]) => [
+      title,
+      ...places.map((d) => censusCell(d[key], d[base], base === "religionBase" ? religionShare : tenth)),
+    ]),
   )}</div>`;
 function censusDetails(x) {
   const table = (rows) => censusTable(["Here", borough.name], [x.census, facts.city.census], rows);
