@@ -681,6 +681,13 @@ dialog .actions { margin-top: 16px; }
 .bands button + button { border-left: 0; }
 .bands button:hover { background: var(--tint); }
 .bands button[aria-pressed="true"] { background: var(--key); border-color: var(--key); color: #fff; font-weight: 600; }
+.limits-finder { margin-top: 16px; }
+.limits-finder h2 { color: var(--mute); font-size: 0.91rem; }
+.limits-finder p { margin: 6px 0 10px; font-size: 0.94rem; }
+.limit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin-bottom: 10px; }
+.limit-fields label { display: grid; gap: 4px; font-size: 0.94rem; font-weight: 600; }
+.limit-fields input { min-width: 0; width: 100%; border: 1px solid var(--field); background: #fff; padding: 8px; font: inherit; font-weight: 400; }
+.threshold-matches td small { display: block; color: var(--mute); }
 .finder:has(details[open]) .chips { display: none; }
 .chosen, .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .chips button { border: 1px solid var(--key); background: var(--tint); padding: 6px 11px; text-align: left; }
@@ -692,6 +699,7 @@ dialog .actions { margin-top: 16px; }
 .matches .btn { margin-top: 14px; }
 @media (max-width: 1000px) {
   .choices { grid-template-columns: minmax(0, 1fr); }
+  .limit-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
   .finder { padding: 0 16px 12px; }
@@ -699,6 +707,7 @@ dialog .actions { margin-top: 16px; }
   .finder:has(details[open]) .chosen { position: sticky; bottom: 0; z-index: 600; flex-basis: 100%; background: #fff; border-top: 1px solid var(--line); padding: 9px 0; }
   .finder:has(details[open]) .seemap { display: block; margin-left: auto; padding: 7px 14px; }
   .matches :is(th, td):nth-child(n + 3) { display: none; } /* the choices above already give these */
+  .threshold-matches :is(th, td):nth-child(n + 3) { display: table-cell; }
 }
 
 /* ---------- the key above a borough's map, and the card a tap opens on phones ---------- */
