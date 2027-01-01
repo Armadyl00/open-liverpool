@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 import osmium
+import output_areas as geography
 import periods
 import ratings
 import requests
@@ -510,9 +511,21 @@ def output_areas(with_msoa=False):
         ).json()
         for x in r["features"]:
             a = x["attributes"]
+            if not a["OA21CD"] or a["OA21CD"] in found or not a["LSOA21CD"]:
+                raise ValueError("Duplicate or incomplete ONS OA to LSOA lookup")
             found[a["OA21CD"]] = (a["LSOA21CD"], a["MSOA21CD"], a["MSOA21NM"]) if with_msoa else a["LSOA21CD"]
         more = r.get("exceededTransferLimit") and r["features"]
     return found
+
+
+def oa_lsoa(path):
+    areas = output_areas()
+    wards = geography.lookup(RAW, "oa_wards.csv", ["ward"])
+    boroughs = {r["LSOA21CD"]: r["LSOA21NM"].rsplit(" ", 1)[0] for r in shapes("lsoa_bng.json")}
+    codes = dict(zip(NAMES, CODES, strict=True))
+    if areas.keys() != wards.keys() or set(areas.values()) != boroughs.keys():
+        raise ValueError("ONS output areas disagree with ward lookup or LSOA boundaries")
+    save(path, ["oa", "lsoa", "lad"], ((oa, lsoa, codes[boroughs[lsoa]]) for oa, lsoa in sorted(areas.items())))
 
 
 def msoa(path):
@@ -531,7 +544,7 @@ def broadband(path):
         "under_30": "Number of premises unable to receive 30Mbit/s",
         "under_10": "Number of premises unable to receive 10Mbit/s",
     }
-    areas = output_areas()
+    areas = geography.geography(RAW)
     z = zipfile.ZipFile(io.BytesIO(get(BROADBAND).content))
 
     def table(end):
@@ -543,11 +556,31 @@ def broadband(path):
         for x in table("fixed_coverage_UK_and_nations_r1.csv")
         if (x["Location"], x["Premise type"], x["Rurality"]) == ("England", "Residential", "Total")
     }
-    rows = [["England", "", nations["Premise Base"], nations["Gigabit capable"], "", ""]]
-    for x in table("fixed_oa_res_coverage_r1.csv"):
-        if code := areas.get(x["output_area"]):
-            rows.append([x["output_area"], code, x["All Premises"], *(x[k] for k in speeds.values())])
-    save(path, ["output_area", "lsoa", "homes", *speeds], rows)
+    homes, gigabit = int(nations["Premise Base"]), int(nations["Gigabit capable"])
+    if homes <= 0 or not 0 <= gigabit <= homes:
+        raise ValueError("Invalid Ofcom England residential counts")
+    fields = ["All Premises", *speeds.values()]
+    local = (
+        dict(
+            output_area=x["output_area"],
+            lsoa=areas[x["output_area"]][0],
+            **{k: x[field] for k, field in zip(geography.FIELDS, fields, strict=True)},
+        )
+        for x in table("fixed_oa_res_coverage_r1.csv")
+        if x["output_area"] in areas
+    )
+    checked = geography.residential(local, areas)
+    boroughs = {}
+    for x in table("fixed_laua_res_coverage_r1.csv"):
+        if x["laua"] in CODES:
+            if x["laua"] in boroughs:
+                raise ValueError("Duplicate Ofcom residential borough")
+            boroughs[x["laua"]] = [int(x[k]) for k in fields]
+    geography.reconcile(checked, areas, boroughs)
+    head = ["output_area", "lsoa", *geography.FIELDS]
+    rows = [["England", "", homes, gigabit, "", ""]]
+    rows.extend([r[k] for k in head] for r in checked)
+    save(path, head, rows)
 
 
 def shops(path):
@@ -824,6 +857,7 @@ def seats(path):
 PARTS = {
     "sales.csv": (sales, PRICES),
     "oa_wards.csv": (census_wards, OA_WARDS),
+    "oa_lsoa.csv": (oa_lsoa, OUTPUT_AREAS),
     "population.csv": (population, POPULATION),
     "claimants.csv": (claimants, CLAIMANTS),
     "crime.csv": (crime, POLICE),
