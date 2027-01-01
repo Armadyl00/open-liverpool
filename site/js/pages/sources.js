@@ -12,7 +12,7 @@ function sources() {
       <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
       <li>Postcodes use their official ward. For Census and broadband figures, we use the ONS best fit of Census output areas to wards. These are smaller than the areas on the map.</li>
       <li>Fuel poverty, council tax, gas and electricity use, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
-      <li>The ward estimate for homes built before 1900 uses 2026 Council Tax dwelling counts. We split each small area’s counts using the share of 2021 Census households matched to each ward. The estimate assumes homes of different ages are distributed in the same proportions within each small area.</li>
+      <li>The ward estimate for homes built before 1900 uses published 2026 Council Tax counts for homes of known age. Suppressed counts are excluded. We split each small area’s counts using the share of 2021 Census households matched to each ward. The estimate assumes homes of different ages are distributed in the same proportions within each small area.</li>
       <li>A ward page lists every small area with homes in that ward, using the same ONS lookup. “Partly in this ward” means some of its homes are matched to another ward. The lookup puts each Census output area in one ward, so edges are approximate.</li>
       <li>The council’s ${link(borough.profiles, "ward profiles")} ${borough.profilesNote}</li>
       <li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li>
@@ -52,7 +52,7 @@ function sources() {
     <p>The Claimant Count is the number of people on Universal Credit who have to look for work, or on Jobseeker’s Allowance. Some of them have low-paid jobs, and many people without work claim nothing or get other benefits, so it isn’t the unemployment rate. Counts are rounded to the nearest 5 and are published for wards and boroughs, not small areas. The share is of residents aged 16 to 64, using official population estimates. We show the same month each year from 2019, by when Universal Credit had replaced Jobseeker’s Allowance for most new claims.</p>
     </details>
     <details class="more"><summary>Council tax</summary>
-    <p>The average is for full bills, before any discount. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
+    <p>We estimate the average before discounts by weighting each band’s full bill by its published count of homes. The VOA rounds counts independently to tens. We exclude suppressed counts. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
     </details>
     <details class="more"><summary>Buy-to-let, company sales and repossessions</summary>
     <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Cash purchases by landlords are missing. Category B sales take longer to register, so the latest share can rise as more records arrive. Each area shows the number of sales behind its share. The lists of highest and lowest leave out areas with fewer than 30.</p>
@@ -64,7 +64,7 @@ function sources() {
     <p>The Environment Agency counts the addresses, including businesses, where the land around has a high, medium or low chance of flooding from rivers, the sea or heavy rain. If there is more than one kind of risk it uses the highest. It doesn’t say whether water would get inside a building, and it leaves out flooding from sewers and drains. A postcode takes the highest risk any address in it has. For areas and wards we divide the addresses at medium or high risk by the number of postcodes. We can’t show a share of addresses, as the file doesn’t give the total. Don’t compare Liverpool with Sefton: most of the difference at the border comes from Sefton having more detailed local flood maps. It has no entry for ${borough.lacking.flood} ${borough.name} postcodes we use, so some addresses may be missing. ${link("https://www.gov.uk/check-long-term-flood-risk", "Check an address on GOV.UK")}.</p>
     </details>
     <details class="more"><summary>Crimes</summary>
-    <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Each area shows the number of crimes behind its share. The lists of highest and lowest leave out areas with fewer than 50. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at ${borough.name}’s average for each kind. “Court outcome listed” means the public outcome mentions court, including pending or unpublished results. It does not show how many people were convicted.</p>
+    <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Each area shows the number of crimes behind its share. The lists of highest and lowest leave out areas with fewer than 50. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at ${borough.name}’s average for each kind. Court results are unavailable from June 2019 onwards. We count “Awaiting court outcome” and “Court result unavailable” together in the crime-type table and separately in the status table.</p>
     <p>A police map label such as “on or near” a street cannot give a reliable street total. We show crimes for areas and wards only. Areas use the police area code. Wards use the published map points and the ward boundaries of December 2026, whatever the police area code. ${number(facts.city.crimesOutsideWards)} crime records count towards ${borough.region} and their small area but have a map point outside ${borough.name}’s wards. ${number(facts.city.crimesFromNextDoor)} with an area code in a neighbouring borough have a map point inside them, so they count in the ward only. The ward totals won’t add up to the total for ${borough.region}. We use Merseyside Police’s records only, so the few crimes here that other forces recorded aren’t counted.</p>
     <p>Crime and anti-social behaviour totals cover ${WHEN.crimes}. The yearly and monthly counts go back three years and leave out anti-social behaviour. Outcomes cover ${WHEN.outcomes} so each case has at least six months to progress. Results may still change.</p>
     <p>Crimes per 1,000 residents use the ONS estimate of how many people lived in each place in mid-${facts.city.residentsYear}. ONS describes its ward and small area estimates as official statistics in development, so they may be revised. In places many people visit or work in, such as ${borough.busy}, the rate is high partly because crimes against them are counted while only residents are in the population. It isn’t a visitor’s or a resident’s chance of being a victim.</p>
@@ -282,12 +282,20 @@ const COLUMNS = {
   [`standard_sales_${WHEN.salesColumns}`]: (a) => a.sold[1],
   [`typical_sold_price_${WHEN.salesColumnsBefore}`]: (a) => a.sold[2],
   [`standard_sales_${WHEN.salesColumnsBefore}`]: (a) => a.sold[3],
-  built_before_1900_pct: (a) => a.age[0],
-  built_1900_1929_pct: (a) => a.age[1],
-  built_1930_1964_pct: (a) => a.age[2],
-  built_1965_1999_pct: (a) => a.age[3],
-  built_2000_on_pct: (a) => a.age[4],
+  built_before_1900_pct: (a) => a.age.shares[0] ?? (a.age.suppressed[0] ? "Suppressed" : ""),
+  built_1900_1929_pct: (a) => a.age.shares[1] ?? (a.age.suppressed[1] ? "Suppressed" : ""),
+  built_1930_1964_pct: (a) => a.age.shares[2] ?? (a.age.suppressed[2] ? "Suppressed" : ""),
+  built_1965_1999_pct: (a) => a.age.shares[3] ?? (a.age.suppressed[3] ? "Suppressed" : ""),
+  built_2000_on_pct: (a) => a.age.shares[4] ?? (a.age.suppressed[4] ? "Suppressed" : ""),
+  built_known_age_homes: (a) => a.age.known,
+  built_unknown_age_homes: (a) => a.age.unknown ?? "Suppressed",
+  built_total_homes: (a) => a.age.total,
+  built_suppressed_cells_by_period: (a) => a.age.suppressed.join("|"),
   average_council_tax_bill_2026_27: (a) => a.x.bill,
+  council_tax_total_properties: (a) => a.x.bandTotal,
+  ...Object.fromEntries(
+    Array.from("abcdefgh", (band, i) => [`council_tax_band_${band}_homes`, (a) => a.x.bandCounts[i] ?? "Suppressed"]),
+  ),
   council_tax_pct_of_price: (a) => a.x.tax,
   residential_sales_all_kinds: (a) => a.x.sales,
   buy_to_let_company_repossession_sales_pct: (a) => a.x.btl,
@@ -307,7 +315,7 @@ const COLUMNS = {
   [`antisocial_behaviour_${WHEN.crimesColumns}`]: (a) => a.x.antisocial,
   [`outcome_base_crimes_${WHEN.outcomesColumns}`]: (a) => a.x.outcomeCrimes,
   [`crimes_no_suspect_pct_${WHEN.outcomesColumns}`]: (a) => a.x.crime,
-  [`crimes_outcome_mentions_court_pct_${WHEN.outcomesColumns}`]: (a) => a.x.court,
+  [`crimes_court_result_pending_or_unavailable_pct_${WHEN.outcomesColumns}`]: (a) => a.x.court,
   deliberate_outdoor_fires_apr23_mar26: (a) => a.x.fires,
   road_injuries_in_or_on_edge_2023_2025: (a) => a.x.hurt,
   road_killed_or_seriously_hurt_in_or_on_edge_2023_2025: (a) => a.x.hurtBadly,

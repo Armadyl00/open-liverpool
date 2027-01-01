@@ -11,6 +11,7 @@ from collections import Counter, defaultdict
 import build
 import census_detail
 import numpy as np
+import output_areas
 import periods
 import ratings
 import school_register
@@ -140,10 +141,10 @@ def ward_areas(city):
     Some sources only publish figures for small areas. The site lists those and never adds them up into a ward figure.
     """
     ward_index = {w["c"]: i for i, w in enumerate(city.wards)}
-    mapping, wards_of = build.output_wards(), defaultdict(set)
-    for r in rows("broadband.csv"):
-        if r["lsoa"] in city.index:
-            wards_of[city.index[r["lsoa"]]].add(ward_index[mapping[r["output_area"]]])
+    wards_of = defaultdict(set)
+    for lsoa, ward, _ in output_areas.geography(build.RAW).values():
+        if lsoa in city.index:
+            wards_of[city.index[lsoa]].add(ward_index[ward])
     for i, x in enumerate(city.out["wards"]):
         x["areas"] = [[a, int(len(found) > 1)] for a, found in sorted(wards_of.items()) if i in found]
 
@@ -153,39 +154,67 @@ def ward_house_ages(city):
     ages = build.house_ages(city.index)
     households = build.census("ts045", "oa")
     total = build.column(next(iter(households.values())), "Total: All households")
-    ward_of = build.output_wards()
     weights = defaultdict(Counter)
-    for row in rows("broadband.csv"):
-        if row["lsoa"] in city.index:
-            oa = row["output_area"]
-            weights[row["lsoa"]][ward_of[oa]] += int(households[oa][total])
+    for oa, (lsoa, ward, _) in output_areas.geography(build.RAW).items():
+        if lsoa in city.index:
+            weights[lsoa][ward] += int(households[oa][total])
     if weights.keys() != city.index.keys():
         raise ValueError("Missing household weights for some small areas")
 
-    older, known = Counter(), Counter()
+    older, known, unknown = Counter(), Counter(), Counter()
+    hidden, hidden_old, hidden_unknown = set(), set(), set()
     for area, wards in weights.items():
         area_households = wards.total()
         for ward, homes in wards.items():
             fraction = homes / area_households
-            older[ward] += ages[area][0] * fraction
-            known[ward] += sum(ages[area]) * fraction
+            if not fraction:
+                continue
+            age = ages[area]
+            if any(age["suppressed"]):
+                hidden.add(ward)
+            if age["counts"][0] is None:
+                hidden_old.add(ward)
+            else:
+                older[ward] += age["counts"][0] * fraction
+            if age["unknown"] is None:
+                hidden_unknown.add(ward)
+            else:
+                unknown[ward] += age["unknown"] * fraction
+            known[ward] += age["known"] * fraction
     for ward, x in zip(city.wards, city.out["wards"], strict=True):
         code = ward["c"]
-        x["old"] = percent(older[code], known[code])
+        x["old"] = 100 * older[code] / known[code] if known[code] and (older[code] or code not in hidden_old) else None
+        x["ageCoverage"] = dict(
+            known=known[code],
+            unknown=unknown[code],
+            suppressed=code in hidden,
+            pre1900Suppressed=code in hidden_old,
+            unknownSuppressed=code in hidden_unknown,
+        )
 
 
 def council_tax(city):
     """The average full bill, and what share of the typical sold price it is. Not published for wards."""
-    number = lambda v: int(v) if v.isdigit() else 0  # the source hides counts under 5
+    codes = {CITY, *(a["c"] for a in city.areas)}
+    bands = {}
     with zipfile.ZipFile(RAW / "bands.zip") as z:
         name = next(n for n in z.namelist() if n.endswith("2026_03_31.csv"))
         table = csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig"))
-        bands = {r["ecode"]: [number(r[f"band_{b}"]) for b in "abcdefgh"] for r in table}
+        for row in table:
+            code = row["ecode"]
+            if code in codes:
+                if code in bands:
+                    raise ValueError(f"Duplicate VOA band row for {code}")
+                counts = [build.voa_count(row[f"band_{b}"]) for b in "abcdefgh"]
+                bands[code] = counts, int(row["all_properties"])
 
-    def add(x, homes, price):
-        bill = sum(n * b for n, b in zip(homes, HERE.bills)) / sum(homes)
-        x["bill"], x["bands"] = round(bill), build.in_hundred(homes)
-        x["tax"] = round(100 * bill / price, 2) if price else None
+    def add(x, record, price):
+        counts, total = record
+        published = [(n, b) for n, b in zip(counts, HERE.bills, strict=True) if n is not None]
+        known = sum(n for n, _ in published)
+        bill = sum(n * b for n, b in published) / known if known else None
+        x.update(bandCounts=counts, bandTotal=total, bill=bill)
+        x["tax"] = 100 * bill / price if price and bill is not None else None
 
     add(city.out["city"], bands[CITY], city.price)
     for a, x in zip(city.areas, city.out["areas"]):
@@ -471,6 +500,33 @@ def police_wards(city, records):
     return {coords[i]: int(w) for i, w in zip(found, ward, strict=True)}
 
 
+NO_SUSPECT = "Investigation complete; no suspect identified"
+COURT_MISSING = {"Court result unavailable", "Awaiting court outcome"}
+OTHER_OUTCOMES = {
+    "",
+    "Unable to prosecute suspect",
+    "Local resolution",
+    "Status update unavailable",
+    "Further investigation is not in the public interest",
+    "Offender given a caution",
+    "Further action is not in the public interest",
+    "Action to be taken by another organisation",
+    "Formal action is not in the public interest",
+    "Suspect charged as part of another case",
+    "Offender sent to prison",
+}
+
+
+def outcome_group(status):
+    if status == NO_SUSPECT:
+        return "none"
+    if status in COURT_MISSING:
+        return "court"
+    if status in OTHER_OUTCOMES:
+        return "other"
+    raise ValueError(f"Unrecognised police outcome: {status!r}")
+
+
 def crime(city):
     """Count the newest year of records. Measure results for a separate year ending six months earlier.
 
@@ -486,6 +542,7 @@ def crime(city):
     wards = police_wards(city, records)
     counts, antisocial, monthly = defaultdict(Counter), Counter(), defaultdict(Counter)
     outcomes, results = defaultdict(Counter), defaultdict(Counter)
+    statuses = defaultdict(Counter)
     ours = missing = 0
     for r in records:
         here = r["lsoa"] in city.index
@@ -508,9 +565,11 @@ def crime(city):
                 for place in places:
                     counts[place][kind] += 1
         if r["month"] in settled and kind != "Anti-social behaviour":
-            result = (
-                "none" if "no suspect identified" in r["outcome"] else "court" if "court" in r["outcome"].lower() else "other"
-            )
+            if not places:
+                continue
+            result = outcome_group(r["outcome"])
+            if here:
+                statuses[kind][r["outcome"] or "No status supplied"] += 1
             for place in places:
                 results[place][result] += 1
                 outcomes[place, kind][result] += 1
@@ -527,6 +586,7 @@ def crime(city):
         x["crime"], x["court"] = (percent(n[k], n.total()) for k in ("none", "court"))
         if key == "city":
             x["crimeMonths"] = [[periods.words(m, True), monthly[key][m]] for m in months]
+            x["outcomeCounts"] = {k: dict(sorted(statuses[k].items())) for k in order}
             x["crimeTypes"] = [[k, counts[key][k]] for k in order]
             x["outcomeTypes"] = [
                 [k, o.total(), percent(o["none"], o.total()), percent(o["court"], o.total())]
@@ -928,21 +988,26 @@ def flood(city):
 def broadband(city):
     """Homes that could order gigabit broadband, and how many couldn't get 30 or 10 megabits a second."""
     counts = defaultdict(lambda: [0, 0, 0, 0])
-    mapping = build.output_wards()
+    mapping = output_areas.geography(build.RAW)
     ward_index = {w["c"]: i for i, w in enumerate(city.wards)}
-    for r in rows("broadband.csv"):
-        if r["output_area"] == "England":
-            city.out["city"]["gigaEngland"] = round(100 * int(r["gigabit"]) / int(r["homes"]), 1)
-            continue
+    data = list(rows("broadband.csv"))
+    england = [r for r in data if r["output_area"] == "England"]
+    if len(england) != 1 or not 0 <= int(england[0]["gigabit"]) <= int(england[0]["homes"]) or not int(england[0]["homes"]):
+        raise ValueError("Invalid Ofcom England residential counts")
+    city.out["city"]["gigaEngland"] = round(100 * int(england[0]["gigabit"]) / int(england[0]["homes"]), 1)
+    local = (r for r in data if r["output_area"] != "England")
+    for r in output_areas.residential(local, mapping):
         area = city.index.get(r["lsoa"])
         if area is None:
             continue
-        ward = ward_index[mapping[r["output_area"]]]
+        ward = ward_index[mapping[r["output_area"]][1]]
         for key in ("city", ("area", area), ("ward", ward)):
-            for i, k in enumerate(("homes", "gigabit", "under_30", "under_10")):
+            for i, k in enumerate(output_areas.FIELDS):
                 counts[key][i] += int(r[k])
     for key, x in city.everywhere():
         homes, gigabit, *slow = counts[key]
+        if not homes:
+            raise ValueError(f"No Ofcom residential premises for {key}")
         # Rounded down near the top, so that 100% always means every home.
         x["giga"] = min(99.9, round(100 * gigabit / homes, 1)) if gigabit < homes else 100
         x["online"] = [homes, *slow]
@@ -1431,7 +1496,7 @@ def census_2011(city):
 
 def ranks_and_years(city):
     """Each area's place among all areas in England for deprivation, and the city's typical price each year."""
-    imd = {r["LSOA code (2021)"]: r for r in build.table(RAW / "imd.xlsx", "IoD2025 IMD", "LSOA code")}
+    imd = {r["LSOA code (2021)"]: r for r in build.table(RAW / "imd.xlsx", "IMD25", "LSOA code")}
     rank = next(k for k in next(iter(imd.values())) if "Rank" in k)
     city.out["rank"], city.out["ranked"] = [int(imd[a["c"]][rank]) for a in city.areas], len(imd)
     years, local = defaultdict(list), defaultdict(list)

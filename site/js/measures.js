@@ -156,12 +156,13 @@ const lifeMeasure = (sex) => ({
 });
 const MEASURES = {
   tax: {
-    name: "Average council tax bill",
-    unit: "Average full council tax bill, 2026/27",
+    name: "Estimated average council tax bill",
+    unit: "Estimated average council tax bill before discounts, 2026/27",
     source: "Full 2026/27 bills without discounts, and Council Tax records",
     value: (x) => x.x.bill ?? null,
     city: () => facts.city.bill,
-    write: money,
+    none: "No published weights",
+    write: (v) => money(Math.round(v)),
     split: [1850, 2150],
     legend: ["Under £1,850", "£1,850 to £2,150", "Over £2,150"],
   },
@@ -206,12 +207,13 @@ const MEASURES = {
   },
   old: {
     name: "Homes built before 1900",
-    unit: "Homes built before 1900",
+    unit: "Built before 1900, among homes of known age",
     house: "were built before 1900",
     source: "Council Tax records, 2026",
-    value: (x) => x.age?.[0] ?? x.x.old ?? null,
-    city: () => core.cityAge[0],
-    write: whole,
+    value: (x) => (x.age ? x.age.shares[0] : (x.x.old ?? null)),
+    city: () => core.cityAge.shares[0],
+    none: "Suppressed",
+    write: (v) => (v > 0 && v < 0.1 ? "Under 0.1%" : tenth(v)),
     split: [10, 50],
   },
   giga: {
@@ -820,6 +822,7 @@ function nearbySplit(area, key) {
   const [x, y] = middle(area);
   const values = core.areas
     .map((a) => [Math.hypot(middle(a)[0] - x, middle(a)[1] - y), get(a, key)])
+    .filter(([, v]) => v !== null)
     .sort((a, b) => a[0] - b[0])
     .slice(0, 15)
     .map(([, v]) => v)

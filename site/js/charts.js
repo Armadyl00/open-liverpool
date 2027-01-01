@@ -49,13 +49,18 @@ function terrace(v, perRow, caption = "") {
     <div role="img" aria-label="${n} of 100 houses coloured">${hundredHouses(perRow, (k) => (k < n ? brick(k) : "h"))}</div></figure>`;
 }
 // 100 houses in the style of each building period.
-function houseAges(age, perRow = 50) {
+function houseAges(profile, perRow = 50) {
+  const { icons: age, shares, counts, suppressed, known, unknown, total } = profile;
+  const coverage = `<p class="cap">Published counts by age: ${number(known)}. Unknown age: ${unknown === null ? "suppressed" : number(unknown)}. Total homes: ${number(total)}. Counts are rounded independently to tens. Shares exclude unknown ages and suppressed counts.</p>`;
+  if (!known) return coverage;
+  const label = (i) =>
+    shares[i] === null ? "Suppressed" : `${show("old", shares[i])} (${number(counts[i])}${suppressed[i] ? ", partial" : ""})`;
   const ends = age.map((_, i) => age.slice(0, i + 1).reduce((x, y) => x + y));
   const era = (k) => ends.findIndex((end) => k < end);
   const house = (i) => `<svg viewBox="0 0 24 44" aria-hidden="true"><use href="#${i ? `e${i}` : "h00"}"/></svg>`;
-  return `<div class="terrace" role="img" aria-label="${age.map((n, i) => `${n}% ${ERAS[i].toLowerCase()}`).join(", ")}">
+  return `<div class="terrace" role="img" aria-label="${age.map((_, i) => `${label(i)} ${ERAS[i].toLowerCase()}`).join(", ")}">
       ${hundredHouses(perRow, (k) => (era(k) ? `e${era(k)}` : brick(k)))}</div>
-    <ul class="built">${age.map((n, i) => `<li>${house(i)}<b>${show("old", n)}</b> ${ERAS[i]}</li>`).join("")}</ul>`;
+    <ul class="built">${age.map((_, i) => `<li>${house(i)}<b>${label(i)}</b> ${ERAS[i]}</li>`).join("")}</ul>${coverage}`;
 }
 
 const bar = (width, fill, text) =>
@@ -254,7 +259,8 @@ const ofstedList = (
     .sort((a, b) => a.n.localeCompare(b.n))
     .map(ofstedEntry)
     .join("")}</ul>`;
-const ofsted = (list) => `<section><h2>Ofsted results</h2>${ofstedList(list)}</section>`;
+const ofsted = (list) =>
+  list.length ? `<section><h2>Ofsted results</h2>${ofstedList(list)}</section>` : "<p>No schools are listed for this ward.</p>";
 
 // How likely the land around an address is to flood in any year, and how many addresses that covers.
 const floodTable = ({ risk }) => {

@@ -47,13 +47,13 @@ def test_city_figures_match_the_published_ones():
 def test_wards_have_no_figure_added_up_from_whole_areas():
     for w, x in zip(core["wards"], facts["wards"], strict=True):
         assert w["v"][1] is None and w["v"][6] is None  # deprivation and fuel poverty
-        assert not {"tenth", "age"} & w.keys() and not {"bill", "bands", "tax", "fires", "burned"} & x.keys()
+        assert not {"tenth", "age"} & w.keys() and not {"bill", "bandCounts", "bandTotal", "tax", "fires", "burned"} & x.keys()
         assert x["areas"] and all(partly in (0, 1) for _, partly in x["areas"])
 
 
 def test_house_ages_and_prices():
-    assert all(len(a["age"]) == 5 and sum(a["age"]) == 100 for a in core["areas"])
-    assert sum(core["cityAge"]) == 100 and core["cityAge"][0] == 26  # 62,510 of about 243,000 homes
+    assert all(len(a["age"]["shares"]) == 5 and sum(a["age"]["icons"]) == 100 for a in core["areas"])
+    assert sum(core["cityAge"]["icons"]) == 100 and core["cityAge"]["icons"][0] == 26  # 62,510 of about 243,000 homes
     for item in core["areas"] + core["wards"]:
         now, sales, then, before, types = item["sold"]
         assert (now is None) == (sales == 0) and (then is None) == (before == 0)
@@ -106,7 +106,7 @@ def test_postcodes_use_their_official_ward():
 def test_facts_line_up_with_the_areas():
     assert len(facts["areas"]) == len(facts["rank"]) == 302 and len(facts["wards"]) == 64
     for a, x in zip(core["areas"], facts["areas"]):
-        assert sum(x["bands"]) == 100 and 1782 <= x["bill"] <= 5347
+        assert len(x["bandCounts"]) == 8 and x["bandTotal"] > 0 and 1782 <= x["bill"] <= 5347
         assert x["btlSales"] <= x["sales"] and (x["btl"] is None) == (x["sales"] == 0)
         assert (x["crime"] is None) == (x["outcomeCrimes"] == 0) and sum(k[1] for k in x["kinds"]) == x["crimes"]
         assert len(x["shops"]) == x["take"]
