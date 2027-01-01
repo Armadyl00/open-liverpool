@@ -46,7 +46,9 @@ function front() {
       .map(
         (k) =>
           `<li><a href="${topicUrl(k)}"><span${shortNames[k] ? ` title="${esc(topicName(k))}"` : ""}>${shortNames[k] || topicName(k)}</span> <b>${answer(k)}</b></a></li>` +
-          (k === "take" ? `<li><a href="${foodUrl()}">Food hygiene ratings</a></li>` : ""),
+          (k === "take"
+            ? `<li><a href="${foodUrl()}"><span>Food hygiene ratings</span> <b>${number(facts.city.foodBusinesses)} <small>businesses</small></b></a></li>`
+            : ""),
       )
       .join("")}</ul></section>`;
   header("front");

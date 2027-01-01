@@ -781,6 +781,7 @@ def food(city):
     city.out["city"]["pending"] = [int(e["FHRSID"]) for e in shown if e["NewRatingPending"] == "True"]
     city.directory = {"date": made[0], "places": ratings.directory(here, city, FOOD_KINDS)}
     places = city.directory["places"]
+    city.out["city"]["foodBusinesses"] = len(places)
     city.out["city"]["foodStreets"] = sorted({row[7] for row in places if row[7]})
     for level, column in (("areas", 5), ("wards", 6)):
         totals = Counter(row[column] for row in places)
