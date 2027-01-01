@@ -15,10 +15,15 @@ function area(code, params) {
   const own = (k) => DISTANCES.includes(k) && postcode?.near?.[k]; // measured from the postcode, not typical of the area
   const atRisk = (k) => k === "flood" && postcode?.risk; // the postcode's own risk, not the area's
   const figure = (k) => (own(k) ? postcode.near[k][0][1] : get(place(k), k));
-  const known = (k) => (lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null);
+  const requested = params.get("show");
+  const known = (k) => {
+    if (k === "old" || k === "tax") return true;
+    if (k === "schools" && requested === k) return true; // keep the Local tab even if the ward has no schools listed
+    return lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null;
+  };
   const keysOf = (p) => PARTS[p][1].filter(known);
   const keys = Object.keys(PARTS).flatMap(keysOf);
-  let key = keys.includes(params.get("show")) ? params.get("show") : "alone";
+  let key = keys.includes(requested) ? requested : "alone";
   let part = partOf(key);
   let shaded = false;
   const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
@@ -28,7 +33,6 @@ function area(code, params) {
   const locationText = postcode
     ? `Includes ${spaced(postcode.code)} · ${wardLink}`
     : `${a.n === street ? "Local area" : esc(areaName(a))} · ${wardLink}`;
-  const requested = params.get("show");
   const unavailable = requested && key !== requested && Object.hasOwn(MEASURES, requested);
 
   const NAMES = {
@@ -49,6 +53,7 @@ function area(code, params) {
     if (atRisk(k)) return `<td class="meter"></td><td class="city"></td>`;
     if (lists[k]) return `<td class="meter"></td><td class="city"></td>`;
     const v = figure(k);
+    if (v === null) return `<td class="meter"></td><td class="city">${show(k, cityGet(k))}</td>`;
     const average = {
       take: [core.areas.length, "an area"],
       fires: [core.areas.length, "an area"],
@@ -83,7 +88,7 @@ function area(code, params) {
       <td class="city">${k === "stops" ? `${number(city)} in a typical ward` : k === "hurt" ? `${city} in a typical area` : average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
-    <td class="here">${lists[k] ? lists[k].length : atRisk(k) ? `${floodLevel(postcode.risk)} risk` : show(k, figure(k))}</td>${meter(k)}</tr>`;
+    <td class="here">${lists[k] ? lists[k].length || "None listed" : atRisk(k) ? `${floodLevel(postcode.risk)} risk` : show(k, figure(k))}</td>${meter(k)}</tr>`;
 
   header("area", postcode ? spaced(postcode.code) : areaOnly ? "" : street);
   main.innerHTML = `<div class="hero">
@@ -366,16 +371,28 @@ function energyDetail(key, x) {
 }
 const DETAILS = {
   tax(a) {
-    const { bands, bills } = facts.city;
-    const rows = bills.map((bill, i) => ["ABCDEFGH"[i], money(Math.round(bill)), whole(a.x.bands[i]), whole(bands[i])]);
+    const known = (x) => x.bandCounts.reduce((sum, n) => (n === null ? sum : sum + n), 0);
+    const cell = (x, i) => {
+      const n = x.bandCounts[i];
+      if (n === null) return "Suppressed";
+      if (!n) return "0";
+      const pct = (100 * n) / known(x);
+      return `${number(n)} (${pct < 0.1 ? "&lt;0.1%" : tenth(pct)})`;
+    };
+    const rows = facts.city.bills.map((bill, i) => ["ABCDEFGH"[i], money(Math.round(bill)), cell(a.x, i), cell(facts.city, i)]);
+    const coverage = (x) => `${number(known(x))} in published bands, ${number(x.bandTotal)} total`;
     const share = a.x.tax
       ? `<p class="cap">That is ${tenth(a.x.tax)} of what a typical home here sells for. Across ${borough.name} it is ${tenth(facts.city.tax)}.</p>`
       : "";
     const parishes = borough.parishes ? `<p class="cap">${borough.parishes}</p>` : "";
-    return `<h2>${money(a.x.bill)} average bill</h2>${hereAndCity("tax", a.x.bill)}${share}${parishes}${grid(
+    const estimate =
+      a.x.bill === null
+        ? "<h2>No published band weights</h2>"
+        : `<h2>${money(Math.round(a.x.bill))} estimated average before discounts</h2>${hereAndCity("tax", a.x.bill)}`;
+    return `${estimate}${share}${parishes}${grid(
       ["Band", "2026/27 bill", "Homes here", borough.name],
-      rows.filter((_, i) => a.x.bands[i] || bands[i]),
-    )}`;
+      rows,
+    )}<p class="cap">Here: ${coverage(a.x)}. ${borough.name}: ${coverage(facts.city)}. Shares and estimates use published band counts. Suppressed counts are excluded. Counts are rounded independently to tens.</p>`;
   },
   price(a) {
     const [now, sales, then, thenSales, types] = a.sold;
@@ -399,9 +416,7 @@ const DETAILS = {
   btl: ({ x }) => `<h2>${x.btlSales} of ${x.sales} homes sold were bought by landlords or companies, or were repossessed</h2>
     ${terrace(x.btl, 25)}${hereAndCity("btl", x.btl)}`,
   old({ age }) {
-    const most = Math.max(...age);
-    const era = ["before 1900", "1900–1929", "1930–1964", "1965–1999", "since 2000"][age.indexOf(most)];
-    return `<h2>${most > 50 ? `Mostly built ${era}` : "Homes of mixed ages"}</h2>${houseAges(age, 25)}`;
+    return `<h2>When homes of known age were built</h2>${houseAges(age, 25)}`;
   },
   giga: ({ x }) => `<h2>${show("giga", x.giga)} of homes ${MEASURES.giga.house}</h2>${terrace(x.giga, 25)}
     <p class="cap">${MEASURES.giga.explain}</p>${slowHomes(x)}`,

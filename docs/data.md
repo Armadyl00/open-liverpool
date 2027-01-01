@@ -28,7 +28,9 @@ python -m venv .venv
 
 `pipeline/places.py` lists the boroughs and everything that differs between them. The downloads hold both. `build.py`, `facts.py`, `about.py` and `council.py` run once for each: Liverpool goes in `site/data/` and Sefton in `site/data/sefton/`. Set `PLACE=sefton` to run one of them for Sefton only. The website's own settings for each borough are in `PLACES` in `measures.js`.
 
-Run `fetch.py` before rebuilding an older checkout. It adds `oa_wards.csv` from ONS and replaces a police cache that lacks map coordinates or any of the 36 months. It records the address, date and checksum of the cached files in `raw/manifest.json`. Keep `raw/` private. Only the built files in `dist/web/` belong on a public host.
+Run `fetch.py` before rebuilding an older checkout. It adds `oa_wards.csv` and `oa_lsoa.csv` from ONS and replaces a police cache that lacks map coordinates or any of the 36 months. It records the address, date and checksum of the cached files in `raw/manifest.json`. The two ONS lookups must cover the same output areas. Ofcom residential data must include each of those areas once, including zero-premises rows, and reconcile to the published local authority counts. Keep `raw/` private. Only the built files in `dist/web/` belong on a public host.
+
+Before reusing a cache, `fetch.py` checks sizes and SHA-256 digests against the manifest. It checks file formats on download and on first use of older direct downloads. If a check fails, restore the matching file and manifest from backup, or move the affected file aside and rerun the fetch. Legacy food extracts are checked against their FSA records and retain an unknown retrieval date until refreshed.
 
 For a public build, set `SITE_URL` to the full site address when running `pages.py`. It writes the sitemap and share metadata. The web copy carries `licences.txt` and the single HTML file includes the same notices under Sources.
 
@@ -42,7 +44,9 @@ To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.
 .venv/bin/python pipeline/updates.py --compare main   # how both boroughs' figures differ from another commit
 ```
 
-`--apply` handles sold prices, crimes, stop and searches, unemployment benefits, food ratings, betting shops, the open school register and the inflation figure. It moves the dates in `pipeline/periods.json`, downloads, rebuilds and lists what changed. The dates on the pages come from the same file, through `site/js/dates.js`. If a step fails, or a month has under half its usual records, it puts everything back. It doesn't commit or publish anything. Anything marked `LOOK AT THIS` moved by a fifth or more and needs a reason.
+`--apply` handles sold prices, crimes, stop and searches, unemployment benefits, food ratings, betting shops, the open school register and the inflation figure. It moves the dates in `pipeline/periods.json`, downloads, rebuilds and lists what changed. The dates on the pages come from the same file, through `site/js/dates.js`. Allow space for a second copy of the raw inputs and site during the run. Downloads and builds run in a temporary directory. If a stage fails, the original snapshot stays in place. If installing the results fails, the previous files are restored. An interrupted restore leaves a private `previous-*` directory for recovery. It doesn't commit or publish anything. Anything marked `LOOK AT THIS` moved by a fifth or more and needs a reason.
+
+The staged refresh checks both boroughs separately for every month of the sales extracts through the cutoff, 36 months of crime and 12 months of stop and search. It uses the sale district, crime LSOA and stop location within ward boundaries. A missing borough-month stops publication unless `CONFIRMED_ZERO` cites a published zero for that source, borough code and month. Low nonzero counts below half the usual volume also stop installation for review. Presence alone cannot prove every record was supplied.
 
 The Schools check compares the pupil census month and the GIAS register by school identifier (URN), including neighbouring districts. A change in row order or extract date alone has no effect. `--apply` downloads the register again before rebuilding school details, distances and road casualty counts. The annual school census and capacity survey have separate releases and still need manual updates.
 

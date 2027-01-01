@@ -47,7 +47,7 @@ def test_every_ward_tally_matches_the_police_points(borough):
     older = np.array([periods.add(end, -17) <= r["month"] <= periods.add(end, -6) for r in records])
     asb = np.array([r["type"] == "Anti-social behaviour" for r in records])
     closed = np.array(["no suspect identified" in r["outcome"] for r in records])
-    in_court = np.array(["court" in r["outcome"].lower() for r in records])
+    in_court = np.array([r["outcome"] in ("Awaiting court outcome", "Court result unavailable") for r in records])
     used = np.zeros(len(records), dtype=bool)
 
     def check(built, inside):
@@ -149,9 +149,9 @@ def test_ward_pages_list_every_area_with_homes_in_the_ward(borough):
     name, core, facts = borough
     with source("oa_wards.csv").open() as f:
         ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
-    with source("broadband.csv").open() as f:
+    with source("oa_lsoa.csv").open() as f:
         areas = {a["c"] for a in core["areas"]}
-        pairs = {(r["lsoa"], ward_of[r["output_area"]]) for r in csv.DictReader(f) if r["lsoa"] in areas}
+        pairs = {(r["lsoa"], ward_of[r["oa"]]) for r in csv.DictReader(f) if r["lsoa"] in areas}
     wards_each = Counter(area for area, _ in pairs)
     assert (len(wards_each), len(pairs)) == {"Liverpool": (302, 436), "Sefton": (191, 214)}[name]
     for ward, built in zip(core["wards"], facts["wards"], strict=True):
@@ -182,9 +182,10 @@ def test_area_only_figures_match_the_published_files(borough):
         bands, ages = homes[area["c"]], old[area["c"]]
         assert abs(built["bill"] - sum(n * b for n, b in zip(bands, bills)) / sum(bands)) <= 0.5
         known = sum(number(v) for k, v in ages.items() if k.startswith("bp_") and k != "bp_unkw")
-        assert abs(area["age"][0] - 100 * number(ages["bp_pre_1900"]) / known) < 1
+        expected = None if ages["bp_pre_1900"] == "[c]" else 100 * int(ages["bp_pre_1900"]) / known
+        assert area["age"]["shares"][0] == expected
 
-    for file, sheet, key, at in (("imd.xlsx", "IoD2025 IMD", "LSOA code", 1), ("fuel.xlsx", "Table 4", "LSOA Code", 6)):
+    for file, sheet, key, at in (("imd.xlsx", "IMD25", "LSOA code", 1), ("fuel.xlsx", "Table 4", "LSOA Code", 6)):
         found = {next((v for k, v in r.items() if k.startswith(key)), None): r for r in build.table(source(file), sheet, key)}
         for area in core["areas"]:
             row = found[area["c"]]
@@ -200,8 +201,8 @@ def test_an_area_belongs_to_the_ward_with_most_of_its_homes(borough):
     name, core, facts = borough
     with source("oa_wards.csv").open() as f:
         ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
-    with source("broadband.csv").open() as f:
-        area_of = {r["output_area"]: r["lsoa"] for r in csv.DictReader(f) if r["lsoa"]}
+    with source("oa_lsoa.csv").open() as f:
+        area_of = {r["oa"]: r["lsoa"] for r in csv.DictReader(f) if r["lsoa"]}
     homes = Counter()
     with zipfile.ZipFile(source("ts045.zip")) as z, z.open("census2021-ts045-oa.csv") as f:
         for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")):
@@ -225,12 +226,13 @@ def test_ward_housing_age_estimates_split_dwelling_counts_before_dividing(boroug
         }
     area_codes = {a["c"] for a in core["areas"]}
     by_area = defaultdict(list)
-    with source("broadband.csv").open() as f:
+    with source("oa_lsoa.csv").open() as f:
         for r in csv.DictReader(f):
             if r["lsoa"] in area_codes:
-                by_area[r["lsoa"]].append(r["output_area"])
+                by_area[r["lsoa"]].append(r["oa"])
 
     pre1900, known = Counter(), Counter()
+    suppressed = set()
     with zipfile.ZipFile(source("built.zip")) as z, z.open("CTSOP_4_1/CTSOP4_1_2026_03_31.csv") as f:
         for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")):
             if r["band"] != "All" or r["ecode"] not in area_codes:
@@ -240,8 +242,15 @@ def test_ward_housing_age_estimates_split_dwelling_counts_before_dividing(boroug
             output_areas = by_area[r["ecode"]]
             total = sum(homes[oa] for oa in output_areas)
             for oa in output_areas:
+                if homes[oa] and r["bp_pre_1900"] == "[c]":
+                    suppressed.add(ward_of[oa])
                 pre1900[ward_of[oa]] += older * homes[oa] / total
                 known[ward_of[oa]] += all_ages * homes[oa] / total
 
     for ward, x in zip(core["wards"], facts["wards"], strict=True):
-        assert x["old"] == round(100 * pre1900[ward["c"]] / known[ward["c"]])
+        expected = 100 * pre1900[ward["c"]] / known[ward["c"]]
+        assert x["ageCoverage"]["known"] == pytest.approx(known[ward["c"]])
+        if not expected and ward["c"] in suppressed:
+            assert x["old"] is None
+        else:
+            assert x["old"] == pytest.approx(expected)

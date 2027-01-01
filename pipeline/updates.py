@@ -10,6 +10,7 @@ Census and boundary files are fixed, and map files change daily, so neither is c
 import argparse
 import csv
 import datetime
+import hashlib
 import json
 import math
 import re
@@ -25,6 +26,7 @@ import build
 import fetch
 import periods
 import school_register
+import shapely
 from periods import add
 from places import PLACES
 
@@ -161,18 +163,43 @@ def broadband():
     return stated(r"Ofcom, (\w+ \d{4})"), month_name(max(found))
 
 
+def flood_summary(postcodes):
+    """Hash the risk bands alongside the postcode. A missing record is different from three zero counts."""
+    totals = [sum(value[i] for value in postcodes.values() if value is not None) for i in range(3)]
+    listed = sum(value is not None for value in postcodes.values())
+    digest = hashlib.sha256(json.dumps(postcodes, sort_keys=True).encode()).hexdigest()
+    return totals, listed, digest
+
+
 def flood():
-    """The file has no date, so its totals for each borough are compared with the site's."""
+    """Compare the published postcode records with the undated Environment Agency extract."""
+    latest = {}
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "flood.csv"
         fetch.flood(path)
-        rows = list(csv.DictReader(path.open(encoding="utf-8")))
-    totals = []
+        with path.open(encoding="utf-8") as source:
+            for row in csv.DictReader(source):
+                code = "".join(row["Postcode"].split()).upper()
+                if not code or code in latest:
+                    raise ValueError(f"Missing or duplicate flood postcode: {code}")
+                counts = [int(row[k]) for k in ("HIGH_CNT", "MED_CNT", "LOW_CNT")]
+                if min(counts) < 0:
+                    raise ValueError(f"Negative flood count for {code}")
+                latest[code] = counts
+    old, new = {}, {}
     for p in PLACES.values():
-        here = {code.split(":")[0] for code in load(p.path + "search")["postcodes"].split()}
-        found = [r for r in rows if r["Postcode"].replace(" ", "") in here]
-        totals.append([sum(int(r[k]) for r in found) for k in ("HIGH_CNT", "MED_CNT", "LOW_CNT")])
-    return [load(p.path + "facts")["city"]["risk"] for p in PLACES.values()], totals
+        codes = [item.split(":")[0].upper() for item in load(p.path + "search")["postcodes"].split()]
+        if len(set(codes)) != len(codes):
+            raise ValueError(f"Duplicate search postcode in {p.name}")
+        risks = load(p.path + "floodrisk")
+        current = {code: [0, 0, 0] if risk == 0 else risk for code, risk in zip(codes, risks, strict=True)}
+        old[p.name] = flood_summary(current)
+        if old[p.name][0] != load(p.path + "facts")["city"]["risk"]:
+            raise ValueError(f"{p.name} flood totals disagree with published postcode counts")
+        new[p.name] = flood_summary({code: latest.get(code) for code in codes})
+        if not new[p.name][1]:
+            raise ValueError(f"No flood records for {p.name}")
+    return old, new
 
 
 def shops():
@@ -328,24 +355,115 @@ def inflation(sales):
     return [average("2005-01", "2007-12"), average(f"{year - 12}-01", f"{year - 10}-12"), average(f"{year - 2}-01", sales)]
 
 
-def thin(name, column, months):
-    """Months with under half the usual number of records, which suggests a file that isn't finished."""
-    with (ROOT / "raw" / name).open(encoding="utf-8") as f:
-        count = Counter(r[column][:7] for r in csv.DictReader(f))
+def thin(count, months):
+    """Report unusually low volume separately from evidence of a missing borough."""
     usual = statistics.median(count[m] for m in months)
-    low = [m for m in months if not count[m] or count[m] * 2 < usual]
-    return [f"{name} has {count[m]:,} records for {month_name(m)}, against a usual {usual:,.0f}" for m in low]
+    return [m for m in months if 0 < count[m] * 2 < usual]
 
 
-def check_whole(now):
-    found = [
-        *thin("sales.csv", "date", periods.year_to(now["sales"])),
-        *thin("crime.csv", "month", periods.police_months(now["crimes"])),
-        *thin("stops.csv", "month", periods.year_to(now["stops"])),
-    ]
+def sales_months(last):
+    """All annual Land Registry extracts used for current sales and historical comparisons."""
+    years = sorted({*fetch.PRICE_YEARS, *range(periods.SALES_YEAR, int(last[:4]) + 1)})
+    return [m for y in years for m in periods.year_to(f"{y}-12") if m <= last]
+
+
+def borough_records(raw, name):
+    """Sales use district, crime uses LSOA, and stops use the point inside a 2026 ward."""
+    councils = {p.name: p.code for p in PLACES.values()}
+    if name == "crime.csv":
+        areas = {}
+        for feature in json.loads((raw / "lsoa_wgs84.json").read_text())["features"]:
+            p = feature["properties"]
+            code = p["LSOA21CD"]
+            if not code or code in areas:
+                raise ValueError(f"Invalid LSOA identifier {code}")
+            areas[code] = councils[p["LSOA21NM"].rsplit(" ", 1)[0]]
+    elif name == "stops.csv":
+        features = json.loads((raw / "wards.json").read_text())["features"]
+        wards = [f["properties"]["LAD26CD"] for f in features]
+        tree = shapely.STRtree([build.shape(f["geometry"]).buffer(0) for f in features])
+    elif name != "sales.csv":
+        raise ValueError(f"Unknown monthly source {name}")
+
+    with (raw / name).open(encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        if name == "stops.csv":
+            located = [r for r in reader if r["longitude"] and r["latitude"]]
+            if located:
+                points = shapely.points([(float(r["longitude"]), float(r["latitude"])) for r in located])
+                indices, matches = tree.query(points, predicate="within")
+                if len(set(indices)) != len(indices):
+                    raise ValueError("Stop and search matched overlapping wards")
+                for i, w in zip(indices, matches, strict=True):
+                    yield located[i]["month"], wards[w]
+            return
+        for row in reader:
+            if name == "sales.csv":
+                if row["council"] not in councils:
+                    raise ValueError(f"Invalid sales council {row['council']!r}")
+                yield row["date"][:7], councils[row["council"]]
+            elif row["lsoa"] in areas:
+                # Force-wide files also contain unlocated crimes and neighbouring boroughs.
+                yield row["month"], areas[row["lsoa"]]
+
+
+# Key any verified zero to its source, borough and month, with a publication reference.
+CONFIRMED_ZERO = {}
+
+
+def missing_months(raw, name, months, confirmed_zero=None):
+    """Reject missing or unusually incomplete borough-months before installation."""
+    counts = Counter(borough_records(raw, name))
+    evidence = CONFIRMED_ZERO if confirmed_zero is None else confirmed_zero
+    errors = []
+    for place in PLACES.values():
+        local = {m: counts[m, place.code] for m in months}
+        for month, n in local.items():
+            if not n and not evidence.get((name, place.code, month)):
+                errors.append(f"{name}: no records for {place.name} ({place.code}) in {month}")
+        # Historical sales can vary sharply over decades. Compare the latest year only.
+        recent = months[-12:] if name == "sales.csv" else months
+        usual = statistics.median(local[m] for m in recent)
+        for month in thin(local, recent):
+            errors.append(
+                f"{name}: only {local[month]:,} records for {place.name} ({place.code}) in {month}, against a usual {usual:,.0f}"
+            )
+    return errors
+
+
+def check_whole(now, root):
+    windows = {
+        "sales.csv": sales_months(now["sales"]),
+        "crime.csv": periods.police_months(now["crimes"]),
+        "stops.csv": periods.year_to(now["stops"]),
+    }
+    found = [error for name, months in windows.items() for error in missing_months(root / "raw", name, months)]
     if found:
         raise ValueError("; ".join(found))
-    checked_register(ROOT / "raw/schools.csv")
+    checked_register(root / "raw/schools.csv")
+
+
+def publish(stage):
+    """Install validated outputs on the same filesystem. Keep backups until every rename succeeds."""
+    backup = Path(tempfile.mkdtemp(dir=ROOT, prefix="previous-"))
+    moved = []
+    try:
+        for name in ("raw", "site/data", "site/js/dates.js", "pipeline/periods.json"):
+            current, saved = ROOT / name, backup / name
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            current.replace(saved)
+            moved.append(name)
+            (stage / name).replace(current)
+    except BaseException:
+        for name in reversed(moved):
+            current = ROOT / name
+            if current.exists():
+                current.replace(stage / name)
+            (backup / name).replace(current)
+        # Never discard the recovery copy if rollback itself fails.
+        shutil.rmtree(backup)
+        raise
+    shutil.rmtree(backup)
 
 
 def apply():
@@ -367,35 +485,22 @@ def apply():
     }
     # School sites and capacity can change independently of the annual pupil census.
     stale = ["schools.csv", *(file for k, file in files.items() if now[k] != periods.NOW[k])]
-    raw = ROOT / "raw"
-    kept = Path(tempfile.mkdtemp(prefix="kept-", dir=ROOT / "raw"))
-    # Fetch also upgrades caches from before the police map points and ONS ward lookup.
-    saved = {*stale, *(p.name for p in raw.glob("food_*")), "manifest.json", "crime.csv", "oa_wards.csv"}
-    absent = {name for name in saved if not (raw / name).exists()}
-    try:
-        for name in saved - absent:
-            shutil.copy2(raw / name, kept)
+    # Each subprocess resolves its inputs relative to its own pipeline directory.
+    # Keep the working snapshot untouched until all six stages have succeeded.
+    with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
+        stage = Path(temporary)
+        for folder in ("raw", "pipeline", "site"):
+            shutil.copytree(ROOT / folder, stage / folder)
         for name in stale:
-            (raw / name).unlink(missing_ok=True)
-        periods.FILE.write_text(json.dumps(now) + "\n", encoding="utf-8")
+            (stage / "raw" / name).unlink(missing_ok=True)
+        (stage / "pipeline/periods.json").write_text(json.dumps(now) + "\n", encoding="utf-8")
         steps = ("fetch.py", "fetch.py --refresh-food", "build.py", "facts.py", "about.py", "council.py")
         for step in steps:
             print(step, flush=True)
-            subprocess.run([sys.executable, *f"pipeline/{step}".split()], cwd=ROOT, check=True)
+            subprocess.run([sys.executable, *f"pipeline/{step}".split()], cwd=stage, check=True)
             if step == "fetch.py":
-                check_whole(now)
-    except BaseException:
-        for name in saved:
-            if name in absent:
-                (raw / name).unlink(missing_ok=True)
-            elif (kept / name).exists():
-                (raw / name).unlink(missing_ok=True)
-                shutil.copy2(kept / name, raw)
-        subprocess.run(["git", "restore", "pipeline/periods.json", "site"], cwd=ROOT, check=True)
-        print("The update failed, so everything was put back as it was.", file=sys.stderr)
-        raise
-    finally:
-        shutil.rmtree(kept)
+                check_whole(now, stage)
+        publish(stage)
     for k, v in now.items():
         print(f"{k}: {periods.NOW[k]} -> {v}" if v != periods.NOW[k] else f"{k}: {v}, no change")
 
