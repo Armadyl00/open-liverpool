@@ -144,7 +144,7 @@ function compare(codes, params) {
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2>${differences(pair, colours)}
-      <p class="cap">Census 2021, except life expectancy (2019 to 2023), fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (${WHEN.electricityYear}) and gas (${WHEN.gasPeriod}).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
+      <p class="cap">Census 2021, except life expectancy (2019 to 2023), fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (reporting year ${WHEN.electricityYear}) and gas (${WHEN.gasPeriod}).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));

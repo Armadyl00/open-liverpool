@@ -420,24 +420,23 @@ def energy(city):
         area_path = RAW / f"{kind}_areas.xlsx"
         for r in map(plain, build.table(area_path, build.energy_sheet(area_path), "LSOA code")):
             if r.get("LSOA code") in city.index:
-                areas[r["LSOA code"]] = [round(float(r["Median consumption (kWh per meter)"])), int(r["Number of meters"])]
+                areas[r["LSOA code"]] = build.energy_area(r)
         for a, x in zip(city.areas, city.out["areas"], strict=True):
             x[kind] = areas[a["c"]]
         column = f"Median consumption (kWh per meter): {'All Domestic' if kind == 'electricity' else 'Domestic'}"
         council_path = RAW / f"{kind}_councils.xlsx"
         table = map(plain, build.table(council_path, build.energy_sheet(council_path), "Code"))
-        whole = {r["Code"]: round(float(r[column])) for r in table if r.get("Code") in (CITY, "E92000001")}
+        whole = {r["Code"]: round(build.positive_energy(r.get(column))) for r in table if r.get("Code") in (CITY, "E92000001")}
         sheet, used = BILLS[kind]
-        bills = build.table(RAW / f"{kind}_bills.xlsx", sheet, "Year")
-        bills = {
-            int(r["Year"]): float(r["Overall: Bill (Pounds)" if kind == "electricity" else "Overall: Bill (pounds)"])
-            for r in bills
-            if r.get("Region") == ENERGY_REGION
-        }
-        year = max(bills)
+        year, bill, provisional = build.regional_bill(
+            RAW / f"{kind}_bills.xlsx",
+            sheet,
+            "Overall: Bill (Pounds)" if kind == "electricity" else "Overall: Bill (pounds)",
+            ENERGY_REGION,
+        )
         city.out["city"][kind] = whole[CITY]
         city.out["city"][f"{kind}England"] = whole["E92000001"]
-        city.out["city"][f"{kind}Bill"] = [year, round(bills[year]), used]
+        city.out["city"][f"{kind}Bill"] = [year, bill, used, provisional]
 
 
 LIFE_PERIOD = "2019 to 2023"

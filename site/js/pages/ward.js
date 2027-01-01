@@ -184,7 +184,10 @@ const isPartly = (w, a) => w.x.areas.some(([i, partly]) => partly && core.areas[
 
 // The lowest and highest published figure among the ward’s small areas. They are never added up or averaged.
 function rangeOf(w, key) {
-  const values = areasOf(w).map((a) => get(a, key));
+  const values = areasOf(w)
+    .map((a) => get(a, key))
+    .filter((v) => !["electricity", "gas"].includes(key) || v !== null);
+  if (!values.length) return show(key, null);
   const low = Math.min(...values);
   const high = Math.max(...values);
   const [first, last] = [low, high].map((v) => show(key, v));
@@ -202,12 +205,17 @@ function rangeSentence(w, key) {
   const SAY = {
     tax: `Estimated average council tax bills before discounts: ${range} a year. Across ${borough.name} it is ${city}.`,
     fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range}${w.x.areas.length === 1 ? "" : " in each area"}. ${borough.name} had ${city}.`,
-    electricity: `Electricity used by a typical home in ${WHEN.electricityYear}: ${range}. Across ${borough.name} it was ${city}.`,
-    gas: `Gas used by a typical home with gas in the year to ${WHEN.gasPeriodEnd}: ${range}. Across ${borough.name} it was ${city}.`,
+    electricity: `Typical annual electricity use per consuming domestic meter, reporting year ${WHEN.electricityYear}: ${range}. Across ${borough.name} it was ${city}.`,
+    gas: `Typical annual gas use per consuming domestic meter in the year to ${WHEN.gasPeriodEnd}: ${range}. Across ${borough.name} it was ${city}.`,
     fuel: `Homes in fuel poverty in 2024: ${range}. Across ${borough.name} it was ${city}.`,
   };
   const listed = w.x.areas.length === 1 ? "The one small area" : `The ${areaCount(w)}`;
-  return `${SAY[key]} ${listed} below ${w.x.areas.length === 1 ? "has" : "have"} homes in this ward.`;
+  const published = ["electricity", "gas"].includes(key)
+    ? areasOf(w).filter((a) => get(a, key) !== null).length
+    : w.x.areas.length;
+  const coverage =
+    published < w.x.areas.length ? ` Published figures are available for ${published} of ${w.x.areas.length} areas.` : "";
+  return `${SAY[key]}${coverage} ${listed} below ${w.x.areas.length === 1 ? "has" : "have"} homes in this ward.`;
 }
 
 // Some of the ward’s figures beside those for ${borough.name}.
@@ -220,8 +228,15 @@ function wardFigures(w, keys) {
         decile: `${mostDeprived()} of ${core.areas.length} areas are very high`,
         fires: `${(facts.city.fires / core.areas.length).toFixed(1)} an area`,
       };
+      const published = ["electricity", "gas"].includes(key)
+        ? areasOf(w).filter((a) => get(a, key) !== null).length
+        : w.x.areas.length;
+      const coverage =
+        published < w.x.areas.length
+          ? `Published for ${published} of ${areaCount(w)}`
+          : `${w.x.areas.length === 1 ? "In" : "Across"} ${areaCount(w)}`;
       return [
-        `${MEASURES[key].name}<small>${w.x.areas.length === 1 ? "In" : "Across"} ${areaCount(w)}</small>`,
+        `${MEASURES[key].name}<small>${coverage}</small>`,
         `<b>${rangeOf(w, key)}</b>`,
         city[key] || show(key, cityGet(key)),
       ];
