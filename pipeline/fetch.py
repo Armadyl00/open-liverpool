@@ -972,6 +972,91 @@ def validate_archive(path):
                 raise ValueError("expected data file absent")
 
 
+CAR_HOUSEHOLDS = (
+    "No cars or vans in household",
+    "1 car or van in household",
+    "2 cars or vans in household",
+    "3 cars or vans in household",
+    "4 or more cars or vans in household",
+)
+CAR_TOTAL = "All categories: Car or van availability"
+CAR_COUNT = "sum of all cars or vans in the area"
+CENSUS_HISTORY = {
+    "census2001_cars.csv": ("CELL_NAME", {CAR_TOTAL: CAR_HOUSEHOLDS}, {CAR_COUNT}),
+    "census2011_cars.csv": ("CELL_NAME", {CAR_TOTAL: CAR_HOUSEHOLDS}, {CAR_COUNT}),
+    "census2001_tenure.csv": (
+        "C_TENHUK11_NAME",
+        {
+            "All categories: Tenure": (
+                "Owned outright",
+                "Owned with a mortgage or loan",
+                "Shared ownership",
+                "Rented from council(local authority)",
+                "Rented from a housing association/registered social landlord",
+                "Rented from a private landlord or letting agency",
+                "Other",
+            )
+        },
+        set(),
+    ),
+    "census2011_tenure.csv": (
+        "CELL_NAME",
+        {
+            "All households": (
+                "Owned",
+                "Shared ownership (part owned and part rented)",
+                "Social rented",
+                "Private rented",
+                "Living rent free",
+            ),
+            "Owned": ("Owned: Owned outright", "Owned: Owned with a mortgage or loan"),
+            "Social rented": ("Social rented: Rented from council (Local Authority)", "Social rented: Other"),
+            "Private rented": ("Private rented: Private landlord or letting agency", "Private rented: Other"),
+        },
+        set(),
+    ),
+}
+
+
+def validate_historical_census(path):
+    field, groups, extra = CENSUS_HISTORY[path.name]
+    required = set(groups).union(*groups.values(), extra)
+    expected = set(CODES)
+    if path.name.startswith("census2011_"):
+        lookup = json.loads((RAW / "lsoa_changes.json").read_text())
+        if lookup.get("exceededTransferLimit"):
+            raise ValueError("Truncated 2011 Census predecessor geography")
+        predecessors = {f["attributes"]["LSOA11CD"] for f in lookup["features"]}
+        if not predecessors or not all(predecessors):
+            raise ValueError("Missing 2011 Census predecessor geography")
+        expected |= predecessors
+    found = defaultdict(dict)
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source)
+        if not {"GEOGRAPHY_CODE", field, "OBS_VALUE"} <= set(reader.fieldnames or []):
+            raise ValueError("Missing historical Census columns")
+        for row in reader:
+            code, label = row["GEOGRAPHY_CODE"], row[field]
+            if code not in expected or label not in required or label in found[code]:
+                raise ValueError(f"Unexpected or duplicate historical Census cell: {code}, {label}")
+            value = int(row["OBS_VALUE"])
+            if value < 0:
+                raise ValueError(f"Negative historical Census count: {code}, {label}")
+            found[code][label] = value
+    if found.keys() != expected:
+        raise ValueError("Incomplete historical Census geography coverage")
+    total = next(iter(groups))
+    for code, counts in found.items():
+        if counts.keys() != required:
+            raise ValueError(f"Incomplete historical Census categories: {code}")
+        if counts[total] <= 0:
+            raise ValueError(f"Invalid historical Census denominator: {code}")
+        if any(counts[parent] != sum(counts[label] for label in children) for parent, children in groups.items()):
+            raise ValueError(f"Inconsistent historical Census counts: {code}")
+        if CAR_COUNT in extra and counts[CAR_COUNT] < sum(i * counts[label] for i, label in enumerate(CAR_HOUSEHOLDS)):
+            raise ValueError(f"Inconsistent historical Census car total: {code}")
+
+
 def validate_source(path):
     name = path.name
     try:
@@ -995,6 +1080,8 @@ def validate_source(path):
                     total = sum(p.areas if field == "LSOA21CD" else p.wards for p in PLACES.values())
                     if len(codes) != total:
                         raise ValueError(f"expected {total} areas")
+        elif name in CENSUS_HISTORY:
+            validate_historical_census(path)
         elif path.suffix == ".csv":
             columns = {
                 "gambling.csv": {"Premises Activity", "Postcode"},
@@ -1044,10 +1131,10 @@ def save_manifest(log):
 
 
 def validation_version(name):
-    # Recheck older workbook and Census archive validation receipts once.
+    # Recheck older workbook, Census archive and historical CSV validation receipts once.
     if name == "life_expectancy.xlsx":
         return 3
-    return 2 if name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
+    return 2 if name in CENSUS_HISTORY or name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
 
 
 def record(path, url, log):
