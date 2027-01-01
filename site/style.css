@@ -346,6 +346,7 @@ dialog .actions { margin-top: 16px; }
 /* ---------- compare ---------- */
 .compare { padding-top: 22px; }
 .compare select { max-width: 440px; }
+.compare .property-type { margin-top: 12px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
 .pair section { padding-top: 14px; min-width: 0; }
 .pair h2 { font-size: 1.69rem; margin-top: 18px; }
@@ -364,6 +365,7 @@ dialog .actions { margin-top: 16px; }
 .diff { margin-top: 12px; }
 .diff th { width: 200px; }
 .diff th small { display: block; font-weight: 400; }
+.diff .price-sample small { display: block; margin-bottom: 6px; }
 .diff td:last-child { width: 300px; padding-right: 0; }
 
 /* ---------- sources ---------- */
@@ -487,6 +489,7 @@ dialog .actions { margin-top: 16px; }
   .empty { height: 120px; }
   .diff tr { display: block; border-top: 1px solid var(--line); padding: 9px 0; }
   .diff .bar { padding-right: 50px; }
+  .charts .price-card .bar { padding-right: 24px; }
   .diff th, .diff td, .diff td:last-child { display: block; width: auto; border: 0; padding: 2px 0; }
 }
 @media print {

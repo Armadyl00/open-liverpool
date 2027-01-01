@@ -460,6 +460,7 @@ PAIR = f"{BRAMPTON['c']},{OTHER['c']}"
         (f"#/food?place={BRAMPTON['c']}", f"food/?place={BRAMPTON['c']}"),
         ("#/compare", "compare/"),
         (f"#/compare/{BRAMPTON['c']}/{OTHER['c']}?show=price", f"compare/?areas={PAIR}&show=price"),
+        (f"#/compare/{BRAMPTON['c']}/{OTHER['c']}?show=price&type=D", f"compare/?areas={PAIR}&show=price&type=D"),
         (f"#/compare/-/{OTHER['c']}", f"compare/?areas=-,{OTHER['c']}"),
         (f"#/area/{BRAMPTON['c']}?show=crime", "area/brampton-drive/?show=crime"),
         ("#/ward/toxteth", "ward/toxteth/"),
