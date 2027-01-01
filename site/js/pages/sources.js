@@ -11,7 +11,8 @@ function sources() {
     <h2>What the figures can’t tell you</h2><ul>
       <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
       <li>Postcodes use their official ward. For Census and broadband figures, we use the ONS best fit of Census output areas to wards. These are smaller than the areas on the map.</li>
-      <li>Fuel poverty, house ages, council tax, gas and electricity use, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
+      <li>Fuel poverty, council tax, gas and electricity use, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
+      <li>The ward estimate for homes built before 1900 uses 2026 Council Tax dwelling counts. We split each small area’s counts using the share of 2021 Census households matched to each ward. The estimate assumes homes of different ages are distributed in the same proportions within each small area.</li>
       <li>A ward page lists every small area with homes in that ward, using the same ONS lookup. “Partly in this ward” means some of its homes are matched to another ward. The lookup puts each Census output area in one ward, so edges are approximate.</li>
       <li>The council’s ${link(borough.profiles, "ward profiles")} ${borough.profilesNote}</li>
       <li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li>
@@ -19,9 +20,9 @@ function sources() {
     </ul>
     <div class="limits">
     <details class="more"><summary>Ages, who shares a home, ethnic group and religion</summary>
-    <p>These come from the Census in March 2021. Student areas may look different, as some students had gone home during the pandemic. The Office for National Statistics makes small changes to the counts so nobody can be picked out, and we round to whole numbers that add up to 100.</p>
-    <p>Shared or student homes are those where the people aren’t one family, such as housemates, homes where everyone is a full-time student, and unrelated people who are all 66 or over. They aren’t the same as licensed HMOs, and we found no list of those to use.</p>
-    <p>Ethnic group is how people described themselves. We show the Census’s five main groups, and all ${ETHNIC_GROUPS.length} detailed groups with the number of people in each.</p>
+    <p>These come from the Census in March 2021. Student areas may look different, as some students had gone home during the pandemic. The Office for National Statistics makes small changes to the counts so nobody can be picked out, and we round age, household and religion shares to whole numbers that add up to 100.</p>
+    <p>Other households without dependent children is a Census category. It includes, for example, housemates, all-student households and households of unrelated people who are all aged 66 or over. The Census category does not identify student accommodation or licensed HMOs.</p>
+    <p>Ethnic group is how people described themselves. We show percentages for the Census’s five main groups, and all ${ETHNIC_GROUPS.length} detailed groups with the number of people in each.</p>
     <p>Household categories overlap. A lone-parent family here is a single-family household. Dependent children are under 16, or aged 16 to 18 in full-time education and living with a parent, excluding those with a partner or child in the household. Spare bedrooms use the Census bedroom standard.</p>
     <p>Disability covers people whose day-to-day activities are limited by a long-term condition. Unpaid care includes people aged 5 and over helping someone because of illness, disability or old age. These shares are not adjusted for age. Census totals can differ slightly between tables because of disclosure controls.</p>
     <p>The religion question is voluntary. Open the full table to see all nine responses, including people who did not answer.</p>
