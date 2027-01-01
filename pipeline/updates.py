@@ -328,24 +328,47 @@ def inflation(sales):
     return [average("2005-01", "2007-12"), average(f"{year - 12}-01", f"{year - 10}-12"), average(f"{year - 2}-01", sales)]
 
 
-def thin(name, column, months):
+def thin(name, column, months, root=None):
     """Months with under half the usual number of records, which suggests a file that isn't finished."""
-    with (ROOT / "raw" / name).open(encoding="utf-8") as f:
+    with ((root or ROOT) / "raw" / name).open(encoding="utf-8") as f:
         count = Counter(r[column][:7] for r in csv.DictReader(f))
     usual = statistics.median(count[m] for m in months)
     low = [m for m in months if not count[m] or count[m] * 2 < usual]
     return [f"{name} has {count[m]:,} records for {month_name(m)}, against a usual {usual:,.0f}" for m in low]
 
 
-def check_whole(now):
+def check_whole(now, root):
     found = [
-        *thin("sales.csv", "date", periods.year_to(now["sales"])),
-        *thin("crime.csv", "month", periods.police_months(now["crimes"])),
-        *thin("stops.csv", "month", periods.year_to(now["stops"])),
+        *thin("sales.csv", "date", periods.year_to(now["sales"]), root),
+        *thin("crime.csv", "month", periods.police_months(now["crimes"]), root),
+        *thin("stops.csv", "month", periods.year_to(now["stops"]), root),
     ]
     if found:
         raise ValueError("; ".join(found))
-    checked_register(ROOT / "raw/schools.csv")
+    checked_register(root / "raw/schools.csv")
+
+
+def publish(stage):
+    """Install validated outputs on the same filesystem. Keep backups until every rename succeeds."""
+    backup = Path(tempfile.mkdtemp(dir=ROOT, prefix="previous-"))
+    moved = []
+    try:
+        for name in ("raw", "site/data", "site/js/dates.js", "pipeline/periods.json"):
+            current, saved = ROOT / name, backup / name
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            current.replace(saved)
+            moved.append(name)
+            (stage / name).replace(current)
+    except BaseException:
+        for name in reversed(moved):
+            current = ROOT / name
+            if current.exists():
+                current.replace(stage / name)
+            (backup / name).replace(current)
+        # Never discard the recovery copy if rollback itself fails.
+        shutil.rmtree(backup)
+        raise
+    shutil.rmtree(backup)
 
 
 def apply():
@@ -367,35 +390,22 @@ def apply():
     }
     # School sites and capacity can change independently of the annual pupil census.
     stale = ["schools.csv", *(file for k, file in files.items() if now[k] != periods.NOW[k])]
-    raw = ROOT / "raw"
-    kept = Path(tempfile.mkdtemp(prefix="kept-", dir=ROOT / "raw"))
-    # Fetch also upgrades caches from before the police map points and ONS ward lookup.
-    saved = {*stale, *(p.name for p in raw.glob("food_*")), "manifest.json", "crime.csv", "oa_wards.csv"}
-    absent = {name for name in saved if not (raw / name).exists()}
-    try:
-        for name in saved - absent:
-            shutil.copy2(raw / name, kept)
+    # Each subprocess resolves its inputs relative to its own pipeline directory.
+    # Keep the working snapshot untouched until all six stages have succeeded.
+    with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
+        stage = Path(temporary)
+        for folder in ("raw", "pipeline", "site"):
+            shutil.copytree(ROOT / folder, stage / folder)
         for name in stale:
-            (raw / name).unlink(missing_ok=True)
-        periods.FILE.write_text(json.dumps(now) + "\n", encoding="utf-8")
+            (stage / "raw" / name).unlink(missing_ok=True)
+        (stage / "pipeline/periods.json").write_text(json.dumps(now) + "\n", encoding="utf-8")
         steps = ("fetch.py", "fetch.py --refresh-food", "build.py", "facts.py", "about.py", "council.py")
         for step in steps:
             print(step, flush=True)
-            subprocess.run([sys.executable, *f"pipeline/{step}".split()], cwd=ROOT, check=True)
+            subprocess.run([sys.executable, *f"pipeline/{step}".split()], cwd=stage, check=True)
             if step == "fetch.py":
-                check_whole(now)
-    except BaseException:
-        for name in saved:
-            if name in absent:
-                (raw / name).unlink(missing_ok=True)
-            elif (kept / name).exists():
-                (raw / name).unlink(missing_ok=True)
-                shutil.copy2(kept / name, raw)
-        subprocess.run(["git", "restore", "pipeline/periods.json", "site"], cwd=ROOT, check=True)
-        print("The update failed, so everything was put back as it was.", file=sys.stderr)
-        raise
-    finally:
-        shutil.rmtree(kept)
+                check_whole(now, stage)
+        publish(stage)
     for k, v in now.items():
         print(f"{k}: {periods.NOW[k]} -> {v}" if v != periods.NOW[k] else f"{k}: {v}, no change")
 
