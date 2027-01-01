@@ -16,7 +16,10 @@ script = lambda text: "<script>" + text.replace("</script", "<\\/script") + "</s
 page = read("index.html")
 css = read("style.css").replace("vendor/cabin.woff2", uri("vendor/cabin.woff2", "font/woff2"))
 leaflet_css = re.sub(r"url\(images/[^)]+\)", "none", read("vendor/leaflet.css"))
-data = "\n".join(p.read_text(encoding="utf-8") for p in sorted((SITE / "data").rglob("*.js")))
+# Data files are JSON values passed to OL.data(). Escape every less-than sign in the
+# JSON strings so the HTML parser cannot treat source names as script tags or comments.
+# JSON unicode escapes preserve the original values when JavaScript reads them.
+data = "\n".join(p.read_text(encoding="utf-8").replace("<", r"\u003c") for p in sorted((SITE / "data").rglob("*.js")))
 swaps = {
     '<link rel="icon" href="icon.svg" type="image/svg+xml">': f'<link rel="icon" href="{uri("icon.svg", "image/svg+xml")}">',
     '<link rel="apple-touch-icon" href="apple-touch-icon.png">\n': "",
