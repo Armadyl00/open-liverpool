@@ -22,7 +22,7 @@ import periods
 import ratings
 import requests
 import school_register as gias
-from build import table
+from build import energy_sheet, table
 from places import PLACES
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
@@ -919,7 +919,7 @@ def validate_workbook(path):
         return
     if name.endswith("_councils.xlsx"):
         column = "Median consumption (kWh per meter): " + ("All Domestic" if electricity else "Domestic")
-        rows = table(path, "2025", "Code", (column,))
+        rows = table(path, energy_sheet(path), "Code", (column,))
         expected = {*CODES, ENGLAND}
         code = "Code"
     else:
@@ -936,7 +936,7 @@ def validate_workbook(path):
             rows = table(path, "Table 4", code, ("Number of households", "Number of households in fuel poverty"))
         else:
             code = "LSOA code"
-            rows = table(path, "2025", code, ("Number of meters", "Median consumption (kWh per meter)"))
+            rows = table(path, energy_sheet(path), code, ("Number of meters", "Median consumption (kWh per meter)"))
     seen = Counter(r.get(code) for r in rows)
     if not expected or any(seen[key] != 1 for key in expected):
         raise ValueError(f"Incomplete or duplicate geographic coverage in {name}")
@@ -1109,6 +1109,9 @@ def verify_cache(path, log):
     entry = log.get(path.name)
     if not entry or not (entry.get("fetched") or (path.suffix == ".xml" and entry.get("validated"))):
         raise ValueError(f"{path.name}: missing manifest provenance. Restore the manifest or move the file aside and refetch.")
+    if path.name.startswith(("electricity_", "gas_")) and path.name in SOURCES and entry.get("url"):
+        if entry["url"] != SOURCES[path.name][0]:
+            raise ValueError(f"{path.name}: source URL changed. Move the old file aside and refetch.")
     if any(entry.get(k) != v for k, v in fingerprint(path).items()):
         raise ValueError(f"{path.name}: checksum or size differs from manifest. Restore or refetch the file.")
 
@@ -1134,6 +1137,10 @@ def validation_version(name):
     # Recheck older workbook, Census archive and historical CSV validation receipts once.
     if name == "life_expectancy.xlsx":
         return 3
+    if name.startswith(("electricity_", "gas_")) and name.endswith(("_areas.xlsx", "_councils.xlsx")):
+        # A receipt for one published year cannot certify a different requested year.
+        kind = name.split("_", 1)[0]
+        return f"energy-v1-{periods.NOW['energy'][kind]}"
     return 2 if name in CENSUS_HISTORY or name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
 
 

@@ -202,8 +202,8 @@ function rangeSentence(w, key) {
   const SAY = {
     tax: `Estimated average council tax bills before discounts: ${range} a year. Across ${borough.name} it is ${city}.`,
     fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range}${w.x.areas.length === 1 ? "" : " in each area"}. ${borough.name} had ${city}.`,
-    electricity: `Electricity used by a typical home in 2025: ${range}. Across ${borough.name} it was ${city}.`,
-    gas: `Gas used by a typical home with gas in the year to mid-May 2026: ${range}. Across ${borough.name} it was ${city}.`,
+    electricity: `Electricity used by a typical home in ${WHEN.electricityYear}: ${range}. Across ${borough.name} it was ${city}.`,
+    gas: `Gas used by a typical home with gas in the year to ${WHEN.gasPeriodEnd}: ${range}. Across ${borough.name} it was ${city}.`,
     fuel: `Homes in fuel poverty in 2024: ${range}. Across ${borough.name} it was ${city}.`,
   };
   const listed = w.x.areas.length === 1 ? "The one small area" : `The ${areaCount(w)}`;

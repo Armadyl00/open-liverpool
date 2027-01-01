@@ -146,9 +146,9 @@ function sources() {
     <tr><td>Life expectancy</td><td>${link(LIFE_SOURCE, "Health state life expectancy estimates for MSOAs, Office for National Statistics")}</td><td>2019 to 2023</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
     <tr><td>Unemployment benefits</td><td>${link("https://www.nomisweb.co.uk/datasets/ucjsa", "Claimant Count, Office for National Statistics")}</td><td>${WHEN.claims}</td></tr>
-    <tr><td>Electricity use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-electricity-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-electricity-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>2025</td></tr>
-    <tr><td>Gas use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-gas-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-gas-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>Mid-May 2025 to mid-May 2026</td></tr>
-    <tr><td>Average energy bills</td><td>${link("https://www.gov.uk/government/statistical-data-sets/annual-domestic-energy-price-statistics", "Annual domestic energy bills, Department for Energy Security and Net Zero")}</td><td>${facts.city.electricityBill[0]}</td></tr>
+    <tr><td>Electricity use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-electricity-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-electricity-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>${WHEN.electricityYear}</td></tr>
+    <tr><td>Gas use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-gas-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-gas-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>${WHEN.gasPeriod}</td></tr>
+    <tr><td>Average energy bills</td><td>${link("https://www.gov.uk/government/statistical-data-sets/annual-domestic-energy-price-statistics", "Annual domestic energy bills, Department for Energy Security and Net Zero")}</td><td>Electricity: ${facts.city.electricityBill[0]}; gas: ${facts.city.gasBill[0]}</td></tr>
     <tr><td>Fuel poverty</td><td>${link("https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data", "Sub-regional fuel poverty statistics")}</td><td>2024</td></tr>
     <tr><td>Deprivation</td><td>${link("https://www.gov.uk/government/statistics/english-indices-of-deprivation-2025", "English indices of deprivation 2025")}</td><td>2025</td></tr>
     <tr><td>Sold prices</td><td>${link("https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads", "HM Land Registry Price Paid Data")}</td><td>To ${WHEN.salesTo}</td></tr>
@@ -299,10 +299,10 @@ const COLUMNS = {
   council_tax_pct_of_price: (a) => a.x.tax,
   residential_sales_all_kinds: (a) => a.x.sales,
   buy_to_let_company_repossession_sales_pct: (a) => a.x.btl,
-  electricity_median_kwh_2025: (a) => a.x.electricity?.[0],
-  electricity_meters_2025: (a) => a.x.electricity?.[1],
-  gas_median_kwh_may25_may26: (a) => a.x.gas?.[0],
-  gas_meters_may25_may26: (a) => a.x.gas?.[1],
+  [`electricity_median_kwh_${WHEN.electricityYear}`]: (a) => a.x.electricity?.[0],
+  [`electricity_meters_${WHEN.electricityYear}`]: (a) => a.x.electricity?.[1],
+  [`gas_median_kwh_${WHEN.gasColumns}`]: (a) => a.x.gas?.[0],
+  [`gas_meters_${WHEN.gasColumns}`]: (a) => a.x.gas?.[1],
   gigabit_broadband_pct_jul26: (a) => a.x.giga,
   homes_unable_to_get_30mbps_jul26: (a) => a.x.online[1],
   addresses_high_flood_risk: (a) => a.x.risk[0],

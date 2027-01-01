@@ -21,7 +21,6 @@ from places import BLACKPOOL, CHESHIRE_WEST, FYLDE, HERE, PLACES, WIRRAL, each
 
 HOMES = "DSTF"  # detached, semi-detached, terraced, flat
 TAKEAWAY = "Takeaway/sandwich shop"
-ENERGY_YEAR = 2025
 ENERGY_REGION = "Merseyside & North Wales"  # covers both boroughs
 BILLS = {"electricity": ("2.2.3", 3400), "gas": ("2.3.3", 11200)}  # the table, and the kWh its bills are for
 FOOD_KINDS = {
@@ -418,13 +417,15 @@ def energy(city):
     plain = lambda r: {" ".join(k.split()): v for k, v in r.items()}
     for kind in ("electricity", "gas"):
         areas = {}
-        for r in map(plain, build.table(RAW / f"{kind}_areas.xlsx", str(ENERGY_YEAR), "LSOA code")):
+        area_path = RAW / f"{kind}_areas.xlsx"
+        for r in map(plain, build.table(area_path, build.energy_sheet(area_path), "LSOA code")):
             if r.get("LSOA code") in city.index:
                 areas[r["LSOA code"]] = [round(float(r["Median consumption (kWh per meter)"])), int(r["Number of meters"])]
         for a, x in zip(city.areas, city.out["areas"], strict=True):
             x[kind] = areas[a["c"]]
         column = f"Median consumption (kWh per meter): {'All Domestic' if kind == 'electricity' else 'Domestic'}"
-        table = map(plain, build.table(RAW / f"{kind}_councils.xlsx", str(ENERGY_YEAR), "Code"))
+        council_path = RAW / f"{kind}_councils.xlsx"
+        table = map(plain, build.table(council_path, build.energy_sheet(council_path), "Code"))
         whole = {r["Code"]: round(float(r[column])) for r in table if r.get("Code") in (CITY, "E92000001")}
         sheet, used = BILLS[kind]
         bills = build.table(RAW / f"{kind}_bills.xlsx", sheet, "Year")

@@ -2,6 +2,7 @@
 
 import csv
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -152,3 +153,39 @@ def test_claimant_rankings_use_wards_only(visit, prefix):
         expect(rows).to_have_count(5)
         expect(rows.locator('a[href*="/ward/"]')).to_have_count(5)
     expect(page.locator(".divides")).to_have_count(0)
+
+
+def test_energy_labels_and_download_use_separate_release_years(visit, monkeypatch):
+    # Serve a future period fixture to the real page without changing committed figures.
+    monkeypatch.setattr(periods, "NOW", periods.NOW | {"energy": {"electricity": 2027, "gas": 2026}})
+    page = visit("#/sources", width=390)
+    future_dates = "const WHEN = " + json.dumps(periods.for_site()) + ";"
+    page.route("**/js/dates.js", lambda route: route.fulfill(content_type="application/javascript", body=future_dates))
+    page.reload()
+    expect(page.get_by_role("heading", name="Sources and limits")).to_be_visible()
+    expect(
+        page.get_by_role("row", name="Electricity use Small areas and boroughs, Department for Energy Security and Net Zero 2027")
+    ).to_be_visible()
+    expect(
+        page.get_by_role(
+            "row",
+            name="Gas use Small areas and boroughs, Department for Energy Security and Net Zero mid-May 2026 to mid-May 2027",
+        )
+    ).to_be_visible()
+    shown = page.evaluate("""() => {
+      facts.city.electricityBill[0] = 2027;
+      facts.city.gasBill[0] = 2026;
+      sources();
+      return {
+        electricity: MEASURES.electricity.source,
+        gas: MEASURES.gas.source,
+        columns: Object.keys(COLUMNS),
+        bills: energyBills(),
+      };
+    }""")
+    assert shown["electricity"].endswith("2027")
+    assert "mid-May 2026 to mid-May 2027" in shown["gas"]
+    assert "electricity_median_kwh_2027" in shown["columns"]
+    assert "gas_median_kwh_may26_may27" in shown["columns"]
+    assert "Electricity (2027)" in shown["bills"] and "Gas (2026)" in shown["bills"]
+    expect(page.get_by_role("row", name=re.compile("Average energy bills"))).to_contain_text("Electricity: 2027; gas: 2026")

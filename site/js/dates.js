@@ -50,5 +50,9 @@ const WHEN = {
   "stopsShort": "Nov 2025 to Oct 2026",
   "stopsColumns": "nov25_oct26",
   "betting": "29 December 2026",
-  "bettingMonth": "December 2026"
+  "bettingMonth": "December 2026",
+  "electricityYear": 2025,
+  "gasPeriod": "mid-May 2025 to mid-May 2026",
+  "gasPeriodEnd": "mid-May 2026",
+  "gasColumns": "may25_may26"
 };

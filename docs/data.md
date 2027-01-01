@@ -50,6 +50,8 @@ The staged refresh checks both boroughs separately for every month of the sales 
 
 The Schools check compares the pupil census month and the GIAS register by school identifier (URN), including neighbouring districts. A change in row order or extract date alone has no effect. `--apply` downloads the register again before rebuilding school details, distances and road casualty counts. The annual school census and capacity survey have separate releases and still need manual updates.
 
+The energy check covers all six DESNZ workbooks. On a new annual consumption release for either fuel, update both its small-area and council source URLs in `pipeline/fetch.py` and its intended year under `energy` in `pipeline/periods.json`, then replace both cached workbooks. The fetch and rebuild reject either workbook if its latest year tab does not match that intended year; a changed source URL in a receipt also requires a fresh download. Page and CSV labels follow the validated year. Regional bills have their own years, taken from their actual rows, and can be refreshed separately.
+
 The police download covers 36 months, for the crime trends. Counts, categories and anti-social behaviour use the latest 12. Outcomes use the 12 months that end six months earlier, giving cases six months to progress. Both dates come from `crimes` in `periods.json`. Stop and search has its own release date. Sold prices move a quarter at a time.
 
 The other sources come out about once a year, at a new address and sometimes in a new layout, so they are done by hand:
