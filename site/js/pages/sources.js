@@ -21,7 +21,7 @@ function sources() {
     </ul>
     <div class="limits">
     <details class="more"><summary>Ages, who shares a home, ethnic group and religion</summary>
-    <p>These come from the Census in March 2021. Student areas may look different, as some students had gone home during the pandemic. The Office for National Statistics makes small changes to the counts so nobody can be picked out, and we round age, household and religion shares to whole numbers that add up to 100.</p>
+    <p>These come from the Census in March 2021. Student areas may look different, as some students had gone home during the pandemic. The Office for National Statistics makes small changes to the counts so nobody can be picked out, and we round age and household shares to whole numbers that add up to 100. Religion percentages use the published counts, rounded independently to one decimal place.</p>
     <p>Other households without dependent children is a Census category. It includes, for example, housemates, all-student households and households of unrelated people who are all aged 66 or over. The Census category does not identify student accommodation or licensed HMOs.</p>
     <p>Ethnic group is how people described themselves. We show percentages for the Census’s five main groups, and all ${ETHNIC_GROUPS.length} detailed groups with the number of people in each.</p>
     <p>Household categories overlap. A lone-parent family here is a single-family household. Dependent children are under 16, or aged 16 to 18 in full-time education and living with a parent, excluding those with a partner or child in the household. Spare bedrooms use the Census bedroom standard.</p>
