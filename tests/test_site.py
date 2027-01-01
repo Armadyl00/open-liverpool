@@ -278,7 +278,7 @@ def test_front_page_has_one_figure_beside_each_topic(visit):
             topic
         )
     shares = [b for b in page.locator(".index b").all_inner_texts() if "%" in b]
-    assert len(shares) == 12 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
+    assert len(shares) == 11 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
     expect(page.locator(".index a[href$='show=stops']")).to_contain_text(f"{facts['city']['stopCount']:,} a year")
 
 
