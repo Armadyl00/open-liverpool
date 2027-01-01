@@ -19,7 +19,6 @@ const PLACES = {
     sewage: "Sewage spills into the Mersey",
     lacking: {
       flood: "379 of the 10,618",
-      schools: "Four current schools have no matching January census record. They remain in the Ofsted results. ",
     },
     profilesNote:
       "have their own ward figures for council tax bands (September 2024) and fuel poverty (2022 data). Ours are newer, so the two won’t match.",
@@ -35,7 +34,7 @@ const PLACES = {
     parishes: "Some places, such as Formby and Maghull, also pay a parish or town council charge, which isn’t included.",
     flood: [5, 7],
     sewage: "Sewage spills",
-    lacking: { flood: "200 of the 6,713", schools: "" },
+    lacking: { flood: "200 of the 6,713" },
     profiles:
       "https://www.sefton.gov.uk/your-council/plans-policies/business-intelligence-insight-performance/sefton-ward-profiles-local-insight/",
     profilesNote: "add up the small areas that fit each ward best. We don’t, so the two won’t always match.",
