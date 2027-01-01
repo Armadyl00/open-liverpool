@@ -55,6 +55,12 @@ The Homes pages use the separate `site/data/lha.js` asset. For a manual annual r
 
 The builder requires every indexed postcode to have the same district and ward in Code-Point Open and exactly one BRMA polygon. It stores the official monthly UC amounts (pence) by BRMA, the BRMAs represented by postcodes in each published area/ward, and exact postcode assignments for mixed areas only, with source checksums. It does not edit any existing statistical snapshot. Do not substitute council-level means or Housing Benefit weekly conversions. On a new rate year, update the source URLs and period in `pipeline/lha.py` and Sources, and review the independent source receipt and tests. Rerun after any postcode geography rebuild.
 
+## Household income and housing affordability
+
+Download the 2025 [purchase affordability workbook](https://www.ons.gov.uk/peoplepopulationandcommunity/housing/datasets/housingpurchaseaffordabilitylocalauthorityareasenglandandwales), 2025 [private rental affordability workbook](https://www.ons.gov.uk/peoplepopulationandcommunity/housing/datasets/privaterentalaffordabilityengland) and FYE 2023 [MSOA income workbook](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/smallareaincomeestimatesformiddlelayersuperoutputareasenglandandwales) as `raw/affordability-purchase.xlsx`, `raw/affordability-rental.xlsx` and `raw/affordability-income.xlsx`.
+
+Run `.venv/bin/python pipeline/affordability.py` and `.venv/bin/python -m pytest tests/test_affordability.py`. The separate asset records source periods, publication dates and checksums, validates exact MSOA identities against the existing geography, and contains the two local authority ratios and four MSOA estimates with confidence intervals. Refresh each source independently, updating the relevant period, validation receipt and display labels; do not produce LSOA or street income estimates or ratios from inconsistent sources.
+
 ## Keep it up to date
 
 ```sh

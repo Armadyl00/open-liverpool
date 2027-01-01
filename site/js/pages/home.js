@@ -134,6 +134,7 @@ function home(params) {
         dots.ofsted = bindDots(ofstedDots(kind)).addTo(m.map);
       });
     if (key === "gps") gpList($(".facts"));
+    if (key === "price") $(".facts").append(affordabilitySection(borough));
     if (filtered) matchList($(".facts"), key, only); // in place of the lists for the whole borough
     bindTrends($(".facts"));
     main.querySelectorAll(".facts .chart .grid").forEach(shorten);
