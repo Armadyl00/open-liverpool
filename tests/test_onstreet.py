@@ -140,7 +140,9 @@ def test_streets_spelt_differently_in_the_records_still_match():
     assert sales == sold > 0 and food > 30
     assert street("Van Dyke Street")[0] > 0  # VANDYKE STREET
     both = [x for (n, _), x in zip(search["streets"], STREETS) if n in ("St Oswalds Street", "Saint Oswalds Street")]
-    assert len(both) == 3 and all(row[:2] == both[0][:2] and row[3:] == both[0][3:] for row in both)
+    assert len(both) == 3
+    assert street("St Oswalds Street")[0] > 0
+    assert sum(row[0] > 0 for row in both) == 1
     assert [row[2] for row in both].count(None) == 2  # no food link for a shared name
 
 
@@ -199,3 +201,8 @@ def test_postcode_pages_only_describe_the_area(visit):
     look_up(page, "L1 4DN")
     expect(page.locator(".around")).to_contain_text("streets")
     expect(page.locator(".onstreet")).to_be_hidden()
+
+
+def test_overlapping_street_groups_do_not_inherit_sales():
+    rows = [row for (name, _), row in zip(search["streets"], STREETS) if name == "Higher Lane"]
+    assert sorted(row[0] for row in rows) == [0, 0, 4]

@@ -57,14 +57,14 @@ function pickable(m, choices, open, label = (c) => esc(c.n)) {
   });
 }
 // Links to the other areas a long street runs through.
-function showParts(el, a, street, url) {
+function showParts(el, a, street, section, url) {
   const mine = turn;
   const fill = () => {
-    const found = a.at.streets.find((s) => s.n === street && s.areas.includes(a));
+    const found = streetGroup(a, street, section);
     if (mine !== turn || !found || found.areas.length < 2) return;
     const links = found.areas
       .filter((x) => x !== a)
-      .map((x) => `<a href="${esc(url(x))}">by ${x.n === street ? "its main stretch" : esc(x.n)}</a>`);
+      .map((x) => `<a href="${esc(url(x, found.section))}">by ${x.n === street ? "its main stretch" : esc(x.n)}</a>`);
     el.innerHTML = `More of ${esc(street)}: ${links.join(", ")}`;
     el.hidden = false;
   };

@@ -38,7 +38,30 @@ async function loadStreets(place) {
     const [code, area, ward] = entry.split(":");
     return [code, areas[area], ward === undefined ? areas[area].ward : wards[ward]];
   });
-  place.streets = s.streets.map(([n, at], row) => ({ n, p: plain(n), areas: at.map((i) => areas[i]), row }));
+  const counts = new Map();
+  for (const [name] of s.streets) counts.set(name, (counts.get(name) || 0) + 1);
+  place.streets = s.streets.map(([n, at], row) => ({
+    n,
+    p: plain(n),
+    areas: at.map((i) => areas[i]),
+    row,
+    section:
+      counts.get(n) > 1
+        ? at
+            .map((i) => areas[i].c)
+            .sort()
+            .join(".")
+        : undefined,
+  }));
+}
+// Area codes survive reordering of the street index. Never guess between overlapping groups.
+function streetGroup(a, street, section) {
+  const matches = a.at.streets.filter((s) => s.n === street && s.areas.includes(a) && (!section || s.section === section));
+  return matches.length === 1 ? matches[0] : null;
+}
+function streetUrl(a, street, section) {
+  const url = areaUrl(a, street);
+  return section ? url + (url.includes("?") ? "&" : "?") + "section=" + encodeURIComponent(section) : url;
 }
 // Count postcode coverage using the same area and ward assignments as the published flood statistics.
 async function showFloodCoverage(el, place, includes) {
@@ -185,12 +208,13 @@ function find(text) {
         at: ward.at,
         s: wardScore(plain(ward.n)),
       })),
-      ...index.streets.map(({ n, p, areas }) => ({
+      ...index.streets.map(({ n, p, areas, section }) => ({
         title: n,
         sub: `${areas[0].ward.n}, ${areas[0].at.name}${areas.length > 1 ? `, ${areas.length} parts` : ""}`,
         areas,
         a: areas[0],
         street: n,
+        section,
         at: areas[0].at,
         s: score(p),
       })),
@@ -345,7 +369,7 @@ function openResult(r) {
   const key = TOPICS.includes(requested) || CENSUS.includes(requested) ? LOCAL_TOPIC[requested] || requested : null;
   if (r.name) return go(nameUrl(r.name));
   if (r.ward) return go(key && (MEASURES[key].value || key === "schools") ? placeUrl(r.ward, key) : wardUrl(r.ward));
-  let url = areaUrl(r.a, r.street);
+  let url = streetUrl(r.a, r.street, r.section);
   if (r.code) url += "?areaOnly=1";
   if (r.numberIgnored) url += (url.includes("?") ? "&" : "?") + "streetOnly=1";
   if (key) url += (url.includes("?") ? "&" : "?") + topicQuery(key);

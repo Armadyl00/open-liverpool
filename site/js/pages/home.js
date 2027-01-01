@@ -177,6 +177,7 @@ function home(params) {
     }),
   );
   fill();
+  if (params.has("find") && filterable()) $(".finder details").open = true;
   linkBoroughs(chosen());
   return `${topicName(key)} in ${borough.name} | Open Liverpool`;
 }

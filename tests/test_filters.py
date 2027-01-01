@@ -269,3 +269,12 @@ def test_custom_limits_inclusive_and_missing_values(visit):
     page.locator("input[name=maxprice]").fill("")
     page.get_by_role("button", name="Apply limits").click()
     expect(status(page)).to_have_text("")
+
+
+def test_school_and_crime_limits(visit):
+    page = visit("#/?show=price&find=1")
+    apply_limits(page, {"maxprimary": 750, "maxsecondary": 1500, "maxcrime": 100})
+    count = int(status(page).inner_text().split()[0])
+    assert 0 < count < len(core["areas"])
+    page.reload()
+    expect(status(page)).to_have_text(f"{count} of 302 areas")
