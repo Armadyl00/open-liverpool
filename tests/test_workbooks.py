@@ -2,7 +2,7 @@
 
 import zipfile
 from types import SimpleNamespace
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape, quoteattr
 
 import build
 import facts
@@ -14,16 +14,27 @@ REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 SHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
 
-def workbook(path, tabs):
+def workbook(path, tabs, formats=()):
     names, rels = [], []
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{SHEET}"/>')
+        if formats:
+            custom = "".join(f'<numFmt numFmtId="{164 + i}" formatCode={quoteattr(fmt)}/>' for i, fmt in enumerate(formats))
+            xfs = '<xf numFmtId="0"/>' + "".join(f'<xf numFmtId="{164 + i}"/>' for i in range(len(formats)))
+            z.writestr(
+                "xl/styles.xml", f'<styleSheet xmlns="{SHEET}"><numFmts>{custom}</numFmts><cellXfs>{xfs}</cellXfs></styleSheet>'
+            )
         for i, (title, part, rows) in enumerate(tabs, 1):
             names.append(f'<sheet name="{title}" sheetId="{100 + i}" r:id="rel{i}"/>')
             rels.append(f'<Relationship Id="rel{i}" Type="{REL}/worksheet" Target="{part}"/>')
             body = ""
             for n, values in enumerate(rows, 1):
-                cells = "".join(f'<c r="{chr(65 + j)}{n}" t="str"><v>{escape(v)}</v></c>' for j, v in enumerate(values))
+                cells = ""
+                for j, value in enumerate(values):
+                    if value is None:
+                        continue
+                    v, style = value if isinstance(value, tuple) else (value, 0)
+                    cells += f'<c r="{chr(65 + j)}{n}" s="{style}" t="str"><v>{escape(v)}</v></c>'
                 body += f"<row>{cells}</row>"
             z.writestr(
                 part.lstrip("/") if part.startswith("/") else "xl/" + part,
@@ -206,8 +217,8 @@ def test_energy_selects_the_intended_latest_release(tmp_path, monkeypatch, stale
         for kind in ("electricity", "gas"):
             assert city.out["areas"][0][kind] == [200, 10]
             assert city.out["city"][kind] == city.out["city"][f"{kind}England"] == 200
-        assert city.out["city"]["electricityBill"] == [2027, 400, 3400]
-        assert city.out["city"]["gasBill"] == [2026, 400, 11200]
+        assert city.out["city"]["electricityBill"] == [2027, 400, 3400, False]
+        assert city.out["city"]["gasBill"] == [2026, 400, 11200, False]
         dates = periods.for_site()
         assert dates["electricityYear"] == 2026
         assert dates["gasPeriod"] == "mid-May 2026 to mid-May 2027"
@@ -293,3 +304,85 @@ def test_electricity_and_gas_can_use_different_complete_releases(tmp_path, monke
     assert dates["electricityYear"] == 2027
     assert dates["gasPeriod"] == "mid-May 2026 to mid-May 2027"
     assert dates["gasColumns"] == "may26_may27"
+
+
+@pytest.mark.parametrize(
+    "kind,title,column,marker",
+    [
+        ("electricity", "2.2.3", "Overall: Bill (Pounds)", r"\ \ 0\ \p"),
+        ("gas", "2.3.3", "Overall: Bill (pounds)", r"0\ \p"),
+    ],
+)
+@pytest.mark.parametrize("where", ["year", "value", "older", "other-region", "none"])
+def test_bill_provisional_status_uses_the_selected_fuel_year_and_cell(tmp_path, kind, title, column, marker, where):
+    path = tmp_path / f"{kind}_bills.xlsx"
+    workbook(
+        path,
+        [
+            (
+                title,
+                "worksheets/bill.xml",
+                [
+                    ["Year", "Region", column],
+                    [("2025", 1 if where == "older" else 0), "Merseyside & North Wales", "300"],
+                    [("2026", 1 if where == "year" else 0), "Merseyside & North Wales", ("401", 1 if where == "value" else 0)],
+                    [("2026", 1 if where == "other-region" else 0), "London", "500"],
+                ],
+            )
+        ],
+        [marker],
+    )
+    fetch.validate_source(path)
+    assert build.regional_bill(path, title, column) == (2026, 401, where in ("year", "value"))
+
+
+@pytest.mark.parametrize("kind", ["electricity", "gas"])
+@pytest.mark.parametrize("count,median", [(None, None), (None, "100"), ("10", None), ("0", "100"), ("10", "0"), ("10", "NaN")])
+def test_energy_blank_pair_is_unavailable_but_invalid_partial_or_zero_is_rejected(tmp_path, monkeypatch, kind, count, median):
+    monkeypatch.setattr(periods, "NOW", periods.NOW | {"energy": {"electricity": 2026, "gas": 2026}})
+    monkeypatch.setattr(fetch, "shapes", lambda name: [{"LSOA21CD": "A"}])
+    monkeypatch.setattr(facts, "RAW", tmp_path)
+    monkeypatch.setattr(facts, "CITY", fetch.CODES[0])
+    energy_workbooks(tmp_path, 2026)
+    path = tmp_path / f"{kind}_areas.xlsx"
+    workbook(
+        path,
+        [
+            (
+                "2026",
+                "worksheets/areas.xml",
+                [["LSOA code", "Number of meters", "Median consumption (kWh per meter)"], ["A", count, median]],
+            )
+        ],
+    )
+    city = SimpleNamespace(index={"A": 0}, areas=[{"c": "A"}], out={"city": {}, "areas": [{}]})
+    if count is None and median is None:
+        fetch.validate_source(path)
+        facts.energy(city)
+        assert city.out["areas"][0][kind] is None
+        assert city.out["areas"][0]["gas" if kind == "electricity" else "electricity"] == [200, 10]
+    else:
+        with pytest.raises(ValueError, match="Invalid energy value"):
+            fetch.validate_source(path)
+        with pytest.raises(ValueError, match="Invalid energy value"):
+            facts.energy(city)
+
+
+def test_bill_missing_latest_value_cannot_silently_use_previous_year(tmp_path):
+    path = tmp_path / "gas_bills.xlsx"
+    workbook(
+        path,
+        [
+            (
+                "2.3.3",
+                "worksheets/bills.xml",
+                [
+                    ["Year", "Region", "Overall: Bill (pounds)"],
+                    ["2025", "Merseyside & North Wales", "300"],
+                    ["2026", "Merseyside & North Wales", None],
+                ],
+            )
+        ],
+    )
+    with pytest.raises(ValueError, match="Invalid energy value"):
+        fetch.validate_source(path)

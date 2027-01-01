@@ -175,6 +175,8 @@ def test_energy_labels_and_download_use_separate_release_years(visit, monkeypatc
     shown = page.evaluate("""() => {
       facts.city.electricityBill[0] = 2027;
       facts.city.gasBill[0] = 2026;
+      facts.city.electricityBill[3] = true;
+      facts.city.gasBill[3] = false;
       sources();
       return {
         electricity: MEASURES.electricity.source,
@@ -187,5 +189,46 @@ def test_energy_labels_and_download_use_separate_release_years(visit, monkeypatc
     assert "mid-May 2026 to mid-May 2027" in shown["gas"]
     assert "electricity_median_kwh_2027" in shown["columns"]
     assert "gas_median_kwh_may26_may27" in shown["columns"]
-    assert "Electricity (2027)" in shown["bills"] and "Gas (2026)" in shown["bills"]
-    expect(page.get_by_role("row", name=re.compile("Average energy bills"))).to_contain_text("Electricity: 2027; gas: 2026")
+    assert (
+        "Standard electricity<small>2027 (provisional)</small>" in shown["bills"] and "Gas<small>2026</small>" in shown["bills"]
+    )
+    expect(page.get_by_role("row", name=re.compile("Average energy bills"))).to_contain_text(
+        "Standard electricity: 2027 (provisional); gas: 2026"
+    )
+
+
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+def test_published_bills_retain_provisional_marker(prefix):
+    city = data(prefix + "facts")["city"]
+    assert city["electricityBill"] == [2026, 1164, 3400, True]
+    assert city["gasBill"] == [2026, 844, 11200, True]
+
+
+@pytest.mark.parametrize("all_unavailable", [False, True])
+def test_unavailable_energy_remains_visible_and_does_not_become_zero(visit, all_unavailable):
+    core, modified = data("core"), data("facts")
+    ward_index = next(i for i, w in enumerate(modified["wards"]) if len(w["areas"]) > 1)
+    ward, area_indices = core["wards"][ward_index], [i for i, _ in modified["wards"][ward_index]["areas"]]
+    for index in area_indices if all_unavailable else area_indices[:1]:
+        modified["areas"][index]["gas"] = None
+    area = core["areas"][area_indices[0]]
+    page = visit(f"#/area/{area['c']}?show=gas", width=390)
+    body = 'OL.data("facts",' + json.dumps(modified, ensure_ascii=False, separators=(",", ":")) + ");"
+    page.route("**/data/facts.js", lambda route: route.fulfill(content_type="application/javascript", body=body))
+    page.reload()
+    expect(page.locator("tr[data-key=gas] .here")).to_have_text("No published figure")
+    expect(page.locator(".detail h2").first).to_have_text("No published gas use figure")
+    expect(page.locator(".detail")).to_contain_text("Standard electricity")
+    expect(page.locator(".detail")).to_contain_text("2026 (provisional)")
+    page.goto(page.url.split("#")[0] + f"#/ward/{ward['c']}?show=gas")
+    sentence = page.locator(".sentence")
+    expected = 0 if all_unavailable else len(area_indices) - 1
+    expect(sentence).to_contain_text(f"Published figures are available for {expected} of {len(area_indices)} areas.")
+    if all_unavailable:
+        expect(sentence).to_contain_text("No published figure")
+    else:
+        available = [modified["areas"][i]["gas"][0] for i in area_indices if modified["areas"][i]["gas"] is not None]
+        low, high = min(available), max(available)
+        expected_range = f"{low:,} kWh" if low == high else f"{low:,} kWh to {high:,} kWh"
+        expect(sentence).to_contain_text(expected_range)
+    expect(page.locator(".inside")).to_contain_text("No published figure")

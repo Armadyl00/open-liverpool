@@ -22,7 +22,7 @@ import periods
 import ratings
 import requests
 import school_register as gias
-from build import energy_sheet, table
+from build import energy_area, energy_sheet, positive_energy, regional_bill, table
 from places import PLACES
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
@@ -913,9 +913,7 @@ def validate_workbook(path):
     if name.endswith("_bills.xlsx"):
         title = "2.2.3" if electricity else "2.3.3"
         bill = "Overall: Bill (Pounds)" if electricity else "Overall: Bill (pounds)"
-        rows = table(path, title, "Year", ("Year", "Region", bill))
-        if not any(r.get("Region") == "Merseyside & North Wales" and r.get(bill) for r in rows):
-            raise ValueError("Missing regional bill coverage")
+        regional_bill(path, title, bill)
         return
     if name.endswith("_councils.xlsx"):
         column = "Median consumption (kWh per meter): " + ("All Domestic" if electricity else "Domestic")
@@ -937,7 +935,16 @@ def validate_workbook(path):
         else:
             code = "LSOA code"
             rows = table(path, energy_sheet(path), code, ("Number of meters", "Median consumption (kWh per meter)"))
-    seen = Counter(r.get(code) for r in rows)
+    seen = Counter()
+    for row in rows:
+        key = row.get(code)
+        seen[key] += 1
+        if key in expected and name.startswith(("electricity_", "gas_")):
+            plain = {" ".join(k.split()): v for k, v in row.items()}
+            if name.endswith("_councils.xlsx"):
+                positive_energy(plain.get(column))
+            else:
+                energy_area(plain)
     if not expected or any(seen[key] != 1 for key in expected):
         raise ValueError(f"Incomplete or duplicate geographic coverage in {name}")
 
@@ -1135,12 +1142,12 @@ def save_manifest(log):
 
 def validation_version(name):
     # Recheck older workbook, Census archive and historical CSV validation receipts once.
-    if name == "life_expectancy.xlsx":
+    if name == "life_expectancy.xlsx" or name in ("electricity_bills.xlsx", "gas_bills.xlsx"):
         return 3
     if name.startswith(("electricity_", "gas_")) and name.endswith(("_areas.xlsx", "_councils.xlsx")):
         # A receipt for one published year cannot certify a different requested year.
         kind = name.split("_", 1)[0]
-        return f"energy-v1-{periods.NOW['energy'][kind]}"
+        return f"energy-v2-{periods.NOW['energy'][kind]}"
     return 2 if name in CENSUS_HISTORY or name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
 
 

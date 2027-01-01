@@ -17,7 +17,7 @@ function area(code, params) {
   const figure = (k) => (own(k) ? postcode.near[k][0][1] : get(place(k), k));
   const requested = params.get("show");
   const known = (k) => {
-    if (k === "old" || k === "tax") return true;
+    if (["old", "tax", "electricity", "gas"].includes(k)) return true;
     if (k === "schools" && requested === k) return true; // keep the Local tab even if the ward has no schools listed
     return lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null;
   };
@@ -364,9 +364,11 @@ function shareOfHomes(a, { key, then }) {
   return heading + current + terrace(previous, 25, `2011 <b>${tenth(previous)}</b> · ${number(then[base])} households`);
 }
 function energyDetail(key, x) {
+  if (!x[key])
+    return `<h2>No published ${key} use figure</h2><p>The source has no allocated consumption figure for this area. This does not establish zero use or no connections.</p>${energyBills()}`;
   const [used, meters] = x[key];
-  return `<h2>A typical home${key === "gas" ? " with gas" : ""} used ${kwh(used)}</h2>
-    <p class="cap">The middle of ${number(meters)} ${key} meters.</p>${hereAndCity(key, used)}
+  return `<h2>Typical annual ${key} use: ${kwh(used)}</h2>
+    <p class="cap">The middle of ${number(meters)} consuming domestic ${key} meters. Meters with zero or missing consumption are excluded.</p>${hereAndCity(key, used)}
     ${labelledBar("England", (facts.city[`${key}England`] / Math.max(used, cityGet(key))) * 70, GREY, kwh(facts.city[`${key}England`]))}${energyBills()}`;
 }
 const DETAILS = {

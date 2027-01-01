@@ -133,7 +133,7 @@ def energy_sheet(path):
     return str(intended)
 
 
-def sheet(path, title):
+def sheet(path, title, *, with_formats=False):
     with zipfile.ZipFile(path) as z:
         part = worksheet_part(z, title)
         text = []
@@ -143,21 +143,33 @@ def sheet(path, title):
                 for s in ET.fromstring(z.read("xl/sharedStrings.xml"))
             ]
         root = ET.fromstring(z.read(part))
+        style_formats = []
+        if with_formats and "xl/styles.xml" in z.namelist():
+            styles = ET.fromstring(z.read("xl/styles.xml"))
+            custom = {f.get("numFmtId"): f.get("formatCode", "") for f in styles.findall("./{*}numFmts/{*}numFmt")}
+            style_formats = [custom.get(f.get("numFmtId"), "") for f in styles.findall("./{*}cellXfs/{*}xf")]
     for row in root.findall(".//{*}row"):
-        cells = {}
+        cells, formats = {}, {}
         for c in row.findall("{*}c"):
             v = c.findtext("{*}v")
             if c.get("t") == "inlineStr":
                 v = "".join(t.text or "" for t in c.iter() if t.tag.endswith("}t"))
             if v is not None:
-                cells[re.sub(r"\d", "", c.get("r"))] = text[int(v)] if c.get("t") == "s" else v
-        yield cells
+                column = re.sub(r"\d", "", c.get("r"))
+                cells[column] = text[int(v)] if c.get("t") == "s" else v
+                if with_formats:
+                    style = int(c.get("s", "0"))
+                    if style < 0 or style >= max(1, len(style_formats)):
+                        raise ValueError(f"Invalid worksheet number format style: {style}")
+                    formats[column] = style_formats[style] if style_formats else ""
+        yield (cells, formats) if with_formats else cells
 
 
-def table(path, title, key, required=()):
+def table(path, title, key, required=(), *, with_formats=False):
     """Rows as dictionaries. Distinguish a named, empty table from a missing header."""
     header = None
-    for cells in sheet(path, title):
+    for record in sheet(path, title, with_formats=with_formats):
+        cells, formats = record if with_formats else (record, {})
         if header is None:
             if any(str(v).startswith(key) for v in cells.values()):
                 header = cells
@@ -165,9 +177,49 @@ def table(path, title, key, required=()):
                 if missing:
                     raise ValueError(f"Worksheet {title!r} lacks columns {sorted(missing)}")
         else:
-            yield {header[c]: v for c, v in cells.items() if c in header}
+            row = {header[c]: v for c, v in cells.items() if c in header}
+            yield (row, {header[c]: v for c, v in formats.items() if c in header}) if with_formats else row
     if header is None:
         raise ValueError(f"Worksheet {title!r} lacks header {key!r}")
+
+
+def positive_energy(value):
+    """DESNZ excludes zero or missing consumption from its medians and meter counts."""
+    try:
+        n = float(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"Invalid energy value: {value!r}") from error
+    if not math.isfinite(n) or n <= 0:
+        raise ValueError(f"Invalid energy value: {value!r}")
+    return n
+
+
+def energy_area(row):
+    """A published blank pair is unavailable, not zero use or zero gas connections."""
+    count, median = row.get("Number of meters"), row.get("Median consumption (kWh per meter)")
+    if count in (None, "") and median in (None, ""):
+        return None
+    meters = int(positive_energy(count))
+    if meters != float(count):
+        raise ValueError(f"Invalid energy meter count: {count!r}")
+    return [round(positive_energy(median)), meters]
+
+
+def regional_bill(path, title, column, region="Merseyside & North Wales"):
+    """The DESNZ p marker is an Excel literal on the year (whole row) or individual cell."""
+    bills = {}
+    for row, formats in table(path, title, "Year", ("Year", "Region", column), with_formats=True):
+        if row.get("Region") != region:
+            continue
+        year = int(row["Year"])
+        if year in bills:
+            raise ValueError(f"Duplicate regional bill for {year}")
+        provisional = any(re.search(r'\\p|"\s*p\s*"', formats.get(key, ""), re.I) for key in ("Year", column))
+        bills[year] = (round(positive_energy(row.get(column))), provisional)
+    if not bills:
+        raise ValueError("Missing regional bill coverage")
+    year = max(bills)
+    return year, *bills[year]
 
 
 def census(name, level="lsoa"):
