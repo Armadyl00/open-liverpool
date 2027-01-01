@@ -422,7 +422,7 @@ def test_no_place_is_left_grey_for_having_few_cases(visit, topic):
 
 def test_a_ward_with_few_resold_homes_shows_the_figure_and_the_count(visit):
     i, x = min(enumerate(facts["wards"]), key=lambda w: w[1]["twice"]["decade"]["all"][1])
-    change, homes, _ = x["twice"]["decade"]["all"]
+    change, homes, *_ = x["twice"]["decade"]["all"]
     assert homes < 10
     ward = core["wards"][i]
     page = visit(f"#/ward/{ward['c']}?show=resale&period=decade", width=390)
@@ -1321,3 +1321,31 @@ def test_compare_cross_borough_street_prices(visit):
     expect(page.locator(".street-price")).to_have_count(0)
     page.locator("#show").select_option("price")
     expect(page.locator(".street-price").last).to_contain_text("£364,995")
+
+
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+def test_repeat_sales_table_uses_real_transaction_median_or_clear_fallback(visit, prefix):
+    snapshot = data(prefix + "facts")
+    page = visit(f"#/{prefix}?show=resale", width=390)
+    table = page.locator(".resales > table")
+    expect(table).to_be_visible()
+    values = [snapshot["city"]["twice"][span]["all"] for span in for_site()["resales"]]
+    if len(values[0]) == 4:
+        expect(table).to_contain_text("Median real change")
+        for i, entry in enumerate(values):
+            value = entry[3]
+            expect(table.locator("tbody tr").nth(i).locator("td").nth(2)).to_have_text(
+                f"{'−' if value < 0 else '+'}{abs(value)}%"
+            )
+        expect(page.locator(".resales > .cap")).to_contain_text("each transaction’s own CPI month")
+        # Simulate the previous three-slot assets: their old approximation must be explicit.
+        page.evaluate("""() => {
+            const twice = Object.fromEntries(Object.entries(facts.city.twice).map(([period, kinds]) =>
+                [period, Object.fromEntries(Object.entries(kinds).map(([kind, values]) => [kind, values.slice(0, 3)]))]));
+            document.querySelector('.resales').outerHTML = resaleTables({twice});
+        }""")
+        expect(table).to_contain_text("After inflation")
+        expect(page.locator(".resales > .cap")).to_contain_text("not a transaction-month median")
+    else:
+        expect(table).to_contain_text("After inflation")
+        expect(page.locator(".resales > .cap")).to_contain_text("not a transaction-month median")

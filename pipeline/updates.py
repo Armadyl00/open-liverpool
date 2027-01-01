@@ -12,7 +12,6 @@ import csv
 import datetime
 import hashlib
 import json
-import math
 import re
 import shutil
 import statistics
@@ -38,7 +37,7 @@ RAIL = "https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usag
 COVERAGE = "https://www.ofcom.org.uk/phones-and-broadband/coverage-and-speeds/infrastructure-research"
 SPILLS = "https://www.data.gov.uk/api/action/package_show?id=19f6064d-7356-466f-844e-d20ea10ae9fd"
 LATEST_SALES = fetch.PRICES.format("monthly-update-new-version")
-CPI = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data"
+CPI = fetch.CPI
 
 read = lambda name: (ROOT / name).read_text(encoding="utf-8")
 date = lambda text: datetime.datetime.strptime(text, "%d %B %Y").date()
@@ -330,34 +329,20 @@ def check():
 def inflation(sales):
     """The average Consumer Prices Index in each repeat sale period, up to the last month of sales."""
     series = fetch.get(CPI).json()
-    if series.get("description", {}).get("cdid") != "D7BT":
-        raise ValueError("Expected ONS CPI series D7BT")
-    index = {}
-    for row in series["months"]:
-        month = datetime.datetime.strptime(row["date"], "%Y %b").strftime("%Y-%m")
-        if month in index:
-            raise ValueError(f"Duplicate CPI for {row['date']} ({month})")
-        index[month] = row.get("value")
+    year = int(sales[:4])
+    windows = (("2005-01", "2007-12"), (f"{year - 12}-01", f"{year - 10}-12"), (f"{year - 2}-01", sales))
 
-    def average(first, last):
-        values = []
+    def span_months(first, last):
+        months = []
         month = first
         while month <= last:
-            label = datetime.datetime.strptime(month, "%Y-%m").strftime("%Y %b")
-            if month not in index:
-                raise ValueError(f"Missing CPI for {label} ({month})")
-            try:
-                value = float(index[month])
-            except (TypeError, ValueError) as error:
-                raise ValueError(f"Invalid CPI for {label} ({month})") from error
-            if isinstance(index[month], bool) or not math.isfinite(value) or value <= 0:
-                raise ValueError(f"Invalid CPI for {label} ({month})")
-            values.append(value)
+            months.append(month)
             month = add(month, 1)
-        return statistics.mean(values)
+        return months
 
-    year = int(sales[:4])
-    return [average("2005-01", "2007-12"), average(f"{year - 12}-01", f"{year - 10}-12"), average(f"{year - 2}-01", sales)]
+    required = [m for first, last in windows for m in span_months(first, last)]
+    index = periods.parse_cpi(series, required_months=required)
+    return [statistics.mean(index[m] for m in span_months(first, last)) for first, last in windows]
 
 
 def thin(count, months):
@@ -489,7 +474,7 @@ def apply():
         "betting": "gambling.csv",
     }
     # School sites and capacity can change independently of the annual pupil census.
-    stale = ["schools.csv", *(file for k, file in files.items() if now[k] != periods.NOW[k])]
+    stale = ["schools.csv", "cpi.json", *(file for k, file in files.items() if now[k] != periods.NOW[k])]
     # Each subprocess resolves its inputs relative to its own pipeline directory.
     # Keep the working snapshot untouched until all six stages have succeeded.
     with tempfile.TemporaryDirectory(dir=ROOT) as temporary:

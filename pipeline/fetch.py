@@ -35,6 +35,7 @@ WARD_SEATS = f"{ARC}/WD26_PCON24_LAD26_CTYUA26_UK_LU/FeatureServer/0/query"
 SEATS = f"{ARC}/Westminster_Parliamentary_Constituencies_July_2024_Boundaries_UK_BFC/FeatureServer/0/query"
 COUNCILLORS = "https://opencouncildata.co.uk/csv2.php"
 MEMBERS = "https://members-api.parliament.uk/api/Location/Constituency/Search"
+CPI = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data"
 GOV = "https://assets.publishing.service.gov.uk/media"
 NAMES = [p.name for p in PLACES.values()]
 CODES = [p.code for p in PLACES.values()]
@@ -885,9 +886,21 @@ def seats(path):
     path.write_text(json.dumps(shapes), encoding="utf-8")
 
 
+def cpi(path):
+    """Fetch and validate ONS monthly CPI, retaining the exact source response."""
+    response = get(CPI)
+    series = response.json()
+    periods.parse_cpi(series, required_months=periods.repeat_cpi_months(periods.NOW["sales"]))
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        staged = Path(folder) / path.name
+        staged.write_bytes(response.content)
+        staged.replace(path)
+
+
 # Files made from part of a much larger source.
 PARTS = {
     "sales.csv": (sales, PRICES),
+    "cpi.json": (cpi, CPI),
     "oa_wards.csv": (census_wards, OA_WARDS),
     "oa_lsoa.csv": (oa_lsoa, OUTPUT_AREAS),
     "population.csv": (population, POPULATION),

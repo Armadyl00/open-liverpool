@@ -6,10 +6,55 @@ Consumer Prices Index (ONS, D7BT) in each of the three repeat sale periods, RESO
 
 import datetime
 import json
+import math
 from pathlib import Path
 
 FILE = Path(__file__).with_name("periods.json")
 NOW = json.loads(FILE.read_text(encoding="utf-8"))
+
+
+def parse_cpi(series, required_months=None):
+    """Validate an ONS D7BT monthly CPI payload and return {YYYY-MM: float}."""
+    if series.get("description", {}).get("cdid") != "D7BT":
+        raise ValueError("Expected ONS CPI series D7BT")
+    raw = {}
+    for row in series["months"]:
+        month = datetime.datetime.strptime(row["date"], "%Y %b").strftime("%Y-%m")
+        if month in raw:
+            raise ValueError(f"Duplicate CPI for {row['date']} ({month})")
+        raw[month] = row.get("value")
+
+    def validate(month):
+        label = datetime.datetime.strptime(month, "%Y-%m").strftime("%Y %b")
+        if month not in raw:
+            raise ValueError(f"Missing CPI for {label} ({month})")
+        observation = raw[month]
+        try:
+            value = float(observation)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"Invalid CPI for {label} ({month})") from error
+        if isinstance(observation, bool) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"Invalid CPI for {label} ({month})")
+        return value
+
+    months = sorted(raw) if required_months is None else list(dict.fromkeys(required_months))
+    return {month: validate(month) for month in months}
+
+
+def repeat_cpi_months(sales):
+    """All months in the exact three matching windows, not only months with a pair."""
+    year = int(sales[:4])
+    windows = (("2005-01", "2007-12"), (f"{year - 12}-01", f"{year - 10}-12"), (f"{year - 2}-01", sales))
+    for first, last in windows:
+        month = first
+        while month <= last:
+            yield month
+            month = add(month, 1)
+
+
+def load_cpi(path, required_months=None):
+    """Load validated monthly CPI values from a saved ONS D7BT JSON file."""
+    return parse_cpi(json.loads(Path(path).read_text(encoding="utf-8")), required_months=required_months)
 
 
 def add(month, n):

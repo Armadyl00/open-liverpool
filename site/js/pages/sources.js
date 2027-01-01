@@ -44,7 +44,8 @@ function sources() {
     <p>Shops, transactions marked “Other”, missing postcodes and ambiguous street matches are left out. A building may be registered under a side street or another spelling. Recent sales can take months to appear.</p>
     <p>Prices are not adjusted for inflation.</p>
     <p>Repeat sales match the postcode, number and street of the same home sold in two periods: ${RESALES.whole.from}, ${RESALES.decade.from} and ${RESALES.decade.to}. We group three years because few homes sell in two exact years, and name each group by its middle year. The first group is just before the 2008 crash and the last runs to ${WHEN.salesTo}. The price can also change because a home was improved or run down. We show how many homes matched. With only a few, one unusual sale can change the figure a lot, so the lists of highest and lowest leave out wards with fewer than 10.</p>
-    <p>Inflation is the change in the average Consumer Prices Index between the same periods. “After inflation” is the change in price once that is taken off, so a minus means the home lost value in real terms.</p>
+    <p>Period CPI is the change in the average Consumer Prices Index between the two three-year periods, shown as a benchmark. “Median real change” adjusts each matched sale pair by ONS monthly CPI (D7BT) for the actual transaction months, then takes the median. Older snapshots may instead show “After inflation”, an approximate adjustment using period CPI. Negative values indicate a loss in real terms.</p>
+    ${facts.repeatCpiPublication ? `<p class="cap">ONS monthly CPI release published ${day(facts.repeatCpiPublication)}.</p>` : ""}
     </details>
     <details class="more"><summary>Local Housing Allowance</summary>
     <p>The Department for Work and Pensions publishes monthly Universal Credit Local Housing Allowance rates for each Broad Rental Market Area (BRMA), not each council. The table uses the rates for April 2026 to March 2027 and the official 1 April 2026 BRMA boundaries. The rates were held at their April 2024 levels. We join the middle of every published postcode from Code-Point Open to the matching boundary, and list all BRMAs represented by postcodes in an area or ward. For a searched postcode, we show its own rental market area. No postcode is sent to a server.</p>
@@ -360,6 +361,8 @@ const WARD_COLUMNS = {
     Object.entries(RESALES).flatMap(([span, { columns }]) => [
       [`repeat_sales_homes_${columns}`, (w) => w.x.twice[span].all?.[1] ?? 0],
       [`repeat_sales_price_change_pct_${columns}`, (w) => w.x.twice[span].all?.[0]],
+      [`repeat_sales_real_price_change_pct_${columns}`, (w) => w.x.twice[span].all?.[3]],
+      [`repeat_sales_real_sample_homes_${columns}`, (w) => (w.x.twice[span].all?.[3] == null ? 0 : w.x.twice[span].all[1])],
     ]),
   ),
   [`unemployment_claimants_${WHEN.claimsColumns}`]: (w) => w.x.claimants,

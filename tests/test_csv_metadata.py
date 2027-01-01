@@ -7,6 +7,7 @@ import re
 import pytest
 from periods import for_site
 from playwright.sync_api import expect
+from test_data import data
 from test_site import base, server, visit  # noqa: F401, F811
 
 
@@ -85,3 +86,35 @@ def test_download_csv_metadata_sales_publication(visit, route):  # noqa: F811
                 column for column in file["columns"] if column["name"] == f"typical_sold_price_{for_site()['salesColumns']}"
             )
             assert price["period"] == for_site()["sales"]
+
+
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+def test_repeat_real_csv_and_dictionary_use_same_verified_values(visit, prefix):  # noqa: F811
+    page = visit(f"#/{prefix}sources")
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name="Download the CSV data dictionary (JSON)").click()
+    metadata = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
+    assert "D7BT" in metadata["sources"]["cpi"]["dataset"]
+    assert metadata["sources"]["cpi"].get("publicationDate") == data(prefix + "facts").get("repeatCpiPublication")
+    columns = {column["name"]: column for column in metadata["files"][1]["columns"]}
+    with page.expect_download() as downloaded:
+        page.locator(".csv-wards").click()
+    rows = list(csv.DictReader(downloaded.value.path().read_text(encoding="utf-8").splitlines()))
+    facts = data(prefix + "facts")
+    for row, ward in zip(rows, facts["wards"], strict=True):
+        for span, period in for_site()["resales"].items():
+            name = f"repeat_sales_real_price_change_pct_{period['columns']}"
+            denominator = f"repeat_sales_real_sample_homes_{period['columns']}"
+            values = ward["twice"][span].get("all") or []
+            assert columns[name]["denominator"] == denominator
+            assert "cpi" in columns[name]["sourceIds"] and "cpi" in columns[denominator]["sourceIds"]
+            assert row[name] == (str(values[3]) if len(values) == 4 else "")
+            assert row[denominator] == (str(values[1]) if len(values) == 4 else "0")
+    page.evaluate("delete facts.repeatCpiPublication; sources()")
+    with page.expect_download() as downloaded:
+        page.get_by_role("button", name="Download the CSV data dictionary (JSON)").click()
+    fallback = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
+    assert "publicationDate" not in fallback["sources"]["cpi"]
+    panel = page.locator("details", has=page.locator("summary", has_text="Home prices"))
+    panel.locator("summary").click()
+    expect(panel.locator(".cap", has_text="ONS monthly CPI release published")).to_have_count(0)

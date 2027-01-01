@@ -1,10 +1,12 @@
 """Publication metadata is optional; a local checksum alone does not establish an official release date."""
 
+import datetime
 import hashlib
 import json
 from email.utils import parsedate_to_datetime
 
 import fetch
+import periods
 
 
 def publication(raw):
@@ -38,3 +40,30 @@ def publication(raw):
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
     return None
+
+
+def repeat_lengths(snapshot):
+    """Widths of all existing matched-home records, independently of any missing groups."""
+    return {
+        len(values)
+        for scope in (snapshot["city"], *snapshot["wards"])
+        for span in scope["twice"].values()
+        for values in span.values()
+    }
+
+
+def cpi_publication(raw):
+    """Release date only from the exact fingerprinted official monthly CPI payload."""
+    path = raw / "cpi.json"
+    if not path.is_file():
+        return None
+    try:
+        manifest = json.loads((raw / "manifest.json").read_text())
+        fetch.verify_cache(path, manifest)
+        if manifest[path.name].get("url") != fetch.CPI:
+            return None
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        periods.parse_cpi(payload, required_months=periods.repeat_cpi_months(periods.NOW["sales"]))
+        return datetime.datetime.fromisoformat(payload["description"]["releaseDate"].replace("Z", "+00:00")).date().isoformat()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None

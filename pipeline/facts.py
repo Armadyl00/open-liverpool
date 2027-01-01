@@ -263,11 +263,18 @@ def buy_to_let(city):
     city.out["city"]["btlYears"] = [[y, percent(n[True], n.total())] for y, n in sorted(by_year.items())]
 
 
-def sold_twice(city):
+def sold_twice(city, cpi=None):
     """The same homes sold in two of the periods in periods.RESOLD, matched by postcode, number and street.
 
     A home sold more than once in a period counts from its first sale and up to its last.
+    When monthly CPI (ONS D7BT) is supplied or present at raw/cpi.json, also store the median
+    transaction-month-adjusted real change in percent (rounded only for display).
     """
+    if cpi is None:
+        cpi_path = RAW / "cpi.json"
+        if cpi_path.exists():
+            cpi = periods.load_cpi(cpi_path, required_months=periods.repeat_cpi_months(periods.NOW["sales"]))
+
     first, last = (defaultdict(dict) for _ in range(2))
     for r in sorted(rows("sales.csv"), key=lambda r: r["date"]):
         if r["category"] != "A" or r["type"] not in HOMES or not r["postcode"] or not r["number"] or r["date"] >= NOW[1]:
@@ -278,27 +285,41 @@ def sold_twice(city):
                 first[period].setdefault(home, r)
                 last[period][home] = r
 
+    def cpi_for(month):
+        if month not in cpi:
+            raise ValueError(f"Missing CPI for transaction month {month}")
+        return cpi[month]
+
     changes = defaultdict(list)
+    real_changes = defaultdict(list)
     for span, (a, b) in periods.SPANS.items():
         for home in first[a].keys() & last[b].keys():
-            change = int(last[b][home]["price"]) / int(first[a][home]["price"]) - 1
+            early, late = first[a][home], last[b][home]
+            ratio = int(late["price"]) / int(early["price"])
+            change = ratio - 1
+            real_change = None if cpi is None else ratio / (cpi_for(late["date"][:7]) / cpi_for(early["date"][:7])) - 1
             kinds = ["all", "flat" if home[4] else "house"]
-            if home[4] and first[a][home]["new"] == "Y":
+            if home[4] and early["new"] == "Y":
                 kinds.append("new")
             place = city.find(home[0])
             for key in ["city"] + ([("ward", place[1])] if place else []):
                 for kind in kinds:
                     changes[key, span, kind].append(change)
+                    if real_change is not None:
+                        real_changes[key, span, kind].append(real_change)
+
+    def summarise(key, span, kind):
+        nominal = changes[key, span, kind]
+        entry = [round(100 * statistics.median(nominal)), len(nominal), sum(c < 0 for c in nominal)]
+        if cpi is not None:
+            entry.append(round(100 * statistics.median(real_changes[key, span, kind])))
+        return entry
 
     for key, x in city.everywhere():
         if key[0] != "area":
-            # typical change in percent, homes, homes that sold for less
+            # typical nominal change in percent, homes, homes that sold for less, [median real change in percent]
             x["twice"] = {
-                span: {
-                    kind: [round(100 * statistics.median(v)), len(v), sum(c < 0 for c in v)]
-                    for kind in ("all", "house", "flat", "new")
-                    if (v := changes[key, span, kind])
-                }
+                span: {kind: summarise(key, span, kind) for kind in ("all", "house", "flat", "new") if changes[key, span, kind]}
                 for span in periods.SPANS
             }
 
@@ -1556,6 +1577,13 @@ def sales_years(city):
 
 
 def main():
+    published_cpi = sales_provenance.cpi_publication(RAW)
+    try:
+        old = built("facts")
+    except FileNotFoundError:
+        old = None
+    if not published_cpi and ((RAW / "cpi.json").exists() or (old and 4 in sales_provenance.repeat_lengths(old))):
+        raise ValueError("Real repeat-sale figures require a verified official monthly CPI cache")
     city = City()
     for step in (
         ward_areas,
@@ -1592,6 +1620,8 @@ def main():
     ):
         step(city)
         print(step.__name__.replace("_", " "))
+    if published_cpi:
+        city.out["repeatCpiPublication"] = published_cpi
     if published := sales_provenance.publication(RAW):
         city.out["salesPublication"] = published
     print(f"food: {build.write(HERE.path + 'food', city.directory) / 1e6:.2f} MB")

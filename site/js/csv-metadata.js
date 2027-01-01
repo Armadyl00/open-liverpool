@@ -98,6 +98,23 @@ function csvMetadata(suffix) {
   ) {
     sources[hmlr].publicationDate = publication;
   }
+  const cpi = source(
+    "cpi",
+    ons,
+    "Consumer Prices Index, monthly all-items index D7BT (2015 = 100)",
+    "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23",
+    ogl,
+    "Source: Office for National Statistics",
+  );
+  const cpiPublication = facts.repeatCpiPublication;
+  if (
+    typeof cpiPublication === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(cpiPublication) &&
+    Number.isFinite(Date.parse(cpiPublication)) &&
+    new Date(cpiPublication).toISOString().slice(0, 10) === cpiPublication
+  ) {
+    sources[cpi].publicationDate = cpiPublication;
+  }
   const voa = source(
     "voa",
     "Valuation Office Agency",
@@ -441,6 +458,22 @@ function csvMetadata(suffix) {
       p,
       [hmlr, pc],
       `repeat_sales_homes_${columns}`,
+    );
+    pct(
+      `repeat_sales_real_price_change_pct_${columns}`,
+      "Median real price change across matched sale pairs, adjusting each pair using CPI in its actual transaction months",
+      p,
+      [hmlr, pc, cpi],
+      `repeat_sales_real_sample_homes_${columns}`,
+    );
+    add(
+      `repeat_sales_real_sample_homes_${columns}`,
+      "Matched homes included in the transaction-month CPI-adjusted median",
+      "homes",
+      p,
+      [hmlr, pc, cpi],
+      null,
+      "Zero: no transaction-month real estimate in the loaded data.",
     );
   }
   for (const [k, d] of Object.entries({

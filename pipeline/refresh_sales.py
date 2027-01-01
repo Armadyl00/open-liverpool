@@ -23,6 +23,7 @@ import build
 import facts
 import fetch
 import periods
+import sales_provenance
 import updates
 from places import HERE, PLACES
 
@@ -36,6 +37,7 @@ AREA_FIELDS = {"btl", "sales", "btlSales", "newBuild", "newTypes", "years", "tax
 WARD_FIELDS = {"btl", "sales", "btlSales", "newBuild", "newTypes", "twice"}
 HISTORY_FIELD = "yearTypes"
 PUBLICATION_FIELD = "salesPublication"
+CPI_PUBLICATION_FIELD = "repeatCpiPublication"
 
 
 def digest(path):
@@ -115,6 +117,27 @@ def validate(raw):
     return receipt
 
 
+repeat_lengths = sales_provenance.repeat_lengths
+
+
+def validate_cpi(raw, *, required):
+    """A sale-only refresh must not drop an already published real-price series."""
+    path = raw / "cpi.json"
+    if not path.is_file():
+        if required:
+            raise ValueError("Published real repeat-sale figures require the original or refreshed official CPI cache")
+        return None
+    manifest = json.loads((raw / "manifest.json").read_text())
+    fetch.verify_cache(path, manifest)
+    entry = manifest[path.name]
+    if entry.get("url") != fetch.CPI:
+        raise ValueError("CPI cache source differs from official ONS D7BT")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    periods.parse_cpi(payload, required_months=periods.repeat_cpi_months(periods.NOW["sales"]))
+    publication = datetime.datetime.fromisoformat(payload["description"]["releaseDate"].replace("Z", "+00:00")).date().isoformat()
+    return entry | {"publication_date": publication}
+
+
 def merge_facts(old, new, *, type_history):
     """Accept only sale-derived fields, preserving everything else and positional alignment."""
     expected = {
@@ -123,8 +146,14 @@ def merge_facts(old, new, *, type_history):
         "wards": WARD_FIELDS,
     }
     top = {"city", "areas", "wards", "years", PUBLICATION_FIELD} | ({HISTORY_FIELD} if type_history else set())
+    if CPI_PUBLICATION_FIELD in new:
+        top.add(CPI_PUBLICATION_FIELD)
     if set(new) != top or set(new["city"]) != expected["city"]:
         raise ValueError("Unexpected city or top-level sales field")
+    if 4 in repeat_lengths(old) and (
+        3 in repeat_lengths(new) or CPI_PUBLICATION_FIELD in old and CPI_PUBLICATION_FIELD not in new
+    ):
+        raise ValueError("Published real repeat-sale figures must be refreshed with the sales snapshot")
     if not type_history and (HISTORY_FIELD in old or any(HISTORY_FIELD in a for a in old["areas"])):
         raise ValueError("Existing type histories must be refreshed with the sales snapshot")
     for level in ("areas", "wards"):
@@ -137,6 +166,8 @@ def merge_facts(old, new, *, type_history):
     old["city"].update(new["city"])
     old["years"] = new["years"]
     old[PUBLICATION_FIELD] = new[PUBLICATION_FIELD]
+    if CPI_PUBLICATION_FIELD in new:
+        old[CPI_PUBLICATION_FIELD] = new[CPI_PUBLICATION_FIELD]
     if type_history:
         old[HISTORY_FIELD] = new[HISTORY_FIELD]
     return old
@@ -181,6 +212,7 @@ def borough(raw, stage, *, type_history, publication):
     build.RAW = facts.RAW = raw
     city = facts.City(sales_only=True)
     core, old, street = (facts.built(name) for name in ("core", "facts", "onstreet"))
+    cpi_receipt = validate_cpi(raw, required=4 in repeat_lengths(old))
     city.directory = facts.built("food")
     if about.generate(core, old) != facts.built("about"):
         raise ValueError("The existing summary is not reproducible from the published baseline")
@@ -193,6 +225,8 @@ def borough(raw, stage, *, type_history, publication):
         after["tax"] = tax_share(before["bill"], a["sold"][0])
     check_sale_counts(core, city.out)
     city.out[PUBLICATION_FIELD] = publication
+    if cpi_receipt:
+        city.out[CPI_PUBLICATION_FIELD] = cpi_receipt["publication_date"]
     if not type_history:
         city.out.pop(HISTORY_FIELD)
         for area in city.out["areas"]:
@@ -216,7 +250,13 @@ def stage_sales(raw, output, *, type_history=False):
         raise ValueError("Choose a new staging directory outside the live data tree")
     if not output.parent.is_dir():
         raise ValueError("The staging directory's parent must exist")
-    before = {name: digest(raw / name) for name in INPUTS}
+    required = any(
+        4 in repeat_lengths(json.loads((build.DATA / p.path / "facts.js").read_text().split(",", 1)[1].rsplit(")", 1)[0]))
+        for p in PLACES.values()
+    )
+    cpi_receipt = validate_cpi(raw, required=required)
+    inputs = (*INPUTS, "cpi.json", "manifest.json") if cpi_receipt else INPUTS
+    before = {name: digest(raw / name) for name in inputs}
     baseline = {name: digest(build.DATA / name) for name in BASE_FILES}
     periods_sha = digest(periods.FILE)
     receipt = validate(raw)
@@ -228,7 +268,7 @@ def stage_sales(raw, output, *, type_history=False):
             if type_history:
                 command.append("--type-history")
             subprocess.run(command, env=os.environ | {"PLACE": name}, check=True)
-        if before != {name: digest(raw / name) for name in INPUTS}:
+        if before != {name: digest(raw / name) for name in inputs}:
             raise ValueError("Sales input changed while building")
         if baseline != {name: digest(build.DATA / name) for name in BASE_FILES} or periods_sha != digest(periods.FILE):
             raise ValueError("Published baseline or periods changed while building")
@@ -239,6 +279,7 @@ def stage_sales(raw, output, *, type_history=False):
             json.dumps(
                 {
                     "sources": receipt,
+                    **({"cpi_source": cpi_receipt} if cpi_receipt else {}),
                     "inputs": before,
                     "baseline": baseline,
                     "periods_sha256": periods_sha,

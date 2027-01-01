@@ -19,7 +19,14 @@ def digests(prefix):
     core, facts, street, about = (data(prefix + n) for n in ("core", "facts", "onstreet", "about"))
 
     def select(record, fields):
-        return {key: record[key] for key in fields}
+        return {
+            key: (
+                {span: {kind: values[:3] for kind, values in series.items()} for span, series in record[key].items()}
+                if key == "twice"
+                else record[key]
+            )
+            for key in fields
+        }
 
     def priced(row):
         return [line for line in row["say"] if line.startswith("For all property types combined, the median sold price was")]
