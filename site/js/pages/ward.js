@@ -47,9 +47,10 @@ function ward(code, params) {
     }
     const rows = keys.filter((k) => partOf(k) === part && !CHARTED.includes(k));
     $(".figures").innerHTML = wardFigures(w, rows) + (part === "homes" ? wardPricesByType(w) : "");
+    const schoolDetails = part === "local" && schools.length ? `<section>${schoolMeals(schools)}</section>` : "";
     $(".extra").innerHTML =
       part === "local"
-        ? `${showSchools ? `<section><h2>Schools</h2>${schoolMeals(schools)}</section>${ofsted(schools)}` : ""}
+        ? `${showSchools ? schoolDetails + ofsted(schools) : ""}
           <p class="actions"><a href="${foodUrl(w)}">Food hygiene ratings in ${esc(w.n)}</a></p>`
         : "";
   }

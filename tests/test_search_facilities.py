@@ -31,7 +31,7 @@ def test_search_from_facility_map(visit, borough, street, postcode, ward, topic,
         assert ("areaOnly" in params) == (query == postcode)
         expect(page.get_by_role("tab", name="Local")).to_have_attribute("aria-selected", "true")
         if local == "schools":
-            heading = "Schools" if query == ward else f"Schools in {ward}"
+            heading = "Schools with free school meal figures" + (f" in {ward}" if query != ward else "")
             expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
             expect(page.get_by_role("heading", name="Ofsted results")).to_be_visible()
         elif query == ward:

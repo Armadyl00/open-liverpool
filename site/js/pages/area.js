@@ -479,7 +479,7 @@ const DETAILS = {
   },
   bets: (_, { ward }) =>
     `<h2>${ward.x.bets || "No"} betting shop${ward.x.bets === 1 ? "" : "s"} on the register in ${esc(ward.n)}</h2>${WARD_TABLES.bets(ward)}`,
-  schools: (_, { schools, ward }) => `<h2>Schools in ${esc(ward.n)}</h2>${schoolMeals(schools)}${ofsted(schools)}`,
+  schools: (_, { schools, ward }) => `${schoolMeals(schools, ward.n)}${ofsted(schools)}`,
   gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}`,
   decile: (a, { i }) => `<h2>${deprivationLevel(get(a, "decile"))} deprivation</h2>
     <p>${deprivationDescription(get(a, "decile"))}. This covers the neighbourhood outlined on the map. Nearby streets can fall into different neighbourhoods, even within the same ward.</p>

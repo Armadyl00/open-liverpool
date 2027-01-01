@@ -298,9 +298,12 @@ const slowHomes = ({ online: [homes, under30, under10] }) =>
     ],
   );
 // The pupils and places of the schools that publish them.
-function schoolMeals(list) {
+function schoolMeals(list, wardName = "") {
+  if (!list.length) return "";
   const counted = list.filter((s) => s.pupils);
-  return counted.length ? `${schoolTable(counted)}<p class="src">${source("schools")}</p>` : "";
+  if (!counted.length) return "<p>No free school meal figures for schools in this ward.</p>";
+  return `<h2>Schools with free school meal figures${wardName ? ` in ${esc(wardName)}` : ""}</h2>
+    ${schoolTable(counted)}<p class="src">${source("schools")}</p>`;
 }
 const schoolTable = (list) =>
   grid(
