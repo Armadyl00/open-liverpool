@@ -1,9 +1,12 @@
 """Check every hygiene record against the source, and the common phone and desktop journeys."""
 
+import json
 import re
 import xml.etree.ElementTree as ET
 from collections import Counter
+from types import SimpleNamespace
 
+import facts as pipeline_facts
 import pytest
 from playwright.sync_api import expect
 from test_data import ROOT, core, data, facts, postcodes, search
@@ -160,3 +163,61 @@ def test_incomplete_download_keeps_the_last_good_files(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="Incomplete"):
         fetch.food(summary)
     assert before == {f: f.read_bytes() for f in tmp_path.iterdir()}
+
+
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+def test_homepage_food_count_matches_directory(prefix):
+    directory = data(f"{prefix}food")
+    city = data(f"{prefix}facts")["city"]
+    assert len({row[3] for row in directory["places"]}) == len(directory["places"])
+    assert city["foodDate"] == directory["date"]
+    assert city["foodBusinesses"] == len(directory["places"])
+
+
+@pytest.mark.parametrize("borough", ["liverpool", "sefton"])
+def test_food_build_counts_the_published_directory(tmp_path, monkeypatch, borough):
+    # Rated, awaiting and exempt businesses count; hidden records do not. The
+    # directory includes public postcodes which cannot be matched to a ward.
+    def body(name):
+        rows = [("5", "L1 1AA"), ("AwaitingInspection", "L1 1AA"), ("Exempt", "XX1 1XX"), ("5", "")]
+        items = "".join(
+            f"<EstablishmentDetail><BusinessName>Example {i}</BusinessName><BusinessType>Restaurant/Cafe/Canteen</BusinessType>"
+            f"<FHRSID>{i}</FHRSID><LocalAuthorityName>{name}</LocalAuthorityName><RatingValue>{rating}</RatingValue>"
+            f"<RatingDate>{'2026-01-01' if rating.isdigit() else ''}</RatingDate><PostCode>{postcode}</PostCode>"
+            "<NewRatingPending>False</NewRatingPending></EstablishmentDetail>"
+            for i, (rating, postcode) in enumerate(rows, 1)
+        )
+        return (
+            "<FHRSEstablishment><Header><ExtractDate>2026-02-01</ExtractDate><ItemCount>4</ItemCount>"
+            "<ReturnCode>Success</ReturnCode></Header>" + items + "</FHRSEstablishment>"
+        )
+
+    for place in pipeline_facts.PLACES.values():
+        (tmp_path / f"food_{place.name}.xml").write_text(body(place.name))
+    (tmp_path / "food_cities.json").write_text(json.dumps({"Example": [1, 4]}))
+    monkeypatch.setattr(pipeline_facts, "RAW", tmp_path)
+    monkeypatch.setattr(pipeline_facts, "HERE", pipeline_facts.PLACES[borough])
+    city = SimpleNamespace(
+        patterns={"Example Street": None},
+        out={"city": {}, "areas": [{}], "wards": [{}]},
+        find=lambda postcode: (0, 0) if postcode == "L1 1AA" else None,
+        busiest=lambda addresses: [],
+    )
+    pipeline_facts.food(city)
+    assert city.out["city"]["foodBusinesses"] == len(city.directory["places"]) == 3
+    assert city.out["areas"][0]["food"] == city.out["wards"][0]["food"] == 2
+    assert city.out["city"]["take"] == 0
+
+
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+@pytest.mark.parametrize("width", [390, 1280])
+def test_homepage_food_metric(visit, prefix, width):
+    directory = data(f"{prefix}food")
+    page = visit(f"#/{prefix}", width=width)
+    link = page.locator(".index a").filter(has_text="Food hygiene ratings")
+    expect(link.locator("b")).to_have_text(f"{len(directory['places']):,} businesses")
+    assert page.evaluate("!OL.store[(borough.path || '') + 'food']")
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    link.click()
+    expect(page.get_by_role("heading", name="Food hygiene ratings")).to_be_visible()
+    expect(page.get_by_role("status")).to_contain_text(f"of {len(directory['places']):,} businesses")

@@ -1,111 +1,26 @@
 {
-  "source": "https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data; https://www.nomisweb.co.uk/output/census/2021/census2021-ts045.zip; ONS OA21 to LSOA21 and 2026 ward best-fit lookups",
-  "vintage": "DESNZ 2024 modelled fuel poverty counts (2026 release), 2021 Census TS045 households, ONS best-fit 2026 ward geography. SHA-256 concatenated fuel.xlsx, ts045.zip, normalized oa_wards.csv and oa_lsoa.csv in that order. All 493 LSOAs and 2566 OAs independently reconciled to 86 ward estimates; borough counts preserved.",
-  "sha256": "61a81ed358e0922880242c0ab36a3fbdd2df365a31f47b589a3f7faf3b94d7d2",
+  "source": "https://ratings.food.gov.uk/; the exact already-published FSA-derived Liverpool and Sefton directories (site/data/food.js and site/data/sefton/food.js)",
+  "vintage": "30 December 2026 FSA snapshot, counts of each published directory including awaiting inspection and exempt records, including records lacking a postcode match to a ward. SHA-256 concatenated committed food.js then sefton/food.js bytes. No refresh of the directories or other data was performed.",
+  "sha256": "50ca511134596cfa495e5f4bc377a831d02bce7abbf83c7511314443cf429425",
   "tests": [
-    "tests/test_fuel_ward.py::test_published_ward_estimates_preserve_borough_counts",
-    "tests/test_fuel_ward.py::test_weighted_denominator_not_a_mean",
-    "tests/test_fuel_ward.py::test_split_allocates_both_counts_and_conserves_exact_fractions"
+    "tests/test_food.py::test_homepage_food_count_matches_directory",
+    "tests/test_food.py::test_food_build_counts_the_published_directory"
   ],
   "changes": {
     "liverpool": {
-      "facts.wards.fuelEstimate": {
+      "facts.city.foodBusinesses": {
         "added": [
-          "E05015277",
-          "E05015278",
-          "E05015279",
-          "E05015280",
-          "E05015281",
-          "E05015282",
-          "E05015283",
-          "E05015284",
-          "E05015285",
-          "E05015286",
-          "E05015287",
-          "E05015288",
-          "E05015289",
-          "E05015290",
-          "E05015291",
-          "E05015292",
-          "E05015293",
-          "E05015294",
-          "E05015295",
-          "E05015296",
-          "E05015297",
-          "E05015298",
-          "E05015299",
-          "E05015300",
-          "E05015301",
-          "E05015302",
-          "E05015303",
-          "E05015304",
-          "E05015305",
-          "E05015306",
-          "E05015307",
-          "E05015308",
-          "E05015309",
-          "E05015310",
-          "E05015311",
-          "E05015312",
-          "E05015313",
-          "E05015314",
-          "E05015315",
-          "E05015316",
-          "E05015317",
-          "E05015318",
-          "E05015319",
-          "E05015320",
-          "E05015321",
-          "E05015322",
-          "E05015323",
-          "E05015324",
-          "E05015325",
-          "E05015326",
-          "E05015327",
-          "E05015328",
-          "E05015329",
-          "E05015330",
-          "E05015331",
-          "E05015332",
-          "E05015333",
-          "E05015334",
-          "E05015335",
-          "E05015336",
-          "E05015337",
-          "E05015338",
-          "E05015339",
-          "E05015340"
+          "city"
         ],
-        "sha256": "b2ca6cfdd507a5666ab188e7ff5d781d2928ce686785e39a4bec6e1c12efe016"
+        "sha256": "81c7c6ef746d728f4112ffaaba00a85061441de8ebf7ab6fa0a3c17e511b5748"
       }
     },
     "sefton": {
-      "facts.wards.fuelEstimate": {
+      "facts.city.foodBusinesses": {
         "added": [
-          "E05016325",
-          "E05016326",
-          "E05016327",
-          "E05016328",
-          "E05016329",
-          "E05016330",
-          "E05016331",
-          "E05016332",
-          "E05016333",
-          "E05016334",
-          "E05016335",
-          "E05016336",
-          "E05016337",
-          "E05016338",
-          "E05016339",
-          "E05016340",
-          "E05016341",
-          "E05016342",
-          "E05016343",
-          "E05016344",
-          "E05016345",
-          "E05016346"
+          "city"
         ],
-        "sha256": "fe1a0f4659afa0673e5184626232a1fc2694bc78bb29349d406e5296bde6f9d7"
+        "sha256": "cdab3dd9338fd2585ee4c37d71939ce24fbba24e80a2b995d9e68948b71ba6ad"
       }
     }
   }
