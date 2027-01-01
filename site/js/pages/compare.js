@@ -94,7 +94,11 @@ function compare(codes, params) {
     history.replaceState(history.state, "", compareUrl(pair, key, propertyType));
   }
   const both = pair[0] && pair[1];
-  const names = pair.map((s) => s && streetLabel(s, pair));
+  const labels = pair.map((s) => s && streetLabel(s, pair));
+  // Even the area names can match across boroughs. Qualify both sides once for every view.
+  const clash = both && labels[0] === labels[1] && pair[0].a.at !== pair[1].a.at;
+  const names = clash ? pair.map(({ a, street }, k) => `${street === a.n ? areaName(a) : labels[k]}, ${a.at.name}`) : labels;
+  const places = clash ? names : pair.map((s) => s?.street);
   // The address with one of the two streets changed.
   const swap = (k, s) =>
     compareUrl(
@@ -106,7 +110,7 @@ function compare(codes, params) {
   const phone = innerWidth <= 760;
   const mapOf = (s, k) =>
     s
-      ? `${phone ? `<h3 style="color:${colours[k]}">${esc(names[k])}</h3>` : ""}<div class="map" data-side="${k}" role="region" aria-label="Map of ${esc(s.street)}"></div><p class="parts" data-side="${k}" hidden></p>`
+      ? `${phone ? `<h3 style="color:${colours[k]}">${esc(names[k])}</h3>` : ""}<div class="map" data-side="${k}" role="region" aria-label="Map of ${esc(places[k])}"></div><p class="parts" data-side="${k}" hidden></p>`
       : "";
   const side = (s, k) =>
     `<section style="--c:${colours[k]}"><div class="slot"></div>${
@@ -204,7 +208,7 @@ function compare(codes, params) {
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select>
     <div class="property-type"${key === "price" ? "" : " hidden"}><label for="property-type">Property type</label><select id="property-type">${typeOptions}</select></div></div>
     <div class="pair charts" aria-live="polite"></div>
-    <section><h2>How they differ</h2><div class="comparison-differences">${differences(pair, colours, propertyType)}</div>
+    <section><h2>How they differ</h2><div class="comparison-differences">${differences(pair, colours, names, propertyType)}</div>
       <p class="cap">Census 2021, except life expectancy (2019 to 2023), fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (reporting year ${WHEN.electricityYear}) and gas (${WHEN.gasPeriod}).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
@@ -212,7 +216,7 @@ function compare(codes, params) {
   const refreshDifferences = () => {
     const box = $(".comparison-differences");
     const expanded = !$("button", box);
-    box.innerHTML = differences(pair, colours, propertyType);
+    box.innerHTML = differences(pair, colours, names, propertyType);
     if (!expanded) shorten($(".diff", box));
   };
   const unit = (s) =>
@@ -297,7 +301,7 @@ function compare(codes, params) {
     fill();
   });
   fill();
-  return `${pair[0].street} and ${pair[1].street} | Open Liverpool`;
+  return `${places[0]} and ${places[1]} | Open Liverpool`;
 }
 
 // The street sample covers its whole matched length, not only the selected area.
@@ -375,8 +379,8 @@ const streetLabel = ({ a, street, code, areaOnly }, pair) =>
         : `${street} area`;
 
 // The table of figures for both streets, biggest difference first, each with the gap in words.
-function differences(pair, colours, propertyType = "all") {
-  const name = (k) => `<b style="color:${colours[k]}">${esc(streetLabel(pair[k], pair))}</b>`;
+function differences(pair, colours, names, propertyType = "all") {
+  const name = (k) => `<b style="color:${colours[k]}">${esc(names[k])}</b>`;
   const points = (gap) => {
     if (!gap) return "";
     const amount = Math.round(Math.abs(gap) * 10) / 10;

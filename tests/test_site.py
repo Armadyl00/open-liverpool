@@ -697,6 +697,27 @@ def test_compare_tells_two_parts_of_a_street_apart(visit):
     assert page.locator(".diff tr:visible").count() > 10
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("streets", ["", "&a=Park+Street&b=Park+Street"])
+def test_compare_same_named_areas_in_different_boroughs(visit, reverse, streets):
+    codes = ["E01006630", "E01006967"]
+    names = ["Park Street area, Liverpool", "Park Street area, Sefton"]
+    if reverse:
+        codes.reverse()
+        names.reverse()
+    route = f"#/compare/{codes[0]}/{codes[1]}?show=price{streets}"
+    page = visit(route, width=375)
+    expect(page.locator(".pair h2 a")).to_have_text(names)
+    expect(page.locator(".charts h3")).to_have_text(names)
+    expect(page.locator(".maps h3")).to_have_text(names)
+    for k, label in enumerate(names):
+        expect(page.locator(f'.map[data-side="{k}"]')).to_have_accessible_name(f"Map of {label}")
+    row = page.locator(".diff tr", has_text="Typical home price")
+    expect(row.locator("td").last).to_contain_text("higher in Park Street area, Liverpool")
+    assert f"/compare/{codes[0]}/{codes[1]}?" in page.url
+    assert page.locator(".street-price").count() == (2 if streets else 0)
+
+
 def test_compare_keeps_prices(visit):
     page = visit("#/area/E01006512?show=price")
     page.get_by_role("link", name="Compare with another street").click()
