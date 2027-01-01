@@ -135,8 +135,7 @@ def test_ethnic_groups_match_the_census_under_the_right_names(borough):
         detailed.pop("All usual residents", None)
         assert dict(zip(shown, x["ethnicity"], strict=True)) == detailed
         main = [census[(k,)] for k in mains]
-        assert sum(x["ethnic"]) == 100
-        assert all(abs(share - 100 * n / sum(main)) < 1 for share, n in zip(x["ethnic"], main, strict=True))
+        assert x["ethnic"] == main
 
     small, wards = counts("lsoa"), counts("oa", ward_of.get)
     for a, x in zip(core["areas"], facts["areas"], strict=True):
@@ -212,3 +211,37 @@ def test_an_area_belongs_to_the_ward_with_most_of_its_homes(borough):
     for area in core["areas"]:
         shares = {ward: n for (code, ward), n in homes.items() if code == area["c"]}
         assert shares[core["wards"][area["w"]]["c"]] == max(shares.values()), area["n"]
+
+
+def test_ward_housing_age_estimates_split_dwelling_counts_before_dividing(borough):
+    _, core, facts = borough
+    with source("oa_wards.csv").open() as f:
+        ward_of = {r["oa"]: r["ward"] for r in csv.DictReader(f)}
+    with zipfile.ZipFile(source("ts045.zip")) as z, z.open("census2021-ts045-oa.csv") as f:
+        homes = {
+            r["geography code"]: int(r["Number of cars or vans: Total: All households"])
+            for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
+            if r["geography code"] in ward_of
+        }
+    area_codes = {a["c"] for a in core["areas"]}
+    by_area = defaultdict(list)
+    with source("broadband.csv").open() as f:
+        for r in csv.DictReader(f):
+            if r["lsoa"] in area_codes:
+                by_area[r["lsoa"]].append(r["output_area"])
+
+    pre1900, known = Counter(), Counter()
+    with zipfile.ZipFile(source("built.zip")) as z, z.open("CTSOP_4_1/CTSOP4_1_2026_03_31.csv") as f:
+        for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")):
+            if r["band"] != "All" or r["ecode"] not in area_codes:
+                continue
+            older = int(r["bp_pre_1900"]) if r["bp_pre_1900"].isdigit() else 0
+            all_ages = sum(int(v) for k, v in r.items() if k.startswith("bp_") and k != "bp_unkw" and v.isdigit())
+            output_areas = by_area[r["ecode"]]
+            total = sum(homes[oa] for oa in output_areas)
+            for oa in output_areas:
+                pre1900[ward_of[oa]] += older * homes[oa] / total
+                known[ward_of[oa]] += all_ages * homes[oa] / total
+
+    for ward, x in zip(core["wards"], facts["wards"], strict=True):
+        assert x["old"] == round(100 * pre1900[ward["c"]] / known[ward["c"]])
