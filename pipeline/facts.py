@@ -11,6 +11,7 @@ from collections import Counter, defaultdict
 import build
 import census_detail
 import numpy as np
+import output_areas
 import periods
 import ratings
 import school_register
@@ -140,10 +141,10 @@ def ward_areas(city):
     Some sources only publish figures for small areas. The site lists those and never adds them up into a ward figure.
     """
     ward_index = {w["c"]: i for i, w in enumerate(city.wards)}
-    mapping, wards_of = build.output_wards(), defaultdict(set)
-    for r in rows("broadband.csv"):
-        if r["lsoa"] in city.index:
-            wards_of[city.index[r["lsoa"]]].add(ward_index[mapping[r["output_area"]]])
+    wards_of = defaultdict(set)
+    for lsoa, ward, _ in output_areas.geography(build.RAW).values():
+        if lsoa in city.index:
+            wards_of[city.index[lsoa]].add(ward_index[ward])
     for i, x in enumerate(city.out["wards"]):
         x["areas"] = [[a, int(len(found) > 1)] for a, found in sorted(wards_of.items()) if i in found]
 
@@ -153,12 +154,10 @@ def ward_house_ages(city):
     ages = build.house_ages(city.index)
     households = build.census("ts045", "oa")
     total = build.column(next(iter(households.values())), "Total: All households")
-    ward_of = build.output_wards()
     weights = defaultdict(Counter)
-    for row in rows("broadband.csv"):
-        if row["lsoa"] in city.index:
-            oa = row["output_area"]
-            weights[row["lsoa"]][ward_of[oa]] += int(households[oa][total])
+    for oa, (lsoa, ward, _) in output_areas.geography(build.RAW).items():
+        if lsoa in city.index:
+            weights[lsoa][ward] += int(households[oa][total])
     if weights.keys() != city.index.keys():
         raise ValueError("Missing household weights for some small areas")
 
@@ -958,21 +957,26 @@ def flood(city):
 def broadband(city):
     """Homes that could order gigabit broadband, and how many couldn't get 30 or 10 megabits a second."""
     counts = defaultdict(lambda: [0, 0, 0, 0])
-    mapping = build.output_wards()
+    mapping = output_areas.geography(build.RAW)
     ward_index = {w["c"]: i for i, w in enumerate(city.wards)}
-    for r in rows("broadband.csv"):
-        if r["output_area"] == "England":
-            city.out["city"]["gigaEngland"] = round(100 * int(r["gigabit"]) / int(r["homes"]), 1)
-            continue
+    data = list(rows("broadband.csv"))
+    england = [r for r in data if r["output_area"] == "England"]
+    if len(england) != 1 or not 0 <= int(england[0]["gigabit"]) <= int(england[0]["homes"]) or not int(england[0]["homes"]):
+        raise ValueError("Invalid Ofcom England residential counts")
+    city.out["city"]["gigaEngland"] = round(100 * int(england[0]["gigabit"]) / int(england[0]["homes"]), 1)
+    local = (r for r in data if r["output_area"] != "England")
+    for r in output_areas.residential(local, mapping):
         area = city.index.get(r["lsoa"])
         if area is None:
             continue
-        ward = ward_index[mapping[r["output_area"]]]
+        ward = ward_index[mapping[r["output_area"]][1]]
         for key in ("city", ("area", area), ("ward", ward)):
-            for i, k in enumerate(("homes", "gigabit", "under_30", "under_10")):
+            for i, k in enumerate(output_areas.FIELDS):
                 counts[key][i] += int(r[k])
     for key, x in city.everywhere():
         homes, gigabit, *slow = counts[key]
+        if not homes:
+            raise ValueError(f"No Ofcom residential premises for {key}")
         # Rounded down near the top, so that 100% always means every home.
         x["giga"] = min(99.9, round(100 * gigabit / homes, 1)) if gigabit < homes else 100
         x["online"] = [homes, *slow]
@@ -1461,7 +1465,7 @@ def census_2011(city):
 
 def ranks_and_years(city):
     """Each area's place among all areas in England for deprivation, and the city's typical price each year."""
-    imd = {r["LSOA code (2021)"]: r for r in build.table(RAW / "imd.xlsx", "IoD2025 IMD", "LSOA code")}
+    imd = {r["LSOA code (2021)"]: r for r in build.table(RAW / "imd.xlsx", "IMD25", "LSOA code")}
     rank = next(k for k in next(iter(imd.values())) if "Rank" in k)
     city.out["rank"], city.out["ranked"] = [int(imd[a["c"]][rank]) for a in city.areas], len(imd)
     years, local = defaultdict(list), defaultdict(list)

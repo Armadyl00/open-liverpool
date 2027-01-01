@@ -67,40 +67,85 @@ def test_periods_move_together(monkeypatch):
     assert (words["sales"], words["salesYearLabel"], words["salesYearNote"]) == ("January 2024 to December 2026", "2026", "")
 
 
-def test_a_failed_update_puts_everything_back(monkeypatch, tmp_path):
-    (tmp_path / "raw").mkdir()
-    for name in ("sales.csv", "crime.csv", "stops.csv", "gambling.csv", "food_Liverpool.xml", "manifest.json"):
+@pytest.mark.parametrize("failure", ["fetch.py", "facts.py", "council.py", None])
+def test_refresh_is_all_or_nothing(monkeypatch, tmp_path, failure):
+    for directory in ("raw", "site/data", "site/js", "pipeline"):
+        (tmp_path / directory).mkdir(parents=True)
+    for name in ("sales.csv", "crime.csv", "stations.csv", "food_Liverpool.xml", "manifest.json"):
         (tmp_path / "raw" / name).write_text("old")
-    calls = []
+    (tmp_path / "site/js/dates.js").write_text("old")
+    dates = tmp_path / "pipeline/periods.json"
+    dates.write_text(json.dumps(periods.NOW))
+    (tmp_path / "site/data/core.js").write_text("old")
 
-    def run(command, **_):
-        calls.append(command)
-        if "pipeline/fetch.py" in command:
-            raise RuntimeError("download failed")
-        return type("Done", (), {"stdout": b""})
+    def snapshot():
+        return {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    before = snapshot()
+
+    def run(command, cwd, **_):
+        if command[0] == "git":
+            return type("Done", (), {"stdout": b""})
+        step = command[1].split("/")[-1]
+        if step == "fetch.py":
+            for name in ("stations.csv", "schools.csv", "manifest.json", "sales.csv"):
+                (cwd / "raw" / name).write_text("new")
+            (cwd / "raw/food_Liverpool.xml").unlink(missing_ok=True)
+        if step == "build.py":
+            (cwd / "site/data/core.js").write_text("new")
+            (cwd / "site/data/new.js").write_text("new")
+        if step == failure:
+            raise RuntimeError(step)
 
     monkeypatch.setattr(updates, "ROOT", tmp_path)
-    monkeypatch.setattr(periods, "FILE", tmp_path / "periods.json")
+    monkeypatch.setattr(periods, "FILE", dates)
     monkeypatch.setattr(updates.subprocess, "run", run)
+    monkeypatch.setattr(updates, "check_whole", lambda *args: None)
     monkeypatch.setattr(updates, "latest_sales", lambda: "2099-12")
     monkeypatch.setattr(updates, "latest_police", lambda stops=False: "2099-12")
     monkeypatch.setattr(updates, "latest_claims", lambda: "2099-12")
     monkeypatch.setattr(updates, "inflation", lambda sales: [1, 2, 3])
-    with pytest.raises(RuntimeError):
+    if failure:
+        with pytest.raises(RuntimeError, match=failure):
+            updates.apply()
+        assert snapshot() == before
+    else:
         updates.apply()
-    assert all(p.read_text() == "old" for p in (tmp_path / "raw").iterdir()) and len(list((tmp_path / "raw").iterdir())) == 6
-    assert calls[-1][:2] == ["git", "restore"]
+        assert json.loads(dates.read_text())["sales"] == "2099-12"
+        for name in ("raw/stations.csv", "raw/schools.csv", "raw/manifest.json", "site/data/core.js", "site/data/new.js"):
+            assert (tmp_path / name).read_text() == "new"
 
 
-def test_a_half_published_month_stops_the_update(monkeypatch, tmp_path):
-    months = periods.year_to("2026-12")
-    (tmp_path / "raw").mkdir()
+def test_publication_failure_restores_earlier_replacements(tmp_path, monkeypatch):
+    from pathlib import Path
+
     monkeypatch.setattr(updates, "ROOT", tmp_path)
-    full = "month\n" + "".join(f"{m}\n" * 10 for m in months)
-    (tmp_path / "raw/crime.csv").write_text(full)
-    assert updates.thin("crime.csv", "month", months) == []
-    (tmp_path / "raw/crime.csv").write_text(full.replace("2026-12\n" * 10, "2026-12\n" * 4))
-    assert len(updates.thin("crime.csv", "month", months)) == 1
+    stage = tmp_path / "stage"
+    paths = ("raw/manifest.json", "site/data/core.js", "site/js/dates.js", "pipeline/periods.json")
+    for root, value in ((stage, "new"), (tmp_path, "old")):
+        for name in paths:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(value)
+    replace = Path.replace
+
+    def fail_last(path, target):
+        if path == stage / "pipeline/periods.json":
+            raise OSError("final rename failed")
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", fail_last)
+    with pytest.raises(OSError, match="final rename"):
+        updates.publish(stage)
+    assert all((tmp_path / name).read_text() == "old" for name in paths)
+    assert not list(tmp_path.glob("previous-*"))
+
+
+def test_low_nonzero_volume_is_flagged_for_review():
+    months = periods.year_to("2026-12")
+    counts = dict.fromkeys(months, 10)
+    assert updates.thin(counts, months) == []
+    counts["2026-12"] = 4
+    assert updates.thin(counts, months) == ["2026-12"]
 
 
 def test_no_page_types_in_a_date_that_moves():
@@ -126,11 +171,9 @@ def test_only_the_outcome_window_waits_six_months():
     assert len(periods.police_months("2027-01")) == 36
 
 
-def test_empty_months_fail_even_if_the_median_is_zero(monkeypatch, tmp_path):
-    (tmp_path / "raw").mkdir()
-    monkeypatch.setattr(updates, "ROOT", tmp_path)
-    (tmp_path / "raw/crime.csv").write_text("month\n")
-    assert len(updates.thin("crime.csv", "month", periods.police_months("2026-10"))) == 36
+def test_empty_months_fail_even_if_the_median_is_zero(tmp_path):
+    (tmp_path / "sales.csv").write_text("date,council\n")
+    assert len(updates.missing_months(tmp_path, "sales.csv", periods.police_months("2026-10"))) == 72
 
 
 @pytest.mark.parametrize("fault", ["duplicate", "empty", "unknown ward"])
