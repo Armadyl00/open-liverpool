@@ -133,7 +133,7 @@ function address() {
 // Pages used to live after the # on the web too. Swap such a link for the page's own address.
 function modernise(page, codes, query) {
   if (!ROOT || !location.hash.startsWith("#/")) return;
-  const list = { area: core.areas, ward: core.wards, place: about.names }[page];
+  const list = { area: core?.areas, ward: core?.wards, place: about?.names }[page];
   const found = list?.find((x) => x.c === codes[0] || slug(x.n) === codes[0]);
   let url;
   if (found) url = pageUrl(page, found);
@@ -196,7 +196,8 @@ async function route() {
   if (page === "compare" && new URLSearchParams(query).get("view") === "census") page = "census";
   if (page === "compare" && !codes.length) codes = (new URLSearchParams(query).get("areas") || "").split(",").filter(Boolean);
   try {
-    await ready(place);
+    // Contact must still work when the data fails to load.
+    if (page !== "contact") await ready(place);
     // Two compared streets can be in different boroughs.
     if (page === "census" || (page === "compare" && codes.some((c) => c !== "-" && !areaIn(c))))
       await Promise.all(EVERYWHERE.map(ready));

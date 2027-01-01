@@ -81,6 +81,19 @@ def test_contact_from_sefton_and_after_reload(web, page):
     )
 
 
+@pytest.mark.parametrize("offline", [False, True])
+def test_contact_without_datasets(web, page, offline):
+    page.route("**/data/**", lambda route: route.abort())
+    page.goto((ROOT / "site/index.html").as_uri() + "#/contact" if offline else web + "contact/")
+    expect(page.get_by_role("heading", name="Contact", exact=True)).to_be_visible()
+    expect(page.get_by_role("link", name="contact@openliverpool.org")).to_have_attribute(
+        "href", "mailto:contact@openliverpool.org"
+    )
+    expect(page.get_by_role("link", name="Open an issue on GitHub")).to_have_attribute(
+        "href", "https://github.com/Armadyl00/open-liverpool/issues"
+    )
+
+
 def test_opens_on_the_right_place(web, page):
     page.goto(web + "area/brampton-drive/")
     title = page.locator("title").text_content()
