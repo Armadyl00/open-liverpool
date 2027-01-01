@@ -47,7 +47,7 @@ def test_every_ward_tally_matches_the_police_points(borough):
     older = np.array([periods.add(end, -17) <= r["month"] <= periods.add(end, -6) for r in records])
     asb = np.array([r["type"] == "Anti-social behaviour" for r in records])
     closed = np.array(["no suspect identified" in r["outcome"] for r in records])
-    in_court = np.array(["court" in r["outcome"].lower() for r in records])
+    in_court = np.array([r["outcome"] in ("Awaiting court outcome", "Court result unavailable") for r in records])
     used = np.zeros(len(records), dtype=bool)
 
     def check(built, inside):

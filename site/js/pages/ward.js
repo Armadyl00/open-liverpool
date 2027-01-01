@@ -89,7 +89,7 @@ function ward(code, params) {
     const SENTENCES = {
       young: `${v} of people are aged 15 to 24, compared with ${city} across ${borough.name}.`,
       older: `${v} of people are aged 65 or over, compared with ${city} across ${borough.name}.`,
-      crimes: `${v} of the ${city} crimes police recorded in ${borough.name} from ${WHEN.crimes}.`,
+      crimes: `${v} crimes mapped to this ward. Police assigned ${city} crimes to ${borough.name} over the same period (${WHEN.crimes}). Anonymised map points can cross borough boundaries.`,
       price: `A typical home sold for ${v}, compared with ${city} across ${borough.name}, from ${WHEN.sales}.`,
       resale: `${homesResold(resold(w.x)[1])} sold in ${RESALES[resaleSpan].from} and again in ${RESALES[resaleSpan].to} typically sold for ${riseWords(resold(w.x)[0])}. Across ${borough.name} it was ${riseWords(cityGet(key))}. Inflation over that time was ${RESALES[resaleSpan].inflation}%.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
