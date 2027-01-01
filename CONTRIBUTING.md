@@ -28,3 +28,26 @@ Run `./check data` before editing downloads. It copies the primary checkout’s 
 Use `.venv/bin/python -m pytest tests/test_food.py -x` to stop on the first failure. Use `./check bundle` before direct single-file tests. For a full local run use `./check full`. Install Firefox with Playwright before reproducing a job such as `BROWSER=firefox ./check browser 2/3`.
 
 CI runs browser-independent checks once and splits browser tests across Chromium and Firefox. Use the browser fixture directly or indirectly, deterministic parameter IDs and temporary build directories. The `required` job checks all results. Only documentation changes can skip the test groups.
+
+### Reviewing generated figures
+
+For changes to either borough’s core or facts, run
+`python tests/snapshot.py origin/main --report`. Review the affected metrics and
+geographical codes against the source. The digest covers both old and new values.
+Investigate unexpected differences before recording the reviewed report as
+the `changes` object in `tests/source-audit.json`. Include `source` (official URL),
+`vintage` (release), `sha256` (input digest), and `tests` (a list of pytest functions such
+as `tests/test_roads.py::test_published_road_users`). Supply independent expected
+values from the source so these tests can run without private downloads.
+
+Run `python tests/snapshot.py origin/main` to check the evidence. The required
+static job repeats this against the merge commit’s first parent. A changed
+value, missing field or skipped evidence test fails the check. Recheck against
+current main after integrating other data changes. This check covers core and
+facts only. It does not establish the validity of the source or replace a rebuild.
+
+Area and ward positions are foreign keys. Keep their order stable. If a rebuild
+changes positions, the report also compares the resolved ward of each area,
+postcode destinations and street area indices by geographical code. Review
+any changed destinations and include evidence tests for all other dependent
+assets, including services and flood risk, before approving position changes.
