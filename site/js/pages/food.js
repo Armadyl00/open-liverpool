@@ -174,9 +174,9 @@ function foodTable(box, rows, data) {
       let point = null;
       if (/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(code)) {
         for (const place of [borough, ...EVERYWHERE.filter((p) => p !== borough)]) {
-          const [, other] = await Promise.all([ready(place), OL.load(`${place.path}food`)]);
+          const [otherFacts, other] = await Promise.all([OL.load(`${place.path}facts`), OL.load(`${place.path}food`)]);
           if (!stillHere()) return;
-          if (other.date !== place.facts.city.foodDate || other.locationVersion !== 1)
+          if (other.date !== otherFacts.city.foodDate || other.locationVersion !== 1)
             throw new Error("Postcode locations unavailable");
           if (Object.hasOwn(other.postcodeLocations, code)) {
             point = other.postcodeLocations[code];

@@ -399,8 +399,11 @@ def test_food_nearest_orders_all_ratings_and_keeps_origin_private(visit, council
     expect(page.locator(".food-nearest input")).to_have_value("")
 
 
-@pytest.mark.parametrize("prefix,postcode", [("", "L18JQ"), ("sefton/", "PR84BL")])
-def test_real_food_nearest_matches_independent_haversine(visit, prefix, postcode):
+@pytest.mark.parametrize(
+    "prefix,origin_prefix,postcode",
+    [("", "", "L18JQ"), ("sefton/", "sefton/", "PR84BL"), ("", "sefton/", "PR84BL"), ("sefton/", "", "L18JQ")],
+)
+def test_real_food_nearest_matches_independent_haversine(visit, prefix, origin_prefix, postcode):
     import math
 
     directory = data(prefix + "food")
@@ -413,7 +416,7 @@ def test_real_food_nearest_matches_independent_haversine(visit, prefix, postcode
         x, y = point[:2]
         return math.atan(math.sinh(math.pi * (1 - 2 * (y + oy) / world))), math.radians(360 * (x + ox) / world - 180)
 
-    a, b = latlon(directory["postcodeLocations"][postcode])
+    a, b = latlon(data(origin_prefix + "food")["postcodeLocations"][postcode])
 
     def metres(point):
         c, d = latlon(point)
@@ -426,6 +429,11 @@ def test_real_food_nearest_matches_independent_haversine(visit, prefix, postcode
     values = {int(k): metres(point) for k, point in directory["locations"].items()}
     expected = sorted(values.values())[:20]
     page = visit(f"#/{prefix}food")
+    requests = []
+    page.on("request", lambda request: requests.append((request.url, request.post_data)))
+    if origin_prefix != prefix:
+        for asset in ("core", "about"):
+            page.route(f"**/data/{origin_prefix}{asset}.js", lambda route: route.abort())
     page.get_by_role("combobox", name="Order").select_option("nearest")
     page.get_by_role("textbox", name="Full postcode").fill(postcode)
     page.get_by_role("button", name="Find nearest").click()
@@ -434,6 +442,30 @@ def test_real_food_nearest_matches_independent_haversine(visit, prefix, postcode
     assert len(ids) == 20
     assert [values[k] for k in ids] == pytest.approx(expected, abs=1e-5)
     assert postcode not in page.url
+    assert all(postcode.lower() not in str(item).lower() for item in requests)
+    assert postcode.lower() not in page.evaluate("JSON.stringify([localStorage, sessionStorage, history.state])").lower()
+    if origin_prefix != prefix:
+        assert not any(url.endswith(f"/data/{origin_prefix}{asset}.js") for url, _ in requests for asset in ("core", "about"))
+        for asset in ("food", "facts"):
+            assert any(url.endswith(f"/data/{origin_prefix}{asset}.js") for url, _ in requests)
+
+
+def test_food_nearest_retries_a_required_extract(browser, server):
+    # A network failure is intentional here; unlike visit(), the context does not reject the expected console error.
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.goto(server + "#/food")
+        facts_route = "**/data/sefton/facts.js"
+        page.route(facts_route, lambda route: route.abort())
+        page.get_by_role("combobox", name="Order").select_option("nearest")
+        page.get_by_role("textbox", name="Full postcode").fill("PR84BL")
+        page.get_by_role("button", name="Find nearest").click()
+        expect(page.locator(".food-nearest .cap")).to_contain_text("Postcode locations unavailable")
+        expect(page.locator(".food-distance")).to_have_count(0)
+        page.unroute(facts_route)
+        page.get_by_role("button", name="Find nearest").click()
+        expect(page.locator(".food-nearest .cap")).to_contain_text("Straight-line distance")
+        expect(page.locator(".food-distance")).to_have_count(20)
 
 
 def test_food_audited_source_snapshot():
