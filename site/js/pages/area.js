@@ -126,8 +126,11 @@ function area(code, params) {
   if (!areaOnly) onStreet($(".onstreet"), a, street);
   areaSize($(".around .cap"), a);
 
-  $(".with").addEventListener("click", () => {
-    comparisonNotes = [w === wardOf(a) ? postcode : { ...postcode, a, codeWard: w }, null];
+  $(".with").addEventListener("click", (e) => {
+    if (!ordinaryClick(e)) return;
+    const notes = [w === wardOf(a) ? postcode : { ...postcode, a, codeWard: w }, null];
+    e.preventDefault();
+    go(e.currentTarget.getAttribute("href"), comparisonEntry(notes));
   });
   const phone = innerWidth <= 760;
   const view = {

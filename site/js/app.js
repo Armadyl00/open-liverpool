@@ -116,13 +116,14 @@ function missing() {
 
 // ---------- start ----------
 const isHere = (url) => new URL(url, location.href).href === location.href;
-function go(url) {
-  if (isHere(url)) {
+function go(url, state = null) {
+  if (isHere(url) && !state) {
     history.replaceState(null, "", location.href);
     return route();
   }
-  if (!ROOT) return (location.hash = url);
-  history.pushState(null, "", url);
+  if (!ROOT && !state) return (location.hash = url);
+  // Two postcodes can resolve to the same area URL but be distinct comparisons.
+  history.pushState(state, "", url);
   route();
 }
 // The part of the address that names the page: the path, or what follows the # when there is only one page.
@@ -233,6 +234,8 @@ function draw(page, codes, query) {
     );
     return;
   }
+  // Restore the history entry's private comparison choices before measuring distances.
+  if (page === "compare") restoreComparison();
   // A postcode has its own distances to supermarkets and other services, so work them out before showing the page.
   const near = (page === "area" ? [note] : page === "compare" ? comparisonNotes : []).filter((n) => n?.code && !n.near);
   if (near.length) {
@@ -262,7 +265,19 @@ function draw(page, codes, query) {
   started = true;
 }
 $("#contact-link").href = sectionUrl("contact", "", PLACES.liverpool);
-addEventListener(ROOT ? "popstate" : "hashchange", route);
+// A hash-mode comparison can have two history entries with exactly the same URL.
+// Popstate covers those entries; avoid drawing twice when a hash also changes.
+let poppedUrl;
+addEventListener("popstate", () => {
+  poppedUrl = location.href;
+  route();
+});
+if (!ROOT)
+  addEventListener("hashchange", (event) => {
+    const alreadyRouted = poppedUrl === event.newURL;
+    poppedUrl = null;
+    if (!alreadyRouted) route();
+  });
 // Do not replace the current route with #main when skipping navigation on a keyboard.
 $(".skip").addEventListener("click", (e) => {
   e.preventDefault();
