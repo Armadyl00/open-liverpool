@@ -158,6 +158,11 @@ const lifeMeasure = (sex) => ({
   none: "No reliable figure",
   noMap: true,
 });
+// Recorded events per 1,000 usually resident people (not a victim's probability).
+const residentCrimeRate = ({ crimes, residents }) =>
+  Number.isFinite(crimes) && crimes >= 0 && Number.isFinite(residents) && residents > 0
+    ? Math.round((1000 * crimes) / residents)
+    : null;
 const MEASURES = {
   tax: {
     name: "Estimated average council tax bill",
@@ -302,6 +307,15 @@ const MEASURES = {
     write: number,
     split: [90, 200],
     legend: ["Under 90", "90 to 200", "Over 200"],
+  },
+  crimeRate: {
+    name: "Crimes per 1,000 residents",
+    unit: "Crimes per 1,000 residents",
+    source: `Merseyside Police, ${WHEN.crimes}, and ONS mid-year population estimates`,
+    value: (x) => residentCrimeRate(x.x),
+    city: () => residentCrimeRate(facts.city),
+    write: number,
+    none: "Unavailable",
   },
   crime: {
     name: "Crimes closed with no suspect",
@@ -617,6 +631,7 @@ const COMPARED = [
   "giga",
   "flood",
   "crimes",
+  "crimeRate",
   "crime",
   "hurt",
   "market",
