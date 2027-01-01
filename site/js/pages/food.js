@@ -90,7 +90,7 @@ function foodTable(box, rows, data) {
   // Search only the public labels, with punctuation and accents folded. Free text stays out of the URL.
   const normal = (s) => plain(s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
   const wardName = (s) => core.wards[s[6]]?.n || "";
-  const search = rows.map((s) => [s[0], s[7] || "", wardName(s), (s[8] || []).join(" ")].map(normal));
+  const search = rows.map((s) => [s[0], s[7] || "", wardName(s), (s[8] || []).join(" "), String(s[3])].map(normal));
   const streets = new Set(search.map(([, street]) => street).filter(Boolean));
   const name = (a, b) => a[0].localeCompare(b[0], "en-GB") || a[3] - b[3];
   function order(a, b) {
