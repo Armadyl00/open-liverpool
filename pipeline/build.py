@@ -23,6 +23,7 @@ import numpy as np
 import osmium
 import output_areas
 import periods
+import releases
 import shapely
 from places import HERE, each
 from shapely import STRtree
@@ -366,7 +367,7 @@ def age_profile(row):
 def house_ages(codes):
     out = {}
     with zipfile.ZipFile(RAW / "built.zip") as z:
-        name = next(n for n in z.namelist() if n.endswith("2026_03_31.csv"))
+        name = releases.member(z, "built.zip")
         for r in csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig")):
             if r["band"] == "All" and (r["ecode"] == CITY or r["ecode"] in codes):
                 if r["ecode"] in out:

@@ -94,3 +94,9 @@ Then run the tests. If a fixed total fails, recount it from the source before ch
 - **Speeches:** run `pipeline/hansard.py`. It writes new speeches that name one of our places to `raw/mentions_to_check.csv`. Read each one, delete those about something else and add the rest to `pipeline/mentions.csv`. Then move the last date in `CHECKED` in `council.py`.
 
 Then run `fetch.py` and `council.py`.
+
+### Housing stock and GP releases
+
+The read-only update check compares the publication links and SHA-256 of both VOA archives and both NHS archives with the reviewed releases in `pipeline/releases.py`. A changed archive needs review even when the reporting date is unchanged. Check [VOA tables 1.1 and 4.1](https://www.gov.uk/government/statistics/council-tax-stock-of-properties-2026), the [patient extract](https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/december-2026) and [practice-level workforce file](https://digital.nhs.uk/data-and-information/publications/statistical/general-and-personal-medical-services/30-november-2026) separately.
+
+Keep the previous raw files and manifest together. In a private copy, move aside only the affected ZIP or joined `gps.csv`. Legacy GP receipts lack the two input hashes and require a fresh join. Review the dated members, patient extract dates, practice counts and intersection before updating URLs, digests, periods, coverage and public source labels. Refetch and compare the resulting figures before accepting the replacement. Discard the copy on failure.
