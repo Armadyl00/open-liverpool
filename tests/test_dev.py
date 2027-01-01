@@ -17,6 +17,7 @@ from check_cache import pytest_run  # noqa: E402
         ({"README.md", "docs/map.png"}, False, ""),
         ({"DATA-LICENCES.md"}, False, "test_offline_licences"),
         ({"site/js/pages/sources.js"}, False, "test_limits_open_by_topic"),
+        ({"site/js/csv-metadata.js"}, False, "test_download_csv_metadata"),
         ({"site/js/pages/home.js"}, False, "test_tapping_the_map_on_a_phone"),
         ({"site/js/app.js"}, False, "test_back_returns_to_the_same_place"),
         ({"site/style.css"}, False, "smoke"),

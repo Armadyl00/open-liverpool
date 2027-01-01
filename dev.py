@@ -177,6 +177,7 @@ FOCUS = {
     "map": "test_every_map_key or test_schools_on_the_map or test_tapping_the_map_on_a_phone",
     "home": "test_choosing_the_years_to_compare or test_tapping_the_map_on_a_phone",
     "sources": "test_limits_open_by_topic or test_download",
+    "csv-metadata": "test_download_csv_metadata",
     "area": "test_street_areas_say_what_deprivation_is_compared_with or test_an_area_with_few_sales",
     "app": "test_back_returns_to_the_same_place",
     "charts": "test_choosing_the_years_to_compare or test_a_small_price_change",

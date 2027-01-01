@@ -194,6 +194,8 @@ function sources() {
     <h2>Download the figures</h2>
     <p class="cap">The Post Office distance column in both CSVs is for non-commercial use only.</p>
     <p><button class="btn csv">Download all ${core.areas.length} ${borough.name} areas (CSV)</button> <button class="btn csv-wards">Download all ${core.wards.length} ${borough.name} wards (CSV)</button></p>
+    <p><button class="btn csv-metadata">Download the CSV data dictionary (JSON)</button></p>
+    <p class="cap">Column definitions, units, periods, sources and reuse terms for both CSVs.</p>
     <p class="cap">The area CSV includes household counts from the 27 March 2011 Census (ONS KS404EW for cars and KS402EW for tenure). Blank 2011 cells mark split boundaries.</p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
     <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. Opening a result loads the page or map for that area or street, so the web host can see which one you opened. If you open or refresh a link to a topic, filter or comparison, it can see that link too. There are no cookies or adverts. The public site is hosted by Cloudflare, which ${link("https://www.cloudflare.com/privacypolicy/", "handles visitors’ IP addresses")} to deliver and protect it. ${link("https://www.cloudflare.com/web-analytics/", "Cloudflare Web Analytics")} counts visits and page speed without cookies.</p></div>`;
@@ -211,6 +213,11 @@ function sources() {
   const suffix = borough.path && `-${borough.path.slice(0, -1)}`;
   $(".csv").addEventListener("click", () => download(core.areas, COLUMNS, `open-liverpool${suffix}.csv`));
   $(".csv-wards").addEventListener("click", () => download(core.wards, WARD_COLUMNS, `open-liverpool${suffix}-wards.csv`));
+  $(".csv-metadata").addEventListener("click", () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(csvMetadata(suffix), null, 2)], { type: "application/json" }));
+    save(url, `open-liverpool${suffix}-data-dictionary.json`);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  });
   return `Sources and limits for ${borough.name} | Open Liverpool`;
 }
 
