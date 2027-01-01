@@ -18,35 +18,55 @@ import fetch
 ENERGY_FILES = tuple(f"{kind}_{part}.xlsx" for kind in ("electricity", "gas") for part in ("areas", "councils", "bills"))
 
 
-def verified_receipt(name, log):
+def verified_receipt(name, log, raw=None):
     """Never compare a source against an unverified or modified local input."""
-    path = fetch.RAW / name
+    path = (fetch.RAW if raw is None else raw) / name
     if not path.is_file():
         raise ValueError(f"{name}: original cache missing")
     fetch.verify_cache(path, log)
     return log[name]
 
 
-def annual_sales(log):
-    """A changed strong ETag identifies a source representation to review, not a changed local median."""
-    entry = verified_receipt("sales.csv", log)
-    versions = entry.get("annual_sources")
-    if not isinstance(versions, dict):
-        raise ValueError(
-            "sales.csv: no original annual GET version receipts; review/re-fetch once, do not stamp the current versions"
-        )
-    if set(versions) != {str(year) for year in fetch.PRICE_YEARS}:
-        raise ValueError("sales.csv: annual receipt years disagree with requested history; review required")
+def annual_tags(versions):
+    """Require an original strong validator for every annual representation."""
+    if not isinstance(versions, dict) or set(versions) != {str(year) for year in fetch.PRICE_YEARS}:
+        raise ValueError("sales.csv: missing original annual GET version receipts; review/re-fetch once")
+    tags = {}
     for year in fetch.PRICE_YEARS:
-        name = f"Land Registry {year}"
-        url = fetch.PRICES.format(year)
+        source = versions[str(year)]
+        tag = fetch.strong_etag({"ETag": source.get("etag") or ""})
+        if source.get("url") != fetch.PRICES.format(year) or tag is None:
+            raise ValueError(f"Land Registry {year}: no matching original strong ETag receipt")
+        tags[year] = tag
+    return tags
+
+
+def cached_sales_tags(raw, log):
+    """Accept both original cache manifest and exact standalone HMLR receipt schemas."""
+    entry = verified_receipt("sales.csv", log, raw)
+    versions = entry.get("annual_sources")
+    if versions is None:
+        # A sales-only rebuild records its GET receipts separately. The entry
+        # must describe the same bytes as the verified private cache.
         try:
-            receipt = versions[str(year)]
-            before = fetch.strong_etag({"ETag": receipt.get("etag") or ""})
-            if receipt.get("url") != url or before is None:
-                raise ValueError("no matching original strong ETag receipt")
+            receipt = json.loads((raw / "sales-source-receipt.json").read_text(encoding="utf-8"))
+            if receipt.get("fetched") and all(receipt["sales.csv"].get(k) == entry[k] for k in ("sha256", "bytes")):
+                versions = receipt["annual"]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+    return annual_tags(versions)
+
+
+def compare_sales(raw, log):
+    """Compare all original strong validators without changing any local input."""
+    original = cached_sales_tags(raw, log)
+    for year, before in original.items():
+        try:
             response = fetch.requests.head(
-                url, timeout=30, headers=fetch.HEADERS | {"Accept-Encoding": "identity"}, allow_redirects=True
+                fetch.PRICES.format(year),
+                timeout=30,
+                headers=fetch.HEADERS | {"Accept-Encoding": "identity"},
+                allow_redirects=True,
             )
             response.raise_for_status()
             if response.status_code != 200:
@@ -54,6 +74,18 @@ def annual_sales(log):
             after = fetch.strong_etag(response.headers)
             if after is None:
                 raise ValueError("current response lacks a strong ETag")
+            yield year, before, after, None
+        except Exception as error:
+            yield year, before, None, f"{type(error).__name__}: {str(error)[:150]}"
+
+
+def annual_sales(log):
+    """A changed strong ETag identifies a source representation to review, not a changed local median."""
+    for year, before, after, error in compare_sales(fetch.RAW, log):
+        name = f"Land Registry {year}"
+        if error:
+            yield name, "not checked", error
+        else:
             yield (
                 name,
                 "same version" if before == after else "review",
@@ -61,8 +93,26 @@ def annual_sales(log):
                 if before == after
                 else "Annual file version changed; review even if sales quarter is unchanged",
             )
-        except Exception as error:
-            yield name, "not checked", f"{type(error).__name__}: {str(error)[:150]}"
+
+
+def sales_refresh_tags(raw):
+    """Return all expected GET tags only after a complete, verified changed-source check."""
+    log = json.loads((raw / "manifest.json").read_text(encoding="utf-8"))
+    compared = list(compare_sales(raw, log))
+    unknown = [f"Land Registry {year}: {error}" for year, _, _, error in compared if error]
+    if unknown:
+        raise ValueError("Sales source versions not checked; no update: " + "; ".join(unknown))
+    if any(before != after for _, before, after, _ in compared):
+        return {year: after for year, _, after, _ in compared}
+    return None
+
+
+def verify_refreshed_sales(raw, expected):
+    """A release changing between HEAD and GET is not the checked source set."""
+    log = json.loads((raw / "manifest.json").read_text(encoding="utf-8"))
+    entry = verified_receipt("sales.csv", log, raw)
+    if annual_tags(entry.get("annual_sources")) != expected:
+        raise ValueError("Annual sales source changed during download; retry the update")
 
 
 def energy_bytes(name, log):

@@ -26,6 +26,7 @@ import fetch
 import periods
 import school_register
 import shapely
+import source_revisions
 from periods import add
 from places import PLACES
 
@@ -475,6 +476,14 @@ def apply():
     }
     # School sites and capacity can change independently of the annual pupil census.
     stale = ["schools.csv", "cpi.json", *(file for k, file in files.items() if now[k] != periods.NOW[k])]
+    # The latest quarter may be unchanged even when Land Registry revises past sales.
+    # Check original annual GET receipts before touching the staged cache.
+    sales_tags = None
+    if now["sales"] == periods.NOW["sales"]:
+        sales_tags = source_revisions.sales_refresh_tags(ROOT / "raw")
+        if sales_tags is not None:
+            stale.append("sales.csv")
+            print("Annual Land Registry sources changed; rebuilding the complete sales history")
     # Each subprocess resolves its inputs relative to its own pipeline directory.
     # Keep the working snapshot untouched until all six stages have succeeded.
     with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
@@ -483,12 +492,18 @@ def apply():
             shutil.copytree(ROOT / folder, stage / folder)
         for name in stale:
             (stage / "raw" / name).unlink(missing_ok=True)
+        if "sales.csv" in stale:
+            # A newly fetched cache has its own manifest; an older standalone
+            # receipt cannot identify the new bytes, even if local rows coincide.
+            (stage / "raw/sales-source-receipt.json").unlink(missing_ok=True)
         (stage / "pipeline/periods.json").write_text(json.dumps(now) + "\n", encoding="utf-8")
         steps = ("fetch.py", "fetch.py --refresh-food", "build.py", "facts.py", "about.py", "council.py")
         for step in steps:
             print(step, flush=True)
             subprocess.run([sys.executable, *f"pipeline/{step}".split()], cwd=stage, check=True)
             if step == "fetch.py":
+                if sales_tags is not None:
+                    source_revisions.verify_refreshed_sales(stage / "raw", sales_tags)
                 check_whole(now, stage)
         publish(stage)
     for k, v in now.items():

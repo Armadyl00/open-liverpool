@@ -319,3 +319,92 @@ def test_energy_check_detects_each_source_independently(monkeypatch, changed):
     for label, name, _ in ENERGY_CHECKS:
         used, newest = updates.CHECKS[label]()
         assert (used != newest) == (name == changed)
+
+
+@pytest.mark.parametrize(
+    "outcome", ["same", "changed", "standalone", "unknown", "legacy", "race", "failed_fetch", "bad_cache", "weak_head"]
+)
+def test_apply_same_quarter_sales_revision(monkeypatch, tmp_path, outcome):
+    from types import SimpleNamespace
+
+    import fetch
+
+    for directory in ("raw", "site/data", "site/js", "pipeline"):
+        (tmp_path / directory).mkdir(parents=True)
+    raw = tmp_path / "raw"
+    sales = raw / "sales.csv"
+    sales.write_text("old complete sales")
+    (raw / "crime.csv").write_text("unchanged crime")
+    (raw / "cpi.json").write_text("old CPI")
+    dates = tmp_path / "pipeline/periods.json"
+    dates.write_text(json.dumps(periods.NOW))
+    (tmp_path / "site/js/dates.js").write_text("old")
+    (tmp_path / "site/data/core.js").write_text("old")
+    years = [2013, 2026]
+    annual = {str(y): {"url": fetch.PRICES.format(y), "etag": '"old"'} for y in years}
+    entry = {"fetched": "2026-12-30", **fetch.fingerprint(sales)}
+    if outcome not in {"legacy", "standalone"}:
+        entry["annual_sources"] = annual
+    (raw / "manifest.json").write_text(json.dumps({"sales.csv": entry}))
+    if outcome == "standalone":
+        (raw / "sales-source-receipt.json").write_text(
+            json.dumps({"fetched": "2026-12-30", "annual": annual, "sales.csv": fetch.fingerprint(sales)})
+        )
+    if outcome == "bad_cache":
+        sales.write_text("damaged sales")
+
+    def snapshot():
+        return {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    before = snapshot()
+    calls = []
+    refreshed = outcome in {"changed", "standalone", "race", "failed_fetch", "unknown", "weak_head"}
+
+    def head(url, **kwargs):
+        calls.append(url)
+        year = next(y for y in years if url == fetch.PRICES.format(y))
+        if outcome == "unknown" and year == 2026:
+            raise OSError("offline")
+        tag = '"new"' if refreshed and year == 2013 else '"old"'
+        if outcome == "weak_head" and year == 2026:
+            tag = 'W/"weak"'
+        return SimpleNamespace(status_code=200, headers={"ETag": tag}, raise_for_status=lambda: None)
+
+    def run(command, cwd, **_):
+        if command[0] == "git":
+            return SimpleNamespace(stdout=b"")
+        step = command[1].split("/")[-1]
+        if step == "fetch.py" and len(command) == 2:
+            staged = cwd / "raw" / "sales.csv"
+            assert not (cwd / "raw" / "cpi.json").exists()
+            assert (cwd / "raw" / "crime.csv").read_text() == "unchanged crime"
+            assert staged.exists() == (not refreshed)
+            if refreshed:
+                assert not (cwd / "raw" / "sales-source-receipt.json").exists()
+                if outcome == "failed_fetch":
+                    raise OSError("failed download")
+                staged.write_text("new complete sales")
+                tags = {k: dict(v) for k, v in annual.items()}
+                tags["2013"]["etag"] = '"raced"' if outcome == "race" else '"new"'
+                new_entry = {"fetched": "2027-01-01", **fetch.fingerprint(staged), "annual_sources": tags}
+                (cwd / "raw" / "manifest.json").write_text(json.dumps({"sales.csv": new_entry}))
+
+    monkeypatch.setattr(updates, "ROOT", tmp_path)
+    monkeypatch.setattr(fetch, "RAW", raw)
+    monkeypatch.setattr(fetch, "PRICE_YEARS", years)
+    monkeypatch.setattr(fetch.requests, "head", head)
+    monkeypatch.setattr(updates.subprocess, "run", run)
+    monkeypatch.setattr(updates, "check_whole", lambda *args: None)
+    monkeypatch.setattr(updates, "latest_sales", lambda: periods.NOW["sales"])
+    monkeypatch.setattr(updates, "latest_police", lambda stops=False: periods.NOW["stops" if stops else "crimes"])
+    monkeypatch.setattr(updates, "latest_claims", lambda: periods.NOW["claims"])
+    monkeypatch.setattr(updates, "inflation", lambda sales: [1, 2, 3])
+    if outcome in {"same", "changed", "standalone"}:
+        updates.apply()
+        assert sales.read_text() == ("new complete sales" if refreshed else "old complete sales")
+        assert len(calls) == 2
+        assert json.loads(dates.read_text())["sales"] == periods.NOW["sales"]
+    else:
+        with pytest.raises((ValueError, OSError)):
+            updates.apply()
+        assert snapshot() == before
