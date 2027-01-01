@@ -220,13 +220,17 @@ def test_the_unrated_list_includes_sefton(visit):
     expect(page.locator("main")).to_contain_text(re.compile(r"Food businesses not rated yet.*Sefton\s*5%", re.S))
 
 
-def test_wards_without_a_population_estimate_show_no_rate(visit):
-    assert not any(w["residents"] for w in facts["wards"]), "ONS now has estimates: say so on the sources page"
-    assert all(a["residents"] for a in facts["areas"]) and city["residents"] == sum(a["residents"] for a in facts["areas"])
-    for path in (f"ward/{wards[0]['c']}?show=crimes", "place/southport"):
-        page = visit(f"#/sefton/{path}")
-        expect(page.locator(".like")).to_contain_text("Police recorded")
-        assert "per 1,000 residents" not in page.locator("main").inner_text()
+def test_sefton_ward_population_and_crime_rate(visit):
+    ward = next(w for w in wards if w["n"] == "Ainsdale")
+    page = visit(f"#/sefton/ward/{ward['c']}?show=crimes", width=390)
+    expect(page.locator(".like")).to_contain_text("45 per 1,000 residents in mid-2025")
+    expect(page.locator(".figures")).to_contain_text("12,900 residents")
+    expect(page.locator(".figures")).to_contain_text("287,583 residents")
+    expect(page.locator(".map canvas").first).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page = visit("#/sefton/place/southport")
+    expect(page.locator(".like")).to_contain_text("Crimes per 1,000 residents in mid-2025")
+    expect(page.locator(".figures")).to_contain_text("Crimes per 1,000 residents in mid-2025")
 
 
 def test_a_sefton_postcode_gets_its_own_distances(visit):
@@ -245,7 +249,11 @@ def test_sefton_downloads(visit):
         table = list(csv.DictReader(got.value.path().read_text(encoding="utf-8").splitlines()))
         assert len(table) == rows and got.value.suggested_filename == f"open-liverpool-{file}.csv"
         assert not any(v in ("undefined", "null") for r in table for v in r.values())
-    assert {r["residents_mid_year_estimate"] for r in table} == {""}, "no estimate for the new wards"
+    assert {r["residents_estimate_year"] for r in table} == {"2025"}
+    assert {r["ward_code"]: int(r["residents_mid_year_estimate"]) for r in table} == {
+        w["c"]: x["residents"] for w, x in zip(wards, facts["wards"], strict=True)
+    }
+    assert "ONS has no estimates" not in page.locator("main").inner_text()
 
 
 @pytest.mark.parametrize(

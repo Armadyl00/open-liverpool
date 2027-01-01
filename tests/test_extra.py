@@ -66,8 +66,18 @@ def test_each_school_has_its_latest_inspection():
         "Inspection start date of latest OEIF graded inspection",
         "Date of latest ungraded inspection",
     ]
-    assert sorted(rows) == sorted(s["urn"] for s in SCHOOLS)  # every school in Ofsted's file, once
+    register = {r["URN"]: r for r in raw("schools.csv") if r["council"] == "Liverpool"}
+    mainstream = {
+        urn
+        for urn, r in register.items()
+        if r["PhaseOfEducation (name)"] in ("Primary", "Secondary", "All-through")
+        and r["EstablishmentTypeGroup (name)"] in ("Academies", "Free Schools", "Local authority maintained schools")
+    }
+    assert sorted((rows.keys() & register.keys()) | mainstream) == sorted(s["urn"] for s in SCHOOLS)
     for s in SCHOOLS:
+        if s["urn"] not in rows:
+            assert s["ofsted"] is None
+            continue
         r, o = rows[s["urn"]], s["ofsted"]
         if not o:
             assert not any(r[k] for k in dates), s["n"]
@@ -174,6 +184,26 @@ def test_front_page_figures(visit):
         expect(page.locator(".index a", has_text=name)).to_contain_text(said)
 
 
-def test_school_list_says_spare_places(visit):
+def test_school_cohorts(visit):
     page = visit("#/?show=schools")
-    expect(page.locator(".lists")).to_contain_text("Most spare places")
+    expect(page.locator(".lists")).to_contain_text("Most unfilled places in May 2025")
+    expect(page.locator(".headline")).to_contain_text("34.3%")
+    page.get_by_role("button", name="Show all 142 schools").click()
+    row = page.locator("tr").filter(has_text="Matthew Arnold Primary")
+    expect(row).to_contain_text("51.1%")
+    expect(row).to_contain_text("141 of 276")
+    expect(row).to_contain_text("204 / 210")
+    expect(page.locator("tr").filter(has_text="Holly Lodge Girls")).to_contain_text("986 / 1,200")
+
+
+@pytest.mark.parametrize("route", ["area", "ward"])
+def test_school_roll_on_mobile(visit, route):
+    school = next(s for s in facts["schools"] if s["urn"] == "104557")
+    ward = school["w"]
+    code = core["wards"][ward]["c"] if route == "ward" else next(a["c"] for a in core["areas"] if a["w"] == ward)
+    page = visit(f"#/{route}/{code}?show=schools", width=360)
+    row = page.locator("tr").filter(has_text="Matthew Arnold Primary").last
+    expect(row).to_contain_text("51.1%")
+    row.locator("summary").click()
+    expect(row).to_contain_text("141 of 218")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

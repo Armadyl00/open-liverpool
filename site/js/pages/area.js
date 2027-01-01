@@ -15,10 +15,14 @@ function area(code, params) {
   const own = (k) => DISTANCES.includes(k) && postcode?.near?.[k]; // measured from the postcode, not typical of the area
   const atRisk = (k) => k === "flood" && postcode?.risk; // the postcode's own risk, not the area's
   const figure = (k) => (own(k) ? postcode.near[k][0][1] : get(place(k), k));
-  const known = (k) => (lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null);
+  const requested = params.get("show");
+  const known = (k) => {
+    if (k === "schools" && requested === k) return true; // keep the Local tab even if the ward has no schools listed
+    return lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null;
+  };
   const keysOf = (p) => PARTS[p][1].filter(known);
   const keys = Object.keys(PARTS).flatMap(keysOf);
-  let key = keys.includes(params.get("show")) ? params.get("show") : "alone";
+  let key = keys.includes(requested) ? requested : "alone";
   let part = partOf(key);
   let shaded = false;
   const byWard = () => lists[key] || MEASURES[key].ward; // so there is nothing to show for the areas around it
@@ -28,7 +32,6 @@ function area(code, params) {
   const locationText = postcode
     ? `Includes ${spaced(postcode.code)} · ${wardLink}`
     : `${a.n === street ? "Local area" : esc(areaName(a))} · ${wardLink}`;
-  const requested = params.get("show");
   const unavailable = requested && key !== requested && Object.hasOwn(MEASURES, requested);
 
   const NAMES = {
@@ -83,7 +86,7 @@ function area(code, params) {
       <td class="city">${k === "stops" ? `${number(city)} in a typical ward` : k === "hurt" ? `${city} in a typical area` : average ? `${city.toFixed(1)} ${average[1]}` : show(k, city)}</td>`;
   }
   const row = (k) => `<tr data-key="${k}"><th scope="row"><button>${name(k)}</button></th>
-    <td class="here">${lists[k] ? lists[k].length : atRisk(k) ? `${floodLevel(postcode.risk)} risk` : show(k, figure(k))}</td>${meter(k)}</tr>`;
+    <td class="here">${lists[k] ? lists[k].length || "None listed" : atRisk(k) ? `${floodLevel(postcode.risk)} risk` : show(k, figure(k))}</td>${meter(k)}</tr>`;
 
   header("area", postcode ? spaced(postcode.code) : areaOnly ? "" : street);
   main.innerHTML = `<div class="hero">
@@ -167,7 +170,7 @@ function area(code, params) {
     });
     $(".detail").hidden = CHARTED.includes(key);
     placeDetail();
-    const then = THEN[key] !== undefined && facts.then[i] ? facts.then[i][THEN[key]] : null;
+    const then = HISTORY_BASE[key] ? a.x.census2011 : null;
     if (!CHARTED.includes(key))
       $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ward: w, postcode, ...lists })}
       <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
@@ -349,9 +352,14 @@ const usualCrime = ({ outcomeTypes, outcomeCrimes }) =>
   Math.round(sum(outcomeTypes.map(([kind, all]) => all * facts.city.outcomeTypes[kind][2])) / outcomeCrimes);
 function shareOfHomes(a, { key, then }) {
   const v = get(a, key);
-  return `<h2>${show(key, v)} of homes ${MEASURES[key].house}</h2>${terrace(v, 25, then === null ? "" : "2021")}${
-    then === null ? "" : terrace(then, 25, `2011 <b>${show(key, then)}</b>`)
-  }`;
+  const heading = `<h2>${HISTORY_BASE[key] ? tenth(v) : show(key, v)} of homes ${MEASURES[key].house}</h2>`;
+  const base = HISTORY_BASE[key];
+  if (!base) return heading + terrace(v, 25);
+  const current = terrace(v, 25, `2021 · ${number(a.x.census[base])} households`);
+  if (!then)
+    return heading + current + '<p class="cap">The 2011 area was split, so there’s no comparable figure for this boundary.</p>';
+  const previous = (100 * then[key]) / then[base];
+  return heading + current + terrace(previous, 25, `2011 <b>${tenth(previous)}</b> · ${number(then[base])} households`);
 }
 function energyDetail(key, x) {
   const [used, meters] = x[key];

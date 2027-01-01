@@ -16,7 +16,7 @@ function sources() {
       <li>A ward page lists every small area with homes in that ward, using the same ONS lookup. “Partly in this ward” means some of its homes are matched to another ward. The lookup puts each Census output area in one ward, so edges are approximate.</li>
       <li>The council’s ${link(borough.profiles, "ward profiles")} ${borough.profilesNote}</li>
       <li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li>
-      <li>2011 figures appear only where the area has the same boundary and a similar number of households, so rebuilt places don’t look like change.</li>
+      <li>We compare the same land in both censuses. Where whole 2011 areas merged, we add their counts before calculating percentages. We leave 2011 blank where an area split. Household numbers can change even when boundaries stay the same. Each percentage uses the household total for that question.</li>
     </ul>
     <div class="limits">
     <details class="more"><summary>Ages, who shares a home, ethnic group and religion</summary>
@@ -67,7 +67,7 @@ function sources() {
     <p>Police move each crime to a nearby point on the map to protect people, so some fall in the wrong area. Many crimes with a known suspect also end without a charge. We count anti-social behaviour separately, as it has no recorded result. Each area shows the number of crimes behind its share. The lists of highest and lowest leave out areas with fewer than 50. The share with no suspect depends a lot on the kinds of crime in an area: thefts are rarely solved and drug crimes usually come with a suspect. To allow for that, each area also shows the share its own mix of crimes would give at ${borough.name}’s average for each kind. “Court outcome listed” means the public outcome mentions court, including pending or unpublished results. It does not show how many people were convicted.</p>
     <p>A police map label such as “on or near” a street cannot give a reliable street total. We show crimes for areas and wards only. Areas use the police area code. Wards use the published map points and the ward boundaries of December 2026, whatever the police area code. ${number(facts.city.crimesOutsideWards)} crime records count towards ${borough.region} and their small area but have a map point outside ${borough.name}’s wards. ${number(facts.city.crimesFromNextDoor)} with an area code in a neighbouring borough have a map point inside them, so they count in the ward only. The ward totals won’t add up to the total for ${borough.region}. We use Merseyside Police’s records only, so the few crimes here that other forces recorded aren’t counted.</p>
     <p>Crime and anti-social behaviour totals cover ${WHEN.crimes}. The yearly and monthly counts go back three years and leave out anti-social behaviour. Outcomes cover ${WHEN.outcomes} so each case has at least six months to progress. Results may still change.</p>
-    <p>Crimes per 1,000 residents use the ONS estimate of how many people lived in each place in mid-${facts.city.residentsYear}. ${borough.residents || ""}ONS describes its ward and small area estimates as official statistics in development, so they may be revised. In places many people visit or work in, such as ${borough.busy}, the rate is high partly because crimes against them are counted while only residents are in the population. It isn’t a visitor’s or a resident’s chance of being a victim.</p>
+    <p>Crimes per 1,000 residents use the ONS estimate of how many people lived in each place in mid-${facts.city.residentsYear}. ONS describes its ward and small area estimates as official statistics in development, so they may be revised. In places many people visit or work in, such as ${borough.busy}, the rate is high partly because crimes against them are counted while only residents are in the population. It isn’t a visitor’s or a resident’s chance of being a victim.</p>
     </details>
     <details class="more"><summary>Stop and search</summary>
     <p>Stop and search results are what police recorded at the time. “No further action” doesn’t say whether anything was found. Figures count searches, not people. Police move each location to a nearby map point. We count the points inside each official ward, so searches close to a boundary can land in the ward next door. A percentage from only a few searches can change a lot from year to year. We leave out ${number(facts.city.stopsNowhere)} Merseyside searches with no location, as we can’t tell which were in ${borough.name}.</p>
@@ -84,12 +84,14 @@ function sources() {
     <details class="more"><summary>Road injuries</summary>
     <p>These are people hurt in collisions on public roads that police recorded, published by the Department for Transport. Many minor injuries are never reported. Someone counts as killed if they died within 30 days. Police judged how serious each injury was, and serious ranges from a broken bone to a life-changing injury.</p>
     <p>Many areas and wards meet in the middle of a main road. We count everyone hurt inside an area or within 20 metres of its edge, so someone hurt on a boundary road counts on both sides. The ${borough.name} total counts each person once, so don’t add areas or wards together.</p>
-    <p>${number(facts.city.hurtNearSchool)} of the ${number(facts.city.hurt)} people were hurt within 200 metres of a state primary or secondary school, in a straight line. That covers every hour of every day, and doesn’t mean they were pupils or that the school had anything to do with it. A person’s age isn’t always recorded, so the number of children is a minimum.</p>
+    <p>${number(facts.city.hurtNearSchool)} of the ${number(facts.city.hurt)} people were hurt within 200 metres of an open state primary, secondary or all-through school, measured in a straight line from its registered point. We use the ${day(facts.city.schoolDate)} register, including neighbouring districts and schools without pupil data. Each casualty counts once in the borough total, even near several schools. That covers every hour of every day, and doesn’t mean they were pupils or that the school had anything to do with it. A person’s age isn’t always recorded, so the number of children is a minimum.</p>
     <p>The figures aren’t adjusted for traffic, so they can’t say how risky a road is.</p>
     </details>
     <details class="more"><summary>Schools</summary>
     <p>School distances use straight lines from postcode centres to open state primary and secondary schools, including all-through schools and neighbouring districts. Areas and wards show the median postcode distance. Catchments, admission chances and vacancies can’t be inferred from distance.</p>
-    <p>Independent schools are listed separately. Free school meal figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. ${borough.lacking.schools}A school’s official number of places can be out of date, so some have more pupils than places.</p>
+    <p>Independent schools are listed separately. Free school meal figures cover state primary, secondary and all-through schools, not special schools, nurseries, pupil referral units, colleges or private schools. The census matches ${facts.schools.length} of ${facts.schools.length + facts.otherSchools.filter((s) => ["Primary", "Secondary", "All-through"].includes(s.k)).length} open mainstream schools. We match the January 2026 census to the open register by school identifier and education authority. We divide the number eligible by all pupils at those schools. Eligibility includes transitional protection but excludes universal infant meals alone. Performance tables use a different pupil group. Eligibility extended to all Universal Credit households at the start of the 2026/27 school year.</p>
+    <p>Across all ${facts.city.censusSchools} state-funded primary and secondary records in the January census, including sixth-form institutions and schools whose identifiers have changed, ${number(facts.city.censusEligible)} of ${number(facts.city.censusPupils)} pupils were eligible (${tenth((100 * facts.city.censusEligible) / facts.city.censusPupils)}).</p>
+    <p>May 2025 capacity and roll cover reception upwards, including sixth forms and excluding nursery places. Unfilled places are the difference where capacity exceeds roll, not vacancies for admission. ${facts.schools.filter((s) => s.capacity).length} of ${facts.schools.length} schools match by school identifier. Register capacity is a separate figure from the later school register.</p>
     </details>
     <details class="more"><summary>Nearest supermarket</summary>
     <p>Geolytix lists the shops of the main grocery chains. We use the ones bigger than 280 square metres (3,013 square feet), the size above which Sunday opening hours are limited. That includes frozen food shops such as Iceland. It leaves out small branches such as Tesco Express, independent shops, market stalls, and warehouses that need a membership. An area with good local grocers can look worse served than it is.</p>
@@ -109,7 +111,7 @@ function sources() {
     </details>
     <details class="more"><summary>Ofsted results</summary>
     <p>Ofsted’s list covers state schools, including special schools, nursery schools and alternative provision, which is for pupils who can’t be at a mainstream school. Private schools, colleges and childcare aren’t on it.</p>
-    <p>We show each school’s latest result in Ofsted’s own words and don’t rank schools or turn results into a score. Since November 2025 Ofsted has graded several parts of a school separately, on a scale from “urgent improvement” to “exceptional”. Before that it used “inadequate” to “outstanding”, and until September 2024 it also gave one overall grade. “Remains good” and “standards maintained” come from shorter visits, which didn’t give new grades. The older and newer scales can’t be compared, and an old result may not describe the school today. Some results come from before a school became an academy or changed trust, and we say so. Ofsted explains the <a href="https://www.gov.uk/guidance/understanding-ofsted-report-cards-and-grades">new grades</a>.</p>
+    <p>New schools can appear on the register before Ofsted lists them. We match inspections by school identifier and show each school’s latest result in Ofsted’s own words and don’t rank schools or turn results into a score. Since November 2025 Ofsted has graded several parts of a school separately, on a scale from “urgent improvement” to “exceptional”. Before that it used “inadequate” to “outstanding”, and until September 2024 it also gave one overall grade. “Remains good” and “standards maintained” come from shorter visits, which didn’t give new grades. The older and newer scales can’t be compared, and an old result may not describe the school today. Some results come from before a school became an academy or changed trust, and we say so. Ofsted explains the <a href="https://www.gov.uk/guidance/understanding-ofsted-report-cards-and-grades">new grades</a>.</p>
     </details>
     <details class="more"><summary>Patients per GP</summary>
     <p>Patients per GP divides registered patients by full-time GP posts of 37.5 hours a week. It leaves out GPs in training and most short-term locums, and doesn’t count nurses, pharmacists or other staff. Some people registered here live outside ${borough.region} or have moved away. A surgery gets its own figure only if it reported hours for all its GPs and they add up to at least one full-time post. The ${borough.name} and England figures include every surgery that reported a GP. Surgeries are shown at their main address. Where an official name includes a doctor’s name, we use the building’s name. The figures say nothing about waiting times or the quality of care.</p>
@@ -139,6 +141,7 @@ function sources() {
     </div>
     <h2>Where it comes from</h2><table class="credits"><thead><tr><th>Used for</th><th>Source</th><th>Date</th></tr></thead><tbody>
     <tr><td>Cars and housing tenure</td><td>${link("https://www.nomisweb.co.uk/datasets/ks017", "ONS KS017")} and ${link("https://www.nomisweb.co.uk/datasets/ks018", "KS018")}</td><td>April 2001</td></tr>
+    <tr><td>Cars and housing tenure</td><td>${link("https://www.nomisweb.co.uk/datasets/c2011ks404ew", "ONS KS404EW")} and ${link("https://www.nomisweb.co.uk/datasets/c2011ks402ew", "KS402EW")} · ${link("https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/LSOA11_LSOA21_LAD22_EW_LU_v5/FeatureServer/0", "ONS 2011 to 2021 area lookup (2022 districts)")}</td><td>27 March 2011</td></tr>
     <tr><td>General health, disability, care, main language, people, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
     <tr><td>Life expectancy</td><td>${link(LIFE_SOURCE, "Health state life expectancy estimates for MSOAs, Office for National Statistics")}</td><td>2019 to 2023</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
@@ -155,7 +158,9 @@ function sources() {
     <tr><td>Stop and search</td><td>${link("https://data.police.uk/data/", "data.police.uk, Merseyside Police")}</td><td>${WHEN.stops}</td></tr>
     <tr><td>Outdoor fires</td><td>${link("https://www.gov.uk/government/statistics/fire-statistics-incident-level-datasets", "Fire statistics incident level datasets, Ministry of Housing, Communities and Local Government")}</td><td>April 2023 to March 2026</td></tr>
     <tr><td>Takeaways and ratings</td><td>${link("https://ratings.food.gov.uk/open-data", "Food Standards Agency, Food Hygiene Rating Scheme")}</td><td>${day(facts.city.foodDate)}</td></tr>
-    <tr><td>Schools</td><td>${link("https://get-information-schools.service.gov.uk/", "Department for Education, Get Information about Schools")}</td><td>January 2026</td></tr>
+    <tr><td>Open schools and register capacity</td><td>${link("https://get-information-schools.service.gov.uk/", "DfE, Get Information about Schools")}</td><td>${day(facts.city.schoolDate)}</td></tr>
+    <tr><td>Free school meals and pupils</td><td>${link("https://explore-education-statistics.service.gov.uk/find-statistics/school-pupils-and-their-characteristics/2025-26", "DfE school census")}</td><td>January 2026</td></tr>
+    <tr><td>Capacity and matching roll</td><td>${link("https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/d99443e1-1258-4894-b705-5bfb51751a37", "DfE school capacity survey")}</td><td>May 2025</td></tr>
     <tr><td>Ofsted results</td><td>${link("https://www.gov.uk/government/statistical-data-sets/monthly-management-information-ofsteds-school-inspections-outcomes", "Ofsted, monthly management information on state-funded schools")}</td><td>${day(facts.city.ofstedDate)}</td></tr>
     <tr><td>Broadband</td><td>${link("https://www.ofcom.org.uk/phones-and-broadband/coverage-and-speeds/connected-nations-2026", "Ofcom, Connected Nations 2026")}</td><td>July 2026</td></tr>
     <tr><td>Flood risk</td><td>${link("https://www.data.gov.uk/dataset/87b9fa90-86c8-45f1-9211-9496d66b7168/flood-risk-postcode-search-tool-data", "Environment Agency, Flood risk: Postcode search tool data")}</td><td>Downloaded ${FLOOD_DATE}</td></tr>
@@ -187,6 +192,7 @@ function sources() {
     <h2>Download the figures</h2>
     <p class="cap">The Post Office distance column in both CSVs is for non-commercial use only.</p>
     <p><button class="btn csv">Download all ${core.areas.length} ${borough.name} areas (CSV)</button> <button class="btn csv-wards">Download all ${core.wards.length} ${borough.name} wards (CSV)</button></p>
+    <p class="cap">The area CSV includes household counts from the 27 March 2011 Census (ONS KS404EW for cars and KS402EW for tenure). Blank 2011 cells mark split boundaries.</p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
     <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. Opening a result loads the page or map for that area or street, so the web host can see which one you opened. If you open or refresh a link to a topic, filter or comparison, it can see that link too. There are no cookies or adverts. The public site is hosted by Cloudflare, which ${link("https://www.cloudflare.com/privacypolicy/", "handles visitors’ IP addresses")} to deliver and protect it. ${link("https://www.cloudflare.com/web-analytics/", "Cloudflare Web Analytics")} counts visits and page speed without cookies.</p></div>`;
   const credits = $(".notices");
@@ -259,6 +265,13 @@ const COLUMNS = {
   living_alone_pct_2021: (a) => a.x.living[0],
   shared_or_student_homes_pct_2021: (a) => a.x.living[2],
   deprivation_decile_2025: (a) => get(a, "decile"),
+  census_cars_households_2011: (a) => a.x.census2011?.carsBase,
+  census_no_car_2011: (a) => a.x.census2011?.nocar,
+  census_tenure_households_2011: (a) => a.x.census2011?.tenureBase,
+  census_private_rented_2011: (a) => a.x.census2011?.private,
+  census_social_rented_2011: (a) => a.x.census2011?.social,
+  census_owned_2011: (a) => a.x.census2011?.owned,
+  census_tenure_households_2021: (a) => a.x.census.tenureBase,
   no_car_pct_2021: (a) => get(a, "nocar"),
   private_rented_pct_2021: (a) => get(a, "private"),
   social_rented_pct_2021: (a) => get(a, "social"),
@@ -311,7 +324,7 @@ const COLUMNS = {
 };
 // The same columns, without those that describe an area or have no figure for a whole ward.
 const NOT_FOR_WARDS =
-  /^(area_code|named_after|ward_with|postcode_district|deprivation|fuel_poverty|life_expectancy|built_|average_council_tax|council_tax|electricity|gas_|deliberate_outdoor_fires)/;
+  /^(census_.*_2011$|area_code|named_after|ward_with|postcode_district|deprivation|fuel_poverty|life_expectancy|built_|average_council_tax|council_tax|electricity|gas_|deliberate_outdoor_fires)/;
 const WARD_COLUMNS = {
   ward_code: (w) => w.c,
   ward: (w) => w.n,

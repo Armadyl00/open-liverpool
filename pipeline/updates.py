@@ -12,6 +12,7 @@ import csv
 import datetime
 import hashlib
 import json
+import math
 import re
 import shutil
 import statistics
@@ -24,6 +25,7 @@ from pathlib import Path
 import build
 import fetch
 import periods
+import school_register
 from periods import add
 from places import PLACES
 
@@ -119,13 +121,26 @@ def patients():
     return month_name(used), month_name(newest)
 
 
+def checked_register(path):
+    with path.open(encoding="utf-8") as source:
+        records = list(csv.DictReader(source))
+    latest = school_register.signature(records)
+    published = [load(p.path + "facts")["city"] for p in PLACES.values()]
+    if len({(c["schoolRegister"], c["schoolDate"]) for c in published}) != 1:
+        raise ValueError("Boroughs were built from different school registers")
+    used = published[0]
+    if records[0]["register_date"] < used["schoolDate"]:
+        raise ValueError("GIAS returned an older school register")
+    return records, used, latest
+
+
 def schools():
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "schools.csv"
         fetch.schools(path)
-        dates = [r["CensusDate"] for r in build.csv.DictReader(path.open(encoding="utf-8")) if r["CensusDate"]]
-    newest = max(datetime.datetime.strptime(d, "%d-%m-%Y") for d in dates)
-    return stated(r"Department for Education, (\w+ \d{4})"), f"{newest:%B %Y}"
+        records, used, latest = checked_register(path)
+    newest = max(datetime.datetime.strptime(r["CensusDate"], "%d-%m-%Y") for r in records if r["CensusDate"])
+    return (stated(r"Department for Education, (\w+ \d{4})"), used["schoolRegister"]), (f"{newest:%B %Y}", latest)
 
 
 def inspections():
@@ -308,31 +323,78 @@ def check():
 
 def inflation(sales):
     """The average Consumer Prices Index in each repeat sale period, up to the last month of sales."""
-    found = fetch.get(CPI).json()["months"]
-    index = {f"{datetime.datetime.strptime(m['date'], '%Y %b'):%Y-%m}": float(m["value"]) for m in found}
-    average = lambda first, last: round(statistics.mean(v for month, v in index.items() if first <= month <= last), 2)
-    assert max(index) >= sales, f"no Consumer Prices Index for {sales} yet"
+    series = fetch.get(CPI).json()
+    if series.get("description", {}).get("cdid") != "D7BT":
+        raise ValueError("Expected ONS CPI series D7BT")
+    index = {}
+    for row in series["months"]:
+        month = datetime.datetime.strptime(row["date"], "%Y %b").strftime("%Y-%m")
+        if month in index:
+            raise ValueError(f"Duplicate CPI for {row['date']} ({month})")
+        index[month] = row.get("value")
+
+    def average(first, last):
+        values = []
+        month = first
+        while month <= last:
+            label = datetime.datetime.strptime(month, "%Y-%m").strftime("%Y %b")
+            if month not in index:
+                raise ValueError(f"Missing CPI for {label} ({month})")
+            try:
+                value = float(index[month])
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"Invalid CPI for {label} ({month})") from error
+            if isinstance(index[month], bool) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"Invalid CPI for {label} ({month})")
+            values.append(value)
+            month = add(month, 1)
+        return statistics.mean(values)
+
     year = int(sales[:4])
     return [average("2005-01", "2007-12"), average(f"{year - 12}-01", f"{year - 10}-12"), average(f"{year - 2}-01", sales)]
 
 
-def thin(name, column, months):
+def thin(name, column, months, root=None):
     """Months with under half the usual number of records, which suggests a file that isn't finished."""
-    with (ROOT / "raw" / name).open(encoding="utf-8") as f:
+    with ((root or ROOT) / "raw" / name).open(encoding="utf-8") as f:
         count = Counter(r[column][:7] for r in csv.DictReader(f))
     usual = statistics.median(count[m] for m in months)
     low = [m for m in months if not count[m] or count[m] * 2 < usual]
     return [f"{name} has {count[m]:,} records for {month_name(m)}, against a usual {usual:,.0f}" for m in low]
 
 
-def check_whole(now):
+def check_whole(now, root):
     found = [
-        *thin("sales.csv", "date", periods.year_to(now["sales"])),
-        *thin("crime.csv", "month", periods.police_months(now["crimes"])),
-        *thin("stops.csv", "month", periods.year_to(now["stops"])),
+        *thin("sales.csv", "date", periods.year_to(now["sales"]), root),
+        *thin("crime.csv", "month", periods.police_months(now["crimes"]), root),
+        *thin("stops.csv", "month", periods.year_to(now["stops"]), root),
     ]
     if found:
         raise ValueError("; ".join(found))
+    checked_register(root / "raw/schools.csv")
+
+
+def publish(stage):
+    """Install validated outputs on the same filesystem. Keep backups until every rename succeeds."""
+    backup = Path(tempfile.mkdtemp(dir=ROOT, prefix="previous-"))
+    moved = []
+    try:
+        for name in ("raw", "site/data", "site/js/dates.js", "pipeline/periods.json"):
+            current, saved = ROOT / name, backup / name
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            current.replace(saved)
+            moved.append(name)
+            (stage / name).replace(current)
+    except BaseException:
+        for name in reversed(moved):
+            current = ROOT / name
+            if current.exists():
+                current.replace(stage / name)
+            (backup / name).replace(current)
+        # Never discard the recovery copy if rollback itself fails.
+        shutil.rmtree(backup)
+        raise
+    shutil.rmtree(backup)
 
 
 def apply():
@@ -352,36 +414,24 @@ def apply():
         "claims": "claimants.csv",
         "betting": "gambling.csv",
     }
-    stale = [file for k, file in files.items() if now[k] != periods.NOW[k]]
-    raw = ROOT / "raw"
-    kept = Path(tempfile.mkdtemp(prefix="kept-", dir=ROOT / "raw"))
-    # Fetch also upgrades caches from before the police map points and ONS ward lookup.
-    saved = {*stale, *(p.name for p in raw.glob("food_*")), "manifest.json", "crime.csv", "oa_wards.csv"}
-    absent = {name for name in saved if not (raw / name).exists()}
-    try:
-        for name in saved - absent:
-            shutil.copy2(raw / name, kept)
+    # School sites and capacity can change independently of the annual pupil census.
+    stale = ["schools.csv", *(file for k, file in files.items() if now[k] != periods.NOW[k])]
+    # Each subprocess resolves its inputs relative to its own pipeline directory.
+    # Keep the working snapshot untouched until all six stages have succeeded.
+    with tempfile.TemporaryDirectory(dir=ROOT) as temporary:
+        stage = Path(temporary)
+        for folder in ("raw", "pipeline", "site"):
+            shutil.copytree(ROOT / folder, stage / folder)
         for name in stale:
-            (raw / name).unlink(missing_ok=True)
-        periods.FILE.write_text(json.dumps(now) + "\n", encoding="utf-8")
+            (stage / "raw" / name).unlink(missing_ok=True)
+        (stage / "pipeline/periods.json").write_text(json.dumps(now) + "\n", encoding="utf-8")
         steps = ("fetch.py", "fetch.py --refresh-food", "build.py", "facts.py", "about.py", "council.py")
         for step in steps:
             print(step, flush=True)
-            subprocess.run([sys.executable, *f"pipeline/{step}".split()], cwd=ROOT, check=True)
+            subprocess.run([sys.executable, *f"pipeline/{step}".split()], cwd=stage, check=True)
             if step == "fetch.py":
-                check_whole(now)
-    except BaseException:
-        for name in saved:
-            if name in absent:
-                (raw / name).unlink(missing_ok=True)
-            elif (kept / name).exists():
-                (raw / name).unlink(missing_ok=True)
-                shutil.copy2(kept / name, raw)
-        subprocess.run(["git", "restore", "pipeline/periods.json", "site"], cwd=ROOT, check=True)
-        print("The update failed, so everything was put back as it was.", file=sys.stderr)
-        raise
-    finally:
-        shutil.rmtree(kept)
+                check_whole(now, stage)
+        publish(stage)
     for k, v in now.items():
         print(f"{k}: {periods.NOW[k]} -> {v}" if v != periods.NOW[k] else f"{k}: {v}, no change")
 

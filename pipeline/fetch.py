@@ -12,6 +12,7 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import Counter, defaultdict
+from itertools import chain
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -19,6 +20,7 @@ import osmium
 import periods
 import ratings
 import requests
+import school_register as gias
 from build import table
 from places import PLACES
 
@@ -306,23 +308,25 @@ def shapes(file):
 
 
 def population(path):
-    """Everyone living in each borough, ward and small area, from the latest ONS mid-year estimates.
-
-    ONS had no estimates for Sefton's 2026 wards in December 2026. Those wards are left out, never worked out from others.
-    """
+    """ONS mid-year estimates on the same ward and LSOA boundaries as the site."""
     every = {"date": "latest", "gender": 0, "c_age": 200, "measures": 20100, "select": "DATE_NAME,GEOGRAPHY_CODE,OBS_VALUE"}
     found = {}
     for borough in PLACES.values():
         wards = [p["WD26CD"] for p in shapes("wards.json") if p["LAD26CD"] == borough.code]
         areas = [p["LSOA21CD"] for p in shapes("lsoa_wgs84.json") if p["LSOA21NM"].startswith(f"{borough.name} ")]
-        for places in ([borough.code], wards, areas):
-            sent = csv.DictReader(io.StringIO(get(POPULATION, params=every | {"geography": ",".join(places)}).text))
-            rows = {r["GEOGRAPHY_CODE"]: (r["DATE_NAME"], int(r["OBS_VALUE"])) for r in sent}
-            if places is wards and not rows:
-                print(f"ONS has no population estimates yet for the wards of {borough.name}")
-                continue
+        if len(set(wards)) != borough.wards or len(set(areas)) != borough.areas:
+            raise ValueError(f"Incomplete boundary codes for {borough.name}")
+        # Individual ward codes can select an older geography. Request the May 2026 group.
+        for places, selector in (([borough.code], borough.code), (wards, borough.code + "TYPE183"), (areas, ",".join(areas))):
+            sent = csv.DictReader(io.StringIO(get(POPULATION, params=every | {"geography": selector}).text))
+            rows = {}
+            for row in sent:
+                code = row["GEOGRAPHY_CODE"]
+                if code in rows:
+                    raise ValueError(f"Duplicate population estimate for {code}")
+                rows[code] = row["DATE_NAME"], int(row["OBS_VALUE"])
             if set(rows) != set(places):
-                raise ValueError("ONS population estimates don't cover every place")
+                raise ValueError(f"ONS population codes do not match the boundaries of {borough.name}")
             found |= rows
             if sum(people for _, people in rows.values()) != found[borough.code][1]:
                 raise ValueError("ONS population estimates disagree with each other")
@@ -392,6 +396,56 @@ def stops(path):
 SCHOOL_DISTRICTS = NAMES + ["Knowsley", "St. Helens", "Halton", "West Lancashire", "Wigan"]
 
 
+DFE_RELEASES = "https://content.explore-education-statistics.service.gov.uk/api/releases/"
+SCHOOL_CENSUS = DFE_RELEASES + "3169400e-e208-4e6c-be15-77f49efcb9c0/files/3d6359e3-0733-4a4c-a829-66aec003966d"
+SCHOOL_CAPACITY = DFE_RELEASES + "960750dd-6ed7-4e32-a9df-3cc9132bb1a4/files?fileIds=2faf23b6-3943-4254-c5f6-08de7dbfba67"
+
+
+def school_extract(path, source, capacity):
+    """Check both authorities against the pinned releases before replacing either extract."""
+    result = {}
+    period = "202425" if capacity else "202526"
+    for row in csv.DictReader(source):
+        if row["time_period"] != period or row["new_la_code"] not in CODES:
+            continue
+        if not capacity and row["phase_type_grouping"] not in ("State-funded primary", "State-funded secondary"):
+            continue
+        urn = row["school_urn" if capacity else "urn"]
+        council = NAMES[CODES.index(row["new_la_code"])]
+        if not urn.isdigit() or urn in result or row["geographic_level"] != "School":
+            raise ValueError(f"Invalid or duplicate school {urn}")
+        if capacity:
+            places, roll = int(row["school_places"]), int(row["pupils_on_roll_count"])
+            if min(places, roll) < 0 or max(0, places - roll) != int(row["unfilled_places_count"]):
+                raise ValueError(f"Inconsistent capacity for {urn}")
+            values = places, roll
+        else:
+            eligible = int(row["number of pupils known to be eligible for free school meals"])
+            pupils = int(row["headcount of pupils"])
+            if not 0 <= eligible <= pupils or not pupils:
+                raise ValueError(f"Inconsistent school census for {urn}")
+            pt_eligible = int(row["number of pupils known to be eligible for free school meals (Performance Tables)"])
+            pt_pupils = int(row["Number of pupils (used for FSM calculation in Performance Tables)"])
+            if not 0 <= pt_eligible <= pt_pupils:
+                raise ValueError(f"Inconsistent performance table for {urn}")
+            values = eligible, pupils, pt_eligible, pt_pupils
+        result[urn] = [urn, council, *values]
+    if Counter(r[1] for r in result.values()) != {"Liverpool": 147 if capacity else 150, "Sefton": 92}:
+        raise ValueError(f"Incomplete school coverage for {period}")
+    columns = ["places", "roll"] if capacity else ["eligible", "pupils", "pt_eligible", "pt_pupils"]
+    save(path, ["urn", "council", *columns], sorted(result.values()))
+
+
+def school_census(path):
+    school_extract(path, io.StringIO(get(SCHOOL_CENSUS).content.decode("utf-8-sig")), False)
+
+
+def school_capacity(path):
+    with zipfile.ZipFile(io.BytesIO(get(SCHOOL_CAPACITY).content)) as archive:
+        with archive.open("data/capacity_school_200910-202425.csv") as f:
+            school_extract(path, io.TextIOWrapper(f, "utf-8-sig"), True)
+
+
 def schools(path):
     today = datetime.date.today()
     for back in range(10):  # a new file appears most days
@@ -399,31 +453,17 @@ def schools(path):
         if r.ok:
             break
     r.raise_for_status()
-    keep = [
-        "URN",
-        "EstablishmentName",
-        "PhaseOfEducation (name)",
-        "EstablishmentTypeGroup (name)",
-        "SchoolCapacity",
-        "NumberOfPupils",
-        "PercentageFSM",
-        "CensusDate",
-        "Postcode",
-        "LSOA (code)",
-        "Easting",
-        "Northing",
-        "ReligiousCharacter (name)",
-        "OfficialSixthForm (name)",
+    school_register(path, r.content, today - datetime.timedelta(back))
+
+
+def school_register(path, content, dated):
+    records = [
+        {k: x[k] for k in gias.FIELDS} | {"council": x["LA (name)"], "register_date": str(dated)}
+        for x in csv.DictReader(io.StringIO(content.decode("cp1252")))
+        if x["DistrictAdministrative (name)"] in SCHOOL_DISTRICTS and x["EstablishmentStatus (name)"].startswith("Open")
     ]
-    save(
-        path,
-        [*keep, "council"],
-        (
-            [*(x[k] for k in keep), x["LA (name)"]]
-            for x in csv.DictReader(io.StringIO(r.content.decode("cp1252")))
-            if x["DistrictAdministrative (name)"] in SCHOOL_DISTRICTS and x["EstablishmentStatus (name)"].startswith("Open")
-        ),
-    )
+    gias.signature(records)
+    save(path, [*gias.FIELDS, "council", "register_date"], (r.values() for r in records))
 
 
 def latest_inspections():
@@ -798,6 +838,8 @@ PARTS = {
     "crime.csv": (crime, POLICE),
     "stops.csv": (stops, STOPS),
     "schools.csv": (schools, SCHOOLS),
+    "school_census.csv": (school_census, SCHOOL_CENSUS),
+    "school_capacity.csv": (school_capacity, SCHOOL_CAPACITY),
     "ofsted.csv": (ofsted, INSPECTIONS),
     "flood.csv": (flood, FLOOD),
     "msoa.csv": (msoa, OUTPUT_AREAS),
@@ -816,6 +858,172 @@ PARTS = {
 }
 
 
+def validate_workbook(path):
+    """Check the named tables and the geographic keys used by the build."""
+    name = path.name
+    if name == "life_expectancy.xlsx":
+        keys = ("Period", "Area code", "Sex")
+        excluded = {(r["Area code"], r["Sex"]) for r in table(path, "4", "Period", keys)}
+        rows = table(path, "1", "Period", (*keys, "LE", "LCI", "UCI", "LE imputed"))
+        seen = Counter((r["Area code"], r["Sex"]) for r in rows)
+        if (RAW / "msoa.csv").exists():
+            with (RAW / "msoa.csv").open(encoding="utf-8") as source:
+                areas = {r["msoa"] for r in csv.DictReader(source)}
+        else:
+            areas = {code for _, code, _ in output_areas(with_msoa=True).values()}
+        expected = {(code, sex) for code in (*areas, *CODES, ENGLAND) for sex in ("Male", "Female")}
+        if not areas or any(seen[key] != 1 for key in expected - excluded):
+            raise ValueError("Incomplete life expectancy coverage")
+        return
+    electricity = name.startswith("electricity")
+    if name.endswith("_bills.xlsx"):
+        title = "2.2.3" if electricity else "2.3.3"
+        bill = "Overall: Bill (Pounds)" if electricity else "Overall: Bill (pounds)"
+        rows = table(path, title, "Year", ("Year", "Region", bill))
+        if not any(r.get("Region") == "Merseyside & North Wales" and r.get(bill) for r in rows):
+            raise ValueError("Missing regional bill coverage")
+        return
+    if name.endswith("_councils.xlsx"):
+        column = "Median consumption (kWh per meter): " + ("All Domestic" if electricity else "Domestic")
+        rows = table(path, "2025", "Code", (column,))
+        expected = {*CODES, ENGLAND}
+        code = "Code"
+    else:
+        expected = {r["LSOA21CD"] for r in shapes("lsoa_wgs84.json")}
+        if name == "imd.xlsx":
+            code = "LSOA code (2021)"
+            rows = table(path, "IMD25", code)
+            first = next(rows, {})
+            if not all(any(label in column for column in first) for label in ("IMD) Rank", "IMD) Decile")):
+                raise ValueError("Missing IMD rank or decile")
+            rows = chain([first], rows)
+        elif name == "fuel.xlsx":
+            code = "LSOA Code"
+            rows = table(path, "Table 4", code, ("Number of households", "Number of households in fuel poverty"))
+        else:
+            code = "LSOA code"
+            rows = table(path, "2025", code, ("Number of meters", "Median consumption (kWh per meter)"))
+    seen = Counter(r.get(code) for r in rows)
+    if not expected or any(seen[key] != 1 for key in expected):
+        raise ValueError(f"Incomplete or duplicate geographic coverage in {name}")
+
+
+def validate_archive(path):
+    name = path.name
+    with zipfile.ZipFile(path) as archive:
+        if archive.testzip():
+            raise ValueError("failed archive checksum")
+        files = {item.filename for item in archive.infolist() if item.file_size}
+        if path.suffix == ".xlsx":
+            validate_workbook(path)
+        elif name.startswith("ts"):
+            levels = {"ltla"} if path.stem in {"ts024", "ts037asp"} else {"oa", "lsoa", "ltla"}
+            for level in levels:
+                with archive.open(f"census2021-{path.stem}-{level}.csv") as f:
+                    rows = csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
+                    if not next(rows, {}).get("geography code"):
+                        raise ValueError(f"missing {level} geography codes")
+        elif name == "codepo.zip":
+            if any(f"Data/CSV/{code}.csv" not in files for place in PLACES.values() for code in place.postcodes):
+                raise ValueError("incomplete postcode coverage")
+        else:
+            expected = {
+                "bands.zip": r"CTSOP1_1_.*[.]csv",
+                "built.zip": r"CTSOP4_1_.*[.]csv",
+                "overflows.zip": r"EDM .*all water and sewerage companies[.]xlsx",
+                "buildings_SJ.zip": r"SJ_Building[.]shp",
+                "buildings_SD.zip": r"SD_Building[.]shp",
+            }[name]
+            if not any(re.fullmatch(expected, Path(f).name) for f in files):
+                raise ValueError("expected data file absent")
+
+
+def validate_source(path):
+    name = path.name
+    try:
+        if path.suffix in (".xlsx", ".zip"):
+            validate_archive(path)
+        elif path.suffix == ".json":
+            body = json.loads(path.read_bytes())
+            rows = body["features"]
+            if not rows or body.get("exceededTransferLimit"):
+                raise ValueError("empty or truncated area response")
+            if name in ("lsoa_changes.json", "ward_seats.json"):
+                fields = ("LSOA11CD", "LSOA21CD") if name == "lsoa_changes.json" else ("WD26CD", "PCON24CD")
+                if not all(r["attributes"][key] for r in rows for key in fields):
+                    raise ValueError("missing lookup codes")
+            else:
+                field = "LSOA21CD" if name.startswith("lsoa_") else "WD26CD"
+                codes = {r["properties"][field] for r in rows}
+                if not all(r["geometry"]["coordinates"] for r in rows) or len(codes) != len(rows):
+                    raise ValueError("missing geometry or duplicate code")
+                if not name.startswith("land_"):
+                    total = sum(p.areas if field == "LSOA21CD" else p.wards for p in PLACES.values())
+                    if len(codes) != total:
+                        raise ValueError(f"expected {total} areas")
+        elif path.suffix == ".csv":
+            columns = {
+                "gambling.csv": {"Premises Activity", "Postcode"},
+                "councillors.csv": {"Council", "Ward Name", "Councillor Name", "Party Name"},
+            }.get(name, {"GEOGRAPHY_CODE", "OBS_VALUE"})
+            with path.open(encoding="utf-8-sig", newline="") as f:
+                if not columns <= next(csv.DictReader(f), {}).keys():
+                    raise ValueError("missing columns or rows")
+        elif path.suffix == ".pbf":
+            with path.open("rb") as f:
+                if b"OSMHeader" not in f.read(32):
+                    raise ValueError("missing OSM header")
+        else:
+            raise ValueError("unsupported source format")
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError, zipfile.BadZipFile, ET.ParseError) as error:
+        raise ValueError(f"{name}: invalid download ({error})") from error
+
+
+def fingerprint(path):
+    with path.open("rb") as f:
+        return {"bytes": path.stat().st_size, "sha256": hashlib.file_digest(f, "sha256").hexdigest()}
+
+
+def verify_cache(path, log):
+    entry = log.get(path.name)
+    if not entry or not (entry.get("fetched") or (path.suffix == ".xml" and entry.get("validated"))):
+        raise ValueError(f"{path.name}: missing manifest provenance. Restore the manifest or move the file aside and refetch.")
+    if any(entry.get(k) != v for k, v in fingerprint(path).items()):
+        raise ValueError(f"{path.name}: checksum or size differs from manifest. Restore or refetch the file.")
+
+
+def download(path, url, params):
+    response = get(url, params=params)
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        staged = Path(folder) / path.name
+        staged.write_bytes(response.content)
+        validate_source(staged)
+        staged.replace(path)
+
+
+def save_manifest(log):
+    # Preserve provenance for completed downloads even if a later source fails.
+    with tempfile.TemporaryDirectory(dir=RAW) as folder:
+        staged = Path(folder) / "manifest.json"
+        staged.write_text(json.dumps(log, indent=1))
+        staged.replace(RAW / staged.name)
+
+
+def validation_version(name):
+    # Recheck older workbook and Census archive validation receipts once.
+    if name == "life_expectancy.xlsx":
+        return 3
+    return 2 if name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
+
+
+def record(path, url, log):
+    entry = {"url": url, "fetched": str(datetime.date.today()), **fingerprint(path)}
+    if path.name in SOURCES:
+        entry["validated"] = validation_version(path.name)
+    log[path.name] = entry
+    save_manifest(log)
+
+
 def main():
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--refresh-food", action="store_true", help="update only the food hygiene files")
@@ -823,20 +1031,36 @@ def main():
     RAW.mkdir(exist_ok=True)
     log_path = RAW / "manifest.json"
     log = json.loads(log_path.read_text()) if log_path.exists() else {}
-    for name, (url, params) in ({} if refresh else SOURCES).items():
-        path = RAW / name
-        if not path.exists():
-            r = requests.get(url, params=params, timeout=180, headers=HEADERS)
-            r.raise_for_status()
-            if name.endswith(".json") and not r.json().get("features"):
-                raise SystemExit(f"{name}: the service answered but sent no areas")
-            path.write_bytes(r.content)
-            log[name] = {"url": url, "fetched": str(datetime.date.today())}
-        data = path.read_bytes()
-        log.setdefault(name, {"url": url, "fetched": str(datetime.date.today())}).update(
-            bytes=len(data), sha256=hashlib.sha256(data).hexdigest()
-        )
-        print(f"{name:22} {len(data):>11,}")
+    if not refresh:
+        for name in (*SOURCES, *PARTS):
+            if (RAW / name).exists():
+                verify_cache(RAW / name, log)
+        # Older manifests predate format checks and sometimes omit the two FSA extracts.
+        changed = False
+        for council in NAMES:
+            path = RAW / f"food_{council}.xml"
+            if not path.exists():
+                continue
+            if path.name in log:
+                verify_cache(path, log)
+            else:
+                ratings.records(path.read_bytes(), council)
+                log[path.name] = {"fetched": None, "validated": True, **fingerprint(path)}
+                print(f"{path.name}: validated legacy extract, retrieval date unknown")
+                changed = True
+        if changed:
+            save_manifest(log)
+        for name, (url, params) in SOURCES.items():
+            path = RAW / name
+            # Process in source order so the boundary lookup exists before workbook checks.
+            if path.exists() and log[name].get("validated") != validation_version(name):
+                validate_source(path)
+                log[name]["validated"] = validation_version(name)
+                save_manifest(log)
+            if not path.exists():
+                download(path, url, params)
+                record(path, url, log)
+            print(f"{name:22} {path.stat().st_size:>11,}")
     for name, (make, url) in PARTS.items():
         path = RAW / name
         if refresh and make is not food:
@@ -846,18 +1070,23 @@ def main():
         local_only = False
         if make in (stations, schools) and path.exists():
             with path.open(encoding="utf-8") as f:
-                local_only = all(row["council"] in NAMES for row in csv.DictReader(f))
-        if refresh or missing_food or not path.exists() or local_only or (make is crime and old_crime(path)):
+                reader = csv.DictReader(f)
+                local_only = (make is schools and "register_date" not in reader.fieldnames) or all(
+                    row["council"] in NAMES for row in reader
+                )
+        # Old population extracts could omit every ward in a borough.
+        missing_wards = False
+        if make is population and path.exists():
+            with path.open(encoding="utf-8") as f:
+                cached = {r["code"] for r in csv.DictReader(f)}
+            missing_wards = any(p["WD26CD"] not in cached for p in shapes("wards.json"))
+        if refresh or missing_food or missing_wards or not path.exists() or local_only or (make is crime and old_crime(path)):
             if make is food:
                 log.update(food(path))
             else:
                 make(path)
-            log[name] = {"url": url, "fetched": str(datetime.date.today())}
-        log.setdefault(name, {"url": url, "fetched": str(datetime.date.today())}).update(
-            bytes=path.stat().st_size, sha256=hashlib.sha256(path.read_bytes()).hexdigest()
-        )
+            record(path, url, log)
         print(f"{name:22} {path.stat().st_size:>11,}")
-    log_path.write_text(json.dumps(log, indent=1))
 
 
 if __name__ == "__main__":

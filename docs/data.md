@@ -30,6 +30,8 @@ python -m venv .venv
 
 Run `fetch.py` before rebuilding an older checkout. It adds `oa_wards.csv` from ONS and replaces a police cache that lacks map coordinates or any of the 36 months. It records the address, date and checksum of the cached files in `raw/manifest.json`. Keep `raw/` private. Only the built files in `dist/web/` belong on a public host.
 
+Before reusing a cache, `fetch.py` checks sizes and SHA-256 digests against the manifest. It checks file formats on download and on first use of older direct downloads. If a check fails, restore the matching file and manifest from backup, or move the affected file aside and rerun the fetch. Legacy food extracts are checked against their FSA records and retain an unknown retrieval date until refreshed.
+
 For a public build, set `SITE_URL` to the full site address when running `pages.py`. It writes the sitemap and share metadata. The web copy carries `licences.txt` and the single HTML file includes the same notices under Sources.
 
 To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.py --refresh-food` and then `.venv/bin/python pipeline/facts.py`. The download checks all the files before replacing the cached copies. Rebuild the pages or the single file if you use them.
@@ -42,7 +44,9 @@ To refresh only the food hygiene register, run `.venv/bin/python pipeline/fetch.
 .venv/bin/python pipeline/updates.py --compare main   # how both boroughs' figures differ from another commit
 ```
 
-`--apply` handles sold prices, crimes, stop and searches, unemployment benefits, food ratings, betting shops and the inflation figure. It moves the dates in `pipeline/periods.json`, downloads, rebuilds and lists what changed. The dates on the pages come from the same file, through `site/js/dates.js`. If a step fails, or a month has under half its usual records, it puts everything back. It doesn't commit or publish anything. Anything marked `LOOK AT THIS` moved by a fifth or more and needs a reason.
+`--apply` handles sold prices, crimes, stop and searches, unemployment benefits, food ratings, betting shops, the open school register and the inflation figure. It moves the dates in `pipeline/periods.json`, downloads, rebuilds and lists what changed. The dates on the pages come from the same file, through `site/js/dates.js`. Allow space for a second copy of the raw inputs and site during the run. Downloads and builds run in a temporary directory. If a stage fails, the original snapshot stays in place. If installing the results fails, the previous files are restored. An interrupted restore leaves a private `previous-*` directory for recovery. It doesn't commit or publish anything. Anything marked `LOOK AT THIS` moved by a fifth or more and needs a reason.
+
+The Schools check compares the pupil census month and the GIAS register by school identifier (URN), including neighbouring districts. A change in row order or extract date alone has no effect. `--apply` downloads the register again before rebuilding school details, distances and road casualty counts. The annual school census and capacity survey have separate releases and still need manual updates.
 
 The police download covers 36 months, for the crime trends. Counts, categories and anti-social behaviour use the latest 12. Outcomes use the 12 months that end six months earlier, giving cases six months to progress. Both dates come from `crimes` in `periods.json`. Stop and search has its own release date. Sold prices move a quarter at a time.
 
