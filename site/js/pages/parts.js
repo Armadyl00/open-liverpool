@@ -6,13 +6,13 @@ const PARTS = {
     "Local",
     ["market", "bank", "post", "pharmacy", "library", "rail", "hurt", "take", "gps", "primary", "secondary", "schools", "bets"],
   ],
-  crime: ["Crime", ["crimes", "crime", "stops", "fires"]],
+  crime: ["Crime", ["crimes", "crimeRate", "crime", "stops", "fires"]],
   people: [
     "People",
     ["alone", "young", "older", "lifeMale", "lifeFemale", "shared", "claims", "nocar", "fuel", "crowded", "decile"],
   ],
 };
-const CHARTED = ["alone", "young", "older", "shared", "crimes"]; // drawn in the charts, so not repeated in the table
+const CHARTED = ["alone", "young", "older", "shared", "crimes", "crimeRate"]; // drawn in the charts, so not repeated in the table
 const partOf = (key) => Object.keys(PARTS).find((p) => PARTS[p][1].includes(key));
 
 const AGES = ["Under 15", "15 to 24", "25 to 44", "45 to 64", "65 and over"];

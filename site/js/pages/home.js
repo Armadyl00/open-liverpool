@@ -58,7 +58,8 @@ function home(params) {
     const { ward, city } = MEASURES[key];
     const whole = city ? `${TOTALS.includes(key) ? "All of " : ""}${borough.name}: ${show(key, city())}` : "";
     const html = `<h2>${esc(ward ? place.n : areaName(place))}</h2>
-      <p><b>${show(key, get(place, key))}</b> ${whole}</p>`;
+      <p><b>${show(key, get(place, key))}</b> ${whole}</p>
+      ${CRIME_MEASURES.includes(key) ? `<p>${number(place.x.crimes)} recorded crimes · ${show("crimeRate", get(place, "crimeRate"))} per 1,000 residents · ${crimePopulation(place.x)} residents in mid-${facts.city.residentsYear}.</p><p class="cap">${WHEN.crimes}</p>` : ""}`;
     card(html, placeUrl(place, key), ward ? "ward" : "area");
     const shape = place.rings.map((r) => r.map(([x, y]) => OL.toLatLng(x, y)));
     ring = L.polygon(shape, { color: "#22282c", weight: 3, fill: false, interactive: false }).addTo(m.map);
@@ -84,7 +85,8 @@ function home(params) {
     m,
     () => (dots[key] ? [] : MEASURES[key].ward ? core.wards : core.areas),
     (place, e) => (tapped(e) ? placeCard(place) : go(placeUrl(place, key))),
-    (place) => `${esc(MEASURES[key].ward ? place.n : areaName(place))} <b>${show(key, get(place, key))}</b>`,
+    (place) =>
+      `${esc(MEASURES[key].ward ? place.n : areaName(place))} <b>${show(key, get(place, key))}${key === "crimeRate" ? " per 1,000 residents" : ""}</b>`,
   );
 
   const marks = {
@@ -311,6 +313,47 @@ const stationDots = () =>
   );
 const hoursOf = (v) => (v < 1 ? "under 1 hour" : `${number(Math.round(v))} hour${Math.round(v) === 1 ? "" : "s"}`);
 
+// The complete crime table keeps counts, population and rates together. Sorting
+// by rate uses the unrounded ratio and never treats an unavailable rate as zero.
+function crimeRankings(into, key, places) {
+  into.innerHTML = `<section class="crime-rankings">
+    <label>Sort areas by <select>
+      <option value="count-desc">Recorded crimes: highest first</option>
+      <option value="count-asc">Recorded crimes: lowest first</option>
+      <option value="rate-desc">Crimes per 1,000 residents: highest first</option>
+      <option value="rate-asc">Crimes per 1,000 residents: lowest first</option>
+    </select></label>
+    <p class="cap">${WHEN.crimes}, excluding anti-social behaviour. Residents in mid-${facts.city.residentsYear}.</p>
+    <div class="wide"></div></section>`;
+  const select = $("select", into);
+  select.value = key === "crimeRate" ? "rate-desc" : "count-desc";
+  function fill() {
+    const [kind, direction] = select.value.split("-");
+    const metric = kind === "rate" ? "crimeRate" : "crimes";
+    const order = (a, b) => {
+      const x = get(a, metric),
+        y = get(b, metric);
+      if (x === null || y === null) {
+        if (x !== y) return x === null ? 1 : -1;
+      } else if (x !== y) return direction === "asc" ? x - y : y - x;
+      return a.n.localeCompare(b.n) || a.c.localeCompare(b.c);
+    };
+    $(".wide", into).innerHTML = grid(
+      ["Area", "Crimes recorded", "Residents", "Crimes per 1,000 residents"],
+      [...places]
+        .sort(order)
+        .map((a) => [
+          placeLink(a, key),
+          show("crimes", get(a, "crimes")),
+          crimePopulation(a.x),
+          show("crimeRate", get(a, "crimeRate")),
+        ]),
+    );
+  }
+  select.addEventListener("change", fill);
+  fill();
+}
+
 // A button under the top lists that opens every area, ward or school.
 function everyPlace(into, key) {
   const places = MEASURES[key].ward ? core.wards : core.areas;
@@ -332,7 +375,8 @@ function everyPlace(into, key) {
   const all = document.createElement("div");
   b.addEventListener("click", () => {
     const open = !all.innerHTML;
-    all.innerHTML = open ? table() : "";
+    if (open && CRIME_MEASURES.includes(key)) crimeRankings(all, key, places);
+    else all.innerHTML = open ? table() : "";
     b.setAttribute("aria-expanded", open);
     b.textContent = open ? "Show fewer" : `Show all ${what}`;
   });
@@ -408,6 +452,10 @@ const HEADLINES = {
   alone: () => `${cityGet("alone")}% of homes in ${borough.name} have one person living alone`,
   shared: () => `${cityGet("shared")}% of homes in ${borough.name} are shared or student homes`,
   crimes: () => `Police recorded ${number(facts.city.crimes)} crimes in ${borough.name} in a year`,
+  crimeRate: () =>
+    cityGet("crimeRate") === null
+      ? `Crimes per 1,000 residents in ${borough.name}: unavailable`
+      : `${show("crimeRate", cityGet("crimeRate"))} recorded crimes per 1,000 residents in ${borough.name}`,
   crime: () => `Police closed ${facts.city.crime}% of crimes without identifying a suspect`,
   stops: () => `Police carried out at least ${number(facts.city.stopCount)} stop and searches in ${borough.name} in a year`,
   fires: () =>
@@ -452,8 +500,14 @@ const EXPLAINS = {
     const [first, , last] = facts.city.crimeYears;
     const change = Math.round((100 * (last - first)) / first);
     const than = `than two years earlier`;
-    return `${change ? `That is ${Math.abs(change)}% ${change > 0 ? "more" : "fewer"} ${than}.` : "That is about the same as two years earlier."} ${MEASURES.crimes.explain}`;
+    const rate =
+      cityGet("crimeRate") === null
+        ? "Crimes per 1,000 residents: unavailable."
+        : `${show("crimeRate", cityGet("crimeRate"))} crimes per 1,000 residents (${crimePopulation(facts.city)} residents in mid-${facts.city.residentsYear}).`;
+    return `${WHEN.crimes}, excluding anti-social behaviour. ${rate} ${change ? `That is ${Math.abs(change)}% ${change > 0 ? "more" : "fewer"} crimes ${than}.` : "The count is about the same as two years earlier."} ${MEASURES.crimes.explain}`;
   },
+  crimeRate: () =>
+    `${number(facts.city.crimes)} recorded crimes (${WHEN.crimes}, excluding anti-social behaviour); ${crimePopulation(facts.city)} residents in mid-${facts.city.residentsYear}. Visitors and workers are included in crime counts but not the population. This is not a person's chance of being a victim.`,
   claims: () =>
     `That is ${number(facts.city.claimants)} people. Across England it is ${tenth(facts.city.claimsEngland)}. ${MEASURES.claims.explain}`,
   flood: () =>
@@ -572,6 +626,7 @@ const CHARTS = {
         bar((n / facts.city.crimeTypes[0][1]) * (narrow() ? 45 : 80), BLUE, number(n)),
       ]),
     )}<p class="cap">There were also ${number(facts.city.antisocial)} reports of anti-social behaviour, which police count separately.</p>`,
+  crimeRate: () => CHARTS.crimes(),
   crime() {
     const { outcomeCounts, outcomeCrimes } = facts.city;
     const totals = new Map();

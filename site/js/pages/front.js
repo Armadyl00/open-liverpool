@@ -3,6 +3,7 @@
 const ANSWERS = {
   decile: () => `${mostDeprived()} <small>of ${core.areas.length} areas very high</small>`,
   crimes: () => `${number(facts.city.crimes)} <small>a year</small>`,
+  crimeRate: () => `${show("crimeRate", cityGet("crimeRate"))} <small>a year</small>`,
   stops: () => `${number(facts.city.stopCount)} <small>a year</small>`,
   fires: () => `${number(facts.city.fires)} <small>in 3 years</small>`,
   hurt: () => `${number(facts.city.hurt)} <small>in 3 years</small>`,

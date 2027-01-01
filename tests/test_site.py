@@ -177,6 +177,7 @@ TOPICS = [
     "electricity",
     "gas",
     "crimes",
+    "crimeRate",
     "resale",
     "giga",
     "flood",
@@ -1076,7 +1077,12 @@ def test_key_ends_match_the_colours(visit):
 
 @pytest.mark.parametrize(
     "route,borough,kind,figure,width",
-    [("#/?show=price", "Liverpool", "area", r"£|No sales", 390), ("#/sefton/?show=resale", "Sefton", "ward", r"%|No", 320)],
+    [
+        ("#/?show=price", "Liverpool", "area", r"£|No sales", 390),
+        ("#/sefton/?show=resale", "Sefton", "ward", r"%|No", 320),
+        ("#/?show=crimeRate", "Liverpool", "area", r"[0-9,]+|Unavailable", 390),
+        ("#/sefton/?show=crimeRate", "Sefton", "area", r"[0-9,]+|Unavailable", 320),
+    ],
 )
 def test_tapping_the_map_on_a_phone_shows_the_figure_before_the_page(visit, route, borough, kind, figure, width):
     page = visit(route, **(PHONE | {"width": width}))
@@ -1105,6 +1111,11 @@ def test_tapping_the_map_on_a_phone_shows_the_figure_before_the_page(visit, rout
     expect(card).to_be_in_viewport()
     expect(card.locator("b")).to_have_text(re.compile(figure))
     expect(card).to_contain_text(f"{borough}:")
+    if route.endswith("crimeRate"):
+        expect(card).to_contain_text("recorded crimes")
+        expect(card).to_contain_text("per 1,000 residents")
+        expect(card).to_contain_text("residents in mid-2025")
+        expect(card.get_by_role("link", name="Open area")).to_have_attribute("href", re.compile("show=crimeRate"))
     card.get_by_role("button", name="Close").tap()
     expect(card).to_have_count(0)
     map_region.tap(position=point)

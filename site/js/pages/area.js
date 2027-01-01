@@ -17,7 +17,7 @@ function area(code, params) {
   const figure = (k) => (own(k) ? postcode.near[k][0][1] : get(place(k), k));
   const requested = params.get("show");
   const known = (k) => {
-    if (["old", "tax", "electricity", "gas"].includes(k)) return true;
+    if (["old", "tax", "electricity", "gas", "crimeRate"].includes(k)) return true;
     if (k === "schools" && requested === k) return true; // keep the Local tab even if the ward has no schools listed
     return lists[k] ? lists[k].length : MEASURES[k].value && get(place(k), k) !== null;
   };

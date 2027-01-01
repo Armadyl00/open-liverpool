@@ -159,10 +159,15 @@ const lifeMeasure = (sex) => ({
   noMap: true,
 });
 // Recorded events per 1,000 usually resident people (not a victim's probability).
-const residentCrimeRate = ({ crimes, residents }) =>
-  Number.isFinite(crimes) && crimes >= 0 && Number.isFinite(residents) && residents > 0
-    ? Math.round((1000 * crimes) / residents)
-    : null;
+const validCrimePopulation = (residents) => Number.isFinite(residents) && residents > 0;
+const crimePopulation = ({ residents }) => (validCrimePopulation(residents) ? number(residents) : "Unavailable");
+const exactCrimeRate = ({ crimes, residents }) =>
+  Number.isFinite(crimes) && crimes >= 0 && validCrimePopulation(residents) ? (1000 * crimes) / residents : null;
+const residentCrimeRate = (x) => {
+  const rate = exactCrimeRate(x);
+  return rate === null ? null : Math.round(rate);
+};
+const CRIME_MEASURES = ["crimes", "crimeRate"];
 const MEASURES = {
   tax: {
     name: "Estimated average council tax bill",
@@ -312,10 +317,13 @@ const MEASURES = {
     name: "Crimes per 1,000 residents",
     unit: "Crimes per 1,000 residents",
     source: `Merseyside Police, ${WHEN.crimes}, and ONS mid-year population estimates`,
-    value: (x) => residentCrimeRate(x.x),
-    city: () => residentCrimeRate(facts.city),
-    write: number,
+    value: (x) => exactCrimeRate(x.x),
+    city: () => exactCrimeRate(facts.city),
+    write: (v) => number(Math.round(v)),
     none: "Unavailable",
+    split: [50, 150],
+    legend: ["Under 50", "50 to 150", "Over 150"],
+    keyNote: "Recorded crimes excluding anti-social behaviour",
   },
   crime: {
     name: "Crimes closed with no suspect",
@@ -610,7 +618,7 @@ const GROUPS = [
       "sewage",
     ],
   ],
-  ["Crime", ["crimes", "crime", "stops", "fires"]],
+  ["Crime", ["crimes", "crimeRate", "crime", "stops", "fires"]],
   ["People", ["decile", "older", "young", "alone", "shared", "claims", "fuel"]],
 ];
 const CITY_TOPICS = GROUPS.flatMap(([, keys]) => keys);
@@ -649,7 +657,20 @@ const COMPARED = [
   ...PICTURED,
 ]; // known for areas as well as wards
 const AREA_ONLY = ["fuel", "decile", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
-const COUNTED = ["price", "tax", "electricity", "gas", "flood", "crimes", "hurt", "market", ...SERVICES, "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
+const COUNTED = [
+  "price",
+  "tax",
+  "electricity",
+  "gas",
+  "flood",
+  "crimes",
+  "crimeRate",
+  "hurt",
+  "market",
+  ...SERVICES,
+  "take",
+  "fires",
+]; // drawn against the biggest nearby, as they have no natural top
 const HISTORY_BASE = { nocar: "carsBase", private: "tenureBase", social: "tenureBase", owned: "tenureBase" };
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 
@@ -705,8 +726,11 @@ const steady = (place, key) => {
 
 const NO_FIGURE = "#d3d7d6";
 // Which of the three map colours a figure gets.
-const bandOf = (key, v, split = MEASURES[key].split) =>
-  key === "decile" ? Math.max(0, 2 - levelOf(v)) : v < split[0] ? 0 : v <= split[1] ? 1 : 2;
+const bandOf = (key, v, split = MEASURES[key].split) => {
+  // The crime-rate legend uses the same whole-number rates as the labels.
+  if (key === "crimeRate") v = Math.round(v);
+  return key === "decile" ? Math.max(0, 2 - levelOf(v)) : v < split[0] ? 0 : v <= split[1] ? 1 : 2;
+};
 function colour(key, split) {
   return (place) => {
     const v = get(place, key);
