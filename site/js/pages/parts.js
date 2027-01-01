@@ -191,6 +191,66 @@ function lhaSection(place, postcode = null) {
   return section;
 }
 
+// Income is for the existing wider neighbourhood, while affordability ratios are borough-wide ONS estimates.
+function affordabilitySection(place, msoa = null) {
+  const section = document.createElement("section");
+  section.className = "housing-affordability";
+  const heading = msoa ? "<h2>Household income and housing affordability</h2>" : "<h2>Housing affordability</h2>";
+  const sourcesLink = `<a href="${sectionUrl("sources", "", place)}">Source: Office for National Statistics</a>.`;
+  section.innerHTML = heading + '<p class="cap">Loading figures…</p>';
+  OL.load("affordability").then(
+    (data) => {
+      if (!section.isConnected) return;
+      const ratio = data.boroughs[place.name];
+      const purchasePeriod = data.source.purchase.period;
+      const rentalPeriod = data.source.rental.period;
+      const samePeriod = purchasePeriod === rentalPeriod;
+      const wider = msoa && data.income[msoa[0]];
+      const labels = [
+        "Total household income before deductions",
+        "Disposable household income",
+        "Disposable income before housing costs (equivalised)",
+        "Disposable income after housing costs (equivalised)",
+      ];
+      const income =
+        wider && wider.name === msoa[1]
+          ? `<h3>Wider neighbourhood: ${esc(wider.name)} (${esc(msoa[0])})</h3>
+            <p class="cap">${esc(data.source.income.period)} · Middle Layer Super Output Area</p>
+            <p>Mean annual disposable household income after housing costs: <strong>${money(wider.measures[3][0])}</strong> (adjusted for household size).</p>
+            <details class="more"><summary>All household income estimates and confidence intervals</summary><div class="wide">${grid(
+              ["Annual household income", "Mean", "95% confidence interval"],
+              wider.measures.map(([n, l, u], i) => [labels[i], money(n), `${money(l)}–${money(u)}`]),
+            )}</div></details>`
+          : msoa
+            ? "<p>Wider neighbourhood income estimate unavailable.</p>"
+            : "";
+      section.innerHTML =
+        heading +
+        income +
+        (ratio
+          ? `<h3>Housing affordability across ${esc(place.name)}</h3><p class="cap">${samePeriod ? esc(purchasePeriod) + " · " : ""}Borough-wide estimates</p>
+            ${grid(
+              ["Measure", "Ratio"],
+              [
+                [
+                  `Median sold price / median disposable household income before housing costs (equivalised)${samePeriod ? "" : ` (${esc(purchasePeriod)})`}`,
+                  `${(ratio.purchaseHundredths / 100).toFixed(2)}×`,
+                ],
+                [
+                  `Mean private rent / median gross income of private-renting households${samePeriod ? "" : ` (${esc(rentalPeriod)})`}`,
+                  `${(ratio.rentTenthsPercent / 10).toFixed(1)}%`,
+                ],
+              ],
+            )}<p class="src">${sourcesLink}</p>`
+          : `<p>Borough affordability figures unavailable.</p><p class="src">${sourcesLink}</p>`);
+    },
+    () => {
+      if (section.isConnected) section.innerHTML = heading + `<p>Figures unavailable. ${sourcesLink}</p>`;
+    },
+  );
+  return section;
+}
+
 // Two plain sentences: the age group that stands out most, and what homes sell for.
 function summary(place) {
   const here = place.w === undefined ? "in this ward" : "in this area";
