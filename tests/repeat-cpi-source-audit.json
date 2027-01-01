@@ -1,0 +1,190 @@
+{
+  "boroughs": {
+    "Liverpool": {
+      "borough": {
+        "before": {
+          "all": [
+            -4,
+            2484,
+            1435,
+            -24
+          ],
+          "flat": [
+            -20,
+            578,
+            493,
+            -36
+          ],
+          "house": [
+            0,
+            1906,
+            942,
+            -20
+          ],
+          "new": [
+            -31,
+            251,
+            236,
+            -45
+          ]
+        },
+        "decade": {
+          "all": [
+            64,
+            1537,
+            61,
+            19
+          ],
+          "flat": [
+            34,
+            321,
+            47,
+            -3
+          ],
+          "house": [
+            71,
+            1216,
+            14,
+            25
+          ],
+          "new": [
+            -8,
+            33,
+            18,
+            -32
+          ]
+        },
+        "whole": {
+          "all": [
+            44,
+            1993,
+            323,
+            -16
+          ],
+          "flat": [
+            -2,
+            508,
+            264,
+            -43
+          ],
+          "house": [
+            58,
+            1485,
+            59,
+            -8
+          ],
+          "new": [
+            -13,
+            250,
+            185,
+            -50
+          ]
+        }
+      },
+      "geographies": 65,
+      "groups": 605,
+      "nominal_sha256": "3deeb255d759d93fe8366fe1f10085ccd670e2a61342ebebbb23286a9e905383",
+      "real_sha256": "3ab7538d6dd909fcfe1de2ab9ff4c8bd8ad387e85ba8a50c12a742d911f8035a"
+    },
+    "Sefton": {
+      "borough": {
+        "before": {
+          "all": [
+            -1,
+            1409,
+            757,
+            -21
+          ],
+          "flat": [
+            -20,
+            254,
+            220,
+            -36
+          ],
+          "house": [
+            1,
+            1155,
+            537,
+            -19
+          ],
+          "new": [
+            -28,
+            39,
+            36,
+            -44
+          ]
+        },
+        "decade": {
+          "all": [
+            53,
+            1097,
+            34,
+            11
+          ],
+          "flat": [
+            31,
+            228,
+            29,
+            -5
+          ],
+          "house": [
+            59,
+            869,
+            5,
+            16
+          ],
+          "new": [
+            31,
+            6,
+            1,
+            -7
+          ]
+        },
+        "whole": {
+          "all": [
+            45,
+            1215,
+            154,
+            -16
+          ],
+          "flat": [
+            -1,
+            269,
+            136,
+            -41
+          ],
+          "house": [
+            53,
+            946,
+            18,
+            -11
+          ],
+          "new": [
+            -4,
+            63,
+            38,
+            -43
+          ]
+        }
+      },
+      "geographies": 23,
+      "groups": 228,
+      "nominal_sha256": "b2a948de2289d565a0711037166a8eb14bb787f64758d483058620b7b8dc5026",
+      "real_sha256": "822902ed90963a5edff7173a13199998223bd0121a6098ba9a8e40e3078b1b9e"
+    }
+  },
+  "contributor_head": "2e43b75b20605c70faa42c2fe1dbe1d908d009e0",
+  "sales_source": {
+    "publication_date": "2026-12-30",
+    "sha256": "c7770305ee5e223d7603ffce7538b40f296c193e545585e38ebe6780dce5f97e"
+  },
+  "source": {
+    "bytes": 126951,
+    "publication_date": "2026-12-16",
+    "required_months": 105,
+    "series": "D7BT",
+    "sha256": "633f859d8c5a3a30f400f2f8d89594e1514402862f095774345cbba63c975e27",
+    "through": "2026-09",
+    "url": "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data"
+  }
+}

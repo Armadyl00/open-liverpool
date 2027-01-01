@@ -2,6 +2,7 @@
 
 import copy
 import csv
+import datetime
 import json
 from collections import Counter
 
@@ -78,16 +79,16 @@ def test_verify_receipt_and_months(tmp_path, monkeypatch):
 
 def test_sales_merge_forbids_unrelated_data_and_stale_type_history():
     old = {
-        "city": dict.fromkeys(refresh_sales.CITY_FIELDS, 1) | {"bill": 3000},
+        "city": dict.fromkeys(refresh_sales.CITY_FIELDS, 1) | {"bill": 3000, "twice": {}},
         "areas": [dict.fromkeys(refresh_sales.AREA_FIELDS, 1) | {"fuel": 10}],
-        "wards": [dict.fromkeys(refresh_sales.WARD_FIELDS, 1) | {"residents": 1000}],
+        "wards": [dict.fromkeys(refresh_sales.WARD_FIELDS, 1) | {"residents": 1000, "twice": {}}],
         "years": [1],
         "rank": [33],
     }
     new = {
-        "city": dict.fromkeys(refresh_sales.CITY_FIELDS, 2),
+        "city": dict.fromkeys(refresh_sales.CITY_FIELDS, 2) | {"twice": {}},
         "areas": [dict.fromkeys(refresh_sales.AREA_FIELDS, 2)],
-        "wards": [dict.fromkeys(refresh_sales.WARD_FIELDS, 2)],
+        "wards": [dict.fromkeys(refresh_sales.WARD_FIELDS, 2) | {"twice": {}}],
         "years": [2],
         "salesPublication": "2026-12-30",
     }
@@ -123,6 +124,8 @@ def test_existing_published_geography_and_family_are_preserved(tmp_path, monkeyp
         [10000, "2025-04-01", pc, "T", "B", "N", "3", "", street_name, "Liverpool"],
     ]
     csv_rows(raw / "sales.csv", rows)
+    if 4 in refresh_sales.repeat_lengths(old):
+        cpi_cache(raw)
     refresh_sales.borough(raw, output, type_history=True, publication="2026-12-30")
 
     def unpack(name):
@@ -156,6 +159,7 @@ def test_staging_second_borough_failure_leaves_no_output(tmp_path, monkeypatch):
     for name in refresh_sales.INPUTS:
         (raw / name).write_text("fixture")
     monkeypatch.setattr(refresh_sales, "validate", lambda _: {})
+    cpi_cache(raw)
     calls = []
 
     def step(*args, **kwargs):
@@ -200,3 +204,52 @@ def test_full_rebuild_retains_only_proven_publication(tmp_path, monkeypatch):
     receipt["publication_date"] = "2026-11-30"
     (tmp_path / refresh_sales.SOURCE).write_text(json.dumps(receipt))
     assert sales_provenance.publication(tmp_path) is None
+
+
+def test_existing_transaction_month_real_prices_cannot_be_downgraded():
+    old = {
+        "city": dict.fromkeys(refresh_sales.CITY_FIELDS, 1) | {"twice": {"decade": {"all": [50, 2, 0, 12]}}},
+        "areas": [dict.fromkeys(refresh_sales.AREA_FIELDS, 1)],
+        "wards": [dict.fromkeys(refresh_sales.WARD_FIELDS, 1) | {"twice": {"decade": {"all": [50, 2, 0, 12]}}}],
+        "years": [1],
+    }
+    new = copy.deepcopy(old) | {"salesPublication": "2026-12-30"}
+    new["city"]["twice"]["decade"]["all"].pop()
+    with pytest.raises(ValueError, match="real repeat-sale"):
+        refresh_sales.merge_facts(copy.deepcopy(old), new, type_history=False)
+
+
+def cpi_cache(raw):
+    path = raw / "cpi.json"
+    payload = {
+        "description": {"cdid": "D7BT", "releaseDate": "2026-12-16T00:00:00.000Z"},
+        "months": [
+            {"date": datetime.date.fromisoformat(month + "-01").strftime("%Y %b"), "value": "100"}
+            for month in refresh_sales.periods.repeat_cpi_months(refresh_sales.periods.NOW["sales"])
+        ],
+    }
+    path.write_text(json.dumps(payload))
+    receipt = {"url": refresh_sales.fetch.CPI, "fetched": "2027-01-01", **refresh_sales.fetch.fingerprint(path)}
+    (raw / "manifest.json").write_text(json.dumps({"cpi.json": receipt}))
+    return payload
+
+
+def test_sale_refresh_requires_exact_cpi_cache_when_real_figures_already_exist(tmp_path):
+    assert refresh_sales.validate_cpi(tmp_path, required=False) is None
+    with pytest.raises(ValueError, match="real repeat-sale"):
+        refresh_sales.validate_cpi(tmp_path, required=True)
+    payload = cpi_cache(tmp_path)
+    assert refresh_sales.validate_cpi(tmp_path, required=True)["publication_date"] == "2026-12-16"
+    assert sales_provenance.cpi_publication(tmp_path) == "2026-12-16"
+    # Changed raw bytes must not pass a stale receipt.
+    path = tmp_path / "cpi.json"
+    payload["months"].pop()
+    path.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="checksum"):
+        refresh_sales.validate_cpi(tmp_path, required=True)
+    assert sales_provenance.cpi_publication(tmp_path) is None
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    manifest[path.name].update(refresh_sales.fetch.fingerprint(path))
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="Missing CPI"):
+        refresh_sales.validate_cpi(tmp_path, required=True)

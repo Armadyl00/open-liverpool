@@ -1,11 +1,13 @@
 """Checks on the built data in site/data."""
 
 import csv
+import datetime
 import io
 import json
 import re
 import statistics
 import zipfile
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -126,33 +128,57 @@ def test_no_figure_is_hidden_for_having_few_cases(place):
 
 
 def test_repeat_sales_match_the_source():
-    """Every ward counted again from the sales file, in each of the three comparisons."""
+    """All nominal counts and, when present, exact transaction-month-adjusted median changes."""
     path = ROOT / "raw/sales.csv"
     if not path.exists():
         pytest.skip("run pipeline/fetch.py first")
+    cpi_path = ROOT / "raw/cpi.json"
+    monthly = {}
+    if cpi_path.exists():
+        payload = json.loads(cpi_path.read_text(encoding="utf-8"))
+        assert payload["description"]["cdid"] == "D7BT"
+        for row in payload["months"]:
+            month = datetime.datetime.strptime(row["date"], "%Y %b").strftime("%Y-%m")
+            assert month not in monthly
+            monthly[month] = Fraction(row["value"])
+            assert monthly[month] > 0
     sold = {}
     with path.open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
             if r["council"] == "Liverpool" and r["category"] == "A" and r["type"] in "DSTF" and r["postcode"] and r["number"]:
                 if r["date"] < SALES[1]:
-                    home = r["postcode"].replace(" ", ""), r["number"], r["flat"], r["street"], r["type"] == "F"
+                    home = r["postcode"], r["number"], r["flat"], r["street"], r["type"] == "F"
                     sold.setdefault(home, []).append((r["date"], int(r["price"])))
     groups = {"decade": (RESOLD[1], RESOLD[2]), "before": (RESOLD[0], RESOLD[1]), "whole": (RESOLD[0], RESOLD[2])}
     assert groups.keys() == SPANS.keys()
     for span, (early, late) in groups.items():
         everyone, changes = [], {}
         for home, sales in sold.items():
+            sales = sorted(sales, key=lambda item: item[0])
             old, new = ([s for s in sales if start <= int(s[0][:4]) <= end] for start, end in (early, late))
             if old and new:
-                change = max(new, key=lambda s: s[0])[1] / min(old, key=lambda s: s[0])[1] - 1
-                everyone.append(change)
-                if place := postcodes.get(home[0]):
+                old, new = old[0], new[-1]
+                nominal = new[1] / old[1] - 1
+                real = Fraction(new[1], old[1]) * monthly[old[0][:7]] / monthly[new[0][:7]] - 1 if monthly else None
+                pair = (nominal, real)
+                everyone.append(pair)
+                if place := postcodes.get(home[0].replace(" ", "")):
                     ward = place[1] if len(place) == 2 else core["areas"][place[0]]["w"]
-                    changes.setdefault(ward, []).append(change)
-        summary = lambda v: [round(100 * statistics.median(v)), len(v), sum(c < 0 for c in v)]
-        assert facts["city"]["twice"][span]["all"] == summary(everyone)
+                    changes.setdefault(ward, []).append(pair)
+
+        def summary(pairs, actual):
+            nominal = [p[0] for p in pairs]
+            result = [round(100 * statistics.median(nominal)), len(nominal), sum(c < 0 for c in nominal)]
+            if len(actual) == 4:
+                assert monthly, "The generated real figures must be checked against the original CPI file"
+                result.append(round(100 * statistics.median(p[1] for p in pairs)))
+            return result
+
+        actual = facts["city"]["twice"][span]["all"]
+        assert actual == summary(everyone, actual)
         for i, x in enumerate(facts["wards"]):
-            assert x["twice"][span]["all"] == summary(changes[i]), (span, core["wards"][i]["n"])
+            actual = x["twice"][span]["all"]
+            assert actual == summary(changes[i], actual), (span, core["wards"][i]["n"])
 
 
 def test_parts_add_up_to_the_city():
