@@ -150,6 +150,60 @@ const CHARTS_OF = {
   },
 };
 
+// Keep the weekly Housing Benefit and rent-sample comparison optional and distinct from monthly UC.
+function lhaRentEvidence(ids, ratePeriod) {
+  const details = document.createElement("details");
+  details.className = "more lha-rent-evidence";
+  details.innerHTML = '<summary>How rent limits compare with local rents</summary><div class="lha-rent-tables"></div>';
+  const panel = $(".lha-rent-tables", details);
+  let loading = false;
+  details.addEventListener("toggle", () => {
+    if (!details.open || loading) return;
+    loading = true;
+    panel.innerHTML = '<p class="cap">Loading local rent evidence…</p>';
+    OL.load("lha-rents").then(
+      (data) => {
+        if (!details.isConnected) return;
+        if (data.ratePeriod !== ratePeriod) {
+          panel.innerHTML = "<p>Weekly rent comparison unavailable for this rate period.</p>";
+          return;
+        }
+        const pounds = (value) => (value / 100).toLocaleString("en-GB", { style: "currency", currency: "GBP" });
+        const labels = ["Shared accommodation", "1 bedroom", "2 bedrooms", "3 bedrooms", "4 bedrooms"];
+        const markets = ids.map((id) => {
+          const market = data.markets[id];
+          if (!market) return "<p>Weekly rent comparison unavailable for this rental market area.</p>";
+          const rows = labels.map((label, i) => {
+            const band = market.bands[i];
+            if (
+              !band?.sampleCount ||
+              band.p30WeeklyRentPence == null ||
+              band.weeklyHousingBenefitPence == null ||
+              band.atOrBelow == null
+            )
+              return [label, "Unavailable", "Unavailable"];
+            const gap = band.p30WeeklyRentPence - band.weeklyHousingBenefitPence;
+            const difference = gap ? `${pounds(Math.abs(gap))} ${gap > 0 ? "above" : "below"} limit` : "Same as limit";
+            return [
+              label,
+              `<b>${pounds(band.p30WeeklyRentPence)}</b> rent<br>${pounds(band.weeklyHousingBenefitPence)} LHA<small>${difference}</small>`,
+              `<b>${tenth((100 * band.atOrBelow) / band.sampleCount)}</b><small>${number(band.atOrBelow)} of ${number(band.sampleCount)} rents</small>`,
+            ];
+          });
+          return `<h3>${esc(market.name)}</h3>${grid(["Accommodation", "Weekly rent / HB LHA", "Rents within limit"], rows)}`;
+        });
+        panel.innerHTML = `<p>30th-percentile net rent in the sample collected ${data.rentPeriod}, compared with weekly Housing Benefit LHA for ${data.ratePeriod}. This is separate from the monthly Universal Credit table above.</p>
+          ${markets.join("")}<p class="cap">These are recorded rents, not currently available listings. The four-bedroom sample covers four-bedroom homes; the LHA limit is also used where more bedrooms are needed.</p>`;
+      },
+      () => {
+        if (details.isConnected) panel.innerHTML = "<p>Weekly rent comparison unavailable.</p>";
+        loading = false;
+      },
+    );
+  });
+  return details;
+}
+
 // Rate bands follow the official rental market boundary, not a borough average.
 function lhaSection(place, postcode = null) {
   const section = document.createElement("section");
@@ -183,6 +237,7 @@ function lhaSection(place, postcode = null) {
         `<p>${scope}Monthly Universal Credit rates for ${data.period}.</p>` +
         grid(["Accommodation", ...showIds.map((id) => esc(data.rates[id].name))], rows) +
         `<p class="cap">For eligible private renters; these are rent limits, not market rents or payment estimates. ${official}.</p>`;
+      section.append(lhaRentEvidence(showIds, data.period));
     },
     () => {
       if (section.isConnected) section.innerHTML = heading + "<p>Rates unavailable. " + official + ".</p>";
