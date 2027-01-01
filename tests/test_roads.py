@@ -72,7 +72,17 @@ def test_schools_nearby(name):
         e, n = int(schools[urn]["Easting"]), int(schools[urn]["Northing"])
         return {i for i, r in enumerate(found) if (float(r["easting"]) - e) ** 2 + (float(r["northing"]) - n) ** 2 <= 200**2}
 
-    by_school = {s["urn"]: near(s["urn"]) for s in FACTS[name]["schools"]}
+    by_school = {
+        urn: near(urn)
+        for urn, s in schools.items()
+        if s["PhaseOfEducation (name)"] in ("Primary", "Secondary", "All-through")
+        and s["EstablishmentTypeGroup (name)"] in ("Academies", "Local authority maintained schools", "Free Schools")
+        and s["Easting"]
+        and s["Northing"]
+    }
+    if name == "Liverpool":
+        old = set().union(*(by_school[s["urn"]] for s in FACTS[name]["schools"]))
+        assert [len(by_school[u] - old) for u in ("152032", "152406", "152623", "152871")] == [1, 1, 1, 6]
     assert FACTS[name]["city"]["hurtNearSchool"] == len(set().union(*by_school.values()))
     top = FACTS[name]["city"]["hurtSchools"]
     assert [n for *_, n in top] == sorted(map(len, by_school.values()), reverse=True)[:5]
