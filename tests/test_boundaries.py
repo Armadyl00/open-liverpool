@@ -182,7 +182,8 @@ def test_area_only_figures_match_the_published_files(borough):
         bands, ages = homes[area["c"]], old[area["c"]]
         assert abs(built["bill"] - sum(n * b for n, b in zip(bands, bills)) / sum(bands)) <= 0.5
         known = sum(number(v) for k, v in ages.items() if k.startswith("bp_") and k != "bp_unkw")
-        assert abs(area["age"][0] - 100 * number(ages["bp_pre_1900"]) / known) < 1
+        expected = None if ages["bp_pre_1900"] == "[c]" else 100 * int(ages["bp_pre_1900"]) / known
+        assert area["age"]["shares"][0] == expected
 
     for file, sheet, key, at in (("imd.xlsx", "IoD2025 IMD", "LSOA code", 1), ("fuel.xlsx", "Table 4", "LSOA Code", 6)):
         found = {next((v for k, v in r.items() if k.startswith(key)), None): r for r in build.table(source(file), sheet, key)}
@@ -231,6 +232,7 @@ def test_ward_housing_age_estimates_split_dwelling_counts_before_dividing(boroug
                 by_area[r["lsoa"]].append(r["output_area"])
 
     pre1900, known = Counter(), Counter()
+    suppressed = set()
     with zipfile.ZipFile(source("built.zip")) as z, z.open("CTSOP_4_1/CTSOP4_1_2026_03_31.csv") as f:
         for r in csv.DictReader(io.TextIOWrapper(f, "utf-8-sig")):
             if r["band"] != "All" or r["ecode"] not in area_codes:
@@ -240,8 +242,15 @@ def test_ward_housing_age_estimates_split_dwelling_counts_before_dividing(boroug
             output_areas = by_area[r["ecode"]]
             total = sum(homes[oa] for oa in output_areas)
             for oa in output_areas:
+                if homes[oa] and r["bp_pre_1900"] == "[c]":
+                    suppressed.add(ward_of[oa])
                 pre1900[ward_of[oa]] += older * homes[oa] / total
                 known[ward_of[oa]] += all_ages * homes[oa] / total
 
     for ward, x in zip(core["wards"], facts["wards"], strict=True):
-        assert x["old"] == round(100 * pre1900[ward["c"]] / known[ward["c"]])
+        expected = 100 * pre1900[ward["c"]] / known[ward["c"]]
+        assert x["ageCoverage"]["known"] == pytest.approx(known[ward["c"]])
+        if not expected and ward["c"] in suppressed:
+            assert x["old"] is None
+        else:
+            assert x["old"] == pytest.approx(expected)

@@ -162,30 +162,60 @@ def ward_house_ages(city):
     if weights.keys() != city.index.keys():
         raise ValueError("Missing household weights for some small areas")
 
-    older, known = Counter(), Counter()
+    older, known, unknown = Counter(), Counter(), Counter()
+    hidden, hidden_old, hidden_unknown = set(), set(), set()
     for area, wards in weights.items():
         area_households = wards.total()
         for ward, homes in wards.items():
             fraction = homes / area_households
-            older[ward] += ages[area][0] * fraction
-            known[ward] += sum(ages[area]) * fraction
+            if not fraction:
+                continue
+            age = ages[area]
+            if any(age["suppressed"]):
+                hidden.add(ward)
+            if age["counts"][0] is None:
+                hidden_old.add(ward)
+            else:
+                older[ward] += age["counts"][0] * fraction
+            if age["unknown"] is None:
+                hidden_unknown.add(ward)
+            else:
+                unknown[ward] += age["unknown"] * fraction
+            known[ward] += age["known"] * fraction
     for ward, x in zip(city.wards, city.out["wards"], strict=True):
         code = ward["c"]
-        x["old"] = percent(older[code], known[code])
+        x["old"] = 100 * older[code] / known[code] if known[code] and (older[code] or code not in hidden_old) else None
+        x["ageCoverage"] = dict(
+            known=known[code],
+            unknown=unknown[code],
+            suppressed=code in hidden,
+            pre1900Suppressed=code in hidden_old,
+            unknownSuppressed=code in hidden_unknown,
+        )
 
 
 def council_tax(city):
     """The average full bill, and what share of the typical sold price it is. Not published for wards."""
-    number = lambda v: int(v) if v.isdigit() else 0  # the source hides counts under 5
+    codes = {CITY, *(a["c"] for a in city.areas)}
+    bands = {}
     with zipfile.ZipFile(RAW / "bands.zip") as z:
         name = next(n for n in z.namelist() if n.endswith("2026_03_31.csv"))
         table = csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig"))
-        bands = {r["ecode"]: [number(r[f"band_{b}"]) for b in "abcdefgh"] for r in table}
+        for row in table:
+            code = row["ecode"]
+            if code in codes:
+                if code in bands:
+                    raise ValueError(f"Duplicate VOA band row for {code}")
+                counts = [build.voa_count(row[f"band_{b}"]) for b in "abcdefgh"]
+                bands[code] = counts, int(row["all_properties"])
 
-    def add(x, homes, price):
-        bill = sum(n * b for n, b in zip(homes, HERE.bills)) / sum(homes)
-        x["bill"], x["bands"] = round(bill), build.in_hundred(homes)
-        x["tax"] = round(100 * bill / price, 2) if price else None
+    def add(x, record, price):
+        counts, total = record
+        published = [(n, b) for n, b in zip(counts, HERE.bills, strict=True) if n is not None]
+        known = sum(n for n, _ in published)
+        bill = sum(n * b for n, b in published) / known if known else None
+        x.update(bandCounts=counts, bandTotal=total, bill=bill)
+        x["tax"] = 100 * bill / price if price and bill is not None else None
 
     add(city.out["city"], bands[CITY], city.price)
     for a, x in zip(city.areas, city.out["areas"]):

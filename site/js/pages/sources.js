@@ -12,7 +12,7 @@ function sources() {
       <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
       <li>Postcodes use their official ward. For Census and broadband figures, we use the ONS best fit of Census output areas to wards. These are smaller than the areas on the map.</li>
       <li>Fuel poverty, council tax, gas and electricity use, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
-      <li>The ward estimate for homes built before 1900 uses 2026 Council Tax dwelling counts. We split each small area’s counts using the share of 2021 Census households matched to each ward. The estimate assumes homes of different ages are distributed in the same proportions within each small area.</li>
+      <li>The ward estimate for homes built before 1900 uses published 2026 Council Tax counts for homes of known age. Suppressed counts are excluded. We split each small area’s counts using the share of 2021 Census households matched to each ward. The estimate assumes homes of different ages are distributed in the same proportions within each small area.</li>
       <li>A ward page lists every small area with homes in that ward, using the same ONS lookup. “Partly in this ward” means some of its homes are matched to another ward. The lookup puts each Census output area in one ward, so edges are approximate.</li>
       <li>The council’s ${link(borough.profiles, "ward profiles")} ${borough.profilesNote}</li>
       <li>The Census was in March 2021, during the pandemic. Some answers may be unusual, especially where many students live.</li>
@@ -52,7 +52,7 @@ function sources() {
     <p>The Claimant Count is the number of people on Universal Credit who have to look for work, or on Jobseeker’s Allowance. Some of them have low-paid jobs, and many people without work claim nothing or get other benefits, so it isn’t the unemployment rate. Counts are rounded to the nearest 5 and are published for wards and boroughs, not small areas. The share is of residents aged 16 to 64, using official population estimates. We show the same month each year from 2019, by when Universal Credit had replaced Jobseeker’s Allowance for most new claims.</p>
     </details>
     <details class="more"><summary>Council tax</summary>
-    <p>The average is for full bills, before any discount. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
+    <p>We estimate the average before discounts by weighting each band’s full bill by its published count of homes. The VOA rounds counts independently to tens. We exclude suppressed counts. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
     </details>
     <details class="more"><summary>Buy-to-let, company sales and repossessions</summary>
     <p>Buy-to-let and company sales are the group Land Registry records as buy-to-lets bought with a mortgage, sales to companies and other bodies, and repossessions. It doesn’t say which is which. Cash purchases by landlords are missing. Category B sales take longer to register, so the latest share can rise as more records arrive. Each area shows the number of sales behind its share. The lists of highest and lowest leave out areas with fewer than 30.</p>
@@ -282,12 +282,20 @@ const COLUMNS = {
   [`standard_sales_${WHEN.salesColumns}`]: (a) => a.sold[1],
   [`typical_sold_price_${WHEN.salesColumnsBefore}`]: (a) => a.sold[2],
   [`standard_sales_${WHEN.salesColumnsBefore}`]: (a) => a.sold[3],
-  built_before_1900_pct: (a) => a.age[0],
-  built_1900_1929_pct: (a) => a.age[1],
-  built_1930_1964_pct: (a) => a.age[2],
-  built_1965_1999_pct: (a) => a.age[3],
-  built_2000_on_pct: (a) => a.age[4],
+  built_before_1900_pct: (a) => a.age.shares[0] ?? (a.age.suppressed[0] ? "Suppressed" : ""),
+  built_1900_1929_pct: (a) => a.age.shares[1] ?? (a.age.suppressed[1] ? "Suppressed" : ""),
+  built_1930_1964_pct: (a) => a.age.shares[2] ?? (a.age.suppressed[2] ? "Suppressed" : ""),
+  built_1965_1999_pct: (a) => a.age.shares[3] ?? (a.age.suppressed[3] ? "Suppressed" : ""),
+  built_2000_on_pct: (a) => a.age.shares[4] ?? (a.age.suppressed[4] ? "Suppressed" : ""),
+  built_known_age_homes: (a) => a.age.known,
+  built_unknown_age_homes: (a) => a.age.unknown ?? "Suppressed",
+  built_total_homes: (a) => a.age.total,
+  built_suppressed_cells_by_period: (a) => a.age.suppressed.join("|"),
   average_council_tax_bill_2026_27: (a) => a.x.bill,
+  council_tax_total_properties: (a) => a.x.bandTotal,
+  ...Object.fromEntries(
+    Array.from("abcdefgh", (band, i) => [`council_tax_band_${band}_homes`, (a) => a.x.bandCounts[i] ?? "Suppressed"]),
+  ),
   council_tax_pct_of_price: (a) => a.x.tax,
   residential_sales_all_kinds: (a) => a.x.sales,
   buy_to_let_company_repossession_sales_pct: (a) => a.x.btl,

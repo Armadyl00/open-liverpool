@@ -2,7 +2,9 @@
 function ward(code, params) {
   const w = core.wards.find((x) => x.c === code);
   if (!w) return missing();
-  const keys = [...TOPICS, ...CENSUS].filter((k) => AREA_ONLY.includes(k) || (MEASURES[k].value && get(w, k) !== null));
+  const keys = [...TOPICS, ...CENSUS].filter(
+    (k) => k === "old" || AREA_ONLY.includes(k) || (MEASURES[k].value && get(w, k) !== null),
+  );
   let key = keys.includes(params.get("show")) ? params.get("show") : keys[0];
   const inside = areasOf(w);
   const schools = inspectedSchools().filter((s) => core.wards[s.w] === w);
@@ -71,6 +73,16 @@ function ward(code, params) {
 
   function sentence() {
     if (AREA_ONLY.includes(key)) return rangeSentence(w, key);
+    if (key === "old") {
+      const c = w.x.ageCoverage;
+      const estimate =
+        w.x.old === null
+          ? "The pre-1900 share is suppressed."
+          : `An estimated ${show(key, w.x.old)} of homes of known age in this ward were built before 1900, compared with ${show(key, cityGet(key))} across ${borough.name}.`;
+      const unknown = c.unknownSuppressed && !c.unknown ? "suppressed" : number(Math.round(c.unknown));
+      const missing = c.pre1900Suppressed && w.x.old !== null ? " Some pre-1900 counts are suppressed." : "";
+      return `${estimate} Estimated from published counts allocated by household share: about ${number(Math.round(c.known))} known age and ${unknown} unknown age.${c.suppressed || c.unknownSuppressed ? " Suppressed counts are excluded." : ""}${missing}`;
+    }
     const v = show(key, get(w, key));
     const city = show(key, cityGet(key));
     const SENTENCES = {
@@ -79,7 +91,6 @@ function ward(code, params) {
       crimes: `${v} of the ${city} crimes police recorded in ${borough.name} from ${WHEN.crimes}.`,
       price: `A typical home sold for ${v}, compared with ${city} across ${borough.name}, from ${WHEN.sales}.`,
       resale: `${homesResold(resold(w.x)[1])} sold in ${RESALES[resaleSpan].from} and again in ${RESALES[resaleSpan].to} typically sold for ${riseWords(resold(w.x)[0])}. Across ${borough.name} it was ${riseWords(cityGet(key))}. Inflation over that time was ${RESALES[resaleSpan].inflation}%.`,
-      old: `An estimated ${v} of homes in this ward were built before 1900, compared with ${city} across ${borough.name}.`,
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
       flood: `${number(w.x.flood)} addresses are at medium or high risk of flooding. That is ${v} for each postcode, compared with ${city} across ${borough.name}. ${MEASURES.flood.explain}`,
@@ -110,9 +121,9 @@ function ward(code, params) {
         <div class="names"><h2>Small areas in ${esc(w.n)}</h2><ul>${links.join("")}</ul></div>`;
     }
     const top = COUNTED.includes(key) ? Math.max(...inside.map((a) => get(a, key)), 0.1) : 100;
-    const order = (a) => (key === "decile" ? -1 : 1) * get(a, key);
+    const order = (a) => (get(a, key) === null ? -Infinity : (key === "decile" ? -1 : 1) * get(a, key));
     const figure = (v) =>
-      key === "decile" ? `<span>${show(key, v)}</span>` : bar((v / top) * 80, OL.COLOURS.bands[2], show(key, v));
+      v === null || key === "decile" ? `<span>${show(key, v)}</span>` : bar((v / top) * 80, OL.COLOURS.bands[2], show(key, v));
     const row = (a) => `<li><span><a href="${placeUrl(a, key)}">${esc(a.n)}</a>${partly(a)}</span>${figure(get(a, key))}</li>`;
     const rank = `<ol class="rank">${[...inside]
       .sort((a, b) => order(b) - order(a))
@@ -188,7 +199,7 @@ function rangeSentence(w, key) {
   }
   const city = show(key, cityGet(key));
   const SAY = {
-    tax: `Average full council tax bills: ${range} a year. Across ${borough.name} it is ${city}.`,
+    tax: `Estimated average council tax bills before discounts: ${range} a year. Across ${borough.name} it is ${city}.`,
     fires: `Outdoor fires recorded as deliberate from April 2023 to March 2026: ${range}${w.x.areas.length === 1 ? "" : " in each area"}. ${borough.name} had ${city}.`,
     electricity: `Electricity used by a typical home in 2025: ${range}. Across ${borough.name} it was ${city}.`,
     gas: `Gas used by a typical home with gas in the year to mid-May 2026: ${range}. Across ${borough.name} it was ${city}.`,

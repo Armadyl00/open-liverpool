@@ -616,8 +616,8 @@ def test_ward_lists_split_areas(visit, topic):
     expect(page.locator(".rank li")).to_have_count(len(areas))
     expect(page.locator(".rank small", has_text="partly in this ward")).to_have_count(sum(partly for _, partly in areas))
     if topic == "old":
-        share = facts["wards"][i]["old"]
-        expect(page.locator(".sentence")).to_contain_text(f"An estimated {share}% of homes in this ward")
+        share = f"{facts['wards'][i]['old']:.1f}"
+        expect(page.locator(".sentence")).to_contain_text(f"An estimated {share}% of homes of known age in this ward")
         row = page.locator(".figures").get_by_role("row", name="Homes built before 1900")
         expect(row.locator("td").first).to_have_text(f"{share}%")
     if topic == "fires":
@@ -652,6 +652,10 @@ def test_downloads(visit):
         assert len(table) == rows and not any("undefined" in r.values() or None in r for r in table)
         if rows == 302:
             areas = {r["area_code"]: r for r in table}
+            assert areas["E01006512"]["council_tax_band_h_homes"] == "Suppressed"
+            assert areas["E01006512"]["council_tax_band_g_homes"] == "0"
+            assert areas["E01006514"]["built_unknown_age_homes"] == "70"
+            assert float(areas["E01006514"]["built_before_1900_pct"]) == pytest.approx(70000 / 1180)
             assert areas["E01006512"]["census_private_rented_2011"] == "401"
             assert areas["E01006512"]["census_tenure_households_2011"] == "799"
             assert areas["E01034403"]["census_owned_2011"] == ""
@@ -1132,3 +1136,22 @@ def test_history_detail(visit, path, old, current):
     expect(detail).to_contain_text(old)
     expect(detail.locator("figcaption").first).to_contain_text(current)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_voa_coverage(visit):
+    page = visit("#/area/E01006512?show=tax")
+    expect(page.locator(".detail .grid tbody tr")).to_have_count(8)
+    expect(page.locator(".detail .grid tbody tr").last).to_contain_text("Suppressed")
+    expect(page.locator(".detail")).to_contain_text("790 in published bands")
+    page = visit("#/area/E01006514?show=old")
+    expect(page.locator(".detail")).to_contain_text("59.3% (700)")
+    expect(page.locator(".detail")).to_contain_text("1,180. Unknown age: 70")
+    page = visit("#/area/E01006537?show=old")
+    expect(page.locator(".detail .built li").first).to_contain_text("Suppressed")
+    expect(page.locator(".detail .built li")).to_have_count(5)
+    page = visit("#/ward/E05015290?show=old")
+    expect(page.locator(".sentence")).to_contain_text("pre-1900 share is suppressed")
+    page = visit("#/compare/E01006514/E01006537?show=old")
+    expect(page.locator(".charts")).to_contain_text("Suppressed")
+    expect(page.locator(".charts")).to_contain_text("59.3%")
+    expect(page.locator(".diff")).to_contain_text("No comparison")
