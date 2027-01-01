@@ -57,3 +57,31 @@ def test_download_csv_metadata(visit, base, route, suffix, counts):  # noqa: F81
         assert sources["food"]["extractDate"] == page.evaluate("facts.city.foodDate")
     assert sources["flood"]["extractDate"] == page.evaluate("FLOOD_DATE")
     assert sources["bills"]["licence"] is None
+    assert sources["sales"].get("publicationDate") == page.evaluate("facts.salesPublication ?? null")
+
+
+@pytest.mark.parametrize("route", ["#/sources", "#/sefton/sources"])
+def test_download_csv_metadata_sales_publication(visit, route):  # noqa: F811
+    page = visit(route)
+    button = page.get_by_role("button", name="Download the CSV data dictionary (JSON)")
+    # Simulate old assets and a validated new source date without changing any real CSV data.
+    for publication, expected in [(None, None), ("2026-12-30", "2026-12-30"), ("2026-02-31", None), ("invalid", None)]:
+        page.evaluate(
+            "(publication) => { if (publication === null) delete facts.salesPublication;"
+            " else facts.salesPublication = publication; }",
+            publication,
+        )
+        with page.expect_download() as got:
+            button.click()
+        metadata = json.loads(got.value.path().read_text(encoding="utf-8"))
+        sales = metadata["sources"]["sales"]
+        if expected is None:
+            assert "publicationDate" not in sales
+        else:
+            assert sales["publicationDate"] == expected
+        assert sales["extractDate"] is None
+        for file in metadata["files"]:
+            price = next(
+                column for column in file["columns"] if column["name"] == f"typical_sold_price_{for_site()['salesColumns']}"
+            )
+            assert price["period"] == for_site()["sales"]

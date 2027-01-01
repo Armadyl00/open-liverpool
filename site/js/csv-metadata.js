@@ -88,6 +88,16 @@ function csvMetadata(suffix) {
     ogl,
     "Contains HM Land Registry data © Crown copyright and database right 2021. Address-use restrictions apply to original source files.",
   );
+  // A source publication date is not a transaction-period endpoint or retrieval date.
+  const publication = facts.salesPublication;
+  if (
+    typeof publication === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(publication) &&
+    Number.isFinite(Date.parse(publication)) &&
+    new Date(publication).toISOString().slice(0, 10) === publication
+  ) {
+    sources[hmlr].publicationDate = publication;
+  }
   const voa = source(
     "voa",
     "Valuation Office Agency",
