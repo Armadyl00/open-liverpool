@@ -4,6 +4,8 @@ Set SITE_URL to the address the site will have, such as https://example.org/, to
 Set ANALYTICS=cloudflare to let Cloudflare Web Analytics count visits. Without it, browsers block that script.
 """
 
+import base64
+import hashlib
 import json
 import os
 import re
@@ -51,6 +53,32 @@ HEADERS = f"""/*
 """
 SAFETY = f"""<meta http-equiv="Content-Security-Policy" content="{RULES}">
 <meta name="referrer" content="strict-origin-when-cross-origin">"""
+
+
+def version_assets():
+    """Pin scripts and every lazy data file to one immutable snapshot."""
+    manifest = {}
+    for folder in ("js", "data"):
+        for path in sorted((OUT / folder).rglob("*.js")):
+            digest = hashlib.sha256(path.read_bytes()).digest()
+            manifest[path.relative_to(OUT).as_posix()] = "sha256-" + base64.b64encode(digest).decode()
+    release = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:24]
+    for folder in ("js", "data"):
+        source = OUT / folder
+        files = list(source.iterdir())
+        target = source / release
+        target.mkdir()
+        for path in files:
+            path.rename(target / path.name)
+    loader = OUT / "js" / release / "map.js"
+    integrity = {k.removeprefix("data/"): v for k, v in manifest.items() if k.startswith("data/")}
+    config = json.dumps({"id": release, "integrity": integrity}, separators=(",", ":"))
+    text = loader.read_text(encoding="utf-8")
+    marker = "const release = null;"
+    if text.count(marker) != 1:
+        raise ValueError("Cannot install the release manifest")
+    loader.write_text(text.replace(marker, f"const release = {config};"), encoding="utf-8")
+    return release
 
 
 def load(name):
@@ -143,9 +171,9 @@ def page(path, title, description, content=None, canonical=None):
             f'<link rel="canonical" href="{URL}{canonical or path}">',
             '<meta name="twitter:card" content="summary_large_image">',
         ]
-    html = (SITE / "index.html").read_text(encoding="utf-8")
+    html = (SITE / "index.html").read_text(encoding="utf-8").replace('src="js/', f'src="js/{RELEASE}/')
     swaps = [
-        (r"<html ", f'<html data-root="{up}" '),
+        (r"<html ", f'<html data-root="{up}" data-release="{RELEASE}" '),
         (r'<meta charset="utf-8">', f'<meta charset="utf-8">\n{SAFETY}'),
         (r"<title>.*?</title>", f"<title>{escape(title)}</title>"),
         (r'<meta name="description"[^>]*>', "\n".join([f'<meta name="description" content="{escape(description)}">', *tags])),
@@ -169,6 +197,13 @@ def borough(place):
     """Every page of one borough. Liverpool's start at the top, and the others in a folder of their own."""
     core, facts, search, about = (load(place.path + name) for name in ("core", "facts", "search", "about"))
     areas, wards = core["areas"], core["wards"]
+    for level, expected in (("areas", place.areas), ("wards", place.wards)):
+        codes = [row["c"] for row in core[level]]
+        if len(codes) != expected or len(set(codes)) != expected:
+            raise ValueError(f"Unexpected {place.name} {level}")
+        for dataset in [facts, about] if level == "wards" else [facts]:
+            if [row["c"] for row in dataset[level]] != codes:
+                raise ValueError(f"Misaligned {place.name} {level}")
     for some in (areas, wards):
         assert len({slug(p["n"]) for p in some}) == len(some), "two places would share an address"
     streets = [[] for _ in areas]
@@ -268,6 +303,7 @@ def borough(place):
 
 shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(SITE, OUT)
+RELEASE = version_assets()
 (OUT / "licences.txt").write_text(licences(), encoding="utf-8")
 (OUT / ".nojekyll").touch()
 # Only Cloudflare reads this. Other hosts can ignore it.

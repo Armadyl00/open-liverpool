@@ -56,7 +56,7 @@ class City:
         for entry in search["postcodes"].split():
             code, area, *ward = entry.split(":")
             self.postcodes[code] = int(area), int(ward[0]) if ward else self.areas[int(area)]["w"]
-        self.out = {"city": {}, "areas": [{} for _ in self.areas], "wards": [{} for _ in self.wards]}
+        self.out = {"city": {}, "areas": [{"c": a["c"]} for a in self.areas], "wards": [{"c": w["c"]} for w in self.wards]}
         outlines = {}
         for grid in ("wgs84", "bng"):
             shapes = build.features(f"lsoa_{grid}.json")

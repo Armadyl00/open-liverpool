@@ -166,6 +166,16 @@ async function ready(place) {
   if (place.core) return;
   const [core, facts, about] = await Promise.all(["core", "facts", "about"].map((name) => OL.load(place.path + name)));
   if (place.core) return; // two pages asked for it at once
+  if (!Array.isArray(about.names) || !facts.city || !Array.isArray(core.origin)) throw new Error("Incomplete borough data");
+  for (const level of ["areas", "wards"]) {
+    const rows = core[level];
+    const codes = new Set(rows.map((row) => row.c));
+    const matches = (items) =>
+      Array.isArray(items) && items.length === rows.length && items.every((row, i) => row.c && row.c === rows[i].c);
+    if (!rows.length || codes.size !== rows.length || !matches(facts[level]) || (level === "wards" && !matches(about.wards)))
+      throw new Error(`Incompatible ${place.name} ${level}`);
+  }
+  if (core.areas.some((a) => !Number.isInteger(a.w) || !core.wards[a.w])) throw new Error("Unknown ward");
   core.areas.forEach((a, i) => Object.assign(a, { x: facts.areas[i], ward: core.wards[a.w], at: place }));
   core.wards.forEach((w, i) => Object.assign(w, { x: facts.wards[i], about: about.wards[i], at: place }));
   about.names.forEach((name) => Object.assign(name, { c: slug(name.n), at: place }));

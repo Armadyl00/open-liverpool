@@ -120,7 +120,7 @@ def about(ward, more, core, facts):
         crime += f" That’s {here:,} per 1,000 residents in mid-{year}, compared with {there} across {HERE.name}."
         if here > BUSY * there:
             crime += VISITORS
-    return {"ask": ask(ward["n"]), "say": [*say, crime], "rate": here}
+    return {"c": ward["c"], "ask": ask(ward["n"]), "say": [*say, crime], "rate": here}
 
 
 def named(name, start, group, kind, counts, rates, core, facts):

@@ -5,10 +5,29 @@ const OL = (() => {
   let origin; // where the shapes are measured from. It is the same for every borough
   // Found from this script's own address, as pages sit in different folders. The single-file copy has no address.
   const from = document.currentScript.src;
-  const base = from ? new URL("../data/", from).href : "data/";
+  const release = null; // pages.py embeds the data checksums in the versioned loader.
+  const dataPath = release ? `../../data/${release.id}/` : "../data/";
+  const base = from ? new URL(dataPath, from).href : "data/";
+
+  function reloadNotice() {
+    if (document.getElementById("reload-data")) return;
+    const notice = document.createElement("p");
+    notice.id = "reload-data";
+    notice.className = "w pad";
+    notice.setAttribute("role", "alert");
+    notice.textContent = "Some data couldn’t load. Please reload the page. ";
+    const button = document.createElement("button");
+    button.className = "btn plain";
+    button.textContent = "Reload";
+    button.onclick = () => location.reload();
+    notice.append(button);
+    document.body.prepend(notice);
+    notice.scrollIntoView();
+  }
 
   // Data files call OL.data(name, value). This also works when the page is opened straight from disk.
   function data(name, value) {
+    if (release && document.currentScript?.dataset.asset !== name) return;
     store[name] = value;
     if (value.origin) origin = value.origin;
     (waiting[name] || []).forEach((w) => w.done(value));
@@ -20,12 +39,22 @@ const OL = (() => {
       if (waiting[name]) return waiting[name].push({ done, fail });
       waiting[name] = [{ done, fail }];
       const s = document.createElement("script");
-      s.src = `${base}${folder}${name}.js`;
-      s.onerror = () => {
+      const asset = `${folder}${name}.js`;
+      s.dataset.asset = name;
+      s.src = base + asset;
+      const reject = () => {
+        if (!waiting[name]) return;
+        reloadNotice();
         s.remove();
         (waiting[name] || []).forEach((w) => w.fail(new Error(`Could not load ${name}`)));
         delete waiting[name];
       };
+      s.onerror = reject;
+      s.onload = reject; // data() clears the waiters before load if the file registered the expected key.
+      if (release) {
+        if (release.id !== document.documentElement.dataset.release || !release.integrity[asset]) return reject();
+        if (location.protocol !== "file:") s.integrity = release.integrity[asset];
+      }
       document.head.append(s);
     });
   }

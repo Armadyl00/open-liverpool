@@ -2,6 +2,7 @@
 
 import functools
 import http.server
+import json
 import os
 import re
 import shutil
@@ -580,3 +581,72 @@ def test_census_search_and_shared_links(web, web_dir, page):
     page.wait_for_url(web + "census/?left=E05015288&right=Liverpool")
     page.reload()
     expect(first).to_have_value("E05015288")
+
+
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+def test_reordered_facts_never_attach(web, browser, prefix):
+    with browser.new_context() as context:
+        page = context.new_page()
+
+        def change(route):
+            rows = data(prefix + "facts")
+            rows["areas"].reverse()
+            route.fulfill(content_type="application/javascript", body=f'OL.data("{prefix}facts",{json.dumps(rows)});')
+
+        page.route("**/data/**/" + prefix + "facts.js", change)
+        page.route(web + "data/" + prefix + "facts.js", change)
+        page.goto(web + prefix)
+        expect(page.locator("body")).to_contain_text("reload the page", timeout=2500)
+        assert page.evaluate("() => !EVERYWHERE.some(p => p.core)")
+
+
+def test_open_tab_rejects_replaced_lazy_data(web, browser):
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.goto(web)
+        page.wait_for_function("() => !!PLACES.liverpool.core", timeout=5000)
+        page.route(
+            "**/food.js",
+            lambda route: route.fulfill(content_type="application/javascript", body='OL.data("food",["wrong release"]);'),
+        )
+        assert page.evaluate('() => OL.load("food").then(()=>false,()=>!OL.store.food)')
+        expect(page.get_by_role("alert")).to_contain_text("reload the page")
+
+
+def test_manifest_covers_every_lazy_file(web_dir):
+    import base64
+    import hashlib
+
+    (loader,) = (web_dir / "js").glob("*/map.js")
+    manifest = json.loads(re.search(r"const release = (\{.*?\});", loader.read_text())[1])
+    assert manifest["id"] == loader.parent.name
+    assets = web_dir / "data" / manifest["id"]
+    expected = {
+        p.relative_to(ROOT / "site/data").as_posix(): "sha256-"
+        + base64.b64encode(hashlib.sha256(p.read_bytes()).digest()).decode()
+        for p in (ROOT / "site/data").rglob("*.js")
+    }
+    assert manifest["integrity"] == expected
+    assert {p.relative_to(assets).as_posix() for p in assets.rglob("*.js")} == expected.keys()
+    assert not (web_dir / "data/core.js").exists()
+
+
+def test_validate_before_attaching_any_rows(web, page):
+    page.goto(web)
+    page.wait_for_function("() => !!PLACES.liverpool.core")
+    assert page.evaluate("""async () => {
+      await ready(PLACES.sefton);
+      const data = OL.store;
+      const place = {path:'test/'};
+      for (const name of ['core','facts','about']) data['test/'+name]=data[name];
+      // Use unattached copies and bypass network checks to isolate the join.
+      const core = data['test/core'] = {origin:data.core.origin,
+        areas:data.core.areas.map(({c,w})=>({c,w})),wards:data.core.wards.map(({c})=>({c}))};
+      data['test/about'] = {names:[],wards:data.about.wards.slice().reverse()};
+      try { await ready(place); } catch (error) {
+        return error.message.includes('wards') && !place.core && core.areas.every(a=>!a.x) &&
+          EVERYWHERE.reduce((n,p)=>n+p.core.areas.length,0)===493 &&
+          EVERYWHERE.reduce((n,p)=>n+p.core.wards.length,0)===86;
+      }
+      return false;
+    }""")
