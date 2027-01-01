@@ -458,8 +458,8 @@ function csvMetadata(suffix) {
     add(k, d, "homes", "March 2026", [voa], null, "Suppressed: source cell withheld.");
   add(
     "built_suppressed_cells_by_period",
-    "Pipe-delimited 0/1 flags indicating suppressed counts for the five construction periods in chronological order",
-    "0/1 flag list",
+    "Pipe-delimited counts of suppressed source cells for the five construction periods in chronological order; counts may exceed 1",
+    "suppressed source cell count list",
     "March 2026",
     [voa],
   );

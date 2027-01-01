@@ -42,6 +42,18 @@ def test_download_csv_metadata(visit, base, route, suffix, counts):  # noqa: F81
         )
         assert columns["shared_or_student_homes_pct_2021"]["definition"].endswith("not a count of student homes or HMOs")
         assert columns["takeaways_2026"]["period"] is None
+        if selector == ".csv":
+            # CTSOP 4.1, 31 March 2026, band All; count [c] source cells in each of the five periods.
+            code, expected = ("E01006920", "0|0|1|0|6") if suffix else ("E01006514", "0|1|0|0|2")
+            row = next(r for r in rows if r["area_code"] == code)
+            assert row["built_suppressed_cells_by_period"] == expected
+            column = columns["built_suppressed_cells_by_period"]
+            assert column["unit"] == "suppressed source cell count list"
+            assert column["definition"] == (
+                "Pipe-delimited counts of suppressed source cells for the five construction periods "
+                "in chronological order; counts may exceed 1"
+            )
+            assert column["period"] == "March 2026"
         assert sources["food"]["extractDate"] == page.evaluate("facts.city.foodDate")
     assert sources["flood"]["extractDate"] == page.evaluate("FLOOD_DATE")
     assert sources["bills"]["licence"] is None
