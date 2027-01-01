@@ -210,6 +210,8 @@ function sources() {
     <p class="cap">The Post Office distance column in both CSVs is for non-commercial use only.</p>
     <p><button class="btn csv">Download all ${core.areas.length} ${borough.name} areas (CSV)</button> <button class="btn csv-wards">Download all ${core.wards.length} ${borough.name} wards (CSV)</button></p>
     <p><button class="btn csv-metadata">Download the CSV data dictionary (JSON)</button></p>
+    <p><button class="btn csv-claim-history">Download ${borough.name} Claimant Count history (CSV)</button></p>
+    <p class="cap">Borough counts for all claimant ages and rates per 100 residents aged 16–64, in the same month each year. Blank historical counts are unavailable. Latest month provisional; source and licence included.</p>
     <p class="cap">Column definitions, units, periods, sources and reuse terms for both CSVs.</p>
     <p class="cap">The area CSV includes household counts from the 27 March 2011 Census (ONS KS404EW for cars and KS402EW for tenure). Blank 2011 cells mark split boundaries.</p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
@@ -228,6 +230,9 @@ function sources() {
   const suffix = borough.path && `-${borough.path.slice(0, -1)}`;
   $(".csv").addEventListener("click", () => download(core.areas, COLUMNS, `open-liverpool${suffix}.csv`));
   $(".csv-wards").addEventListener("click", () => download(core.wards, WARD_COLUMNS, `open-liverpool${suffix}-wards.csv`));
+  $(".csv-claim-history").addEventListener("click", () =>
+    download(facts.city.claimYears, CLAIM_HISTORY_COLUMNS, `open-liverpool${suffix}-claimant-history.csv`),
+  );
   $(".csv-metadata").addEventListener("click", () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(csvMetadata(suffix), null, 2)], { type: "application/json" }));
     save(url, `open-liverpool${suffix}-data-dictionary.json`);
@@ -376,6 +381,16 @@ const WARD_COLUMNS = {
   [`unemployment_claimants_${WHEN.claimsColumns}`]: (w) => w.x.claimants,
   [`unemployment_claimants_pct_of_16_64_${WHEN.claimsColumns}`]: (w) => w.x.claims,
   registered_betting_shop_addresses: (w) => w.x.bets,
+};
+// Separate from the area and ward CSVs: this is a borough-level historical series.
+const CLAIM_HISTORY_COLUMNS = {
+  borough: () => borough.name,
+  reference_period: ([year]) => `${WHEN.claims.split(" ")[0]} ${year}`,
+  claimant_count_all_ages: ([, , count]) => count,
+  claimants_per_100_residents_aged_16_64: ([, rate]) => rate,
+  period_status: ([year]) => (String(year) === WHEN.claims.split(" ").at(-1) ? "Provisional" : ""),
+  source: () => "Office for National Statistics, Claimant Count (Nomis NM_162_1): https://www.nomisweb.co.uk/datasets/ucjsa",
+  licence: () => "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
 };
 function download(places, columns, file) {
   const cell = (v) => (/[", ]/.test(v) ? `"${v.replace(/"/g, '""')}"` : (v ?? ""));

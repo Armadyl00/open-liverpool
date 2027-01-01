@@ -218,7 +218,7 @@ const stopTable = ({ stopResults, stopCount }) =>
   );
 const claimTable = ({ claims, claimants }) =>
   grid(
-    ["", "Claimant Count rate (% of 16–64 population)"],
+    ["", "Claimants per 100 residents aged 16–64"],
     [
       [`Here <small>${number(claimants)} people</small>`, claims, BLUE],
       [`${borough.name} <small>${number(facts.city.claimants)} people</small>`, facts.city.claims, GREY],

@@ -273,9 +273,12 @@ function wardFigures(w, keys) {
     if (key === "hurt")
       return [MEASURES[key].name, `<b>${show(key, get(w, key))}</b>`, `${number(typicalHurt(core.wards))} in a typical ward`];
     const counted = ["take", "bets"].includes(key);
-    const note = { crime: WHEN.outcomes, old: "Ward estimate", flood: "Per postcode with data", claims: "% of 16–64 population" }[
-      key
-    ];
+    const note = {
+      crime: WHEN.outcomes,
+      old: "Ward estimate",
+      flood: "Per postcode with data",
+      claims: "claimants per 100 residents aged 16–64",
+    }[key];
     const name = MEASURES[key].name + (note ? `<small>${note}</small>` : "");
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };

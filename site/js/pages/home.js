@@ -598,7 +598,7 @@ const CHARTS = {
         write: tenth,
         tick: whole,
         step: 1,
-        counts: "Claimant Count rate (%)",
+        counts: "Claimants per 100 residents aged 16–64",
         detailHeader: "Claimants",
         detailReading: (n) => `${number(n)} claimants`,
         note: "From May 2024, a higher Universal Credit earnings threshold increased the Claimant Count. The latest month is provisional; changes do not measure unemployment alone.",
