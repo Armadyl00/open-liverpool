@@ -572,18 +572,30 @@ const CHARTS = {
         bar((n / facts.city.crimeTypes[0][1]) * (narrow() ? 45 : 80), BLUE, number(n)),
       ]),
     )}<p class="cap">There were also ${number(facts.city.antisocial)} reports of anti-social behaviour, which police count separately.</p>`,
-  crime: () =>
-    grid(
-      ["", "Crimes", "No suspect identified", "Court outcome listed"],
-      [...facts.city.outcomeTypes]
-        .sort((a, b) => b[2] - a[2])
-        .map(([name, all, none, court]) => [
-          name,
-          number(all),
-          bar(none * 0.7, BLUE, whole(none)),
-          bar(court * 0.7, GREY, whole(court)),
-        ]),
-    ),
+  crime() {
+    const { outcomeCounts, outcomeCrimes } = facts.city;
+    const totals = new Map();
+    const rows = Object.entries(outcomeCounts).map(([name, counts]) => {
+      for (const [status, n] of Object.entries(counts)) totals.set(status, (totals.get(status) || 0) + n);
+      const all = sum(Object.values(counts));
+      const none = counts["Investigation complete; no suspect identified"] || 0;
+      const court = (counts["Court result unavailable"] || 0) + (counts["Awaiting court outcome"] || 0);
+      return { name, all, none, court };
+    });
+    const cell = (n, all) => `${number(n)} (${n && n / all < 0.001 ? "&lt;0.1%" : tenth((100 * n) / all)})`;
+    return `<p class="cap"><a href="https://data.police.uk/changelog/">Police data</a> has no court results from June 2019 onwards. These figures cannot show conviction rates.</p>
+      ${grid(
+        ["Crime type", "Crimes", "No suspect identified", "Court result pending or unavailable"],
+        rows
+          .sort((a, b) => b.none / b.all - a.none / a.all)
+          .map(({ name, all, none, court }) => [name, number(all), cell(none, all), cell(court, all)]),
+      )}
+      <h3>Latest status of all ${number(outcomeCrimes)} crimes</h3>
+      ${grid(
+        ["Status", "Crimes and share"],
+        [...totals].sort((a, b) => b[1] - a[1]).map(([status, n]) => [esc(status), cell(n, outcomeCrimes)]),
+      )}`;
+  },
   stops() {
     const objects = facts.city.stopObjects.map(([name, all, none]) => [name, number(all), bar(none * 0.65, BLUE, whole(none))]);
     return `<div class="tables">${stopTable(facts.city)}${grid(["Police were looking for", "Searches", "No further action"], objects)}</div>`;

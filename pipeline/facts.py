@@ -501,6 +501,33 @@ def police_wards(city, records):
     return {coords[i]: int(w) for i, w in zip(found, ward, strict=True)}
 
 
+NO_SUSPECT = "Investigation complete; no suspect identified"
+COURT_MISSING = {"Court result unavailable", "Awaiting court outcome"}
+OTHER_OUTCOMES = {
+    "",
+    "Unable to prosecute suspect",
+    "Local resolution",
+    "Status update unavailable",
+    "Further investigation is not in the public interest",
+    "Offender given a caution",
+    "Further action is not in the public interest",
+    "Action to be taken by another organisation",
+    "Formal action is not in the public interest",
+    "Suspect charged as part of another case",
+    "Offender sent to prison",
+}
+
+
+def outcome_group(status):
+    if status == NO_SUSPECT:
+        return "none"
+    if status in COURT_MISSING:
+        return "court"
+    if status in OTHER_OUTCOMES:
+        return "other"
+    raise ValueError(f"Unrecognised police outcome: {status!r}")
+
+
 def crime(city):
     """Count the newest year of records. Measure results for a separate year ending six months earlier.
 
@@ -516,6 +543,7 @@ def crime(city):
     wards = police_wards(city, records)
     counts, antisocial, monthly = defaultdict(Counter), Counter(), defaultdict(Counter)
     outcomes, results = defaultdict(Counter), defaultdict(Counter)
+    statuses = defaultdict(Counter)
     ours = missing = 0
     for r in records:
         here = r["lsoa"] in city.index
@@ -538,9 +566,11 @@ def crime(city):
                 for place in places:
                     counts[place][kind] += 1
         if r["month"] in settled and kind != "Anti-social behaviour":
-            result = (
-                "none" if "no suspect identified" in r["outcome"] else "court" if "court" in r["outcome"].lower() else "other"
-            )
+            if not places:
+                continue
+            result = outcome_group(r["outcome"])
+            if here:
+                statuses[kind][r["outcome"] or "No status supplied"] += 1
             for place in places:
                 results[place][result] += 1
                 outcomes[place, kind][result] += 1
@@ -557,6 +587,7 @@ def crime(city):
         x["crime"], x["court"] = (percent(n[k], n.total()) for k in ("none", "court"))
         if key == "city":
             x["crimeMonths"] = [[periods.words(m, True), monthly[key][m]] for m in months]
+            x["outcomeCounts"] = {k: dict(sorted(statuses[k].items())) for k in order}
             x["crimeTypes"] = [[k, counts[key][k]] for k in order]
             x["outcomeTypes"] = [
                 [k, o.total(), percent(o["none"], o.total()), percent(o["court"], o.total())]

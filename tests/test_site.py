@@ -1155,3 +1155,20 @@ def test_voa_coverage(visit):
     expect(page.locator(".charts")).to_contain_text("Suppressed")
     expect(page.locator(".charts")).to_contain_text("59.3%")
     expect(page.locator(".diff")).to_contain_text("No comparison")
+
+
+@pytest.mark.parametrize("prefix, unavailable, pending", [("", "5,778", "2,502"), ("sefton/", "1,860", "802")])
+def test_police_statuses(visit, prefix, unavailable, pending):
+    page = visit(f"#/{prefix}?show=crime", width=375)
+    chart = page.locator(".facts .chart")
+    expect(chart).to_contain_text("cannot show conviction rates")
+    expect(chart).to_contain_text("Court result pending or unavailable")
+    chart.get_by_role("button", name="Show all 12", exact=True).click()
+    expect(chart.get_by_role("row", name="Court result unavailable")).to_contain_text(unavailable)
+    expect(chart.get_by_role("row", name="Awaiting court outcome")).to_contain_text(pending)
+
+
+def test_ward_crime_geographies(visit):
+    page = visit("#/ward/E05015280?show=crimes")
+    expect(page.locator(".sentence")).to_contain_text("crimes mapped to this ward")
+    expect(page.locator(".sentence")).to_contain_text("Police assigned 61,941 crimes to Liverpool")
