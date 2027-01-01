@@ -822,8 +822,8 @@ def validate_workbook(path):
                 areas = {r["msoa"] for r in csv.DictReader(source)}
         else:
             areas = {code for _, code, _ in output_areas(with_msoa=True).values()}
-        expected = {(code, sex) for code in areas for sex in ("Male", "Female")}
-        if not expected or any(seen[key] != 1 for key in expected - excluded):
+        expected = {(code, sex) for code in (*areas, *CODES, ENGLAND) for sex in ("Male", "Female")}
+        if not areas or any(seen[key] != 1 for key in expected - excluded):
             raise ValueError("Incomplete life expectancy coverage")
         return
     electricity = name.startswith("electricity")
@@ -868,9 +868,7 @@ def validate_archive(path):
         if path.suffix == ".xlsx":
             validate_workbook(path)
         elif name.startswith("ts"):
-            levels = {"ltla"} if path.stem in {"ts024", "ts037asp"} else {"lsoa", "ltla"}
-            if path.stem in {"ts001", "ts045", "ts052", "ts054"}:
-                levels.add("oa")
+            levels = {"ltla"} if path.stem in {"ts024", "ts037asp"} else {"oa", "lsoa", "ltla"}
             for level in levels:
                 with archive.open(f"census2021-{path.stem}-{level}.csv") as f:
                     rows = csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
@@ -963,8 +961,10 @@ def save_manifest(log):
 
 
 def validation_version(name):
-    # Earlier workbook validation relied on tab position. Recheck those receipts once.
-    return 2 if name.endswith(".xlsx") else 1
+    # Recheck older workbook and Census archive validation receipts once.
+    if name == "life_expectancy.xlsx":
+        return 3
+    return 2 if name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
 
 
 def record(path, url, log):

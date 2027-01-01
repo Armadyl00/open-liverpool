@@ -73,13 +73,34 @@ def test_exclusions_need_named_sheet_and_header_even_when_empty(tmp_path, monkey
     (tmp_path / "msoa.csv").write_text("lsoa,msoa,name\nA,M,Example\n")
     path = tmp_path / "life_expectancy.xlsx"
     rows = [["Period", "Area code", "Sex", "LE", "LCI", "UCI", "LE imputed"]]
-    rows += [["2019 to 2023", "M", sex, "80", "79", "81", "0"] for sex in ("Male", "Female")]
+    rows += [
+        ["2019 to 2023", code, sex, "80", "79", "81", "0"]
+        for code in ("M", *fetch.CODES, fetch.ENGLAND)
+        for sex in ("Male", "Female")
+    ]
     workbook(path, [("1", "worksheets/sheet1.xml", rows), (title, "worksheets/sheet4.xml", [header])])
     if title == "4" and len(header) == 3:
         fetch.validate_source(path)
     else:
         with pytest.raises(ValueError, match="4"):
             fetch.validate_source(path)
+
+
+@pytest.mark.parametrize("missing", [*fetch.CODES, fetch.ENGLAND])
+def test_life_expectancy_requires_borough_and_england_rows(tmp_path, monkeypatch, missing):
+    monkeypatch.setattr(fetch, "RAW", tmp_path)
+    (tmp_path / "msoa.csv").write_text("lsoa,msoa,name\nA,M,Example\n")
+    path = tmp_path / "life_expectancy.xlsx"
+    rows = [["Period", "Area code", "Sex", "LE", "LCI", "UCI", "LE imputed"]]
+    rows += [
+        ["2019 to 2023", code, sex, "80", "79", "81", "0"]
+        for code in ("M", *fetch.CODES, fetch.ENGLAND)
+        if code != missing
+        for sex in ("Male", "Female")
+    ]
+    workbook(path, [("1", "worksheets/sheet1.xml", rows), ("4", "worksheets/sheet4.xml", [["Period", "Area code", "Sex"]])])
+    with pytest.raises(ValueError, match="coverage"):
+        fetch.validate_source(path)
 
 
 def test_imd_requires_rank_and_decile(tmp_path, monkeypatch):

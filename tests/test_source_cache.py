@@ -1,6 +1,8 @@
 import hashlib
+import io
 import json
 import sys
+import zipfile
 from types import SimpleNamespace
 
 import fetch
@@ -97,3 +99,50 @@ def test_modified_derived_cache_fails_before_reuse(cache, monkeypatch):
     path.write_bytes(b"modified")
     with pytest.raises(ValueError, match="sales.csv"):
         fetch.main()
+
+
+WARD_CENSUS = ("ts003", "ts007a", "ts021", "ts030", "ts037", "ts038", "ts039")
+
+
+def census_archive(table, levels):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        for level in levels:
+            archive.writestr(f"census2021-{table}-{level}.csv", "geography code,Count\nE00000000,1\n")
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("table", WARD_CENSUS)
+@pytest.mark.parametrize("legacy", [False, True])
+def test_ward_census_archive_rejects_missing_oa(cache, monkeypatch, table, legacy):
+    path = cache / f"{table}.zip"
+    manifest = cache / "manifest.json"
+    monkeypatch.setattr(fetch, "SOURCES", {path.name: ("census", {})})
+    body = census_archive(table, ("lsoa", "ltla"))
+    if legacy:
+        path.write_bytes(body)
+        receipt = {"fetched": "2026-12-31", "validated": True, **fetch.fingerprint(path)}
+        manifest.write_text(json.dumps({path.name: receipt}))
+        monkeypatch.setattr(fetch.requests, "get", lambda *args, **kwargs: pytest.fail("unexpected network access"))
+    else:
+        respond(monkeypatch, body)
+    with pytest.raises(ValueError, match=f"{table}.*oa.csv"):
+        fetch.main()
+    if legacy:
+        assert json.loads(manifest.read_text())[path.name] == receipt
+        assert path.read_bytes() == body
+    else:
+        assert not path.exists() and not manifest.exists()
+
+
+@pytest.mark.parametrize("table,levels", [("ts003", ("oa", "lsoa", "ltla")), ("ts024", ("ltla",)), ("ts037asp", ("ltla",))])
+def test_complete_census_archive_upgrades_legacy_receipt(cache, monkeypatch, table, levels):
+    path = cache / f"{table}.zip"
+    manifest = cache / "manifest.json"
+    monkeypatch.setattr(fetch, "SOURCES", {path.name: ("census", {})})
+    path.write_bytes(census_archive(table, levels))
+    receipt = {"fetched": "2026-12-31", "validated": True, **fetch.fingerprint(path)}
+    manifest.write_text(json.dumps({path.name: receipt}))
+    monkeypatch.setattr(fetch.requests, "get", lambda *args, **kwargs: pytest.fail("unexpected network access"))
+    fetch.main()
+    assert json.loads(manifest.read_text())[path.name] == receipt | {"validated": 2}
