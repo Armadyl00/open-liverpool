@@ -66,8 +66,18 @@ def test_each_school_has_its_latest_inspection():
         "Inspection start date of latest OEIF graded inspection",
         "Date of latest ungraded inspection",
     ]
-    assert sorted(rows) == sorted(s["urn"] for s in SCHOOLS)  # every school in Ofsted's file, once
+    register = {r["URN"]: r for r in raw("schools.csv") if r["council"] == "Liverpool"}
+    mainstream = {
+        urn
+        for urn, r in register.items()
+        if r["PhaseOfEducation (name)"] in ("Primary", "Secondary", "All-through")
+        and r["EstablishmentTypeGroup (name)"] in ("Academies", "Free Schools", "Local authority maintained schools")
+    }
+    assert sorted((rows.keys() & register.keys()) | mainstream) == sorted(s["urn"] for s in SCHOOLS)
     for s in SCHOOLS:
+        if s["urn"] not in rows:
+            assert s["ofsted"] is None
+            continue
         r, o = rows[s["urn"]], s["ofsted"]
         if not o:
             assert not any(r[k] for k in dates), s["n"]
