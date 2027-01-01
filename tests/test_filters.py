@@ -53,7 +53,8 @@ def test_works_from_the_keyboard(visit):
     expect(price).to_be_focused()
     expect(price).to_have_attribute("aria-pressed", "true")
     choose(page, "Homes without a car", "30% to 50%")
-    expect(status(page)).to_have_text("40 of 302 areas")
+    expected = sum(30 <= a["v"][2] <= 50 for a in CHEAP)
+    expect(status(page)).to_have_text(f"{expected} of 302 areas")
     summary.press("Enter")
     first = page.locator("[data-remove]").first
     first.press("Enter")

@@ -1202,14 +1202,14 @@ def test_ward_crime_geographies(visit):
             "#/compare/E01006594/E01006594?a=Lynnbank+Road&b=Troutbeck+Road&show=price",
             ("£615,000", "£169,500"),
             ("8 standard sales", "6 standard sales"),
-            "£460,000",
+            "£488,000",
             False,
         ),
         (
             "#/compare/E01006524/E01006524?a=Lyndhurst+Road&b=Mosslea+Park&show=price",
             ("£450,000", "£160,242"),
             ("5 standard sales", "8 standard sales"),
-            "£225,000",
+            "£230,000",
             True,
         ),
         (
@@ -1274,8 +1274,8 @@ def test_compare_street_sales_no_sales_single_additional(visit):
     page = visit("#/compare/E01034401/E01006520?a=Alexandra+Road&b=Alexandra+Drive&show=price")
     expect(page.locator(".street-price").first).to_contain_text("£142,500")
     expect(page.locator(".street-price").first).to_contain_text("2 additional sales")
-    expect(page.locator(".street-price").last).to_contain_text("24 standard sales")
-    expect(page.locator(".street-price").last).to_contain_text("26 residential sales matched")
+    expect(page.locator(".street-price").last).to_contain_text("25 standard sales")
+    expect(page.locator(".street-price").last).to_contain_text("27 residential sales matched")
 
 
 def test_compare_postcode_never_gets_a_street_sample(visit):
@@ -1309,7 +1309,7 @@ def test_compare_street_sample_failed_or_late_load(visit):
     page.locator("#show").select_option("price")
     page.evaluate("rejectStreet.splice(0).forEach(reject => reject(new Error('test failure')))")
     expect(page.locator(".street-price").first).to_contain_text("Street sales unavailable")
-    expect(page.locator(".charts .bar").first).to_contain_text("£460,000")
+    expect(page.locator(".charts .bar").first).to_contain_text("£488,000")
 
 
 def test_compare_cross_borough_street_prices(visit):

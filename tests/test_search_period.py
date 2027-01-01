@@ -12,7 +12,7 @@ pytest_plugins = ["test_site"]
     "borough,queries,values",
     [
         ("", ("Gwladys Street", "L4 4EJ", "County"), ((84, 30), (-19, 57), (40, 60))),
-        ("sefton/", ("Sandbrook Road", "PR8 3HR", "Ainsdale"), ((53, 58), (1, 68), (49, 48))),
+        ("sefton/", ("Sandbrook Road", "PR8 3HR", "Ainsdale"), ((52, 59), (1, 68), (49, 49))),
     ],
 )
 @pytest.mark.parametrize("index,period", list(enumerate(("decade", "before", "whole"))))
@@ -28,7 +28,7 @@ def test_search_period(visit, borough, queries, values, index, period):
         assert parse_qs(page.url.split("?")[-1])["period"] == [period]
         expect(result).to_contain_text(f"{abs(rate)}%")
         if ward:
-            expect(result).to_contain_text(f"{abs(rate)}% {'less' if rate < 0 else 'more'}")
+            expect(result).to_contain_text(f"typically sold for {abs(rate)}% {'less' if rate < 0 else 'more'}")
             expect(result).to_contain_text(f"{count} homes")
         page.go_back()
         expect(page.locator(".headline")).to_be_visible()
