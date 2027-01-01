@@ -302,8 +302,13 @@ CHECKS = {
         "sub-regional-fuel-poverty-data-2026-2024-data", "sub-regional-fuel-poverty-data-2027-2025-data", "fuel.xlsx"
     ),
     "Electricity use": energy("lower-and-middle-super-output-areas-electricity-consumption", "electricity_areas.xlsx"),
+    "Electricity use (councils)": energy(
+        "regional-and-local-authority-electricity-consumption-statistics", "electricity_councils.xlsx"
+    ),
     "Gas use": energy("lower-and-middle-super-output-areas-gas-consumption", "gas_areas.xlsx"),
-    "Energy bills": energy("annual-domestic-energy-price-statistics", "electricity_bills.xlsx", GOV_UK_SETS),
+    "Gas use (councils)": energy("regional-and-local-authority-gas-consumption-statistics", "gas_councils.xlsx"),
+    "Electricity bills": energy("annual-domestic-energy-price-statistics", "electricity_bills.xlsx", GOV_UK_SETS),
+    "Gas bills": energy("annual-domestic-energy-price-statistics", "gas_bills.xlsx", GOV_UK_SETS),
     "Council tax bands": yearly("council-tax-stock-of-properties-2026", "council-tax-stock-of-properties-2027", "bands.zip"),
     "Council tax bills": bills,
 }

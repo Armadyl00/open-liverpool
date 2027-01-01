@@ -89,6 +89,7 @@ def for_site():
     last = datetime.date.fromisoformat(f"{sales}-01")
     whole = last.month == 12
     day = datetime.date.fromisoformat(NOW["betting"])
+    electricity, gas = (NOW["energy"][kind] for kind in ("electricity", "gas"))
     return {
         "salesTo": words(sales),
         "sales": span(first, sales),
@@ -113,6 +114,10 @@ def for_site():
         "stopsColumns": "_".join(f"{words(m, True)[:3].lower()}{m[2:4]}" for m in (stops[0], stops[-1])),
         "betting": f"{day.day} {day:%B %Y}",
         "bettingMonth": f"{day:%B %Y}",
+        "electricityYear": electricity,
+        "gasPeriod": f"mid-May {gas} to mid-May {gas + 1}",
+        "gasPeriodEnd": f"mid-May {gas + 1}",
+        "gasColumns": f"may{gas % 100:02}_may{(gas + 1) % 100:02}",
     }
 
 

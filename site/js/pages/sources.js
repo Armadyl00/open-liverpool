@@ -44,9 +44,9 @@ function sources() {
     <p>Inflation is the change in the average Consumer Prices Index between the same periods. “After inflation” is the change in price once that is taken off, so a minus means the home lost value in real terms.</p>
     </details>
     <details class="more"><summary>Gas and electricity</summary>
-    <p>These are government figures from meter readings. We show the middle meter in each area, with the number of meters. Gas is adjusted for how warm or cold the year was. The gas figures count some small businesses as homes. Homes without gas aren’t in the gas figures, so in some areas they come from only a few homes, such as flats by the docks. An area can use more electricity because its homes are heated by it.</p>
+    <p>These are government figures from meter-level consumption estimates. We show the middle consuming domestic meter in each area and the included meter count. Meters with zero or missing consumption are excluded for both fuels. Gas is adjusted for weather and its domestic classification includes some small businesses; the gas count is not the number of homes connected to the gas grid. A blank published figure may mean no allocated meters, including disclosure reallocation, not zero use or no gas connections. An area can use more electricity because its homes are heated by it. The ${WHEN.electricityYear} electricity reporting year is mostly February ${WHEN.electricityYear} to January ${WHEN.electricityYear + 1} for domestic meters; half-hourly data uses the calendar year.</p>
     <p>${borough.name}’s figure is the government’s own. It says not to add small areas up, so wards show the lowest and highest.</p>
-    <p>Average bills are published for Merseyside and North Wales together, for ${kwh(facts.city.electricityBill[2])} of electricity and ${kwh(facts.city.gasBill[2])} of gas. They include VAT and standing charges. We don’t work out a bill for each area, as that would be a guess.</p>
+    <p>Average bills are published for Merseyside and North Wales together, for ${kwh(facts.city.electricityBill[2])} of standard electricity (not Economy 7) and ${kwh(facts.city.gasBill[2])} of gas. They include VAT and standing charges. Provisional estimates can be revised. We don’t work out a bill for each area, as that would be a guess.</p>
     </details>
     <details class="more"><summary>Unemployment benefits</summary>
     <p>The Claimant Count is the number of people on Universal Credit who have to look for work, or on Jobseeker’s Allowance. Some of them have low-paid jobs, and many people without work claim nothing or get other benefits, so it isn’t the unemployment rate. Counts are rounded to the nearest 5 and are published for wards and boroughs, not small areas. The share is of residents aged 16 to 64, using official population estimates. We show the same month each year from 2019, by when Universal Credit had replaced Jobseeker’s Allowance for most new claims.</p>
@@ -146,9 +146,9 @@ function sources() {
     <tr><td>Life expectancy</td><td>${link(LIFE_SOURCE, "Health state life expectancy estimates for MSOAs, Office for National Statistics")}</td><td>2019 to 2023</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
     <tr><td>Unemployment benefits</td><td>${link("https://www.nomisweb.co.uk/datasets/ucjsa", "Claimant Count, Office for National Statistics")}</td><td>${WHEN.claims}</td></tr>
-    <tr><td>Electricity use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-electricity-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-electricity-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>2025</td></tr>
-    <tr><td>Gas use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-gas-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-gas-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>Mid-May 2025 to mid-May 2026</td></tr>
-    <tr><td>Average energy bills</td><td>${link("https://www.gov.uk/government/statistical-data-sets/annual-domestic-energy-price-statistics", "Annual domestic energy bills, Department for Energy Security and Net Zero")}</td><td>${facts.city.electricityBill[0]}</td></tr>
+    <tr><td>Electricity use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-electricity-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-electricity-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>${WHEN.electricityYear}</td></tr>
+    <tr><td>Gas use</td><td>${link("https://www.gov.uk/government/statistics/lower-and-middle-super-output-areas-gas-consumption", "Small areas")} and ${link("https://www.gov.uk/government/statistics/regional-and-local-authority-gas-consumption-statistics", "boroughs, Department for Energy Security and Net Zero")}</td><td>${WHEN.gasPeriod}</td></tr>
+    <tr><td>Average energy bills</td><td>${link("https://www.gov.uk/government/statistical-data-sets/annual-domestic-energy-price-statistics", "Annual domestic energy bills, Department for Energy Security and Net Zero")}</td><td>Standard electricity: ${energyBillYear(facts.city.electricityBill)}; gas: ${energyBillYear(facts.city.gasBill)}</td></tr>
     <tr><td>Fuel poverty</td><td>${link("https://www.gov.uk/government/statistics/sub-regional-fuel-poverty-data-2026-2024-data", "Sub-regional fuel poverty statistics")}</td><td>2024</td></tr>
     <tr><td>Deprivation</td><td>${link("https://www.gov.uk/government/statistics/english-indices-of-deprivation-2025", "English indices of deprivation 2025")}</td><td>2025</td></tr>
     <tr><td>Sold prices</td><td>${link("https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads", "HM Land Registry Price Paid Data")}</td><td>To ${WHEN.salesTo}</td></tr>
@@ -299,10 +299,10 @@ const COLUMNS = {
   council_tax_pct_of_price: (a) => a.x.tax,
   residential_sales_all_kinds: (a) => a.x.sales,
   buy_to_let_company_repossession_sales_pct: (a) => a.x.btl,
-  electricity_median_kwh_2025: (a) => a.x.electricity?.[0],
-  electricity_meters_2025: (a) => a.x.electricity?.[1],
-  gas_median_kwh_may25_may26: (a) => a.x.gas?.[0],
-  gas_meters_may25_may26: (a) => a.x.gas?.[1],
+  [`electricity_median_kwh_${WHEN.electricityYear}`]: (a) => a.x.electricity?.[0],
+  [`electricity_meters_${WHEN.electricityYear}`]: (a) => a.x.electricity?.[1],
+  [`gas_median_kwh_${WHEN.gasColumns}`]: (a) => a.x.gas?.[0],
+  [`gas_meters_${WHEN.gasColumns}`]: (a) => a.x.gas?.[1],
   gigabit_broadband_pct_jul26: (a) => a.x.giga,
   homes_unable_to_get_30mbps_jul26: (a) => a.x.online[1],
   addresses_high_flood_risk: (a) => a.x.risk[0],

@@ -97,9 +97,15 @@ def detail(city):
 
 def historical(year):
     def read(topic, field="CELL_NAME"):
-        return {
-            r[field]: int(r["OBS_VALUE"]) for r in build.rows(f"census{year}_{topic}.csv") if r["GEOGRAPHY_CODE"] == build.CITY
-        }
+        counts = {}
+        for row in build.rows(f"census{year}_{topic}.csv"):
+            if row["GEOGRAPHY_CODE"] != build.CITY:
+                continue
+            label = row[field]
+            if label in counts:
+                raise ValueError(f"Duplicate {year} Census cell: {build.CITY} {label}")
+            counts[label] = int(row["OBS_VALUE"])
+        return counts
 
     cars = read("cars")
     tenure = read("tenure", "C_TENHUK11_NAME" if year == 2001 else "CELL_NAME")

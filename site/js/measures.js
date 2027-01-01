@@ -247,9 +247,12 @@ const MEASURES = {
   },
   electricity: {
     name: "Electricity use",
-    unit: "Electricity used by a typical home in a year",
-    explain: "“Typical” is the middle meter: half used more and half used less.",
-    source: "Department for Energy Security and Net Zero, homes in 2025",
+    unit: "Typical annual electricity use per consuming domestic meter",
+    explain: "“Typical” is the middle consuming domestic meter: half used more and half used less.",
+    none: "No published figure",
+    get source() {
+      return `Department for Energy Security and Net Zero, electricity reporting year ${WHEN.electricityYear}`;
+    },
     value: (x) => x.x.electricity?.[0] ?? null,
     city: () => facts.city.electricity,
     write: kwh,
@@ -258,9 +261,13 @@ const MEASURES = {
   },
   gas: {
     name: "Gas use",
-    unit: "Gas used by a typical home with gas in a year",
-    explain: "“Typical” is the middle meter: half used more and half used less. Homes without gas aren’t counted.",
-    source: "Department for Energy Security and Net Zero, homes from mid-May 2025 to mid-May 2026, adjusted for the weather",
+    unit: "Typical annual gas use per consuming domestic meter",
+    explain:
+      "“Typical” is the middle of the consuming domestic gas meters. Meters with zero or missing consumption are excluded.",
+    none: "No published figure",
+    get source() {
+      return `Department for Energy Security and Net Zero, domestic gas meters from ${WHEN.gasPeriod}, adjusted for the weather`;
+    },
     value: (x) => x.x.gas?.[0] ?? null,
     city: () => facts.city.gas,
     write: kwh,

@@ -22,7 +22,7 @@ import periods
 import ratings
 import requests
 import school_register as gias
-from build import table
+from build import energy_area, energy_sheet, positive_energy, regional_bill, table
 from places import PLACES
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
@@ -913,13 +913,11 @@ def validate_workbook(path):
     if name.endswith("_bills.xlsx"):
         title = "2.2.3" if electricity else "2.3.3"
         bill = "Overall: Bill (Pounds)" if electricity else "Overall: Bill (pounds)"
-        rows = table(path, title, "Year", ("Year", "Region", bill))
-        if not any(r.get("Region") == "Merseyside & North Wales" and r.get(bill) for r in rows):
-            raise ValueError("Missing regional bill coverage")
+        regional_bill(path, title, bill)
         return
     if name.endswith("_councils.xlsx"):
         column = "Median consumption (kWh per meter): " + ("All Domestic" if electricity else "Domestic")
-        rows = table(path, "2025", "Code", (column,))
+        rows = table(path, energy_sheet(path), "Code", (column,))
         expected = {*CODES, ENGLAND}
         code = "Code"
     else:
@@ -936,8 +934,17 @@ def validate_workbook(path):
             rows = table(path, "Table 4", code, ("Number of households", "Number of households in fuel poverty"))
         else:
             code = "LSOA code"
-            rows = table(path, "2025", code, ("Number of meters", "Median consumption (kWh per meter)"))
-    seen = Counter(r.get(code) for r in rows)
+            rows = table(path, energy_sheet(path), code, ("Number of meters", "Median consumption (kWh per meter)"))
+    seen = Counter()
+    for row in rows:
+        key = row.get(code)
+        seen[key] += 1
+        if key in expected and name.startswith(("electricity_", "gas_")):
+            plain = {" ".join(k.split()): v for k, v in row.items()}
+            if name.endswith("_councils.xlsx"):
+                positive_energy(plain.get(column))
+            else:
+                energy_area(plain)
     if not expected or any(seen[key] != 1 for key in expected):
         raise ValueError(f"Incomplete or duplicate geographic coverage in {name}")
 
@@ -972,6 +979,91 @@ def validate_archive(path):
                 raise ValueError("expected data file absent")
 
 
+CAR_HOUSEHOLDS = (
+    "No cars or vans in household",
+    "1 car or van in household",
+    "2 cars or vans in household",
+    "3 cars or vans in household",
+    "4 or more cars or vans in household",
+)
+CAR_TOTAL = "All categories: Car or van availability"
+CAR_COUNT = "sum of all cars or vans in the area"
+CENSUS_HISTORY = {
+    "census2001_cars.csv": ("CELL_NAME", {CAR_TOTAL: CAR_HOUSEHOLDS}, {CAR_COUNT}),
+    "census2011_cars.csv": ("CELL_NAME", {CAR_TOTAL: CAR_HOUSEHOLDS}, {CAR_COUNT}),
+    "census2001_tenure.csv": (
+        "C_TENHUK11_NAME",
+        {
+            "All categories: Tenure": (
+                "Owned outright",
+                "Owned with a mortgage or loan",
+                "Shared ownership",
+                "Rented from council(local authority)",
+                "Rented from a housing association/registered social landlord",
+                "Rented from a private landlord or letting agency",
+                "Other",
+            )
+        },
+        set(),
+    ),
+    "census2011_tenure.csv": (
+        "CELL_NAME",
+        {
+            "All households": (
+                "Owned",
+                "Shared ownership (part owned and part rented)",
+                "Social rented",
+                "Private rented",
+                "Living rent free",
+            ),
+            "Owned": ("Owned: Owned outright", "Owned: Owned with a mortgage or loan"),
+            "Social rented": ("Social rented: Rented from council (Local Authority)", "Social rented: Other"),
+            "Private rented": ("Private rented: Private landlord or letting agency", "Private rented: Other"),
+        },
+        set(),
+    ),
+}
+
+
+def validate_historical_census(path):
+    field, groups, extra = CENSUS_HISTORY[path.name]
+    required = set(groups).union(*groups.values(), extra)
+    expected = set(CODES)
+    if path.name.startswith("census2011_"):
+        lookup = json.loads((RAW / "lsoa_changes.json").read_text())
+        if lookup.get("exceededTransferLimit"):
+            raise ValueError("Truncated 2011 Census predecessor geography")
+        predecessors = {f["attributes"]["LSOA11CD"] for f in lookup["features"]}
+        if not predecessors or not all(predecessors):
+            raise ValueError("Missing 2011 Census predecessor geography")
+        expected |= predecessors
+    found = defaultdict(dict)
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source)
+        if not {"GEOGRAPHY_CODE", field, "OBS_VALUE"} <= set(reader.fieldnames or []):
+            raise ValueError("Missing historical Census columns")
+        for row in reader:
+            code, label = row["GEOGRAPHY_CODE"], row[field]
+            if code not in expected or label not in required or label in found[code]:
+                raise ValueError(f"Unexpected or duplicate historical Census cell: {code}, {label}")
+            value = int(row["OBS_VALUE"])
+            if value < 0:
+                raise ValueError(f"Negative historical Census count: {code}, {label}")
+            found[code][label] = value
+    if found.keys() != expected:
+        raise ValueError("Incomplete historical Census geography coverage")
+    total = next(iter(groups))
+    for code, counts in found.items():
+        if counts.keys() != required:
+            raise ValueError(f"Incomplete historical Census categories: {code}")
+        if counts[total] <= 0:
+            raise ValueError(f"Invalid historical Census denominator: {code}")
+        if any(counts[parent] != sum(counts[label] for label in children) for parent, children in groups.items()):
+            raise ValueError(f"Inconsistent historical Census counts: {code}")
+        if CAR_COUNT in extra and counts[CAR_COUNT] < sum(i * counts[label] for i, label in enumerate(CAR_HOUSEHOLDS)):
+            raise ValueError(f"Inconsistent historical Census car total: {code}")
+
+
 def validate_source(path):
     name = path.name
     try:
@@ -995,6 +1087,8 @@ def validate_source(path):
                     total = sum(p.areas if field == "LSOA21CD" else p.wards for p in PLACES.values())
                     if len(codes) != total:
                         raise ValueError(f"expected {total} areas")
+        elif name in CENSUS_HISTORY:
+            validate_historical_census(path)
         elif path.suffix == ".csv":
             columns = {
                 "gambling.csv": {"Premises Activity", "Postcode"},
@@ -1022,6 +1116,9 @@ def verify_cache(path, log):
     entry = log.get(path.name)
     if not entry or not (entry.get("fetched") or (path.suffix == ".xml" and entry.get("validated"))):
         raise ValueError(f"{path.name}: missing manifest provenance. Restore the manifest or move the file aside and refetch.")
+    if path.name.startswith(("electricity_", "gas_")) and path.name in SOURCES and entry.get("url"):
+        if entry["url"] != SOURCES[path.name][0]:
+            raise ValueError(f"{path.name}: source URL changed. Move the old file aside and refetch.")
     if any(entry.get(k) != v for k, v in fingerprint(path).items()):
         raise ValueError(f"{path.name}: checksum or size differs from manifest. Restore or refetch the file.")
 
@@ -1044,10 +1141,14 @@ def save_manifest(log):
 
 
 def validation_version(name):
-    # Recheck older workbook and Census archive validation receipts once.
-    if name == "life_expectancy.xlsx":
+    # Recheck older workbook, Census archive and historical CSV validation receipts once.
+    if name == "life_expectancy.xlsx" or name in ("electricity_bills.xlsx", "gas_bills.xlsx"):
         return 3
-    return 2 if name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
+    if name.startswith(("electricity_", "gas_")) and name.endswith(("_areas.xlsx", "_councils.xlsx")):
+        # A receipt for one published year cannot certify a different requested year.
+        kind = name.split("_", 1)[0]
+        return f"energy-v2-{periods.NOW['energy'][kind]}"
+    return 2 if name in CENSUS_HISTORY or name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
 
 
 def record(path, url, log):

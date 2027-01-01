@@ -1,27 +1,38 @@
 {
-  "source": "https://policeuk-data.s3.amazonaws.com/archive/2026-10.zip",
-  "vintage": "October 2026 Merseyside street records. SHA-256 of the extracted 36-month crime.csv, with outcomes for May 2025 to April 2026.",
-  "sha256": "11e13c8ea231b799fb92592d919e8ae722111f53d0530b5f895dde31a4fe1591",
+  "source": "https://www.gov.uk/government/statistical-data-sets/annual-domestic-energy-price-statistics (DESNZ workbooks 2.2.3 and 2.3.3)",
+  "vintage": "December 2026 annual provisional bills, SHA-256 of concatenated original electricity table_223.xlsx then gas table_233.xlsx bytes. Both 2026 values and provisional cell formats verified against source: electricity \u00a31,164/3,400 kWh; gas \u00a3844/11,200 kWh.",
+  "sha256": "22a3736c10408265412acb2a44fc203a1a551614bd928f5ad4464e7123bf44cf",
   "tests": [
-    "tests/test_police_status.py::test_police_outcomes",
-    "tests/test_police_status.py::test_court_categories",
-    "tests/test_police_status.py::test_border_records"
+    "tests/test_trends_and_bills.py::test_published_bills_retain_provisional_marker",
+    "tests/test_workbooks.py::test_bill_provisional_status_uses_the_selected_fuel_year_and_cell"
   ],
   "changes": {
     "liverpool": {
-      "facts.city.outcomeCounts": {
-        "added": [
+      "facts.city.electricityBill": {
+        "changed": [
           "city"
         ],
-        "sha256": "6e59e8a937bc7d93fe582c0d3b1bbcc78bbefebf7f76ce6c352e28782d5da721"
+        "sha256": "632efb6e69a880f2cf3f284605f5ab8c84929c9a0faa0d5d99f54cfd76409ab0"
+      },
+      "facts.city.gasBill": {
+        "changed": [
+          "city"
+        ],
+        "sha256": "255fc6215d1855e1222417b416e008e405a46b37962a1c9288227175315ca05a"
       }
     },
     "sefton": {
-      "facts.city.outcomeCounts": {
-        "added": [
+      "facts.city.electricityBill": {
+        "changed": [
           "city"
         ],
-        "sha256": "aeed8171dd3fd35d660f3e9ccc17d4655e340590c88f219607aee3e504b492ae"
+        "sha256": "632efb6e69a880f2cf3f284605f5ab8c84929c9a0faa0d5d99f54cfd76409ab0"
+      },
+      "facts.city.gasBill": {
+        "changed": [
+          "city"
+        ],
+        "sha256": "255fc6215d1855e1222417b416e008e405a46b37962a1c9288227175315ca05a"
       }
     }
   }

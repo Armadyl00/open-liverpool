@@ -34,8 +34,8 @@ What each figure counts, what it leaves out and what it can't tell you.
 - Repeat sales compare three-year groups: 2005 to 2007 (fixed, just before the 2008 crash), the latest three years with sales, and the three years ten years before those. Single years would leave about four homes a ward. Each comparison follows different homes, so the two shorter ones don't multiply up to the longest.
 - Inflation beside repeat sales is the change in the average Consumer Prices Index (D7BT) between the same periods. `updates.py --apply` works it out.
 - Buy-to-let and company sales are Land Registry's "category B". It also includes repossessions, and misses landlords who paid cash. They register later than standard sales: in the December 2026 update, 35% of those added were over six months old, against 22% of standard sales. The latest share is too low until they arrive.
-- Gas and electricity use is the median meter in each small area, in kWh, from the Department for Energy Security and Net Zero. It says not to add areas up, so the borough and England figures come from its council tables. Nine Liverpool areas have under 150 gas meters. The number of meters is beside each figure.
-- Average energy bills are only published for regions, for a fixed 3,400 kWh of electricity and 11,200 kWh of gas. Never multiply them by an area's use: that would be our own estimate.
+- Gas and electricity use is the median consuming domestic meter in each small area, in kWh, from the Department for Energy Security and Net Zero. Meters with zero or missing consumption are excluded; a blank source figure is reported as unavailable, not zero consumption or no gas connection. It says not to add areas up, so the borough and England figures come from its council tables. Nine Liverpool areas have under 150 gas meters. The number of meters is beside each figure.
+- Average energy bills are only published for regions, for a fixed 3,400 kWh of standard electricity (not Economy 7) and 11,200 kWh of gas. The published provisional marker is preserved separately for each fuel. Never multiply them by an area's use: that would be our own estimate.
 
 ## Unemployment benefits
 
