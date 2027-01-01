@@ -3,9 +3,9 @@
 let comparisonNotes = [];
 function compareUrl(pair, key) {
   const q = new URLSearchParams();
-  pair.forEach((s, k) => s && s.street !== s.a.n && q.set("ab"[k], s.street));
+  pair.forEach((s, k) => s && !s.areaOnly && q.set("ab"[k], s.street));
   pair.forEach((s, k) => {
-    if (s?.areaOnly) q.set("area" + k, "1");
+    if (s?.areaOnly && s.areaExplicit !== false) q.set("area" + k, "1");
     if (s?.numberIgnored) q.set("streetOnly" + k, "1");
   });
   if (key !== "nocar") q.set("show", key);
@@ -18,15 +18,17 @@ function compare(codes, params) {
   const colours = [BLUE, ORANGE];
   const pair = [0, 1].map((k) => {
     const a = areaIn(codes[k]);
-    const areaOnly = params.has("area" + k);
+    const areaExplicit = params.has("area" + k);
+    const areaOnly = areaExplicit || !params.has("ab"[k]);
     // After a refresh only the postcode's ward is left.
-    const kept = areaOnly && a && wardKept(a, history.state?.wards?.[k]);
+    const kept = areaExplicit && a && wardKept(a, history.state?.wards?.[k]);
     if (kept && kept !== a.ward && comparisonNotes[k]?.a !== a) comparisonNotes[k] = { a, codeWard: kept };
-    const known = areaOnly && comparisonNotes[k]?.a === a ? comparisonNotes[k] : null;
+    const known = areaExplicit && comparisonNotes[k]?.a === a ? comparisonNotes[k] : null;
     return (
       a && {
         a,
         areaOnly,
+        areaExplicit,
         known,
         code: known?.code,
         near: known?.near?.market && known.near, // the nearest of each kind of place to this postcode
@@ -120,7 +122,7 @@ function compare(codes, params) {
     const row = (areas) =>
       `<li><a href="${esc(
         compareUrl(
-          areas.map((a) => ({ a, street: a.n })),
+          areas.map((a) => ({ a, street: a.n, areaOnly: true, areaExplicit: false })),
           key,
         ),
       )}">${areas.map((a) => esc(areaName(a))).join(" and ")}</a><b>${areas.map((a) => show(key, get(a, key))).join(" and ")}</b></li>`;
@@ -139,7 +141,7 @@ function compare(codes, params) {
   const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
   $(".result").innerHTML = `${
     pair[0].a === pair[1].a
-      ? `<p class="lead">These places are in the same small area, so their figures are the same${pair.some((s) => s.near) ? ", apart from the distances" : ""}.</p>`
+      ? `<p class="lead">Surrounding-area figures are the same. Street sales and postcode distances can differ.</p>`
       : ""
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select></div>
     <div class="pair charts" aria-live="polite"></div>
@@ -148,9 +150,19 @@ function compare(codes, params) {
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
-  const unit = (s) => (DISTANCES.includes(key) ? `${MEASURES[key].name}, ${nearScope(s)}` : MEASURES[key].unit);
+  const unit = (s) =>
+    key === "price"
+      ? `Surrounding area median, ${WHEN.sales}`
+      : DISTANCES.includes(key)
+        ? `${MEASURES[key].name}, ${nearScope(s)}`
+        : MEASURES[key].unit;
   const chart = (s, k) => {
     const v = figureOf(s, key);
+    if (key === "price") {
+      const count = s.a.sold[1];
+      return `<div class="chart"><p>${unit(s)}</p>${bar((v / Math.max(...pair.map((x) => figureOf(x, key) || 0), 0.1)) * 80, colours[k], show(key, v))}
+        <p class="cap">${number(count)} standard ${count === 1 ? "sale" : "sales"}</p>${s.areaOnly ? "" : '<div class="street-price"><p>Loading street sales…</p></div>'}</div>`;
+    }
     if (key === "old" && v === null) return `<div class="chart"><p>${unit(s)}</p><b>${show(key, v)}</b></div>`;
     return LIFE.includes(key)
       ? `<div class="chart">${lifePanel(s.a, key)}</div>`
@@ -165,6 +177,10 @@ function compare(codes, params) {
     $(".charts").innerHTML = pair
       .map((s, k) => `<div><h3 style="color:${colours[k]}">${esc(names[k])}</h3>${chart(s, k)}</div>`)
       .join("");
+    if (key === "price")
+      pair.forEach((s, k) => {
+        if (!s.areaOnly) comparisonStreetPrice($(".street-price", $(".charts").children[k]), s);
+      });
     history.replaceState(history.state, "", compareUrl(pair, key));
     pair.forEach((s, k) => !s.areaOnly && showParts(partsAt(k), s.a, s.street, (x) => swap(k, { a: x, street: s.street })));
   }
@@ -174,6 +190,32 @@ function compare(codes, params) {
   });
   fill();
   return `${pair[0].street} and ${pair[1].street} | Open Liverpool`;
+}
+
+// The street sample covers its whole matched length, not only the selected area.
+function comparisonStreetPrice(el, { a, street }) {
+  const mine = turn;
+  const unavailable = () => {
+    if (mine === turn && el.isConnected) el.innerHTML = "<p>Street sales unavailable</p>";
+  };
+  Promise.all([loadStreets(a.at), OL.load(`${a.at.path}onstreet`)]).then(([_, rows]) => {
+    if (mine !== turn || !el.isConnected) return;
+    const match = a.at.streets.find((s) => s.n === street && s.areas.includes(a));
+    const row = match && rows?.[match.row];
+    if (!Array.isArray(row) || !Number.isInteger(row[0])) return unavailable();
+    const [sales, price, , standard, flats, addresses] = row;
+    if (sales === 0) {
+      el.innerHTML = "<p>Whole street · No sales matched</p>";
+      return;
+    }
+    if (!Number.isFinite(price) || !Number.isInteger(standard)) return unavailable();
+    const used = standard || sales;
+    const kind = used === 1 ? (flats ? "flat sale" : "sale") : flats ? "flat median" : "median";
+    const basis = `${number(used)} ${standard ? "standard" : "additional"} ${used === 1 ? "sale" : "sales"}`;
+    const total = sales !== used ? ` · ${number(sales)} residential sales matched` : "";
+    const at = addresses ? ` · ${number(addresses)} ${addresses === 1 ? "address" : "addresses"}` : "";
+    el.innerHTML = `<p>Whole street · ${kind}</p><p><b>${money(price)}</b></p><p class="cap">${basis}${total}${at}</p>`;
+  }, unavailable);
 }
 
 // A postcode has its own distances to supermarkets and other services. Every other figure is for the area around it.
@@ -241,7 +283,8 @@ function differences(pair, colours) {
     if (v.includes(null)) return "";
     // Prices have always used the rounded displayed values for the gap.
     if (key === "price") v = v.map((x) => Math.round(x / 1000) * 1000);
-    const scope = DISTANCES.includes(key) ? `<small>${nearNote(pair)}</small>` : "";
+    const scope =
+      key === "price" ? "<small>Surrounding areas</small>" : DISTANCES.includes(key) ? `<small>${nearNote(pair)}</small>` : "";
     const heading = `<th scope="row">${key === "old" ? MEASURES.old.unit : MEASURES[key].name}${scope}</th>`;
     if (key === "decile") {
       const levels = v.map((d, k) => `${name(k)} · ${deprivationLevel(d)}`).join(", ");
