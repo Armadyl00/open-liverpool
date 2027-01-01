@@ -849,6 +849,130 @@ PARTS = {
 }
 
 
+def validate_archive(path):
+    name = path.name
+    with zipfile.ZipFile(path) as archive:
+        if archive.testzip():
+            raise ValueError("failed archive checksum")
+        files = {item.filename for item in archive.infolist() if item.file_size}
+        if path.suffix == ".xlsx":
+            sheet, key = {
+                "fuel.xlsx": ("Table 4", "LSOA Code"),
+                "imd.xlsx": ("IMD25", "LSOA code"),
+                "life_expectancy.xlsx": ("1", "Period"),
+                "electricity_bills.xlsx": ("2.2.3", "Year"),
+                "gas_bills.xlsx": ("2.3.3", "Year"),
+                **{f"{kind}_areas.xlsx": ("2025", "LSOA code") for kind in ("gas", "electricity")},
+                **{f"{kind}_councils.xlsx": ("2025", "Code") for kind in ("gas", "electricity")},
+            }[name]
+            sheets = ET.fromstring(archive.read("xl/workbook.xml")).findall(".//{*}sheet")
+            if sheet not in {s.get("name") for s in sheets} or not any(table(path, sheet, key)):
+                raise ValueError(f"missing table {sheet} or {key} rows")
+        elif name.startswith("ts"):
+            levels = {"ltla"} if path.stem in {"ts024", "ts037asp"} else {"oa", "lsoa", "ltla"}
+            for level in levels:
+                with archive.open(f"census2021-{path.stem}-{level}.csv") as f:
+                    rows = csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
+                    if not next(rows, {}).get("geography code"):
+                        raise ValueError(f"missing {level} geography codes")
+        elif name == "codepo.zip":
+            if any(f"Data/CSV/{code}.csv" not in files for place in PLACES.values() for code in place.postcodes):
+                raise ValueError("incomplete postcode coverage")
+        else:
+            expected = {
+                "bands.zip": r"CTSOP1_1_.*[.]csv",
+                "built.zip": r"CTSOP4_1_.*[.]csv",
+                "overflows.zip": r"EDM .*all water and sewerage companies[.]xlsx",
+                "buildings_SJ.zip": r"SJ_Building[.]shp",
+                "buildings_SD.zip": r"SD_Building[.]shp",
+            }[name]
+            if not any(re.fullmatch(expected, Path(f).name) for f in files):
+                raise ValueError("expected data file absent")
+
+
+def validate_source(path):
+    name = path.name
+    try:
+        if path.suffix in (".xlsx", ".zip"):
+            validate_archive(path)
+        elif path.suffix == ".json":
+            body = json.loads(path.read_bytes())
+            rows = body["features"]
+            if not rows or body.get("exceededTransferLimit"):
+                raise ValueError("empty or truncated area response")
+            if name in ("lsoa_changes.json", "ward_seats.json"):
+                fields = ("LSOA11CD", "LSOA21CD") if name == "lsoa_changes.json" else ("WD26CD", "PCON24CD")
+                if not all(r["attributes"][key] for r in rows for key in fields):
+                    raise ValueError("missing lookup codes")
+            else:
+                field = "LSOA21CD" if name.startswith("lsoa_") else "WD26CD"
+                codes = {r["properties"][field] for r in rows}
+                if not all(r["geometry"]["coordinates"] for r in rows) or len(codes) != len(rows):
+                    raise ValueError("missing geometry or duplicate code")
+                if not name.startswith("land_"):
+                    total = sum(p.areas if field == "LSOA21CD" else p.wards for p in PLACES.values())
+                    if len(codes) != total:
+                        raise ValueError(f"expected {total} areas")
+        elif path.suffix == ".csv":
+            columns = {
+                "gambling.csv": {"Premises Activity", "Postcode"},
+                "councillors.csv": {"Council", "Ward Name", "Councillor Name", "Party Name"},
+            }.get(name, {"GEOGRAPHY_CODE", "OBS_VALUE"})
+            with path.open(encoding="utf-8-sig", newline="") as f:
+                if not columns <= next(csv.DictReader(f), {}).keys():
+                    raise ValueError("missing columns or rows")
+        elif path.suffix == ".pbf":
+            with path.open("rb") as f:
+                if b"OSMHeader" not in f.read(32):
+                    raise ValueError("missing OSM header")
+        else:
+            raise ValueError("unsupported source format")
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError, zipfile.BadZipFile, ET.ParseError) as error:
+        raise ValueError(f"{name}: invalid download ({error})") from error
+
+
+def fingerprint(path):
+    with path.open("rb") as f:
+        return {"bytes": path.stat().st_size, "sha256": hashlib.file_digest(f, "sha256").hexdigest()}
+
+
+def verify_cache(path, log):
+    entry = log.get(path.name)
+    if not entry or not (entry.get("fetched") or (path.suffix == ".xml" and entry.get("validated"))):
+        raise ValueError(f"{path.name}: missing manifest provenance. Restore the manifest or move the file aside and refetch.")
+    if any(entry.get(k) != v for k, v in fingerprint(path).items()):
+        raise ValueError(f"{path.name}: checksum or size differs from manifest. Restore or refetch the file.")
+
+
+def download(path, url, params):
+    response = get(url, params=params)
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        staged = Path(folder) / path.name
+        staged.write_bytes(response.content)
+        validate_source(staged)
+        staged.replace(path)
+
+
+def save_manifest(log):
+    # Preserve provenance for completed downloads even if a later source fails.
+    with tempfile.TemporaryDirectory(dir=RAW) as folder:
+        staged = Path(folder) / "manifest.json"
+        staged.write_text(json.dumps(log, indent=1))
+        staged.replace(RAW / staged.name)
+
+
+def validation_version(name):
+    return 2 if name.startswith("ts") and name.endswith(".zip") else 1
+
+
+def record(path, url, log):
+    entry = {"url": url, "fetched": str(datetime.date.today()), **fingerprint(path)}
+    if path.name in SOURCES:
+        entry["validated"] = validation_version(path.name)
+    log[path.name] = entry
+    save_manifest(log)
+
+
 def main():
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("--refresh-food", action="store_true", help="update only the food hygiene files")
@@ -856,20 +980,36 @@ def main():
     RAW.mkdir(exist_ok=True)
     log_path = RAW / "manifest.json"
     log = json.loads(log_path.read_text()) if log_path.exists() else {}
-    for name, (url, params) in ({} if refresh else SOURCES).items():
-        path = RAW / name
-        if not path.exists():
-            r = requests.get(url, params=params, timeout=180, headers=HEADERS)
-            r.raise_for_status()
-            if name.endswith(".json") and not r.json().get("features"):
-                raise SystemExit(f"{name}: the service answered but sent no areas")
-            path.write_bytes(r.content)
-            log[name] = {"url": url, "fetched": str(datetime.date.today())}
-        data = path.read_bytes()
-        log.setdefault(name, {"url": url, "fetched": str(datetime.date.today())}).update(
-            bytes=len(data), sha256=hashlib.sha256(data).hexdigest()
-        )
-        print(f"{name:22} {len(data):>11,}")
+    if not refresh:
+        for name in (*SOURCES, *PARTS):
+            if (RAW / name).exists():
+                verify_cache(RAW / name, log)
+        # Older manifests predate format checks and sometimes omit the two FSA extracts.
+        changed = False
+        for name in SOURCES:
+            if (RAW / name).exists() and log[name].get("validated") != validation_version(name):
+                validate_source(RAW / name)
+                log[name]["validated"] = validation_version(name)
+                changed = True
+        for council in NAMES:
+            path = RAW / f"food_{council}.xml"
+            if not path.exists():
+                continue
+            if path.name in log:
+                verify_cache(path, log)
+            else:
+                ratings.records(path.read_bytes(), council)
+                log[path.name] = {"fetched": None, "validated": True, **fingerprint(path)}
+                print(f"{path.name}: validated legacy extract, retrieval date unknown")
+                changed = True
+        if changed:
+            save_manifest(log)
+        for name, (url, params) in SOURCES.items():
+            path = RAW / name
+            if not path.exists():
+                download(path, url, params)
+                record(path, url, log)
+            print(f"{name:22} {path.stat().st_size:>11,}")
     for name, (make, url) in PARTS.items():
         path = RAW / name
         if refresh and make is not food:
@@ -894,12 +1034,8 @@ def main():
                 log.update(food(path))
             else:
                 make(path)
-            log[name] = {"url": url, "fetched": str(datetime.date.today())}
-        log.setdefault(name, {"url": url, "fetched": str(datetime.date.today())}).update(
-            bytes=path.stat().st_size, sha256=hashlib.sha256(path.read_bytes()).hexdigest()
-        )
+            record(path, url, log)
         print(f"{name:22} {path.stat().st_size:>11,}")
-    log_path.write_text(json.dumps(log, indent=1))
 
 
 if __name__ == "__main__":
