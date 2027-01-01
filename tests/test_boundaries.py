@@ -184,7 +184,7 @@ def test_area_only_figures_match_the_published_files(borough):
         known = sum(number(v) for k, v in ages.items() if k.startswith("bp_") and k != "bp_unkw")
         assert abs(area["age"][0] - 100 * number(ages["bp_pre_1900"]) / known) < 1
 
-    for file, sheet, key, at in (("imd.xlsx", "IoD2025 IMD", "LSOA code", 1), ("fuel.xlsx", "Table 4", "LSOA Code", 6)):
+    for file, sheet, key, at in (("imd.xlsx", "IMD25", "LSOA code", 1), ("fuel.xlsx", "Table 4", "LSOA Code", 6)):
         found = {next((v for k, v in r.items() if k.startswith(key)), None): r for r in build.table(source(file), sheet, key)}
         for area in core["areas"]:
             row = found[area["c"]]

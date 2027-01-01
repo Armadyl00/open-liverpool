@@ -37,7 +37,7 @@ def test_reuse_and_detect_damage(cache, monkeypatch):
     path.write_bytes(b"verified")
     entry = {
         "fetched": "2026-01-01",
-        "validated": True,
+        "validated": 2,
         "url": "https://example.org/fuel.xlsx",
         "bytes": 8,
         "sha256": hashlib.sha256(b"verified").hexdigest(),
