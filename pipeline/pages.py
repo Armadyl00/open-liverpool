@@ -157,6 +157,9 @@ def page(path, title, description, content=None, canonical=None):
     for old, new in swaps:
         html, count = re.subn(old, lambda _, new=new: new, html)
         assert count == 1, old
+    # Download the ordered application scripts in parallel on web pages. The source
+    # HTML is also used from disk and for the single-file build, so only change this copy.
+    html = re.sub(r'<script src="(?=(?:js|vendor)/)', '<script defer src="', html)
     html = re.sub(r'(src|href)="(js/|vendor/|style\.css|icon\.svg|apple-touch-icon\.png)', rf'\1="{up}\2', html)
     target = OUT / path if error else OUT / path / "index.html"
     target.parent.mkdir(parents=True, exist_ok=True)

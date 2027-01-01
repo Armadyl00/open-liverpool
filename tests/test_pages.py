@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from urllib.parse import urljoin
 
 import pytest
 from periods import for_site
@@ -56,6 +57,20 @@ def until(page, check):
             return
         page.wait_for_timeout(50)
     raise AssertionError(f"never true: {check}")
+
+
+def test_generated_scripts_defer_in_the_original_order(web_dir):
+    # Generated pages can fetch the application scripts in parallel. The source
+    # HTML also runs from disk and is bundled inline, so leave it unchanged.
+    source = (ROOT / "site/index.html").read_text(encoding="utf-8")
+    scripts = re.findall(r'<script src="([^"]+)"></script>', source)
+    assert scripts and all(path.startswith(("js/", "vendor/")) for path in scripts)
+    site = "https://example.org/liverpool/"
+    for page in web_dir.rglob("*.html"):
+        html = page.read_text(encoding="utf-8")
+        deferred = re.findall(r'<script defer src="([^"]+)"></script>', html)
+        base = urljoin(site, page.relative_to(web_dir).as_posix())
+        assert [urljoin(base, path) for path in deferred] == [urljoin(site, path) for path in scripts], page
 
 
 def test_every_place_has_its_own_page(web_dir):
