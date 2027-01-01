@@ -298,13 +298,13 @@ function schoolMeals(list) {
 }
 const schoolTable = (list) =>
   grid(
-    ["School", "Free school meals", "Pupils", "Places"],
+    ["School", "Free school meals · Jan 2026", "Roll / places · May 2025"],
     [...list]
       .sort((a, b) => b.fsm - a.fsm)
       .map((s) => [
-        `${esc(s.n)} <small>${s.k}</small>`,
-        `${s.fsm}%`,
-        number(s.pupils),
-        s.places ? number(s.places) : "Not known",
+        `${esc(s.n)} <small>${s.k}${s.places === null ? "" : ` · Register capacity: ${number(s.places)}`}</small>`,
+        `${tenth(s.fsm)} <small>${number(s.eligible)} of ${number(s.pupils)}</small>
+          ${s.performance ? `<details><summary>Performance tables</summary>${tenth((100 * s.performance[0]) / s.performance[1])} · ${number(s.performance[0])} of ${number(s.performance[1])}</details>` : ""}`,
+        s.capacity ? `${number(s.capacity[1])} / ${number(s.capacity[0])}` : "Not available",
       ]),
   );

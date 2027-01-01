@@ -225,8 +225,12 @@ function wardFigures(w, keys) {
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
   };
   const rows = keys.map(row);
-  if (keys.includes("crime") && w.about.rate) {
-    rows.unshift([rateName(), `<b>${number(w.about.rate)}</b>`, number(about.city)]);
+  if (keys.includes("crime") && w.about.rate != null) {
+    rows.unshift([
+      rateName(),
+      `<b>${number(w.about.rate)}</b><small>${number(w.x.residents)} residents</small>`,
+      `${number(about.city)}<small>${number(facts.city.residents)} residents</small>`,
+    ]);
   }
   return rows.length ? grid(["", "Here", borough.name], rows) : "";
 }

@@ -1,5 +1,6 @@
 """Compare the integrated core and facts with the PR base, by geographical code."""
 
+import copy
 import hashlib
 import json
 import re
@@ -31,6 +32,12 @@ def metrics(core, facts):
             if key == "city" and isinstance(value, dict):
                 for field, item in value.items():
                     result[f"{dataset}.city.{field}", "city"] = item
+            elif dataset == "facts" and key in ("schools", "otherSchools"):
+                for school in value:
+                    identifier = (f"facts.{key}", school["urn"])
+                    if identifier in result:
+                        raise ValueError(f"Duplicate school identifier {identifier}")
+                    result[identifier] = copy.deepcopy(school)
             elif key not in ("areas", "wards"):
                 result[f"{dataset}.{key}", "city"] = value
     return result

@@ -360,15 +360,12 @@ def people(city):
 
 
 def residents(city):
-    """How many people live in each place now, by ONS estimate. Only crime rates use this: the rest is from the Census.
-
-    A ward has None until ONS publishes an estimate for it, as with those Sefton elected its council by in May 2026.
-    """
+    """Use ONS mid-year estimates for crime rates. Census measures keep their own bases."""
     found = {r["code"]: r for r in rows("population.csv")}
     city.out["city"] |= {"residents": int(found[CITY]["people"]), "residentsYear": int(found[CITY]["year"])}
     for places in ("areas", "wards"):
         for place, x in zip(getattr(city, places), city.out[places], strict=True):
-            x["residents"] = int(found[place["c"]]["people"]) if place["c"] in found or places == "areas" else None
+            x["residents"] = int(found[place["c"]]["people"])
 
 
 def claimants(city):
@@ -838,6 +835,8 @@ def schools(city):
     """State primary, secondary and all-through schools with published pupil numbers, then the others Ofsted inspects."""
     out, others, meals, pupils = [], [], 0, 0
     city.out["independent"] = []
+    census = {r["urn"]: r for r in rows("school_census.csv")}
+    capacity = {r["urn"]: r for r in rows("school_capacity.csv")}
     inspected = inspections(city)
     phases = {r["URN"]: r["Ofsted phase"] for r in rows("ofsted.csv")}
     for r in rows("schools.csv"):
@@ -853,8 +852,7 @@ def schools(city):
             continue
         kind = r["PhaseOfEducation (name)"]
         mainstream = kind in ("Primary", "Secondary", "All-through")
-        counted = mainstream and r["PercentageFSM"]
-        counted = counted and r["NumberOfPupils"]
+        counted = mainstream and r["URN"] in census
         if not counted and r["URN"] not in inspected:
             continue
         area, place = city.index.get(r["LSOA (code)"]), city.find(r["Postcode"])
@@ -867,10 +865,30 @@ def schools(city):
         if not counted:
             others.append(school)
             continue
-        share, n = float(r["PercentageFSM"]), int(r["NumberOfPupils"])
-        meals, pupils = meals + share * n, pupils + n
-        out.append(school | {"fsm": round(share), "pupils": n, "places": int(r["SchoolCapacity"] or 0)})
-    city.out["schools"], city.out["otherSchools"], city.out["city"]["fsm"] = out, others, round(meals / pupils)
+        record = census[r["URN"]]
+        eligible, n = int(record["eligible"]), int(record["pupils"])
+        meals, pupils = meals + eligible, pupils + n
+        match = capacity.get(r["URN"])
+        out.append(
+            school
+            | {
+                "performance": [int(record["pt_eligible"]), int(record["pt_pupils"])] if int(record["pt_pupils"]) else None,
+                "eligible": eligible,
+                "fsm": 100 * eligible / n,
+                "pupils": n,
+                "places": int(r["SchoolCapacity"]) if r["SchoolCapacity"] else None,
+                "capacity": [int(match["places"]), int(match["roll"])] if match else None,
+            }
+        )
+    city.out["schools"], city.out["otherSchools"] = out, others
+    city.out["city"].update(
+        fsm=100 * meals / pupils,
+        eligible=meals,
+        schoolPupils=pupils,
+        censusSchools=len(census),
+        censusEligible=sum(int(r["eligible"]) for r in census.values()),
+        censusPupils=sum(int(r["pupils"]) for r in census.values()),
+    )
     assert len(out) + len(others) == len(inspected), "a school Ofsted inspects is missing"
 
 
@@ -1057,7 +1075,7 @@ def services(city):
         for r in schools:
             if r["PhaseOfEducation (name)"] not in (phase, "All-through"):
                 continue
-            if r["EstablishmentTypeGroup (name)"] not in ("Academies", "Free Schools", "Local authority maintained schools"):
+            if not school_site(r):
                 continue
             name, code = r["EstablishmentName"], r["Postcode"]
             nearby.append((name, code, (int(r["Easting"]), int(r["Northing"]))))
@@ -1112,6 +1130,17 @@ def road_user(r):
     return next((i for i, k in enumerate(ROAD_USERS) if k == kind or isinstance(k, set) and kind in k), len(ROAD_USERS))
 
 
+def school_site(r):
+    return (
+        r["PhaseOfEducation (name)"] in ("Primary", "Secondary", "All-through")
+        and r["EstablishmentTypeGroup (name)"] in ("Academies", "Free Schools", "Local authority maintained schools")
+        and r["Easting"].isdigit()
+        and r["Northing"].isdigit()
+        and 0 < int(r["Easting"]) < 700000
+        and 0 < int(r["Northing"]) < 1300000
+    )
+
+
 def road_injuries(city):
     """People police recorded as hurt on the roads over three years, from the Department for Transport.
 
@@ -1141,9 +1170,16 @@ def road_injuries(city):
         if key == "city":
             x["hurtBadlyWho"] = [int((severity[who == i] < 3).sum()) for i in range(len(ROAD_USERS) + 1)]
 
-    schools = {r["URN"]: shapely.Point(int(r["Easting"]), int(r["Northing"])) for r in rows("schools.csv") if r["Easting"]}
-    near = {s["urn"]: shapely.dwithin(points, schools[s["urn"]], NEAR_SCHOOL) for s in city.out["schools"]}
-    order = sorted(city.out["schools"], key=lambda s: (-int(near[s["urn"]].sum()), s["n"]))
+    # The register contains open establishments in both boroughs and adjacent districts.
+    with (RAW / "schools.csv").open(encoding="utf-8") as f:
+        register = list(csv.DictReader(f))
+    dates = {r["register_date"] for r in register}
+    if len(dates) != 1 or not any(r["council"] == "Knowsley" for r in register):
+        raise ValueError("Incomplete school register for road distances")
+    city.out["city"]["schoolDate"] = dates.pop()
+    schools = [r for r in register if school_site(r)]
+    near = {r["URN"]: shapely.dwithin(points, shapely.Point(int(r["Easting"]), int(r["Northing"])), NEAR_SCHOOL) for r in schools}
+    order = sorted(schools, key=lambda r: (-int(near[r["URN"]].sum()), r["EstablishmentName"]))
     worst = {r["collision"]: at for r, at in zip(table, on_map) if int(r["severity"]) < 3}
     years = sorted({int(r["year"]) for r in table})
     city.out["city"].update(
@@ -1151,7 +1187,7 @@ def road_injuries(city):
         hurtYears=[[y, sum(int(r["year"]) == y for r in table)] for y in years],
         hurtHours=[sum(int(r["hour"]) // 3 == i for r in table) for i in range(8)],
         hurtNearSchool=int(np.any(list(near.values()), 0).sum()),
-        hurtSchools=[[s["n"], s["urn"], int(near[s["urn"]].sum())] for s in order[:5]],
+        hurtSchools=[[s["EstablishmentName"], s["URN"], int(near[s["URN"]].sum())] for s in order[:5]],
     )  # fmt: skip
     city.out["roads"] = sorted({(round(x), round(y)) for x, y in worst.values()})
 
@@ -1330,32 +1366,56 @@ def stations(city):
 
 
 def census_2011(city):
-    """Cars and tenure in 2011, in the same order as the 2021 figures."""
-    shares = [("No cars or vans in household", "All categories: Car or van availability")]
-    shares += [(k, "All households") for k in ("Private rented", "Social rented", "Owned")]
+    """Sum 2011 Census counts for whole predecessors of each 2021 area."""
+    fields = {
+        "carsBase": "All categories: Car or van availability",
+        "tenureBase": "All households",
+        "nocar": "No cars or vans in household",
+        "private": "Private rented",
+        "social": "Social rented",
+        "owned": "Owned",
+    }
     old = defaultdict(dict)
     for name in ("census2011_cars.csv", "census2011_tenure.csv"):
         for r in rows(name):
-            old[r["GEOGRAPHY_CODE"]][r["CELL_NAME"]] = int(r["OBS_VALUE"])
-    mix = lambda codes: [round(100 * sum(old[c][a] for c in codes) / sum(old[c][b] for c in codes), 1) for a, b in shares]
+            code, label = r["GEOGRAPHY_CODE"], r["CELL_NAME"]
+            if label in old[code]:
+                raise ValueError(f"Duplicate 2011 Census cell: {code} {label}")
+            old[code][label] = int(r["OBS_VALUE"])
+
+    def counts(codes):
+        totals = {key: sum(old[c][label] for c in codes) for key, label in fields.items()}
+        if min(totals["carsBase"], totals["tenureBase"]) <= 0:
+            raise ValueError(f"Invalid 2011 Census denominator for {codes}")
+        return totals
 
     came_from, became = defaultdict(set), defaultdict(set)
     for f in json.loads((RAW / "lsoa_changes.json").read_text())["features"]:
         before, after = f["attributes"]["LSOA11CD"], f["attributes"]["LSOA21CD"]
         came_from[after].add(before)
         became[before].add(after)
-    households = build.census("ts054")
-    total = build.column(next(iter(households.values())), "Total: All households")
 
-    def then(code):
-        """Only where the edge is the same and so, roughly, is the number of homes. A rebuilt place isn't a changed one."""
+    # The lookup and both tables cover the same two boroughs. A lost merger
+    # predecessor would otherwise leave a plausible but incomplete denominator.
+    if set(became) != {code for code in old if code.startswith("E01")}:
+        raise ValueError("2011 Census areas disagree with the ONS boundary lookup")
+    for area, target in zip(city.areas, city.out["areas"], strict=True):
+        code = area["c"]
         before = came_from[code]
-        if not before or any(len(became[c]) > 1 for c in before):
-            return None
-        growth = int(households[code][total]) / sum(old[c]["All households"] for c in before)
-        return mix(before) if 0.8 < growth < 1.25 else None
+        if not before:
+            raise ValueError(f"Missing ONS boundary lookup for {code}")
+        if any(len(became[c]) > 1 for c in before):
+            target["census2011"] = None
+        elif before == {code} or len(before) > 1:
+            target["census2011"] = counts(before)
+        else:
+            raise ValueError(f"Unrecognised 2011 boundary mapping for {code}")
 
-    city.out["then"], city.out["cityThen"] = [then(a["c"]) for a in city.areas], mix([CITY])
+    borough = counts([CITY])
+    city.out["cityThen"] = [
+        round(100 * borough[key] / borough["carsBase" if key == "nocar" else "tenureBase"], 1)
+        for key in ("nocar", "private", "social", "owned")
+    ]
 
 
 def ranks_and_years(city):

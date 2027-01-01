@@ -19,7 +19,7 @@ const PLACES = {
     sewage: "Sewage spills into the Mersey",
     lacking: {
       flood: "379 of the 10,618",
-      schools: "Four schools with no published pupil numbers are missing here, but are in the Ofsted results. ",
+      schools: "Four current schools have no matching January census record. They remain in the Ofsted results. ",
     },
     profilesNote:
       "have their own ward figures for council tax bands (September 2024) and fuel poverty (2022 data). Ours are newer, so the two won’t match.",
@@ -39,7 +39,6 @@ const PLACES = {
     profiles:
       "https://www.sefton.gov.uk/your-council/plans-policies/business-intelligence-insight-performance/sefton-ward-profiles-local-insight/",
     profilesNote: "add up the small areas that fit each ward best. We don’t, so the two won’t always match.",
-    residents: "ONS has no estimates yet for Sefton’s wards, which changed in May 2026, so those have no rate. ",
     busy: "the middle of Southport",
     tries: ["Lord Street", "South Road", "Chapel Lane"],
   },
@@ -435,12 +434,12 @@ const MEASURES = {
   },
   schools: {
     name: "Free school meals",
-    unit: "Pupils who can get free school meals",
+    unit: "Pupils eligible for free school meals in January 2026",
     explain:
-      "Based on low family income. It doesn’t count the free lunches all infants get. Special schools, nurseries and colleges aren’t included.",
+      "All ages at state primary, secondary and all-through schools with a matching January 2026 census record. Excludes universal infant lunches. Eligibility widened from the start of the 2026/27 school year.",
     source: "Department for Education, January 2026",
     city: () => facts.city.fsm,
-    write: whole,
+    write: tenth,
     split: [25, 45],
     keyNote: "Bigger dots are secondary schools",
   },
@@ -624,7 +623,7 @@ const COMPARED = [
 ]; // known for areas as well as wards
 const AREA_ONLY = ["fuel", "decile", "tax", "electricity", "gas", "fires"]; // published for small areas and not for wards, so a ward shows its range
 const COUNTED = ["price", "tax", "electricity", "gas", "flood", "crimes", "hurt", "market", ...SERVICES, "take", "fires"]; // drawn against the biggest nearby, as they have no natural top
-const THEN = { nocar: 0, private: 1, social: 2, owned: 3 }; // position in the 2011 figures
+const HISTORY_BASE = { nocar: "carsBase", private: "tenureBase", social: "tenureBase", owned: "tenureBase" };
 const ERAS = ["Before 1900", "1900 to 1929", "1930 to 1964", "1965 to 1999", "2000 onwards"];
 
 const get = (place, key) => MEASURES[key].value(place);

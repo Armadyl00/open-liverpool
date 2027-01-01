@@ -4,7 +4,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **OpenStreetMap** (streets, buildings, parks, water, place names: `streets.js`, `homes/`, the street names and places in `core.js`, and street matching in `search.js`, `food.js` and `onstreet.js`, and the named bank branches in `facts.js`). © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/). Our versions of this data, including the maps in `homes/` that add buildings from Ordnance Survey, are shared under the Open Database Licence too. If you publish a changed version, it must stay under the same licence.
 
-**Office for National Statistics** (Census 2021, including general health tables TS037 and TS037ASP, Census 2011, Census 2001 (KS017 and KS018), boundaries and the [2021 output area to 2026 ward lookup](https://www.arcgis.com/home/item.html?id=2f38a8a3773f4c4ca880807a9049c6b6)). Source: Office for National Statistics, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2026.
+**Office for National Statistics** (Census 2021, including general health tables TS037 and TS037ASP, Census 2011 ([KS404EW](https://www.nomisweb.co.uk/datasets/c2011ks404ew) and [KS402EW](https://www.nomisweb.co.uk/datasets/c2011ks402ew)), Census 2001 (KS017 and KS018), boundaries and the [2021 output area to 2026 ward lookup](https://www.arcgis.com/home/item.html?id=2f38a8a3773f4c4ca880807a9049c6b6)). Source: Office for National Statistics, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Contains OS data © Crown copyright and database right 2026.
 
 **[Health state life expectancy estimates for Middle Layer Super Output Areas](https://www.ons.gov.uk/peoplepopulationandcommunity/healthandsocialcare/healthandlifeexpectancies/datasets/healthstatelifeexpectancyestimatesformiddlelayersuperoutputareasenglandandwales), 2019 to 2023** (male and female life expectancy at birth and their confidence intervals). Source: Office for National Statistics, © Crown copyright 2026, Open Government Licence v3.0.
 
@@ -22,7 +22,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Council Tax: stock of properties 2026** (Valuation Office Agency, council tax bands and when homes were built). Open Government Licence v3.0.
 
-**[data.police.uk](https://data.police.uk/data/)** (crimes and their results, and stop and searches, Merseyside Police) and **Get Information about Schools** (Department for Education). Open Government Licence v3.0.
+**[data.police.uk](https://data.police.uk/data/)** (crimes and their results, and stop and searches, Merseyside Police) and **Get Information about Schools**, [January 2026 school census](https://explore-education-statistics.service.gov.uk/find-statistics/school-pupils-and-their-characteristics/2025-26) and [May 2025 school capacity](https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/d99443e1-1258-4894-b705-5bfb51751a37) (Department for Education). Open Government Licence v3.0.
 
 **Ofsted, management information on state-funded schools** (latest inspections). © Crown copyright 2026. Open Government Licence v3.0.
 
