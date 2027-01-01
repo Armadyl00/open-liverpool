@@ -140,15 +140,12 @@ def test_publication_failure_restores_earlier_replacements(tmp_path, monkeypatch
     assert not list(tmp_path.glob("previous-*"))
 
 
-def test_a_half_published_month_stops_the_update(monkeypatch, tmp_path):
+def test_low_nonzero_volume_is_flagged_for_review():
     months = periods.year_to("2026-12")
-    (tmp_path / "raw").mkdir()
-    monkeypatch.setattr(updates, "ROOT", tmp_path)
-    full = "month\n" + "".join(f"{m}\n" * 10 for m in months)
-    (tmp_path / "raw/crime.csv").write_text(full)
-    assert updates.thin("crime.csv", "month", months) == []
-    (tmp_path / "raw/crime.csv").write_text(full.replace("2026-12\n" * 10, "2026-12\n" * 4))
-    assert len(updates.thin("crime.csv", "month", months)) == 1
+    counts = dict.fromkeys(months, 10)
+    assert updates.thin(counts, months) == []
+    counts["2026-12"] = 4
+    assert updates.thin(counts, months) == ["2026-12"]
 
 
 def test_no_page_types_in_a_date_that_moves():
@@ -174,11 +171,9 @@ def test_only_the_outcome_window_waits_six_months():
     assert len(periods.police_months("2027-01")) == 36
 
 
-def test_empty_months_fail_even_if_the_median_is_zero(monkeypatch, tmp_path):
-    (tmp_path / "raw").mkdir()
-    monkeypatch.setattr(updates, "ROOT", tmp_path)
-    (tmp_path / "raw/crime.csv").write_text("month\n")
-    assert len(updates.thin("crime.csv", "month", periods.police_months("2026-10"))) == 36
+def test_empty_months_fail_even_if_the_median_is_zero(tmp_path):
+    (tmp_path / "sales.csv").write_text("date,council\n")
+    assert len(updates.missing_months(tmp_path, "sales.csv", periods.police_months("2026-10"))) == 72
 
 
 @pytest.mark.parametrize("fault", ["duplicate", "empty", "unknown ward"])
