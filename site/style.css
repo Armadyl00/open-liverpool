@@ -359,6 +359,8 @@ dialog .actions { margin-top: 16px; }
 .charts { padding-top: 24px; }
 .charts figcaption b { font-size: 1.19rem; }
 .charts .levels { gap: 4px; margin-top: 16px; }
+.street-price { border-top: 1px solid var(--line); margin: 14px 0 20px; padding-top: 10px; }
+.street-price b { font-size: 1.19rem; }
 .diff { margin-top: 12px; }
 .diff th { width: 200px; }
 .diff th small { display: block; font-weight: 400; }

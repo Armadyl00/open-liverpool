@@ -1179,3 +1179,131 @@ def test_ward_crime_geographies(visit):
     page = visit("#/ward/E05015280?show=crimes")
     expect(page.locator(".sentence")).to_contain_text("crimes mapped to this ward")
     expect(page.locator(".sentence")).to_contain_text("Police assigned 61,941 crimes to Liverpool")
+
+
+@pytest.mark.parametrize(
+    "url, prices, counts, area_price, flats",
+    [
+        (
+            "#/compare/E01006594/E01006594?a=Lynnbank+Road&b=Troutbeck+Road&show=price",
+            ("£615,000", "£169,500"),
+            ("8 standard sales", "6 standard sales"),
+            "£460,000",
+            False,
+        ),
+        (
+            "#/compare/E01006524/E01006524?a=Lyndhurst+Road&b=Mosslea+Park&show=price",
+            ("£450,000", "£160,242"),
+            ("5 standard sales", "8 standard sales"),
+            "£225,000",
+            True,
+        ),
+        (
+            "#/sefton/compare/E01007040/E01007040?a=Chapel+Lane&b=Dapple+Heath+Avenue&show=price",
+            ("£364,995", "£135,998"),
+            ("10 standard sales", "6 standard sales"),
+            "£250,000",
+            False,
+        ),
+    ],
+)
+@pytest.mark.parametrize("width", [390, 1280])
+def test_compare_street_sales_differ_from_area(visit, url, prices, counts, area_price, flats, width):
+    page = visit(url, width=width)
+    cards = page.locator(".street-price")
+    for k in range(2):
+        expect(cards.nth(k)).to_contain_text(prices[k])
+        expect(cards.nth(k)).to_contain_text(counts[k])
+        expect(page.locator(".charts .bar").nth(k)).to_contain_text(area_price)
+        if flats:
+            expect(cards.nth(k)).to_contain_text("flat median")
+    expect(page.locator(".result .lead")).to_contain_text("Surrounding-area figures are the same")
+    expect(page.locator(".charts")).to_contain_text("Surrounding area median")
+    price_diff = page.locator(".diff tr", has_text="Typical home price")
+    expect(price_diff).to_contain_text("Surrounding areas")
+    expect(price_diff.locator("td").last).to_have_text("About the same")
+    assert all(area_price in text for text in price_diff.locator(".bar").all_inner_texts())
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.reload()
+    expect(cards.nth(1)).to_contain_text(prices[1])
+
+
+def test_compare_street_sample_keeps_duplicate_names_and_sections_apart(visit):
+    page = visit("#/compare/E01006657/E01006712?a=Albany+Road&b=Albany+Road&show=price")
+    expect(page.locator(".street-price").first).to_contain_text("£125,000")
+    expect(page.locator(".street-price").last).to_contain_text("£227,000")
+    page = visit("#/compare/E01006748/E01006746?a=Adelaide+Road&b=Adelaide+Road&show=price")
+    expect(page.locator(".street-price").first).to_contain_text("£141,000")
+    expect(page.locator(".street-price").last).to_contain_text("£141,000")
+    expect(page.locator(".street-price").last).to_contain_text("6 standard sales")
+    expect(page.locator(".street-price").last).to_contain_text("Whole street")
+
+
+def test_compare_explicit_street_named_like_area(visit):
+    page = visit("#/sefton/compare/E01006939/E01006929?a=Alexandra+Road&b=Lyndhurst+Road&show=price")
+    expect(page.locator(".street-price").first).to_contain_text("£267,000")
+    expect(page.locator(".street-price").last).to_contain_text("£265,000")
+    assert "a=Alexandra+Road" in page.url and "b=Lyndhurst+Road" in page.url
+    page.reload()
+    expect(page.locator(".street-price").last).to_contain_text("£265,000")
+    page = visit("#/sefton/compare/E01006939/E01006929?show=price")
+    expect(page.locator(".charts .bar")).to_have_count(2)
+    expect(page.locator(".street-price")).to_have_count(0)
+    assert "area0=" not in page.url and "area1=" not in page.url
+
+
+def test_compare_street_sales_no_sales_single_additional(visit):
+    page = visit("#/compare/E01006689/E01006580?a=Abbotts+Close&b=Abbey+View&show=price")
+    expect(page.locator(".street-price").first).to_contain_text("No sales matched")
+    expect(page.locator(".street-price").last).to_contain_text("£420,000")
+    expect(page.locator(".street-price").last).to_contain_text("1 standard sale")
+    page = visit("#/compare/E01034401/E01006520?a=Alexandra+Road&b=Alexandra+Drive&show=price")
+    expect(page.locator(".street-price").first).to_contain_text("£142,500")
+    expect(page.locator(".street-price").first).to_contain_text("2 additional sales")
+    expect(page.locator(".street-price").last).to_contain_text("24 standard sales")
+    expect(page.locator(".street-price").last).to_contain_text("26 residential sales matched")
+
+
+def test_compare_postcode_never_gets_a_street_sample(visit):
+    page = visit("#/")
+    look_up(page, "L4 0TH")
+    page.get_by_role("link", name="Compare with another street").click()
+    page.get_by_role("combobox", name="Second street").fill("Lark Lane")
+    page.get_by_role("option").first.click()
+    page.locator("#show").select_option("price")
+    expect(page.locator(".street-price")).to_have_count(1)
+    assert "L4" not in page.url
+    page.reload()
+    expect(page.locator(".street-price")).to_have_count(1)
+
+
+def test_compare_street_sample_failed_or_late_load(visit):
+    page = visit("#/")
+    page.evaluate("""() => {
+      const original = OL.load;
+      OL.load = function(key, ...args) {
+        return key === "onstreet"
+          ? new Promise((resolve, reject) => { (window.rejectStreet ||= []).push(reject); })
+          : original.call(this, key, ...args);
+      };
+    }""")
+    page.evaluate("go(HOME + 'compare/E01006594/E01006594?a=Lynnbank+Road&b=Troutbeck+Road&show=price')")
+    expect(page.locator(".street-price").first).to_contain_text("Loading")
+    page.locator("#show").select_option("nocar")
+    page.evaluate("rejectStreet.splice(0).forEach(reject => reject(new Error('test failure')))")
+    expect(page.locator(".street-price")).to_have_count(0)
+    page.locator("#show").select_option("price")
+    page.evaluate("rejectStreet.splice(0).forEach(reject => reject(new Error('test failure')))")
+    expect(page.locator(".street-price").first).to_contain_text("Street sales unavailable")
+    expect(page.locator(".charts .bar").first).to_contain_text("£460,000")
+
+
+def test_compare_cross_borough_street_prices(visit):
+    page = visit("#/compare/E01006594/E01007040?a=Lynnbank+Road&b=Chapel+Lane&show=price")
+    expect(page.locator(".street-price").first).to_contain_text("£615,000")
+    expect(page.locator(".street-price").last).to_contain_text("£364,995")
+    expect(page.locator(".charts")).to_contain_text("October 2023 to September 2026")
+    page.locator("#show").select_option("nocar")
+    expect(page.locator(".street-price")).to_have_count(0)
+    page.locator("#show").select_option("price")
+    expect(page.locator(".street-price").last).to_contain_text("£364,995")
