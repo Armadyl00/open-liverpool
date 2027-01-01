@@ -201,7 +201,17 @@ const streetLabel = ({ a, street, code, areaOnly }, pair) =>
 // The table of figures for both streets, biggest difference first, each with the gap in words.
 function differences(pair, colours) {
   const name = (k) => `<b style="color:${colours[k]}">${esc(streetLabel(pair[k], pair))}</b>`;
-  const points = (gap) => (Math.abs(gap) >= 2 ? `${Math.round(Math.abs(gap))} points higher in` : "");
+  const points = (gap) => {
+    if (!gap) return "";
+    const amount = Math.round(Math.abs(gap) * 10) / 10;
+    return amount
+      ? `${number(amount)} percentage ${amount === 1 ? "point" : "points"} higher in`
+      : "Less than 0.1 percentage points higher in";
+  };
+  const distanceGap = (gap) =>
+    gap < 1000
+      ? `${gap} m`
+      : `${(gap / 1000).toLocaleString("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 2 })} km`;
   const years = (gap) => (gap ? `${Math.abs(gap).toFixed(1)} years higher in` : "");
   // The widest bar on each row, and how to describe a gap. A small gap gets no words.
   const ROWS = {
@@ -213,9 +223,7 @@ function differences(pair, colours) {
     hurt: [null, (gap) => (gap ? `${number(Math.abs(gap))} more in` : "")],
     lifeMale: [100, years],
     lifeFemale: [100, years],
-    ...Object.fromEntries(
-      DISTANCES.map((k) => [k, [null, (gap) => (Math.abs(gap) >= 50 ? `${distance(Math.abs(gap))} further in` : "")]]),
-    ),
+    ...Object.fromEntries(DISTANCES.map((k) => [k, [null, () => ""]])),
     take: [null, (gap) => (gap ? `${Math.abs(gap)} more in` : "")],
     ...Object.fromEntries(HOMES.map((k) => [k, [100, points]])),
     decile: [],
@@ -231,9 +239,8 @@ function differences(pair, colours) {
     if (key === "old" && v.includes(null))
       return `<tr><th scope="row">${MEASURES.old.unit}</th><td>${v.map((x, i) => `${name(i)} · ${show(key, x)}`).join(", ")}</td><td>No comparison</td></tr>`;
     if (v.includes(null)) return "";
-    // Rounded first, so the gap matches the figures shown.
+    // Prices have always used the rounded displayed values for the gap.
     if (key === "price") v = v.map((x) => Math.round(x / 1000) * 1000);
-    if (HOMES.includes(key)) v = v.map((x) => (x < 10 ? x : Math.round(x)));
     const scope = DISTANCES.includes(key) ? `<small>${nearNote(pair)}</small>` : "";
     const heading = `<th scope="row">${key === "old" ? MEASURES.old.unit : MEASURES[key].name}${scope}</th>`;
     if (key === "decile") {
@@ -242,10 +249,40 @@ function differences(pair, colours) {
       return `<tr>${heading}<td>${levels}</td><td>${answer}</td></tr>`;
     }
     const top = widest || Math.max(...v, 0.1);
-    const gap = key === "old" || key === "tax" ? v[0] - v[1] : Math.round((v[0] - v[1]) * 10) / 10;
-    const said = words(gap);
+    let gap = key === "old" || key === "tax" ? v[0] - v[1] : Math.round((v[0] - v[1]) * 10) / 10;
+    let said = words(gap);
+    let equal = "About the same";
+    if (DISTANCES.includes(key)) {
+      const shown = v.map(displayedDistance);
+      if (shown[0] === shown[1]) {
+        said = "";
+        equal = shown[0] ? (v[0] === v[1] ? "Same" : "Same to displayed precision") : "Both under 50 m";
+      } else if (shown.includes(0)) {
+        // "Under 50 m" is a bound, not a zero. Keep a measured, approximate gap.
+        gap = v[0] - v[1];
+        said = Math.abs(gap) < 50 ? "Less than 50 m further in" : `About ${distance(Math.abs(gap))} further in`;
+      } else {
+        gap = shown[0] - shown[1];
+        said = `${distanceGap(Math.abs(gap))} further in`;
+      }
+    } else if (words === points) {
+      const shown = v.map((x) => show(key, x));
+      const values = shown.map((label) => Number(label.slice(0, -1)));
+      if (shown[0] === shown[1]) {
+        said = "";
+        equal = v[0] === v[1] ? "Same" : "Same to displayed precision";
+      } else if (values.every(Number.isFinite)) {
+        gap = Math.round((values[0] - values[1]) * 10) / 10;
+        said = points(gap);
+      } else {
+        // For bounded percentages (for example Over 99%), keep the approximate raw difference.
+        gap = v[0] - v[1];
+        said = points(gap);
+        if (said && !said.startsWith("Less than")) said = `About ${said}`;
+      }
+    }
     return `<tr>${heading}<td>${v.map((x, k) => bar((x / top) * 84, colours[k], show(key, x))).join("")}</td>
-      <td>${said ? `${said} ${name(gap > 0 ? 0 : 1)}` : "About the same"}</td></tr>`;
+      <td>${said ? `${said} ${name(gap > 0 ? 0 : 1)}` : equal}</td></tr>`;
   };
   // Gaps are in different units, so each is measured against how much that figure varies across the city.
   const size = ([key]) => {
