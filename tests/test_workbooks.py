@@ -88,3 +88,33 @@ def test_imd_requires_rank_and_decile(tmp_path, monkeypatch):
     workbook(path, [("IMD25", "worksheets/sheet2.xml", [["LSOA code (2021)"], ["A"]])])
     with pytest.raises(ValueError, match="rank or decile"):
         fetch.validate_source(path)
+
+
+def test_missing_geography_before_legacy_workbook(tmp_path, monkeypatch):
+    import json
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(fetch, "RAW", tmp_path)
+    monkeypatch.setattr(fetch, "PARTS", {})
+    monkeypatch.setattr(sys, "argv", ["fetch.py"])
+    geography = "lsoa_wgs84.json"
+    path = tmp_path / "electricity_areas.xlsx"
+    monkeypatch.setattr(fetch, "SOURCES", {k: fetch.SOURCES[k] for k in (geography, path.name)})
+    codes = [f"E{i:08d}" for i in range(sum(p.areas for p in fetch.PLACES.values()))]
+    body = {"features": [{"properties": {"LSOA21CD": code}, "geometry": {"coordinates": [1, 2]}} for code in codes]}
+
+    def download(url, **kwargs):
+        assert url == fetch.SOURCES[geography][0]
+        return SimpleNamespace(content=json.dumps(body).encode())
+
+    monkeypatch.setattr(fetch, "get", download)
+    header = ["LSOA code", "Number of meters", "Median consumption (kWh per meter)"]
+    workbook(path, [("2025", "worksheets/sheet1.xml", [header, *[[code, "10", "2000"] for code in codes]])])
+    receipt = {"validated": True, "fetched": "2026-12-30", **fetch.fingerprint(path)}
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({path.name: receipt}))
+    fetch.main()
+    log = json.loads(manifest.read_text())
+    assert log[path.name] == receipt | {"validated": fetch.validation_version(path.name)}
+    assert log[geography]["sha256"] == fetch.fingerprint(tmp_path / geography)["sha256"]

@@ -988,11 +988,6 @@ def main():
                 verify_cache(RAW / name, log)
         # Older manifests predate format checks and sometimes omit the two FSA extracts.
         changed = False
-        for name in SOURCES:
-            if (RAW / name).exists() and log[name].get("validated") != validation_version(name):
-                validate_source(RAW / name)
-                log[name]["validated"] = validation_version(name)
-                changed = True
         for council in NAMES:
             path = RAW / f"food_{council}.xml"
             if not path.exists():
@@ -1008,6 +1003,11 @@ def main():
             save_manifest(log)
         for name, (url, params) in SOURCES.items():
             path = RAW / name
+            # Process in source order so the boundary lookup exists before workbook checks.
+            if path.exists() and log[name].get("validated") != validation_version(name):
+                validate_source(path)
+                log[name]["validated"] = validation_version(name)
+                save_manifest(log)
             if not path.exists():
                 download(path, url, params)
                 record(path, url, log)
