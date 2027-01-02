@@ -950,7 +950,12 @@ function ratingList(into) {
   const areaLink = (i) => (i === null ? "" : `<a href="${placeUrl(core.areas[i], "take")}">${esc(core.areas[i].n)}</a>`);
   function fill() {
     const found = LISTS[order].filter((s) => kind === "All" || s[4] === kind);
-    const rows = (all ? found : found.slice(0, FEW)).map((s) => [business(s), `<b>${s[1]}</b>`, s[4], areaLink(s[5]), day(s[2])]);
+    const rows = (all ? found : found.slice(0, FEW)).map((s) => {
+      const type = esc(s[4]);
+      const area = areaLink(s[5]);
+      const details = `<small class="rating-row-details">${type}${area ? ` · ${area}` : ""}</small>`;
+      return [business(s) + details, `<b>${s[1]}</b>`, type, area, day(s[2])];
+    });
     box.querySelectorAll(".pick button").forEach((b) => b.setAttribute("aria-pressed", [order, kind].includes(b.textContent)));
     box.classList.toggle("oldest", order === "Oldest rating");
     const more = !all && found.length > FEW;

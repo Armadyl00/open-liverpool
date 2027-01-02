@@ -179,6 +179,7 @@ th { font-weight: 600; }
 .grid thead th { font-size: 0.91rem; border: 0; }
 .grid tbody th { font-weight: 400; }
 .grid tbody th small, .grid tbody td > .figure-note { display: block; }
+.ratings .rating-row-details { display: none; }
 .lha-rent-evidence .grid { width: 100%; max-width: 680px; table-layout: fixed; }
 .lha-rent-evidence .grid :is(th, td) { overflow-wrap: anywhere; vertical-align: top; }
 .lha-rent-evidence .grid small { display: block; color: var(--mute); }
@@ -468,6 +469,7 @@ dialog .actions { margin-top: 16px; }
   .lists .divides li { grid-template-columns: minmax(0, 1fr) minmax(110px, max-content); gap: 6px 12px; overflow-wrap: anywhere; }
   .divides li > :nth-child(3) { border: 0; padding: 0; }
   .ratings .grid :is(th, td):is(:nth-child(3), :nth-child(4)) { display: none; }
+  .ratings .rating-row-details { display: block; overflow-wrap: anywhere; }
   .ratings .grid :is(th, td):nth-child(5) { min-width: 5em; padding-right: 0; }
   .oldest .grid :is(th, td):nth-child(4) { display: none; }
   .oldest .grid :is(th, td):nth-child(5) { display: table-cell; white-space: nowrap; }
