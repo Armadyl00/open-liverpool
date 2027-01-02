@@ -106,6 +106,35 @@ def test_food_search_on_disk_and_online(visit, base):
     expect(rows).to_have_count(20)
 
 
+def test_broad_search_includes_ward_and_business_matches(visit):
+    page = visit("#/food", width=390)
+    query = page.get_by_role("searchbox")
+    query.fill("Brownlow Hill")
+    ward = next(i for i, w in enumerate(core["wards"]) if w["n"] == "Brownlow Hill")
+    ward_ids = {s[3] for s in places if s[6] == ward}
+    street_ids = {s[3] for s in places if s[7] == "Brownlow Hill"}
+    assert ward_ids - street_ids
+    # The full count includes all matching public names, addresses and ward labels.
+    expected = page.evaluate("""() => {
+      const normal = s => plain(s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+      const term = normal('Brownlow Hill');
+      return OL.load(borough.path + 'food').then(data => data.places.filter(s =>
+        [s[0], s[7] || '', core.wards[s[6]]?.n || '', (s[8] || []).join(' '), String(s[3])]
+          .some(part => normal(part).includes(term))).length);
+    }""")
+    assert expected >= len(ward_ids | street_ids)
+    expect(page.locator(".matches [role=status]")).to_contain_text(f"of {expected} businesses")
+    query.fill("Bold Street")
+    page.get_by_role("combobox", name="Order").select_option("name")
+    while page.locator(".morefood").is_visible():
+        page.locator(".morefood").click()
+    rows = page.locator(".food tbody tr")
+    assert any(
+        "Bold Street Coffee" in row and "Bold Street" not in location
+        for row, location in zip(rows.all_text_contents(), rows.locator("td:first-of-type").all_text_contents())
+    )
+
+
 def test_street_and_area_are_distinct(visit):
     page = visit(width=390)
     look_up(page, "Smithdown Road")
