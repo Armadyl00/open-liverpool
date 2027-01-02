@@ -3,7 +3,7 @@ from snapshot import differences, metrics
 
 
 def sample():
-    core = {"areas": [{"c": "A"}, {"c": "B"}], "wards": [{"c": "W"}]}
+    core = {"areas": [{"c": "A", "w": 0}, {"c": "B", "w": 0}], "wards": [{"c": "W"}]}
     facts = {"areas": [{"n": None}, {"n": 0}], "wards": [{"ages": {"old": 10}}], "city": {"count": 1}}
     return core, facts
 
@@ -137,3 +137,220 @@ def test_gp_appointments_asset_binds_added_changed_removed():
     assert differences(old, new)["gpappointments.asset"]["changed"] == ["city"]
     assert differences(old, missing)["gpappointments.asset"]["removed"] == ["city"]
     assert differences(old, old) == {}
+
+
+@pytest.mark.parametrize("value", ["P:-1", "P:2", "P:01", "P:0:-1", "P:0:1", "P:0:0:0", "P:0 P:1", "P:0 ", ":0"])
+def test_invalid_postcode_references_fail(value):
+    from snapshot import references
+
+    core, _ = sample()
+    with pytest.raises(ValueError, match="postcode mapping|geography index"):
+        references(core, {"postcodes": value, "streets": []})
+
+
+def test_postcode_ward_override_and_sequence():
+    from snapshot import references
+
+    core, _ = sample()
+    core["wards"].append({"c": "X"})
+    search = {"postcodes": "P:0:1 Q:1", "streets": []}
+    old = references(core, search)
+    assert old["links.postcode", "P"] == ["A", "X"]
+    assert old["links.postcode", "Q"] == ["B", "W"]
+    # Ward overrides remain independent of the area default.
+    search["postcodes"] = "P:0 Q:1"
+    change = differences(old, references(core, search))
+    assert set(change) == {"links.postcode"} and change["links.postcode"]["changed"] == ["P"]
+    # Identical meanings at different positions still change which point and flood-risk row is used.
+    search["postcodes"] = "Q:1 P:0:1"
+    change = differences(old, references(core, search))
+    assert set(change) == {"position.postcodes"} and change["position.postcodes"]["changed"] == ["P", "Q"]
+
+
+def test_compare_checks_search_only_changes_in_both_boroughs(tmp_path, monkeypatch):
+    import json
+    import subprocess
+
+    from snapshot import compare
+
+    core, facts = sample()
+    core["wards"].append({"c": "X"})
+    facts["wards"].append({})
+    search = {"postcodes": "P:0 Q:1:1", "streets": [["Road", [0]]]}
+    monkeypatch.chdir(tmp_path)
+
+    def write(prefix, name, value):
+        path = tmp_path / "site/data" / (prefix + name + ".js")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("OL.data(" + json.dumps(prefix + name) + "," + json.dumps(value) + ");", encoding="utf-8")
+
+    for prefix in ("", "sefton/"):
+        for name, value in {
+            "core": core,
+            "facts": facts,
+            "search": search,
+            "onstreet": [[0, None, 0, 0, False, 0]],
+            "food": {"places": []},
+        }.items():
+            write(prefix, name, value)
+    subprocess.run(["git", "init", "-q"], check=True)
+    subprocess.run(["git", "add", "site/data"], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
+        check=True,
+    )
+    assert compare("HEAD") == {}
+    # No core change; Liverpool changes an area, Sefton changes just the ward override.
+    write("", "search", {"postcodes": "P:1 Q:1:1", "streets": search["streets"]})
+    write("sefton/", "search", {"postcodes": "P:0 Q:1", "streets": search["streets"]})
+    report = compare("HEAD")
+    assert set(report["liverpool"]) == set(report["sefton"]) == {"links.postcode"}
+    assert report["liverpool"]["links.postcode"]["changed"] == ["P"]
+    assert report["sefton"]["links.postcode"]["changed"] == ["Q"]
+    # Swapping positions does not change the mappings but still changes sidecar association.
+    write("", "search", {"postcodes": "Q:1:1 P:0", "streets": search["streets"]})
+    write("sefton/", "search", search)
+    report = compare("HEAD")
+    assert set(report) == {"liverpool"} and set(report["liverpool"]) == {"position.postcodes"}
+    assert report["liverpool"]["position.postcodes"]["changed"] == ["P", "Q"]
+
+    for prefix in ("", "sefton/"):
+        write(prefix, "search", search)
+        write(prefix, "indicators", {"rent": [922], "schools": {"1": {"ks2": 60}}, "areas": {"A": [10]}})
+    report = compare("HEAD")
+    assert set(report["liverpool"]) == set(report["sefton"]) == {"indicators.rent", "indicators.schools", "indicators.areas"}
+    subprocess.run(["git", "add", "site/data"], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "indicators",
+        ],
+        check=True,
+    )
+    write("", "indicators", {"rent": [999], "schools": {"1": {"ks2": 61}}, "areas": {"A": [10]}})
+    (tmp_path / "site/data/sefton/indicators.js").unlink()
+    report = compare("HEAD")
+    assert set(report["liverpool"]) == {"indicators.rent", "indicators.schools"}
+    assert report["liverpool"]["indicators.schools"]["changed"] == ["1"]
+    assert report["sefton"]["indicators.areas"]["removed"] == ["A"]
+
+
+@pytest.mark.parametrize("field,value", [(0, 13), (1, 1600000), (3, 10), (4, True), (5, 1)])
+def test_snapshot_binds_every_street_sale_field(field, value):
+    from snapshot import street_sales_metrics
+
+    core, _ = sample()
+    search = {"streets": [["Walton Hall Avenue", [0]], ["Walton Hall Avenue", [0]]]}
+    rows = [[12, 160000, 1, 9, False, 0], [1, 100000, 0, 1, False, 0]]
+    before = street_sales_metrics(core, search, rows)
+    assert len(before) == 2  # identical names and area references still have distinct row keys
+    rows[0][field] = value
+    changed = differences(before, street_sales_metrics(core, search, rows))
+    assert set(changed) == {"onstreet.sales"}
+    assert changed["onstreet.sales"]["changed"] == ["0"]
+    assert len(changed["onstreet.sales"]["sha256"]) == 64
+
+
+def test_snapshot_street_sale_identity_and_count():
+    from snapshot import street_sales_metrics
+
+    core, _ = sample()
+    search = {"streets": [["Road", [0]]]}
+    rows = [[12, 160000, 1, 9, False, 0]]
+    old = street_sales_metrics(core, search, rows)
+    search["streets"][0][1] = [1]
+    assert differences(old, street_sales_metrics(core, search, rows))["onstreet.sales"]["changed"] == ["0"]
+    search["streets"][0][0] = "Other Road"
+    assert differences(old, street_sales_metrics(core, search, rows))["onstreet.sales"]["changed"] == ["0"]
+    # Food has its own independently checked metric.
+    search["streets"] = [["Road", [0]]]
+    rows[0][2] = 9
+    assert not differences(old, street_sales_metrics(core, search, rows))
+    with pytest.raises(ValueError):
+        street_sales_metrics(core, search, [])
+
+
+def test_compare_catches_street_price_only_change_in_both_boroughs(tmp_path, monkeypatch):
+    import json
+    import subprocess
+
+    from snapshot import compare
+
+    core, facts = sample()
+    search = {"streets": [["Road", [0]]], "postcodes": "P:0"}
+    street = [[12, 160000, 1, 9, False, 0]]
+    monkeypatch.chdir(tmp_path)
+
+    def write(prefix, name, value):
+        path = tmp_path / "site/data" / (prefix + name + ".js")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("OL.data(" + json.dumps(prefix + name) + "," + json.dumps(value) + ");", encoding="utf-8")
+
+    for prefix in ("", "sefton/"):
+        for name, value in {"core": core, "facts": facts, "search": search, "onstreet": street, "food": {"places": []}}.items():
+            write(prefix, name, value)
+    subprocess.run(["git", "init", "-q"], check=True)
+    subprocess.run(["git", "add", "site/data"], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
+        check=True,
+    )
+    assert compare("HEAD") == {}
+    for prefix in ("", "sefton/"):
+        write(prefix, "onstreet", [[12, 1600000, 1, 9, False, 0]])
+    report = compare("HEAD")
+    assert set(report) == {"liverpool", "sefton"}
+    for changes in report.values():
+        assert set(changes) == {"onstreet.sales"}
+        assert changes["onstreet.sales"]["changed"] == ["0"]
+
+
+def test_indicator_snapshot_binds_areas_schools_and_rents():
+    from snapshot import indicator_metrics
+
+    source = {
+        "rent": [922, 692, 846, 975, 1307],
+        "areas": {"A": [12.7, 7.2, 400, 300, 200]},
+        "schools": {"104516": {"ks2": 55, "absence": 4.9}, "104517": {}},
+    }
+    old = indicator_metrics(source)
+    source["rent"][0] += 1
+    source["areas"]["A"][0] += 0.1
+    source["schools"]["104516"]["ks2"] = 56
+    source["schools"]["104517"]["absence"] = 0
+    changes = differences(old, indicator_metrics(source))
+    assert set(changes) == {"indicators.rent", "indicators.areas", "indicators.schools"}
+    assert changes["indicators.areas"]["changed"] == ["A"]
+    assert changes["indicators.schools"]["changed"] == ["104516", "104517"]
+    assert differences({}, old)["indicators.schools"]["added"] == ["104516", "104517"]
+    assert differences(old, {})["indicators.schools"]["removed"] == ["104516", "104517"]
