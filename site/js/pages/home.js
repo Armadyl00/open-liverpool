@@ -178,6 +178,7 @@ function home(params) {
     }),
   );
   fill();
+  if (params.has("find") && filterable()) $(".finder details").open = true;
   linkBoroughs(chosen());
   return `${topicName(key)} in ${borough.name} | Open Liverpool`;
 }
@@ -445,8 +446,7 @@ const HEADLINES = {
   giga: () => `${show("giga", cityGet("giga"))} of ${borough.name} homes ${MEASURES.giga.house}`,
   electricity: () => `A typical ${borough.name} home uses ${show("electricity", cityGet("electricity"))} of electricity a year`,
   gas: () => `A typical ${borough.name} home with gas uses ${show("gas", cityGet("gas"))} of it a year`,
-  claims: () =>
-    `${show("claims", cityGet("claims"))} of people aged 16 to 64 in ${borough.name} are claiming unemployment benefits`,
+  claims: () => `${cityGet("claims").toFixed(1)} claimants per 100 residents aged 16–64 in ${borough.name}`,
   flood: () => `${number(facts.city.flood)} ${borough.name} addresses are at medium or high risk of flooding`,
   older: () => `${cityGet("older")}% of people in ${borough.name} are aged 65 or over`,
   young: () => `${cityGet("young")}% of people in ${borough.name} are aged 15 to 24`,
@@ -510,7 +510,7 @@ const EXPLAINS = {
   crimeRate: () =>
     `${number(facts.city.crimes)} recorded crimes (${WHEN.crimes}, excluding anti-social behaviour); ${crimePopulation(facts.city)} residents in mid-${facts.city.residentsYear}. Visitors and workers are included in crime counts but not the population. This is not a person's chance of being a victim.`,
   claims: () =>
-    `That is ${number(facts.city.claimants)} people. Across England it is ${tenth(facts.city.claimsEngland)}. ${MEASURES.claims.explain}`,
+    `In ${WHEN.claims}, ${number(facts.city.claimants)} people were claiming. Across England the rate was ${tenth(facts.city.claimsEngland)}. ${MEASURES.claims.explain}`,
   flood: () =>
     `The map shows how many there are per postcode with data. Search for a postcode to see if it is at high, medium or low risk. ${MEASURES.flood.explain}`,
   stations: () =>
@@ -593,14 +593,16 @@ const CHARTS = {
   gas: () => energyUse("gas"),
   claims: () =>
     trend(
-      facts.city.claimYears.map(([year, share]) => [String(year), share]),
+      facts.city.claimYears.map(([year, share, count]) => [String(year), share, count]),
       {
         title: `People claiming in ${borough.name} each ${WHEN.claims.split(" ")[0]}`,
         write: tenth,
         tick: whole,
         step: 1,
-        counts: "Share of people aged 16 to 64",
-        note: "Changes to the benefit rules can move this as well as changes in work.",
+        counts: "Claimants per 100 residents aged 16–64",
+        detailHeader: "Claimants",
+        detailReading: (n) => `${number(n)} claimants`,
+        note: "From May 2024, a higher Universal Credit earnings threshold increased the Claimant Count. The latest month is provisional; changes do not measure unemployment alone.",
       },
     ),
   flood: () => floodTable(facts.city),

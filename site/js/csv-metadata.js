@@ -667,17 +667,18 @@ function csvMetadata(suffix) {
     );
   add(
     `unemployment_claimants_${WHEN.claimsColumns}`,
-    "Claimant Count, rounded to nearest five (not unemployment)",
+    "Total Claimant Count, all claimant ages, rounded to nearest five (not unemployment)",
     "people",
     WHEN.claims,
     [claims],
   );
   pct(
     `unemployment_claimants_pct_of_16_64_${WHEN.claimsColumns}`,
-    "Claimant Count divided by residents aged 16–64; numerator may include claimants outside that age range",
+    "Total Claimant Count divided by residents aged 16–64; numerator includes all claimant ages",
     WHEN.claims,
     [claims, pop],
     "Residents aged 16–64 in population estimates",
+    "Latest month provisional; the May 2024 Universal Credit earnings-threshold change increased the count. Not an unemployment rate.",
   );
   add(
     "registered_betting_shop_addresses",

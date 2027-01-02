@@ -11,6 +11,7 @@ function sources() {
     <h2>What the figures can’t tell you</h2><ul>
       <li>Only sales and food businesses are matched by street name. Other figures cover the area on the map or a whole ward.</li>
       <li>Compare’s distance and percentage-point differences use the rounded figures shown. Where a figure is a bound, such as “Under 50 m”, the gap is approximate.</li>
+      <li>Compare orders different measures by the absolute gap divided by the population standard deviation of valid small-area figures. It uses the pair’s borough for local comparisons and both boroughs pooled for cross-borough comparisons, counting each area once. Exact-postcode distances use the same small-area reference for ordering. Missing or zero-variation figures have no rank. This order is descriptive, not statistical significance.</li>
       <li>Postcodes use their official ward. For Census and broadband figures, we use the ONS best fit of Census output areas to wards. These are smaller than the areas on the map.</li>
       <li>Council tax, gas and electricity use, outdoor fires and deprivation figures show the range across a ward’s small areas.</li>
       <li>The 2024 fuel poverty ward estimate uses the DESNZ modelled small-area household and fuel-poor household counts. Both are allocated to 2026 wards using the 2021 Census household shares in the ONS output-area lookup. This assumes similar rates and household growth within each split small area. It is not official ward-level data or a count of individual households. We retain the published small-area figures and report how much of each estimate relies on split areas. DESNZ cautions that small-area modelled estimates have substantial uncertainty and are unsuitable for fine rankings, comparisons of similar rates or detailed time trends.</li>
@@ -62,7 +63,7 @@ function sources() {
     <p>Average bills are published for Merseyside and North Wales together, for ${kwh(facts.city.electricityBill[2])} of standard electricity (not Economy 7) and ${kwh(facts.city.gasBill[2])} of gas. They include VAT and standing charges. Provisional estimates can be revised. We don’t work out a bill for each area, as that would be a guess.</p>
     </details>
     <details class="more"><summary>Unemployment benefits</summary>
-    <p>The Claimant Count is the number of people on Universal Credit who have to look for work, or on Jobseeker’s Allowance. Some of them have low-paid jobs, and many people without work claim nothing or get other benefits, so it isn’t the unemployment rate. Counts are rounded to the nearest 5 and are published for wards and boroughs, not small areas. The share is of residents aged 16 to 64, using official population estimates. We show the same month each year from 2019, by when Universal Credit had replaced Jobseeker’s Allowance for most new claims.</p>
+    <p>The Claimant Count is the number of people on Universal Credit who have to look for work, or on Jobseeker’s Allowance. Some of them have low-paid jobs, and many people without work claim nothing or get other benefits, so it isn’t the unemployment rate. Counts are rounded to the nearest 5 and are published for wards and boroughs, not small areas. Nomis publishes the total Claimant Count, including claimants aged 65 or over, divided by the resident population aged 16–64; this is not the percentage of that age group who claim. We show the same month each year from 2019, by when Universal Credit had replaced Jobseeker’s Allowance for most new claims. From May 2024, DWP raised the Universal Credit administrative earnings threshold for full work search requirements, increasing the count independently of changes in employment. The latest month is provisional and can be revised. ${link("https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/employmentandemployeetypes/methodologies/claimantcountqmi", "ONS Claimant Count methodology")}.</p>
     </details>
     <details class="more"><summary>Council tax</summary>
     <p>We estimate the average before discounts by weighting each band’s full bill by its published count of homes. The VOA rounds counts independently to tens. We exclude suppressed counts. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
@@ -156,6 +157,13 @@ function sources() {
     <tr><td>Cars and housing tenure</td><td>${link("https://www.nomisweb.co.uk/datasets/ks017", "ONS KS017")} and ${link("https://www.nomisweb.co.uk/datasets/ks018", "KS018")}</td><td>April 2001</td></tr>
     <tr><td>Cars and housing tenure</td><td>${link("https://www.nomisweb.co.uk/datasets/c2011ks404ew", "ONS KS404EW")} and ${link("https://www.nomisweb.co.uk/datasets/c2011ks402ew", "KS402EW")} · ${link("https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/LSOA11_LSOA21_LAD22_EW_LU_v5/FeatureServer/0", "ONS 2011 to 2021 area lookup (2022 districts)")}</td><td>27 March 2011</td></tr>
     <tr><td>General health, disability, care, main language, people, ages, ethnic group, religion, who shares a home, cars, tenure and overcrowding</td><td>${link("https://www.nomisweb.co.uk/sources/census_2021", "Census 2021, Office for National Statistics")}</td><td>March 2021</td></tr>
+    <tr><td>Private rents</td><td>${link("https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/priceindexofprivaterentsukmonthlypricestatistics", "ONS Price Index of Private Rents")}</td><td>November 2026</td></tr>
+    <tr><td>Primary attainment</td><td>${link("https://explore-education-statistics.service.gov.uk/find-statistics/key-stage-2-attainment/2025-26-revised/explore", "DfE Key Stage 2 (revised)")}</td><td>2025/26</td></tr>
+    <tr><td>Secondary attainment</td><td>${link("https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/bf138f04-daa2-4759-b950-937a17a4c675", "DfE Key Stage 4 (provisional)")}</td><td>2025/26</td></tr>
+    <tr><td>School absence</td><td>${link("https://explore-education-statistics.service.gov.uk/find-statistics/pupil-absence-in-schools-in-england/2025-26-autumn-and-spring-term/explore", "DfE pupil absence")}</td><td>Autumn and spring 2025/26</td></tr>
+    <tr><td>Bus trips</td><td>${link("https://data.bus-data.dft.gov.uk/timetable/download/gtfs-file/north_west/", "DfT North West bus timetable")}</td><td>1 January 2027</td></tr>
+    <tr><td>Bus stops</td><td>${link("https://naptan.api.dft.gov.uk/v1/access-nodes?atcoAreaCodes=280&dataFormat=csv", "DfT NaPTAN Merseyside")}</td><td>1 January 2027</td></tr>
+    <tr><td>Air quality</td><td>${link("https://www.gov.uk/government/publications/air-quality-compliance-assessment-2025-modelled-data-and-reports", "Defra modelled background pollution")}</td><td>2025</td></tr>
     <tr><td>Life expectancy</td><td>${link(LIFE_SOURCE, "Health state life expectancy estimates for MSOAs, Office for National Statistics")}</td><td>2019 to 2023</td></tr>
     <tr><td>Residents, for crime rates</td><td>${link("https://www.nomisweb.co.uk/datasets/pestoa2021", "Population estimates, Office for National Statistics")}</td><td>Mid-${facts.city.residentsYear}</td></tr>
     <tr><td>Unemployment benefits</td><td>${link("https://www.nomisweb.co.uk/datasets/ucjsa", "Claimant Count, Office for National Statistics")}</td><td>${WHEN.claims}</td></tr>
@@ -210,6 +218,8 @@ function sources() {
     <p class="cap">The Post Office distance column in both CSVs is for non-commercial use only.</p>
     <p><button class="btn csv">Download all ${core.areas.length} ${borough.name} areas (CSV)</button> <button class="btn csv-wards">Download all ${core.wards.length} ${borough.name} wards (CSV)</button></p>
     <p><button class="btn csv-metadata">Download the CSV data dictionary (JSON)</button></p>
+    <p><button class="btn csv-claim-history">Download ${borough.name} Claimant Count history (CSV)</button></p>
+    <p class="cap">Borough counts for all claimant ages and rates per 100 residents aged 16–64, in the same month each year. Blank historical counts are unavailable. Latest month provisional; source and licence included.</p>
     <p class="cap">Column definitions, units, periods, sources and reuse terms for both CSVs.</p>
     <p class="cap">The area CSV includes household counts from the 27 March 2011 Census (ONS KS404EW for cars and KS402EW for tenure). Blank 2011 cells mark split boundaries.</p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
@@ -228,6 +238,9 @@ function sources() {
   const suffix = borough.path && `-${borough.path.slice(0, -1)}`;
   $(".csv").addEventListener("click", () => download(core.areas, COLUMNS, `open-liverpool${suffix}.csv`));
   $(".csv-wards").addEventListener("click", () => download(core.wards, WARD_COLUMNS, `open-liverpool${suffix}-wards.csv`));
+  $(".csv-claim-history").addEventListener("click", () =>
+    download(facts.city.claimYears, CLAIM_HISTORY_COLUMNS, `open-liverpool${suffix}-claimant-history.csv`),
+  );
   $(".csv-metadata").addEventListener("click", () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(csvMetadata(suffix), null, 2)], { type: "application/json" }));
     save(url, `open-liverpool${suffix}-data-dictionary.json`);
@@ -376,6 +389,16 @@ const WARD_COLUMNS = {
   [`unemployment_claimants_${WHEN.claimsColumns}`]: (w) => w.x.claimants,
   [`unemployment_claimants_pct_of_16_64_${WHEN.claimsColumns}`]: (w) => w.x.claims,
   registered_betting_shop_addresses: (w) => w.x.bets,
+};
+// Separate from the area and ward CSVs: this is a borough-level historical series.
+const CLAIM_HISTORY_COLUMNS = {
+  borough: () => borough.name,
+  reference_period: ([year]) => `${WHEN.claims.split(" ")[0]} ${year}`,
+  claimant_count_all_ages: ([, , count]) => count,
+  claimants_per_100_residents_aged_16_64: ([, rate]) => rate,
+  period_status: ([year]) => (String(year) === WHEN.claims.split(" ").at(-1) ? "Provisional" : ""),
+  source: () => "Office for National Statistics, Claimant Count (Nomis NM_162_1): https://www.nomisweb.co.uk/datasets/ucjsa",
+  licence: () => "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
 };
 function download(places, columns, file) {
   const cell = (v) => (/[", ]/.test(v) ? `"${v.replace(/"/g, '""')}"` : (v ?? ""));

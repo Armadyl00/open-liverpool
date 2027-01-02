@@ -57,14 +57,14 @@ function pickable(m, choices, open, label = (c) => esc(c.n)) {
   });
 }
 // Links to the other areas a long street runs through.
-function showParts(el, a, street, url) {
+function showParts(el, a, street, section, url) {
   const mine = turn;
   const fill = () => {
-    const found = a.at.streets.find((s) => s.n === street && s.areas.includes(a));
+    const found = streetGroup(a, street, section);
     if (mine !== turn || !found || found.areas.length < 2) return;
     const links = found.areas
       .filter((x) => x !== a)
-      .map((x) => `<a href="${esc(url(x))}">by ${x.n === street ? "its main stretch" : esc(x.n)}</a>`);
+      .map((x) => `<a href="${esc(url(x, found.section))}">by ${x.n === street ? "its main stretch" : esc(x.n)}</a>`);
     el.innerHTML = `More of ${esc(street)}: ${links.join(", ")}`;
     el.hidden = false;
   };
@@ -165,14 +165,17 @@ addEventListener("scroll", () => {
 // Loads a borough's main data the first time it is needed.
 async function ready(place) {
   if (place.core) return;
-  const [core, facts, about] = await Promise.all(["core", "facts", "about"].map((name) => OL.load(place.path + name)));
+  const [core, facts, about, indicators] = await Promise.all([
+    ...["core", "facts", "about"].map((name) => OL.load(place.path + name)),
+    OL.load(place.path + "indicators").catch(() => null),
+  ]);
   if (place.core) return; // two pages asked for it at once
   core.areas.forEach((a, i) => Object.assign(a, { x: facts.areas[i], ward: core.wards[a.w], at: place }));
   core.wards.forEach((w, i) => Object.assign(w, { x: facts.wards[i], about: about.wards[i], at: place }));
   about.names.forEach((name) => Object.assign(name, { c: slug(name.n), at: place }));
   [...core.areas, ...core.wards].forEach(OL.prepare);
   core.box = OL.bounds(core.wards.flatMap((w) => w.rings));
-  Object.assign(place, { core, facts, about });
+  Object.assign(place, { core, facts, about, indicators });
 }
 // Makes this borough the one every figure, average and link is about.
 function use(place) {

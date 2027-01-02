@@ -103,6 +103,8 @@ Then run the tests. If a fixed total fails, recount it from the source before ch
 
 Then run `fetch.py` and `council.py`.
 
+See [neighbourhood indicators](indicators.md) for the separate rent, education, bus and air quality snapshot.
+
 ### Housing stock and GP releases
 
 The read-only update check compares the publication links and SHA-256 of both VOA archives and both NHS archives with the reviewed releases in `pipeline/releases.py`. A changed archive needs review even when the reporting date is unchanged. Check [VOA tables 1.1 and 4.1](https://www.gov.uk/government/statistics/council-tax-stock-of-properties-2026), the [patient extract](https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/december-2026) and [practice-level workforce file](https://digital.nhs.uk/data-and-information/publications/statistical/general-and-personal-medical-services/30-november-2026) separately.
