@@ -221,7 +221,9 @@ def test_streets_that_share_a_name_are_counted_apart():
 
 def test_the_unrated_list_includes_sefton(visit):
     page = visit("#/sefton/?show=take")
-    expect(page.locator("main")).to_contain_text(re.compile(r"Food businesses not rated yet.*Sefton\s*5%", re.S))
+    expect(page.locator("main")).to_contain_text(
+        re.compile(r"Food businesses not rated yet.*Sefton.*109 of 2,402 businesses.*4\.5%", re.S)
+    )
 
 
 def test_sefton_ward_population_and_crime_rate(visit):

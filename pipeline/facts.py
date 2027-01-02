@@ -7,6 +7,7 @@ import re
 import statistics
 import zipfile
 from collections import Counter, defaultdict
+from fractions import Fraction
 
 import build
 import census_detail
@@ -35,6 +36,13 @@ FOOD_KINDS = {
     "Retailers - other": "Shop",
     "Retailers - supermarkets/hypermarkets": "Shop",
 }
+
+
+def food_backlog(unrated):
+    """Rank exact shares and retain the official counts and extract dates."""
+    return sorted(
+        ([name, *values] for name, values in unrated.items()), key=lambda row: (-Fraction(row[1], row[2]), row[0].casefold())
+    )
 
 
 def built(name):
@@ -870,7 +878,7 @@ def food(city):
         ages={name: ages(v, date) for name, v, date in zip(names, (takeaways, theirs), made)},
         low=[listed(e) for e in low],
         old=[listed(e) for e in old],
-        unrated=sorted(([name, percent(*n)] for name, n in unrated.items()), key=lambda x: -x[1]),
+        unrated=food_backlog(unrated),
     )
 
 

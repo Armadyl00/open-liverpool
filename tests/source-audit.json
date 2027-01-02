@@ -1,39 +1,26 @@
 {
   "changes": {
     "liverpool": {
-      "facts.gps": {
+      "facts.city.unrated": {
         "changed": [
           "city"
         ],
-        "sha256": "cf8a237d48100849e70a8721fbb2586a19d82fc6b143954e5da94b314a6326ee"
-      },
-      "gpappointments.asset": {
-        "added": [
-          "city"
-        ],
-        "sha256": "bfc0f61ca1c83b1fd01fddb5e8bb26f04dcb20cd4072ec1413dd62f51a6a5b8a"
+        "sha256": "56deafdd562b49c3e6d37ce3c24160c82c417109db078bcd2cac2c3de20ce6a8"
       }
     },
     "sefton": {
-      "facts.gps": {
+      "facts.city.unrated": {
         "changed": [
           "city"
         ],
-        "sha256": "35458ad8f49796e1ba1e002417fec26fec5745654c5c4dbc18e8376656d82cd2"
-      },
-      "gpappointments.asset": {
-        "added": [
-          "city"
-        ],
-        "sha256": "e212115ff77cb332fde54956043fcb196c52d0674a5f1654a1025642f3ed3536"
+        "sha256": "56deafdd562b49c3e6d37ce3c24160c82c417109db078bcd2cac2c3de20ce6a8"
       }
     }
   },
-  "sha256": "79e6471f37c4730251340037d8d569978eaebd81099f6818e34a2b377885470c",
-  "source": "https://files.digital.nhs.uk/E5/1B793E/GPAD_Annex1_Practice_Level_Breakdown_Summary_October_2026.xlsx; NHS England October 2026 Appointments in General Practice Annex 1 Tables 1/2a/2d/2e, exact ODS identity reconstructed from official November workforce and December patient ZIPs independently (see tests/gp-appointments-source-audit.json).",
+  "sha256": "426eb945c93a3cefbef4eb44a30b2beb7c8cd0a06f5e1d3cc00932be807cd94f",
+  "source": "https://ratings.food.gov.uk/open-data",
   "tests": [
-    "tests/test_gp_appointments_source.py::test_gp_appointment_source_snapshot",
-    "tests/test_gp_appointments.py::test_gp_snapshot"
+    "tests/test_food.py::test_food_backlog_exact_ranking_and_published_source"
   ],
-  "vintage": "Appointments October 2026 (26 November publication); workforce 30 November 2026 and patients 1 December 2026. All existing figures and geography unchanged; only stable ODS codes added to the 123 practice rows. Separate assets contain published appointment counts."
+  "vintage": "Authority extracts dated 25 December 2026 to 2 January 2027"
 }

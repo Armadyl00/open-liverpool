@@ -127,14 +127,25 @@ def stage_food(raw, output):
     # All eleven authorities are included in the existing food comparison.
     summary = json.loads((raw / "food_cities.json").read_text())
     if set(summary) != set(fetch.FOOD_COMPARED) or any(
-        type(p) is not list or len(p) != 2 or any(type(v) is not int for v in p) or not 0 <= p[0] <= p[1] or p[1] <= 0
+        type(p) is not list
+        or len(p) != 4
+        or any(type(v) is not int for v in p[:3])
+        or not 0 <= p[0] <= p[1]
+        or not 0 <= p[2] <= p[1] - p[0]
+        or p[1] <= 0
+        or not isinstance(p[3], str)
         for p in summary.values()
     ):
         raise ValueError("Incomplete or invalid food authority comparison")
     for place in PLACES.values():
         doc = ET.parse(raw / f"food_{place.name}.xml")
         rows = list(doc.iter("EstablishmentDetail"))
-        observed = [sum(r.findtext("RatingValue") == "AwaitingInspection" for r in rows), len(rows)]
+        observed = [
+            sum(r.findtext("RatingValue") == "AwaitingInspection" for r in rows),
+            len(rows),
+            sum(r.findtext("RatingValue") == "Exempt" for r in rows),
+            doc.findtext("Header/ExtractDate"),
+        ]
         if summary[place.name] != observed:
             raise ValueError(f"{place.name}: food comparison does not match its raw extract")
     before = {name: digest(raw / name) for name in INPUTS}
@@ -169,7 +180,8 @@ def stage_food(raw, output):
                 if published["fsa"][place.name]["sha256"] != before[f"food_{place.name}.xml"]:
                     raise ValueError("Food XML differs from its source receipt")
             if set(published["fsa"]) != set(summary) or any(
-                [values["waiting"], values["count"]] != summary[name] for name, values in published["fsa"].items()
+                [values["waiting"], values["count"], values["exempt"], values["date"]] != summary[name]
+                for name, values in published["fsa"].items()
             ):
                 raise ValueError("Food comparison differs from its source receipt")
             receipt["sources"] = published

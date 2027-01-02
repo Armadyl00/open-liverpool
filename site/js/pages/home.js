@@ -806,8 +806,6 @@ const highAndLow = (key) => list("Highest", ranked(key, 1)) + list("Lowest", ran
 
 // Two streets can share a name, so those come with a ward.
 const busiest = (streets) => streets.map(([name, n, ward]) => [esc(name) + (ward ? ` <small>${esc(ward)} ward</small>` : ""), n]);
-// The five councils with the most food businesses still to rate, and this one if it isn't among them.
-const unratedCouncils = () => facts.city.unrated.filter(([council], i) => i < 5 || council === borough.name);
 
 const furthest = (key) =>
   list("Furthest", ranked(key, 1)) +
@@ -875,7 +873,10 @@ const LISTS = {
     list("Most on one street", busiest(facts.city.takeStreets)) +
     list(
       "Food businesses not rated yet",
-      unratedCouncils().map(([council, v]) => [council.replace(" City", ""), whole(v)]),
+      facts.city.unrated.map(([council, waiting, total, exempt, date]) => [
+        `${esc(council.replace(" City", ""))} <small>${number(waiting)} of ${number(total)} businesses · ${day(date)}</small>`,
+        `${tenth(100 * waiting / total)} <small>including exempt · ${total > exempt ? tenth(100 * waiting / (total - exempt)) + ` of ${number(total - exempt)}` : "No businesses"} excluding exempt</small>`,
+      ]),
     ),
   schools() {
     const link = (s) => `<a href="${schoolUrl(s)}">${esc(s.n)}</a> <small>${s.k}, ${esc(core.wards[s.w].n)}</small>`;
