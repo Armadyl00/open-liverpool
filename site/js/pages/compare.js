@@ -402,7 +402,12 @@ function comparisonGapSize(compared, reference) {
 
 // The table of figures for both streets, biggest difference first, each with the gap in words.
 function differences(pair, colours, names, propertyType = "all") {
-  const name = (k) => `<b style="color:${colours[k]}">${esc(names[k])}</b>`;
+  // Aggregate values belong to their source geography, not the street or postcode used to find it.
+  const areaNames = pair.map(({ a }, k) => {
+    const other = pair[1 - k].a;
+    const label = areaName(a);
+    return a.n === other.n && a.at !== other.at ? `${label}, ${a.at.name}` : label;
+  });
   const points = (gap) => {
     if (!gap) return "";
     const amount = Math.round(Math.abs(gap) * 10) / 10;
@@ -438,6 +443,14 @@ function differences(pair, colours, names, propertyType = "all") {
     flood: [null, (gap) => (Math.abs(gap) >= 0.1 ? `${show("flood", Math.abs(gap))} more in` : "")],
   };
   const row = ([key, [widest, words]]) => {
+    const name = (k) => {
+      const side = pair[k];
+      const label =
+        DISTANCES.includes(key) && side.near
+          ? names[k]
+          : (LIFE.includes(key) ? side.a.x.life?.m?.[1] : null) || areaNames[k];
+      return `<b style="color:${colours[k]}">${esc(label)}</b>`;
+    };
     if (key === "price" && propertyType !== "all") {
       const samples = pair.map((s) => areaPriceSample(s.a, propertyType));
       const prices = samples.map(([price]) => price);
