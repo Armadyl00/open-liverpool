@@ -102,6 +102,7 @@ footer .w { padding: 16px 0 22px; }
 .find li:first-child { border: 0; }
 .find .partial::before { content: "Choose a postcode or type the rest"; display: block; padding: 9px 12px; }
 .find .unfinished::before { content: "Keep typing or choose a street"; display: block; padding: 9px 12px; }
+.find ul[data-choice]:not([data-choice=""])::before { content: attr(data-choice); display: block; padding: 9px 12px; }
 .find .guess::before { content: "Did you mean"; display: block; padding: 9px 12px 2px; color: var(--mute); font-size: 0.91rem; }
 .find li b { font-weight: 600; }
 .find li span { color: var(--mute); font-size: 0.91rem; margin-left: 4px; }

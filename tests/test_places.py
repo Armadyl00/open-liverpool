@@ -115,6 +115,11 @@ def test_overflows_monitored_for_part_of_the_year_say_so():
 def test_sefton_streets_come_first_on_its_own_pages(visit, text, title):
     page = visit("#/sefton/")
     look_up(page, text)
+    # The active borough still ranks first, but must not silently select it.
+    expect(page.locator(".front")).to_be_visible()
+    first = page.get_by_role("option").first
+    expect(first).to_contain_text("Sefton")
+    first.click()
     expect(page.locator("h1")).to_have_text(title)
     expect(page.locator(".title")).to_contain_text("ward, Sefton")
     assert "#/sefton/area/" in page.url
@@ -276,9 +281,14 @@ def test_sefton_downloads(visit):
 def test_address_locality_overrides_the_active_borough(visit, start, text, expected):
     page = visit(start, width=390)
     look_up(page, text)
+    if text.startswith("Lord Street"):
+        expect(page.locator(".front")).to_be_visible()
+        option = page.get_by_role("option").first
+        expect(option).to_contain_text(expected.replace(" ward,", ","))
+        option.click()
     expect(page.locator(".title")).to_contain_text(expected)
     if "PR9" in text:
-        assert page.evaluate("core.areas.find(a => location.hash.includes(a.c)).pc.includes('PR9')")
+        assert page.evaluate("borough.districts.get(core.areas.find(a => location.hash.includes(a.c))).has('PR9')")
     page.reload()
     expect(page.locator(".title")).to_contain_text(expected)
 
@@ -309,6 +319,9 @@ def test_keep_matches_while_typing_an_address(visit, street, suffix, expected):
         expect(page.locator(".none")).to_be_hidden()
         assert not page.evaluate("find(document.querySelector('[role=combobox]').value).none")
     box.press("Enter")
+    if "L18" in suffix:
+        expect(page.locator(".front")).to_be_visible()
+        page.get_by_role("option").first.click()
     expect(page.locator(".title")).to_contain_text(expected)
 
 

@@ -91,6 +91,9 @@ def test_opens_every_way(visit, base):
 def test_street_search(visit, text, title):
     page = visit()
     look_up(page, text)
+    if text in ("Bold Street", "12-14 Penny Lane, Liverpool L18"):
+        expect(page.locator(".front")).to_be_visible()
+        page.get_by_role("option").first.click()
     expect(page.locator("h1")).to_have_text(title)
 
 

@@ -12,7 +12,7 @@ pytest_plugins = ["test_site"]
     "borough,queries,values",
     [
         ("", ("Gwladys Street", "L4 4EJ", "County"), ((84, 30), (-19, 57), (40, 60))),
-        ("sefton/", ("Sandbrook Road", "PR8 3HR", "Ainsdale"), ((52, 59), (1, 68), (49, 49))),
+        ("sefton/", ("Sandbrook Road, Ainsdale", "PR8 3HR", "Ainsdale"), ((52, 59), (1, 68), (49, 49))),
     ],
 )
 @pytest.mark.parametrize("index,period", list(enumerate(("decade", "before", "whole"))))

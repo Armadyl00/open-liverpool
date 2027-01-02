@@ -187,7 +187,7 @@ def test_a_link_cannot_label_an_unrelated_area_as_a_different_street(visit, link
 
 def test_page_separates_the_street_from_its_area(visit):
     page = visit()
-    look_up(page, "Bold Street")
+    look_up(page, "Bold Street, Liverpool")
     box = page.locator(".onstreet")
     expect(box.locator("h2")).to_have_text("On Bold Street")
     expect(box).to_contain_text(f"{street('Bold Street')[2]:,} food businesses")
