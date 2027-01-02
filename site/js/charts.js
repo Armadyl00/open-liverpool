@@ -298,6 +298,22 @@ function bindGpAppointments(into, list, place) {
     }
   });
 }
+// Canonical report categories verified against Ofsted's live URN registry; unknown phases use its URN search.
+const OFSTED_PROVIDER_TYPES = {
+  Nursery: "20",
+  Primary: "21",
+  "Alternative provision": "22",
+  Secondary: "23",
+  Special: "25",
+  "All-through": "28",
+};
+function ofstedReportUrl({ urn, k }) {
+  const id = String(urn ?? "");
+  if (!/^\d{6}$/.test(id)) return "https://reports.ofsted.gov.uk/";
+  const type = Object.hasOwn(OFSTED_PROVIDER_TYPES, k) ? OFSTED_PROVIDER_TYPES[k] : null;
+  return type ? `https://reports.ofsted.gov.uk/provider/${type}/${id}` : `https://reports.ofsted.gov.uk/search?q=${id}`;
+}
+
 // Each school's latest inspection in Ofsted's own words. The kinds of result can't be compared, so it runs from A to Z.
 function ofstedEntry(s) {
   const { ofsted: o } = s;
@@ -311,7 +327,7 @@ function ofstedEntry(s) {
     lines.push(`Year 6 meeting the expected standard in reading, writing and maths, 2025/26: ${result.ks2}%`);
   if (result?.ks4 != null) lines.push(`Average Attainment 8 score, 2025/26 (provisional): ${result.ks4}`);
   if (result?.absence != null) lines.push(`Sessions missed, autumn and spring 2025/26: ${result.absence}%`);
-  return `<li><h3><a href="https://reports.ofsted.gov.uk/provider/21/${s.urn}">${esc(s.n)}</a></h3>
+  return `<li><h3><a href="${esc(ofstedReportUrl(s))}">${esc(s.n)}</a></h3>
     <p class="mute">${s.k}${o ? `, inspected ${day(o.d)}` : ""}</p>${lines.map((line) => `<p>${line}</p>`).join("")}</li>`;
 }
 const ofstedList = (

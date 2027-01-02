@@ -1,10 +1,15 @@
 """Keep the register and free-school-meal cohorts distinct in Local views."""
 
+import json
+from pathlib import Path
+
 import pytest
 from playwright.sync_api import expect
 from test_data import data
 
 pytest_plugins = ["test_site"]
+
+OFSTED_AUDIT = json.loads(Path(__file__).with_name("ofsted-provider-url-audit.json").read_text())
 
 
 @pytest.mark.parametrize(
@@ -47,9 +52,10 @@ def test_local_school_cohorts(visit, prefix, ward, area, ward_code, listed, coun
     core = data(f"{prefix}core")
     ward_index = next(i for i, w in enumerate(core["wards"]) if w["c"] == ward_code)
     schools = [s for s in facts["schools"] + facts["otherSchools"] if s["w"] == ward_index]
+    expected = OFSTED_AUDIT["boroughs"]["Sefton" if prefix else "Liverpool"]
     for school in schools:
         expect(detail.locator(".ofsted").get_by_role("link", name=school["n"], exact=True)).to_have_attribute(
-            "href", f"https://reports.ofsted.gov.uk/provider/21/{school['urn']}"
+            "href", expected[school["urn"]]
         )
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
