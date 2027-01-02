@@ -1,0 +1,1719 @@
+{
+  "boroughs": {
+    "Liverpool": {
+      "ks2": {
+        "104516": {
+          "eligible": 53,
+          "estab": "2008",
+          "la": null,
+          "mean": "55%",
+          "name": "Banks Road Primary School"
+        },
+        "104517": {
+          "eligible": 56,
+          "estab": "2010",
+          "la": null,
+          "mean": "43%",
+          "name": "Barlows Primary School"
+        },
+        "104519": {
+          "eligible": 49,
+          "estab": "2014",
+          "la": null,
+          "mean": "46%",
+          "name": "Belle Vale Community Primary School"
+        },
+        "104521": {
+          "eligible": 88,
+          "estab": "2017",
+          "la": null,
+          "mean": "36%",
+          "name": "Blackmoor Park Junior School"
+        },
+        "104522": {
+          "eligible": 121,
+          "estab": "2019",
+          "la": null,
+          "mean": "65%",
+          "name": "Booker Avenue Junior School"
+        },
+        "104530": {
+          "eligible": 39,
+          "estab": "2039",
+          "la": null,
+          "mean": "44%",
+          "name": "Corinthian Community Primary School"
+        },
+        "104545": {
+          "eligible": 25,
+          "estab": "2065",
+          "la": null,
+          "mean": "40%",
+          "name": "Springwood Heath Primary School"
+        },
+        "104549": {
+          "eligible": 50,
+          "estab": "2084",
+          "la": null,
+          "mean": "62%",
+          "name": "Hunts Cross Primary School"
+        },
+        "104557": {
+          "eligible": 29,
+          "estab": "2098",
+          "la": null,
+          "mean": "45%",
+          "name": "Matthew Arnold Primary School"
+        },
+        "104564": {
+          "eligible": 59,
+          "estab": "2110",
+          "la": null,
+          "mean": "56%",
+          "name": "Northcote Primary School"
+        },
+        "104569": {
+          "eligible": 27,
+          "estab": "2123",
+          "la": null,
+          "mean": "78%",
+          "name": "Pleasant Street Primary School"
+        },
+        "104570": {
+          "eligible": 40,
+          "estab": "2128",
+          "la": null,
+          "mean": "73%",
+          "name": "Whitefield Primary School"
+        },
+        "104571": {
+          "eligible": 31,
+          "estab": "2130",
+          "la": null,
+          "mean": "68%",
+          "name": "Ranworth Square Primary School"
+        },
+        "104589": {
+          "eligible": 26,
+          "estab": "2166",
+          "la": null,
+          "mean": "42%",
+          "name": "Windsor Community Primary School"
+        },
+        "104591": {
+          "eligible": 47,
+          "estab": "2170",
+          "la": null,
+          "mean": "62%",
+          "name": "Middlefield Community Primary School"
+        },
+        "104600": {
+          "eligible": 26,
+          "estab": "2199",
+          "la": null,
+          "mean": "35%",
+          "name": "Netherley Park Primary School"
+        },
+        "104610": {
+          "eligible": 55,
+          "estab": "2214",
+          "la": null,
+          "mean": "53%",
+          "name": "Gwladys Street Primary and Nursery School"
+        },
+        "104611": {
+          "eligible": 32,
+          "estab": "2215",
+          "la": null,
+          "mean": "56%",
+          "name": "Broadgreen Primary"
+        },
+        "104616": {
+          "eligible": 21,
+          "estab": "3015",
+          "la": null,
+          "mean": "24%",
+          "name": "Wavertree Church of England School"
+        },
+        "104622": {
+          "eligible": 60,
+          "estab": "3310",
+          "la": null,
+          "mean": "58%",
+          "name": "St Anne's (Stanley) Junior Mixed and Infant School"
+        },
+        "104629": {
+          "eligible": 59,
+          "estab": "3507",
+          "la": null,
+          "mean": "73%",
+          "name": "Christ The King Catholic Primary School"
+        },
+        "104632": {
+          "eligible": 35,
+          "estab": "3511",
+          "la": null,
+          "mean": "60%",
+          "name": "Our Lady and St Swithin's Catholic Primary School"
+        },
+        "104633": {
+          "eligible": 23,
+          "estab": "3512",
+          "la": null,
+          "mean": "65%",
+          "name": "Holy Cross Catholic Primary School"
+        },
+        "104634": {
+          "eligible": 44,
+          "estab": "3513",
+          "la": null,
+          "mean": "57%",
+          "name": "Holy Name Catholic Primary School"
+        },
+        "104635": {
+          "eligible": 31,
+          "estab": "3514",
+          "la": null,
+          "mean": "39%",
+          "name": "Holy Trinity Catholic Primary School"
+        },
+        "104636": {
+          "eligible": 60,
+          "estab": "3516",
+          "la": null,
+          "mean": "72%",
+          "name": "Much Woolton Catholic Primary School"
+        },
+        "104638": {
+          "eligible": 50,
+          "estab": "3523",
+          "la": null,
+          "mean": "56%",
+          "name": "Our Lady Immaculate Catholic Primary School"
+        },
+        "104640": {
+          "eligible": 21,
+          "estab": "3527",
+          "la": null,
+          "mean": "71%",
+          "name": "St Finbar's Catholic Primary School"
+        },
+        "104641": {
+          "eligible": 38,
+          "estab": "3528",
+          "la": null,
+          "mean": "76%",
+          "name": "Sacred Heart Catholic Primary School and Nursery"
+        },
+        "104642": {
+          "eligible": 60,
+          "estab": "3541",
+          "la": null,
+          "mean": "87%",
+          "name": "Our Lady's Bishop Eton Catholic Primary School"
+        },
+        "104643": {
+          "eligible": 55,
+          "estab": "3543",
+          "la": null,
+          "mean": "60%",
+          "name": "St Austin's Catholic Primary School"
+        },
+        "104648": {
+          "eligible": 31,
+          "estab": "3550",
+          "la": null,
+          "mean": "35%",
+          "name": "St Clare's Catholic Primary School"
+        },
+        "104649": {
+          "eligible": 28,
+          "estab": "3551",
+          "la": null,
+          "mean": "71%",
+          "name": "St Cuthbert's Catholic Primary and Nursery School"
+        },
+        "104650": {
+          "eligible": 114,
+          "estab": "3552",
+          "la": null,
+          "mean": "74%",
+          "name": "St Francis de Sales Catholic Junior School"
+        },
+        "104652": {
+          "eligible": 24,
+          "estab": "3558",
+          "la": null,
+          "mean": "29%",
+          "name": "St Hugh's Catholic Primary School"
+        },
+        "104656": {
+          "eligible": 57,
+          "estab": "3571",
+          "la": null,
+          "mean": "63%",
+          "name": "St Michael's Catholic Primary School"
+        },
+        "104660": {
+          "eligible": 31,
+          "estab": "3582",
+          "la": null,
+          "mean": "58%",
+          "name": "St Patrick's Catholic Primary School"
+        },
+        "104661": {
+          "eligible": 128,
+          "estab": "3584",
+          "la": null,
+          "mean": "46%",
+          "name": "St Paul's Catholic Junior School"
+        },
+        "104664": {
+          "eligible": 31,
+          "estab": "3588",
+          "la": null,
+          "mean": "45%",
+          "name": "St Sebastian's Catholic Primary School and Nursery"
+        },
+        "104667": {
+          "eligible": 28,
+          "estab": "3594",
+          "la": null,
+          "mean": "86%",
+          "name": "St Vincent de Paul Catholic Primary School"
+        },
+        "104670": {
+          "eligible": 23,
+          "estab": "3599",
+          "la": null,
+          "mean": "52%",
+          "name": "Our Lady of Good Help Catholic Primary School"
+        },
+        "104676": {
+          "eligible": 30,
+          "estab": "3631",
+          "la": null,
+          "mean": "90%",
+          "name": "St Anthony of Padua Catholic Primary School"
+        },
+        "104678": {
+          "eligible": 29,
+          "estab": "3633",
+          "la": null,
+          "mean": "69%",
+          "name": "St Gregory's Catholic Primary School"
+        },
+        "104679": {
+          "eligible": 58,
+          "estab": "3635",
+          "la": null,
+          "mean": "69%",
+          "name": "St Paschal Baylon Catholic Primary School"
+        },
+        "104681": {
+          "eligible": 30,
+          "estab": "3644",
+          "la": null,
+          "mean": "70%",
+          "name": "St Anne's Catholic Primary School"
+        },
+        "104682": {
+          "eligible": 62,
+          "estab": "5200",
+          "la": null,
+          "mean": "77%",
+          "name": "King David Primary School"
+        },
+        "104736": {
+          "eligible": 14,
+          "estab": "7025",
+          "la": null,
+          "mean": "0%",
+          "name": "Abbot's Lea School"
+        },
+        "104750": {
+          "eligible": 33,
+          "estab": "7063",
+          "la": null,
+          "mean": "0%",
+          "name": "Princes School"
+        },
+        "104751": {
+          "eligible": 22,
+          "estab": "7054",
+          "la": null,
+          "mean": "0%",
+          "name": "Millstead School"
+        },
+        "130296": {
+          "eligible": 21,
+          "estab": "2218",
+          "la": null,
+          "mean": "48%",
+          "name": "Dovecot Primary School"
+        },
+        "130395": {
+          "eligible": 60,
+          "estab": "2221",
+          "la": null,
+          "mean": "43%",
+          "name": "Lawrence Community Primary School"
+        },
+        "131105": {
+          "eligible": 61,
+          "estab": "3956",
+          "la": null,
+          "mean": "72%",
+          "name": "Emmaus Church of England and Catholic Primary School"
+        },
+        "131480": {
+          "eligible": 46,
+          "estab": "2226",
+          "la": null,
+          "mean": "76%",
+          "name": "Mab Lane Junior Mixed and Infant School"
+        },
+        "131597": {
+          "eligible": 58,
+          "estab": "2227",
+          "la": null,
+          "mean": "47%",
+          "name": "Smithdown Primary School"
+        },
+        "131800": {
+          "eligible": 56,
+          "estab": "2229",
+          "la": null,
+          "mean": "64%",
+          "name": "Kingsley Community School"
+        },
+        "131818": {
+          "eligible": 60,
+          "estab": "2230",
+          "la": null,
+          "mean": "68%",
+          "name": "Fazakerley Primary School"
+        },
+        "131837": {
+          "eligible": 29,
+          "estab": "3960",
+          "la": null,
+          "mean": "48%",
+          "name": "Our Lady and St Philomena's Catholic Primary School"
+        },
+        "132793": {
+          "eligible": 61,
+          "estab": "2233",
+          "la": null,
+          "mean": "72%",
+          "name": "St Matthew's Catholic Primary School"
+        },
+        "132796": {
+          "eligible": 57,
+          "estab": "2234",
+          "la": null,
+          "mean": "77%",
+          "name": "St John's Catholic Primary School"
+        },
+        "133329": {
+          "eligible": 59,
+          "estab": "2236",
+          "la": null,
+          "mean": "49%",
+          "name": "Wellesbourne Community Primary School"
+        },
+        "133330": {
+          "eligible": 65,
+          "estab": "2237",
+          "la": null,
+          "mean": "65%",
+          "name": "St Michael-in-the-Hamlet Community Primary School"
+        },
+        "133331": {
+          "eligible": 88,
+          "estab": "2240",
+          "la": null,
+          "mean": "57%",
+          "name": "Monksdown Primary School"
+        },
+        "133332": {
+          "eligible": 57,
+          "estab": "2235",
+          "la": null,
+          "mean": "68%",
+          "name": "Greenbank Primary School"
+        },
+        "133333": {
+          "eligible": 60,
+          "estab": "3021",
+          "la": null,
+          "mean": "68%",
+          "name": "Leamington Community Primary School"
+        },
+        "133334": {
+          "eligible": 57,
+          "estab": "2241",
+          "la": null,
+          "mean": "65%",
+          "name": "Longmoor Community Primary School"
+        },
+        "133335": {
+          "eligible": 59,
+          "estab": "3023",
+          "la": null,
+          "mean": "53%",
+          "name": "Broad Square Community Primary School"
+        },
+        "133336": {
+          "eligible": 60,
+          "estab": "3022",
+          "la": null,
+          "mean": "65%",
+          "name": "Florence Melly Community Primary School"
+        },
+        "133337": {
+          "eligible": 29,
+          "estab": "2239",
+          "la": null,
+          "mean": "45%",
+          "name": "Our Lady of the Assumption Catholic Primary School"
+        },
+        "133338": {
+          "eligible": 50,
+          "estab": "2238",
+          "la": null,
+          "mean": "59%",
+          "name": "Stockton Wood Community Primary School"
+        },
+        "133421": {
+          "eligible": 14,
+          "estab": "7065",
+          "la": null,
+          "mean": "0%",
+          "name": "Hope School"
+        },
+        "133441": {
+          "eligible": 14,
+          "estab": "7070",
+          "la": null,
+          "mean": "0%",
+          "name": "Bank View High School"
+        },
+        "133615": {
+          "eligible": 59,
+          "estab": "3024",
+          "la": null,
+          "mean": "53%",
+          "name": "St Christopher's Catholic Primary School"
+        },
+        "133691": {
+          "eligible": 53,
+          "estab": "3025",
+          "la": null,
+          "mean": "43%",
+          "name": "Blueberry Park"
+        },
+        "133702": {
+          "eligible": 32,
+          "estab": "3026",
+          "la": null,
+          "mean": "31%",
+          "name": "Phoenix Primary School"
+        },
+        "134210": {
+          "eligible": 30,
+          "estab": "2001",
+          "la": null,
+          "mean": "43%",
+          "name": "Childwall Valley Primary School"
+        },
+        "134245": {
+          "eligible": 57,
+          "estab": "2004",
+          "la": null,
+          "mean": "61%",
+          "name": "St. Margaret's Anfield Church of England Primary School"
+        },
+        "134250": {
+          "eligible": 65,
+          "estab": "2006",
+          "la": null,
+          "mean": "52%",
+          "name": "All Saints' Catholic Voluntary Aided Primary School"
+        },
+        "135267": {
+          "eligible": 56,
+          "estab": "3965",
+          "la": null,
+          "mean": "70%",
+          "name": "Arnot St Mary CofE Primary School"
+        },
+        "136062": {
+          "eligible": 23,
+          "estab": "2176",
+          "la": null,
+          "mean": "61%",
+          "name": "Holy Family Catholic Primary School"
+        },
+        "136118": {
+          "eligible": 73,
+          "estab": "2242",
+          "la": null,
+          "mean": "34%",
+          "name": "Kensington Primary School"
+        },
+        "136810": {
+          "eligible": 57,
+          "estab": "2007",
+          "la": null,
+          "mean": "60%",
+          "name": "Mosspits Lane Primary School"
+        },
+        "136813": {
+          "eligible": 90,
+          "estab": "2009",
+          "la": null,
+          "mean": "82%",
+          "name": "Woolton Primary School"
+        },
+        "137888": {
+          "eligible": 57,
+          "estab": "2011",
+          "la": null,
+          "mean": "65%",
+          "name": "Rudston Primary School"
+        },
+        "139686": {
+          "eligible": 85,
+          "estab": "4004",
+          "la": null,
+          "mean": "71%",
+          "name": "Liverpool College"
+        },
+        "140975": {
+          "eligible": 85,
+          "estab": "2018",
+          "la": null,
+          "mean": "45%",
+          "name": "Anfield Road Primary School"
+        },
+        "141076": {
+          "eligible": 97,
+          "estab": "2025",
+          "la": null,
+          "mean": "53%",
+          "name": "Blessed Sacrament Catholic Primary School"
+        },
+        "141330": {
+          "eligible": 30,
+          "estab": "2030",
+          "la": null,
+          "mean": "70%",
+          "name": "Heygreen Primary School"
+        },
+        "141582": {
+          "eligible": 37,
+          "estab": "3011",
+          "la": null,
+          "mean": "78%",
+          "name": "St Silas Church of England Primary School"
+        },
+        "141937": {
+          "eligible": 91,
+          "estab": "2034",
+          "la": null,
+          "mean": "41%",
+          "name": "Rice Lane Primary School and Nursery"
+        },
+        "141960": {
+          "eligible": 120,
+          "estab": "2036",
+          "la": null,
+          "mean": "74%",
+          "name": "Dovedale Community Primary School"
+        },
+        "142523": {
+          "eligible": 86,
+          "estab": "2037",
+          "la": null,
+          "mean": "58%",
+          "name": "St Oswald's Catholic Primary School"
+        },
+        "145086": {
+          "eligible": 60,
+          "estab": "3020",
+          "la": null,
+          "mean": "67%",
+          "name": "The Beacon Church of England Primary School"
+        },
+        "145359": {
+          "eligible": 60,
+          "estab": "2223",
+          "la": null,
+          "mean": "67%",
+          "name": "New Park Primary School"
+        },
+        "145360": {
+          "eligible": 29,
+          "estab": "3966",
+          "la": null,
+          "mean": "59%",
+          "name": "Roscoe Primary School"
+        },
+        "145438": {
+          "eligible": 31,
+          "estab": "3306",
+          "la": null,
+          "mean": "81%",
+          "name": "Bishop Martin Church of England Primary School, Woolton"
+        },
+        "145735": {
+          "eligible": 28,
+          "estab": "2040",
+          "la": null,
+          "mean": "86%",
+          "name": "Garston Church of England Primary School"
+        },
+        "146768": {
+          "eligible": 45,
+          "estab": "2041",
+          "la": null,
+          "mean": "69%",
+          "name": "Croxteth Community Primary School"
+        },
+        "148177": {
+          "eligible": 33,
+          "estab": "2042",
+          "la": null,
+          "mean": "82%",
+          "name": "Runnymede St Edward's Catholic Primary School"
+        },
+        "149132": {
+          "eligible": 17,
+          "estab": "2044",
+          "la": null,
+          "mean": "65%",
+          "name": "St Nicholas Catholic Academy"
+        },
+        "149133": {
+          "eligible": 28,
+          "estab": "2049",
+          "la": null,
+          "mean": "57%",
+          "name": "St Ambrose Catholic Academy"
+        },
+        "149134": {
+          "eligible": 46,
+          "estab": "2053",
+          "la": null,
+          "mean": "61%",
+          "name": "The Trinity Catholic Academy"
+        },
+        "149406": {
+          "eligible": 19,
+          "estab": "2060",
+          "la": null,
+          "mean": "68%",
+          "name": "Faith Primary Academy"
+        },
+        "150131": {
+          "eligible": 47,
+          "estab": "2061",
+          "la": null,
+          "mean": "77%",
+          "name": "Four Oaks Community Primary School"
+        },
+        "150149": {
+          "eligible": 113,
+          "estab": "2066",
+          "la": null,
+          "mean": "92%",
+          "name": "Sudley Primary School"
+        },
+        "150210": {
+          "eligible": 85,
+          "estab": "2071",
+          "la": null,
+          "mean": "72%",
+          "name": "Gilmour Primary School"
+        },
+        "150244": {
+          "eligible": 39,
+          "estab": "3001",
+          "la": null,
+          "mean": "64%",
+          "name": "St Cleopas' Church of England Primary Academy"
+        },
+        "150352": {
+          "eligible": 86,
+          "estab": "3967",
+          "la": null,
+          "mean": "40%",
+          "name": "St Teresa of Lisieux Catholic Primary Academy"
+        },
+        "150535": {
+          "eligible": 58,
+          "estab": "2072",
+          "la": null,
+          "mean": "59%",
+          "name": "St Cecilia's Catholic Primary School"
+        },
+        "150850": {
+          "eligible": 34,
+          "estab": "2086",
+          "la": null,
+          "mean": "56%",
+          "name": "Knotty Ash Primary School"
+        },
+        "151314": {
+          "eligible": 55,
+          "estab": "2113",
+          "la": null,
+          "mean": "60%",
+          "name": "King's Northway Primary Academy"
+        },
+        "151673": {
+          "eligible": 30,
+          "estab": "3548",
+          "la": null,
+          "mean": "33%",
+          "name": "St Charles' Catholic Academy"
+        },
+        "151857": {
+          "eligible": 13,
+          "estab": "7000",
+          "la": null,
+          "mean": "0%",
+          "name": "Co-op Academy Rathbone"
+        }
+      },
+      "ks4": {
+        "104688": {
+          "la": "E08000012",
+          "mean": "42.1",
+          "name": "Holly Lodge Girls' College",
+          "pupils": 163,
+          "version": "Provisional"
+        },
+        "104698": {
+          "la": "E08000012",
+          "mean": "45.9",
+          "name": "Calderstones School",
+          "pupils": 266,
+          "version": "Provisional"
+        },
+        "104703": {
+          "la": "E08000012",
+          "mean": "55.4",
+          "name": "King David High School",
+          "pupils": 115,
+          "version": "Provisional"
+        },
+        "104712": {
+          "la": "E08000012",
+          "mean": "42.2",
+          "name": "St Julie's Catholic High School",
+          "pupils": 165,
+          "version": "Provisional"
+        },
+        "104713": {
+          "la": "E08000012",
+          "mean": "39.4",
+          "name": "Broughton Hall Catholic High School",
+          "pupils": 200,
+          "version": "Provisional"
+        },
+        "104714": {
+          "la": "E08000012",
+          "mean": "42.7",
+          "name": "Cardinal Heenan Catholic High School",
+          "pupils": 208,
+          "version": "Provisional"
+        },
+        "104715": {
+          "la": "E08000012",
+          "mean": "40.1",
+          "name": "St John Bosco Arts College",
+          "pupils": 167,
+          "version": "Provisional"
+        },
+        "104717": {
+          "la": "E08000012",
+          "mean": "39.9",
+          "name": "Archbishop Beck Catholic College",
+          "pupils": 168,
+          "version": "Provisional"
+        },
+        "104721": {
+          "la": "E08000012",
+          "mean": "44.6",
+          "name": "St Hilda's Church of England High School",
+          "pupils": 170,
+          "version": "Provisional"
+        },
+        "104739": {
+          "la": "E08000012",
+          "mean": "11.6",
+          "name": "Woolton High School",
+          "pupils": 16,
+          "version": "Provisional"
+        },
+        "104742": {
+          "la": "E08000012",
+          "mean": "7.5",
+          "name": "Clifford Holroyde Sen College",
+          "pupils": 16,
+          "version": "Provisional"
+        },
+        "131065": {
+          "la": "E08000012",
+          "mean": "50.5",
+          "name": "North Liverpool Academy",
+          "pupils": 221,
+          "version": "Provisional"
+        },
+        "133441": {
+          "la": "E08000012",
+          "mean": "9.8",
+          "name": "Bank View High School",
+          "pupils": 51,
+          "version": "Provisional"
+        },
+        "134658": {
+          "la": "E08000012",
+          "mean": "3.6",
+          "name": "Childwall Abbey School",
+          "pupils": 40,
+          "version": "Provisional"
+        },
+        "135174": {
+          "la": "E08000012",
+          "mean": "52.4",
+          "name": "The Belvedere Academy",
+          "pupils": 151,
+          "version": "Provisional"
+        },
+        "136119": {
+          "la": "E08000012",
+          "mean": "35.2",
+          "name": "The Academy of St Nicholas",
+          "pupils": 118,
+          "version": "Provisional"
+        },
+        "136735": {
+          "la": "E08000012",
+          "mean": "53.3",
+          "name": "St Edward's College",
+          "pupils": 177,
+          "version": "Provisional"
+        },
+        "137675": {
+          "la": "E08000012",
+          "mean": "36.3",
+          "name": "King's Leadership Academy, Liverpool",
+          "pupils": 158,
+          "version": "Provisional"
+        },
+        "137916": {
+          "la": "E08000012",
+          "mean": "78.6",
+          "name": "The Blue Coat School",
+          "pupils": 178,
+          "version": "Provisional"
+        },
+        "138183": {
+          "la": "E08000012",
+          "mean": "47.8",
+          "name": "Bellerive FCJ Catholic College",
+          "pupils": 141,
+          "version": "Provisional"
+        },
+        "138696": {
+          "la": "E08000012",
+          "mean": "37.5",
+          "name": "West Derby School",
+          "pupils": 170,
+          "version": "Provisional"
+        },
+        "138787": {
+          "la": "E08000012",
+          "mean": "35.2",
+          "name": "Childwall Sports & Science Academy",
+          "pupils": 177,
+          "version": "Provisional"
+        },
+        "138850": {
+          "la": "E08000012",
+          "mean": "48.7",
+          "name": "St Margaret's Church of England Academy",
+          "pupils": 152,
+          "version": "Provisional"
+        },
+        "139588": {
+          "la": "E08000012",
+          "mean": "43.6",
+          "name": "Liverpool Life Sciences UTC",
+          "pupils": 128,
+          "version": "Provisional"
+        },
+        "139589": {
+          "la": "E08000012",
+          "mean": "46.1",
+          "name": "The Studio School Liverpool",
+          "pupils": 72,
+          "version": "Provisional"
+        },
+        "139686": {
+          "la": "E08000012",
+          "mean": "50.6",
+          "name": "Liverpool College",
+          "pupils": 145,
+          "version": "Provisional"
+        },
+        "144493": {
+          "la": "E08000012",
+          "mean": "32.8",
+          "name": "The Academy of St Francis of Assisi",
+          "pupils": 165,
+          "version": "Provisional"
+        },
+        "148655": {
+          "la": "E08000012",
+          "mean": "35.9",
+          "name": "Dixons Fazakerley Academy",
+          "pupils": 157,
+          "version": "Provisional"
+        },
+        "148792": {
+          "la": "E08000012",
+          "mean": "37",
+          "name": "Dixons Broadgreen Academy",
+          "pupils": 182,
+          "version": "Provisional"
+        },
+        "149530": {
+          "la": "E08000012",
+          "mean": "35",
+          "name": "Dixons Croxteth Academy",
+          "pupils": 51,
+          "version": "Provisional"
+        },
+        "150373": {
+          "la": "E08000012",
+          "mean": "30",
+          "name": "Notre Dame Catholic Academy",
+          "pupils": 174,
+          "version": "Provisional"
+        },
+        "150713": {
+          "la": "E08000012",
+          "mean": "37.8",
+          "name": "St Francis Xavier's Catholic Academy",
+          "pupils": 184,
+          "version": "Provisional"
+        },
+        "150956": {
+          "la": "E08000012",
+          "mean": "39.4",
+          "name": "Gateacre School",
+          "pupils": 213,
+          "version": "Provisional"
+        }
+      }
+    },
+    "Sefton": {
+      "ks2": {
+        "104853": {
+          "eligible": 22,
+          "estab": "2008",
+          "la": null,
+          "mean": "18%",
+          "name": "Linacre Primary School"
+        },
+        "104856": {
+          "eligible": 27,
+          "estab": "2013",
+          "la": null,
+          "mean": "52%",
+          "name": "Netherton Moss Primary School"
+        },
+        "104860": {
+          "eligible": 60,
+          "estab": "2030",
+          "la": null,
+          "mean": "53%",
+          "name": "Birkdale Primary School"
+        },
+        "104862": {
+          "eligible": 117,
+          "estab": "2034",
+          "la": null,
+          "mean": "63%",
+          "name": "Farnborough Road Junior School"
+        },
+        "104865": {
+          "eligible": 90,
+          "estab": "2038",
+          "la": null,
+          "mean": "47%",
+          "name": "Norwood Primary School"
+        },
+        "104866": {
+          "eligible": 26,
+          "estab": "2047",
+          "la": null,
+          "mean": "42%",
+          "name": "Marshside Primary School"
+        },
+        "104868": {
+          "eligible": 60,
+          "estab": "2050",
+          "la": null,
+          "mean": "57%",
+          "name": "Aintree Davenhill Primary School"
+        },
+        "104869": {
+          "eligible": 32,
+          "estab": "2053",
+          "la": null,
+          "mean": "47%",
+          "name": "Hudson Primary School"
+        },
+        "104878": {
+          "eligible": 50,
+          "estab": "2066",
+          "la": null,
+          "mean": "64%",
+          "name": "Hatton Hill Primary School"
+        },
+        "104879": {
+          "eligible": 46,
+          "estab": "2067",
+          "la": null,
+          "mean": "67%",
+          "name": "Northway Primary School"
+        },
+        "104881": {
+          "eligible": 45,
+          "estab": "2075",
+          "la": null,
+          "mean": "58%",
+          "name": "Woodlands Primary School"
+        },
+        "104882": {
+          "eligible": 31,
+          "estab": "2076",
+          "la": null,
+          "mean": "77%",
+          "name": "Summerhill Primary School"
+        },
+        "104883": {
+          "eligible": 41,
+          "estab": "2078",
+          "la": null,
+          "mean": "61%",
+          "name": "Freshfield Primary School"
+        },
+        "104884": {
+          "eligible": 30,
+          "estab": "2080",
+          "la": null,
+          "mean": "53%",
+          "name": "Green Park Primary School"
+        },
+        "104885": {
+          "eligible": 34,
+          "estab": "2086",
+          "la": null,
+          "mean": "68%",
+          "name": "Redgate Community Primary School"
+        },
+        "104886": {
+          "eligible": 30,
+          "estab": "2087",
+          "la": null,
+          "mean": "70%",
+          "name": "Kings Meadow Primary School and Early Years Education Centre"
+        },
+        "104887": {
+          "eligible": 39,
+          "estab": "2088",
+          "la": null,
+          "mean": "56%",
+          "name": "Larkfield Primary School"
+        },
+        "104889": {
+          "eligible": 30,
+          "estab": "2090",
+          "la": null,
+          "mean": "83%",
+          "name": "Melling Primary School"
+        },
+        "104891": {
+          "eligible": 22,
+          "estab": "2092",
+          "la": null,
+          "mean": "64%",
+          "name": "Lydiate Primary School"
+        },
+        "104893": {
+          "eligible": 50,
+          "estab": "3000",
+          "la": null,
+          "mean": "72%",
+          "name": "Christ Church Church of England Controlled Primary School"
+        },
+        "104894": {
+          "eligible": 24,
+          "estab": "3010",
+          "la": null,
+          "mean": "63%",
+          "name": "St John's Church of England Primary School"
+        },
+        "104897": {
+          "eligible": 62,
+          "estab": "3024",
+          "la": null,
+          "mean": "60%",
+          "name": "St Luke's Church of England Primary School"
+        },
+        "104898": {
+          "eligible": 29,
+          "estab": "3025",
+          "la": null,
+          "mean": "52%",
+          "name": "St Philip's Church of England Controlled Primary School"
+        },
+        "104900": {
+          "eligible": 25,
+          "estab": "3303",
+          "la": null,
+          "mean": "72%",
+          "name": "St Oswald's Church of England Primary School"
+        },
+        "104902": {
+          "eligible": 31,
+          "estab": "3305",
+          "la": null,
+          "mean": "84%",
+          "name": "St Philip's Church of England Primary School"
+        },
+        "104905": {
+          "eligible": 58,
+          "estab": "3313",
+          "la": null,
+          "mean": "69%",
+          "name": "St Monica's Catholic Primary School"
+        },
+        "104906": {
+          "eligible": 31,
+          "estab": "3316",
+          "la": null,
+          "mean": "90%",
+          "name": "St Robert Bellarmine Catholic Primary School"
+        },
+        "104915": {
+          "eligible": 30,
+          "estab": "3336",
+          "la": null,
+          "mean": "63%",
+          "name": "Holy Family Catholic Primary School"
+        },
+        "104918": {
+          "eligible": 47,
+          "estab": "3339",
+          "la": null,
+          "mean": "60%",
+          "name": "St Patrick's Catholic Primary School"
+        },
+        "104920": {
+          "eligible": 30,
+          "estab": "3342",
+          "la": null,
+          "mean": "53%",
+          "name": "St John's Church of England Primary School"
+        },
+        "104921": {
+          "eligible": 30,
+          "estab": "3343",
+          "la": null,
+          "mean": "70%",
+          "name": "St Luke's Halsall Church of England Primary School"
+        },
+        "104922": {
+          "eligible": 30,
+          "estab": "3345",
+          "la": null,
+          "mean": "80%",
+          "name": "St Nicholas Church of England Primary School"
+        },
+        "104925": {
+          "eligible": 29,
+          "estab": "3351",
+          "la": null,
+          "mean": "55%",
+          "name": "St George's Catholic Primary School"
+        },
+        "104926": {
+          "eligible": 91,
+          "estab": "3353",
+          "la": null,
+          "mean": "48%",
+          "name": "Great Crosby Catholic Primary School"
+        },
+        "104929": {
+          "eligible": 30,
+          "estab": "3357",
+          "la": null,
+          "mean": "57%",
+          "name": "Our Lady Star of the Sea Catholic Primary School"
+        },
+        "104930": {
+          "eligible": 27,
+          "estab": "3359",
+          "la": null,
+          "mean": "85%",
+          "name": "Our Lady of Compassion Catholic Primary School"
+        },
+        "104931": {
+          "eligible": 59,
+          "estab": "3361",
+          "la": null,
+          "mean": "61%",
+          "name": "English Martyrs' Catholic Primary School"
+        },
+        "104932": {
+          "eligible": 55,
+          "estab": "3362",
+          "la": null,
+          "mean": "64%",
+          "name": "St Elizabeth's Catholic Primary School"
+        },
+        "104934": {
+          "eligible": 30,
+          "estab": "3364",
+          "la": null,
+          "mean": "57%",
+          "name": "St William of York Catholic Primary School"
+        },
+        "104935": {
+          "eligible": 24,
+          "estab": "3366",
+          "la": null,
+          "mean": "29%",
+          "name": "Our Lady Queen of Peace Catholic Primary School"
+        },
+        "104936": {
+          "eligible": 31,
+          "estab": "3367",
+          "la": null,
+          "mean": "81%",
+          "name": "St Gregory's Catholic Primary School"
+        },
+        "104937": {
+          "eligible": 60,
+          "estab": "3368",
+          "la": null,
+          "mean": "75%",
+          "name": "Ursuline Catholic Primary School"
+        },
+        "104938": {
+          "eligible": 31,
+          "estab": "3369",
+          "la": null,
+          "mean": "58%",
+          "name": "St Jerome's Catholic Primary School"
+        },
+        "104940": {
+          "eligible": 59,
+          "estab": "3374",
+          "la": null,
+          "mean": "76%",
+          "name": "Holy Rosary Catholic Primary School"
+        },
+        "104941": {
+          "eligible": 29,
+          "estab": "3375",
+          "la": null,
+          "mean": "66%",
+          "name": "St John Bosco Catholic Primary School"
+        },
+        "104942": {
+          "eligible": 20,
+          "estab": "3376",
+          "la": null,
+          "mean": "35%",
+          "name": "Bishop David Sheppard Church of England Primary School"
+        },
+        "132208": {
+          "eligible": 45,
+          "estab": "3384",
+          "la": null,
+          "mean": "49%",
+          "name": "All Saints Catholic Primary School"
+        },
+        "134343": {
+          "eligible": 58,
+          "estab": "3378",
+          "la": null,
+          "mean": "48%",
+          "name": "Springwell Park Community Primary School"
+        },
+        "134371": {
+          "eligible": 44,
+          "estab": "3385",
+          "la": null,
+          "mean": "70%",
+          "name": "Rimrose Hope CofE Primary School"
+        },
+        "135085": {
+          "eligible": 30,
+          "estab": "3382",
+          "la": null,
+          "mean": "80%",
+          "name": "St Benedict's Catholic Primary School"
+        },
+        "145096": {
+          "eligible": 30,
+          "estab": "3341",
+          "la": null,
+          "mean": "87%",
+          "name": "St Thomas Church of England Primary School, Lydiate"
+        },
+        "145453": {
+          "eligible": 31,
+          "estab": "3020",
+          "la": null,
+          "mean": "87%",
+          "name": "St Andrews Church of England Primary School, Maghull"
+        },
+        "145454": {
+          "eligible": 29,
+          "estab": "3304",
+          "la": null,
+          "mean": "45%",
+          "name": "Holy Trinity Church of England Primary School, Southport"
+        },
+        "146187": {
+          "eligible": 29,
+          "estab": "2063",
+          "la": null,
+          "mean": "55%",
+          "name": "Litherland Moss Primary School"
+        },
+        "146313": {
+          "eligible": 32,
+          "estab": "2004",
+          "la": null,
+          "mean": "81%",
+          "name": "Shoreside Primary School"
+        },
+        "146688": {
+          "eligible": 90,
+          "estab": "2032",
+          "la": null,
+          "mean": "67%",
+          "name": "Churchtown Primary School"
+        },
+        "146895": {
+          "eligible": 57,
+          "estab": "2048",
+          "la": null,
+          "mean": "65%",
+          "name": "Kew Woods Primary School"
+        },
+        "149029": {
+          "eligible": 28,
+          "estab": "2006",
+          "la": null,
+          "mean": "50%",
+          "name": "Holy Spirit Catholic Academy"
+        },
+        "149829": {
+          "eligible": 57,
+          "estab": "2093",
+          "la": null,
+          "mean": "47%",
+          "name": "Bedford Primary School"
+        },
+        "150557": {
+          "eligible": 31,
+          "estab": "3307",
+          "la": null,
+          "mean": "71%",
+          "name": "Ainsdale St John's Church of England Primary School"
+        },
+        "150657": {
+          "eligible": 53,
+          "estab": "2054",
+          "la": null,
+          "mean": "49%",
+          "name": "Waterloo Primary School"
+        },
+        "150658": {
+          "eligible": 90,
+          "estab": "2056",
+          "la": null,
+          "mean": "68%",
+          "name": "Forefield Junior School"
+        },
+        "150659": {
+          "eligible": 30,
+          "estab": "2091",
+          "la": null,
+          "mean": "80%",
+          "name": "Valewood Primary School"
+        },
+        "150660": {
+          "eligible": 19,
+          "estab": "7013",
+          "la": null,
+          "mean": "0%",
+          "name": "Rowan Park School"
+        },
+        "150762": {
+          "eligible": 32,
+          "estab": "3379",
+          "la": null,
+          "mean": "56%",
+          "name": "Thomas Gray Primary School"
+        },
+        "150851": {
+          "eligible": 41,
+          "estab": "2023",
+          "la": null,
+          "mean": "41%",
+          "name": "The Grange Primary School"
+        },
+        "150852": {
+          "eligible": 26,
+          "estab": "2060",
+          "la": null,
+          "mean": "62%",
+          "name": "King's Lander Primary Academy"
+        },
+        "151021": {
+          "eligible": 65,
+          "estab": "3337",
+          "la": null,
+          "mean": "62%",
+          "name": "Our Lady of Lourdes Catholic Primary School"
+        },
+        "151022": {
+          "eligible": 15,
+          "estab": "3354",
+          "la": null,
+          "mean": "60%",
+          "name": "St Mary's Catholic Primary School"
+        },
+        "151023": {
+          "eligible": 40,
+          "estab": "3355",
+          "la": null,
+          "mean": "50%",
+          "name": "St Edmund's and St Thomas' Catholic Primary School"
+        },
+        "151111": {
+          "eligible": 29,
+          "estab": "3383",
+          "la": null,
+          "mean": "34%",
+          "name": "Our Lady of Walsingham Primary School"
+        },
+        "151292": {
+          "eligible": 33,
+          "estab": "3380",
+          "la": null,
+          "mean": "85%",
+          "name": "Trinity St Peter's CofE Primary School"
+        },
+        "151390": {
+          "eligible": 54,
+          "estab": "2009",
+          "la": null,
+          "mean": "61%",
+          "name": "Linaker Primary School"
+        }
+      },
+      "ks4": {
+        "104960": {
+          "la": "E08000014",
+          "mean": "44.6",
+          "name": "Maricourt Catholic High School",
+          "pupils": 192,
+          "version": "Provisional"
+        },
+        "104962": {
+          "la": "E08000014",
+          "mean": "45.2",
+          "name": "Holy Family Catholic High School",
+          "pupils": 166,
+          "version": "Provisional"
+        },
+        "104964": {
+          "la": "E08000014",
+          "mean": "42.8",
+          "name": "Christ The King Catholic High School and Sixth Form Centre",
+          "pupils": 175,
+          "version": "Provisional"
+        },
+        "104977": {
+          "la": "E08000014",
+          "mean": "13.1",
+          "name": "Presfield High School and Specialist College",
+          "pupils": 19,
+          "version": "Provisional"
+        },
+        "104980": {
+          "la": "E08000014",
+          "mean": "1.5",
+          "name": "Crosby High School",
+          "pupils": 31,
+          "version": "Provisional"
+        },
+        "104982": {
+          "la": "E08000014",
+          "mean": "13.8",
+          "name": "Newfield School",
+          "pupils": 9,
+          "version": "Provisional"
+        },
+        "137297": {
+          "la": "E08000014",
+          "mean": "51.7",
+          "name": "Birkdale High School",
+          "pupils": 185,
+          "version": "Provisional"
+        },
+        "137436": {
+          "la": "E08000014",
+          "mean": "51.5",
+          "name": "Formby High School",
+          "pupils": 172,
+          "version": "Provisional"
+        },
+        "137514": {
+          "la": "E08000014",
+          "mean": "48",
+          "name": "Chesterfield High School",
+          "pupils": 281,
+          "version": "Provisional"
+        },
+        "137520": {
+          "la": "E08000014",
+          "mean": "38.4",
+          "name": "Maghull High School",
+          "pupils": 183,
+          "version": "Provisional"
+        },
+        "137533": {
+          "la": "E08000014",
+          "mean": "44.1",
+          "name": "Deyes High School",
+          "pupils": 232,
+          "version": "Provisional"
+        },
+        "137604": {
+          "la": "E08000014",
+          "mean": "49.9",
+          "name": "Greenbank High School",
+          "pupils": 204,
+          "version": "Provisional"
+        },
+        "137612": {
+          "la": "E08000014",
+          "mean": "50.2",
+          "name": "Range High School",
+          "pupils": 183,
+          "version": "Provisional"
+        },
+        "138260": {
+          "la": "E08000014",
+          "mean": "35.7",
+          "name": "King's Leadership Academy Hawthornes",
+          "pupils": 123,
+          "version": "Provisional"
+        },
+        "141693": {
+          "la": "E08000014",
+          "mean": "39.1",
+          "name": "Hillside High School",
+          "pupils": 119,
+          "version": "Provisional"
+        },
+        "141694": {
+          "la": "E08000014",
+          "mean": "37.2",
+          "name": "Litherland High School",
+          "pupils": 137,
+          "version": "Provisional"
+        },
+        "144618": {
+          "la": "E08000014",
+          "mean": "40.8",
+          "name": "Stanley High School",
+          "pupils": 173,
+          "version": "Provisional"
+        },
+        "149047": {
+          "la": "E08000014",
+          "mean": "44.9",
+          "name": "Sacred Heart Catholic Academy",
+          "pupils": 133,
+          "version": "Provisional"
+        },
+        "149486": {
+          "la": "E08000014",
+          "mean": "34.2",
+          "name": "The Salesian Academy of St John Bosco",
+          "pupils": 105,
+          "version": "Provisional"
+        },
+        "149828": {
+          "la": "E08000014",
+          "mean": "42.9",
+          "name": "Meols Cop High School",
+          "pupils": 177,
+          "version": "Provisional"
+        },
+        "150660": {
+          "la": "E08000014",
+          "mean": "5.3",
+          "name": "Rowan Park School",
+          "pupils": 28,
+          "version": "Provisional"
+        },
+        "151777": {
+          "la": "E08000014",
+          "mean": "39.6",
+          "name": "St Michaels Church of England Academy",
+          "pupils": 94,
+          "version": "Provisional"
+        }
+      }
+    }
+  },
+  "pr211_head": "90d20159a90fd20cf3f2c27b02b1fb4d1974dca9",
+  "source": {
+    "ks2": {
+      "denominator": "TELIG",
+      "measure": "PTRWM_EXP",
+      "member": "202526_england_ks2_revised.csv",
+      "period": "2025/26",
+      "publication": "2026-12-10",
+      "sha256": "7d0ad42112b63d63f5b4e81aeb2e94b33fe31dafaa19b00bde79449e26a6b47e",
+      "updated": "2026-12-18",
+      "url": "https://content.explore-education-statistics.service.gov.uk/api/releases/7d598ae0-d1bc-4f04-95a1-00497dc4f237/files/2da7c15d-d87d-4734-969f-c990b00e4304"
+    },
+    "ks4": {
+      "denominator": "pupil_count",
+      "measure": "attainment8_average",
+      "period": "2025/26",
+      "publication": "2026-10-15",
+      "sha256": "0f2e490d98cfe994aedac16fb3331c60414d628c643f7e3233ad3f295e31f18d",
+      "updated": "2026-11-17",
+      "url": "https://api.education.gov.uk/statistics/v1/data-sets/19e39901-a96c-be76-b9c2-6af54ae076d2/csv",
+      "version": "2.0.2 Provisional"
+    }
+  }
+}

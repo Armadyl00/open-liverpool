@@ -1,4 +1,4 @@
-"""Compare integrated core, facts and food with the PR base, by geography and public identifiers."""
+"""Compare integrated core, facts, food and street sales with the PR base, by geography and public identifiers."""
 
 import copy
 import hashlib
@@ -66,14 +66,36 @@ def differences(old, new):
 def references(core, search):
     """Resolve positional references using the same indices as the browser."""
     areas, wards = core["areas"], core["wards"]
-    result = {("links.ward", a["c"]): wards[a["w"]]["c"] for a in areas}
-    for entry in search["postcodes"].split():
-        postcode, index, *override = entry.split(":")
-        area = areas[int(index)]
-        ward = wards[int(override[0]) if override else area["w"]]
+
+    def indexed(rows, index, owner):
+        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(rows):
+            raise ValueError(f"Invalid geography index for {owner}: {index}")
+        return rows[index]
+
+    def token_index(value, owner):
+        # JS arrays do not resolve negative or non-canonical integer strings as indices.
+        if not re.fullmatch(r"0|[1-9][0-9]*", value):
+            raise ValueError(f"Invalid geography index for {owner}: {value}")
+        return int(value)
+
+    result = {("links.ward", a["c"]): indexed(wards, a["w"], a["c"])["c"] for a in areas}
+    for position, entry in enumerate(search["postcodes"].split(" ")):
+        parts = entry.split(":")
+        if len(parts) not in (2, 3) or not parts[0]:
+            raise ValueError("Invalid postcode mapping")
+        postcode, index, *override = parts
+        if ("links.postcode", postcode) in result:
+            raise ValueError(f"Duplicate postcode mapping: {postcode}")
+        area = indexed(areas, token_index(index, postcode), postcode)
+        # An official postcode ward can differ from the area default even when
+        # the area is not listed as overlapping that ward in the area summary.
+        ward_index = token_index(override[0], postcode) if override else area["w"]
+        ward = indexed(wards, ward_index, postcode)
         result["links.postcode", postcode] = [area["c"], ward["c"]]
+        # Points and flood risk use the postcode array's position as their join key.
+        result["position.postcodes", postcode] = position
     for row, (_, indices) in enumerate(search["streets"]):
-        result["links.street", str(row)] = [areas[i]["c"] for i in indices]
+        result["links.street", str(row)] = [indexed(areas, i, f"street row {row}")["c"] for i in indices]
     return result
 
 
@@ -105,6 +127,37 @@ def gp_asset_metrics(raw):
     return {} if raw is None else {("gpappointments.asset", "city"): hashlib.sha256(raw).hexdigest()}
 
 
+def street_sales_metrics(core, search, onstreet):
+    """Bind each published street sale record to its name and geographic destinations."""
+    result = {}
+    areas = core["areas"]
+    for i, ((name, indices), row) in enumerate(zip(search["streets"], onstreet, strict=True)):
+        sales, price, _, standard, flats, addresses = row
+        # Actual join key is the row index, since even name plus geographic codes can repeat.
+        result["onstreet.sales", str(i)] = [
+            name,
+            [areas[j]["c"] for j in indices],
+            sales,
+            price,
+            standard,
+            flats,
+            addresses,
+        ]
+    return result
+
+
+def indicator_metrics(indicators):
+    """Bind each published area and school indicator to its geographic code or URN."""
+    result = {}
+    for key, value in indicators.items():
+        if key in ("areas", "schools"):
+            for identifier, row in value.items():
+                result[f"indicators.{key}", identifier] = copy.deepcopy(row)
+        else:
+            result[f"indicators.{key}", "city"] = copy.deepcopy(value)
+    return result
+
+
 def compare(base):
     changes = {}
     for prefix in ("", "sefton/"):
@@ -132,9 +185,23 @@ def compare(base):
             return gp_asset_metrics(raw)
 
         diff.update(differences(gp_asset(base), gp_asset(None)))
-        if any(key.startswith("position.") for key in diff):
-            links = (references(read("core", rev), read("search", rev)) for rev in (base, None))
-            diff.update(differences(*links))
+
+        street_before, street_after = (
+            street_sales_metrics(read("core", rev), read("search", rev), read("onstreet", rev)) for rev in (base, None)
+        )
+        diff.update(differences(street_before, street_after))
+        # Search-only edits can change a visitor's area or ward without touching core positions.
+        links = (references(read("core", rev), read("search", rev)) for rev in (base, None))
+        diff.update(differences(*links))
+
+        # Older snapshots can predate this additive asset. Once present, a
+        # missing file is a removal, not permission to skip the comparison.
+        def indicators(revision, prefix=prefix):
+            path = f"site/data/{prefix}indicators.js"
+            exists = bool(subprocess.check_output(["git", "ls-tree", revision, "--", path])) if revision else Path(path).exists()
+            return indicator_metrics(read("indicators", revision)) if exists else {}
+
+        diff.update(differences(indicators(base), indicators(None)))
         if diff:
             changes[prefix.rstrip("/") or "liverpool"] = diff
     return changes
