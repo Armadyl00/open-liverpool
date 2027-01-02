@@ -115,6 +115,8 @@ def test_overflows_monitored_for_part_of_the_year_say_so():
 def test_sefton_streets_come_first_on_its_own_pages(visit, text, title):
     page = visit("#/sefton/")
     look_up(page, text)
+    if text.endswith("PR8"):
+        page.get_by_role("option").filter(has_text="West Street area").click()
     expect(page.locator("h1")).to_have_text(title)
     expect(page.locator(".title")).to_contain_text("ward, Sefton")
     assert "#/sefton/area/" in page.url
@@ -276,6 +278,10 @@ def test_sefton_downloads(visit):
 def test_address_locality_overrides_the_active_borough(visit, start, text, expected):
     page = visit(start, width=390)
     look_up(page, text)
+    district = text.split()[-1]
+    choices = {"PR8": "West Street", "PR9": "Chapel Street", "L19": "York Way"}
+    if district in choices:
+        page.get_by_role("option").filter(has_text=choices[district] + " area").click()
     expect(page.locator(".title")).to_contain_text(expected)
     if "PR9" in text:
         assert page.evaluate("core.areas.find(a => location.hash.includes(a.c)).pc.includes('PR9')")
@@ -308,6 +314,8 @@ def test_keep_matches_while_typing_an_address(visit, street, suffix, expected):
         expect(page.get_by_role("option").first).to_contain_text(street)
         expect(page.locator(".none")).to_be_hidden()
         assert not page.evaluate("find(document.querySelector('[role=combobox]').value).none")
+    if suffix.endswith("L18"):
+        box.press("ArrowDown")
     box.press("Enter")
     expect(page.locator(".title")).to_contain_text(expected)
 
@@ -331,3 +339,26 @@ def test_incomplete_address_waits_for_confirmation(visit, query):
     box.press("Enter")
     expect(page.locator(".front")).to_be_visible()
     expect(page.get_by_role("option").first).to_be_visible()
+
+
+@pytest.mark.parametrize(
+    "query,areas",
+    [
+        ("Low Hill L7", ["Great Newton Street", "Connaught Road", "Schomberg Street"]),
+        ("Lord Street PR9", ["West Street", "Chapel Street", "Marlborough Road", "Back Bath Street"]),
+    ],
+)
+def test_street_district_offers_all_matching_areas(visit, query, areas):
+    page = visit(width=390)
+    look_up(page, query)
+    options = page.get_by_role("option")
+    expect(options).to_have_count(len(areas))
+    for option, area in zip(options.all(), areas, strict=True):
+        expect(option).to_contain_text(f"{area} area")
+    options.first.click()
+    expect(page.locator(".title")).to_contain_text(areas[0])
+    if query == "Low Hill L7":
+        assert "E01006747" in page.url
+        look_up(page, "L7 8TN")
+        expect(page.locator(".title")).to_contain_text("L7 8TN")
+        assert "E01006747" in page.url

@@ -91,7 +91,14 @@ async function loadSearch() {
     { name: plain(b.name), council: b },
     ...[...b.about.names, ...b.core.wards].map((town) => ({ name: plain(town.n), town })),
   ]).sort((a, b) => b.name.length - a.name.length);
-  index = { streets, codes: EVERYWHERE.flatMap((place) => place.codes), localities, names: new Set(streets.map((s) => s.p)) };
+  const codes = EVERYWHERE.flatMap((place) => place.codes);
+  // Area labels show only the main districts. Keep every published district for search.
+  const districts = new Map();
+  for (const [code, a] of codes) {
+    if (!districts.has(a)) districts.set(a, new Set());
+    districts.get(a).add(code.slice(0, -3));
+  }
+  index = { streets, codes, districts, localities, names: new Set(streets.map((s) => s.p)) };
 }
 
 // Shared links can only label the map with a street that actually crosses that area.
@@ -237,20 +244,30 @@ function find(text) {
       exact = places(score, wardScore);
       if ((council || streetOnly) && exact.length) {
         const nearby = [];
-        let typing = pending || (district && !/\d/.test(district));
+        const prefixes = [];
         for (const r of exact) {
           if (!streetOnly && !r.street && r.at === council) nearby.push(r);
-          // Use the main districts shown for the area. L1 can still become L18 or L19.
           const sections = r.areas?.filter(matches) || [];
-          const districts = (a) => a.pc.split(" and ");
-          const exactDistrict = (a) => districts(a).includes(district);
-          const prefix = (a) => districts(a).some((d) => d !== district && d.startsWith(district));
-          if (district && sections.some(prefix)) typing = true;
-          const a = district ? sections.find(exactDistrict) || sections.find(prefix) : sections[0];
+          if (district) {
+            for (const a of sections) {
+              const districts = index.districts.get(a);
+              if (!districts) continue;
+              const hit = { ...r, a, sub: `${areaName(a)}, ${a.at.name}` };
+              if (districts.has(district)) nearby.push(hit);
+              else if ([...districts].some((d) => d.startsWith(district))) prefixes.push(hit);
+            }
+            continue;
+          }
+          const a = sections[0];
           if (a) nearby.push(a === r.a ? r : { ...r, a, sub: `${a.ward.n}, ${a.at.name}, ${r.areas.length} parts` });
         }
-        // Never silently substitute another town when we cannot verify the requested area.
-        if (typing) return { list: (nearby.length ? nearby : exact).slice(0, 8), unfinished: true };
+        // A district confirms area coverage only. Ask which section the person means.
+        if (district && (nearby.length || prefixes.length)) {
+          const choices = nearby.length ? nearby : prefixes;
+          const named = choices.filter((r) => r.s === 0);
+          return { list: named.length ? named : choices.slice(0, 8), unfinished: true, district: true };
+        }
+        if (pending) return { list: (nearby.length ? nearby : exact).slice(0, 8), unfinished: true };
         if (!nearby.length) return { list: exact.slice(0, 8), close: true };
         exact = nearby;
       }
@@ -319,6 +336,7 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     results = (found.list || []).filter((r) => wards || r.a);
     needsChoice = !!(found.close || found.partial || found.unfinished);
     list.classList.toggle("unfinished", !!found.unfinished);
+    list.classList.toggle("district", !!found.district);
     list.classList.toggle("partial", !!found.partial);
     list.classList.toggle("guess", !!found.close);
     at = -1;
