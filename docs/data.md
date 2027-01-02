@@ -1,5 +1,18 @@
 # Building and updating the data
 
+
+## CSV download schema
+
+The Sources page offers the same plain area and ward CSV filenames and a companion JSON data dictionary. Keep the dictionary with the CSV files; it records each column's definition, units, reference period, sources, missingness and applicable reuse terms. Where a content-addressed runtime release is supplied by the build, the dictionary records its identifier. Otherwise the runtimeRelease field is null, including source/disk/single-file builds.
+
+Schema 2 replaces two misleading legacy headers without changing the corresponding figures:
+- `shared_or_student_homes_pct_2021` becomes `other_households_without_dependent_children_pct_2021` (Census TS003).
+- `takeaways_2026` becomes `takeaways`, with `takeaways_extract_date` giving the actual FSA snapshot date. The count does not represent an annual total.
+
+It also includes the published exact Census no-car and tenure counts, MSOA life-expectancy reliability and imputation fields, and the estimated ward pre-1900 share with its known/unknown-age denominator and suppression flags. The existing broader private-rented percentage remains alongside the narrower private-landlord/agency count; these are different definitions. Estimated ward dwelling counts are allocated, not official ward observations. Blank, reported zero and suppressed values are distinct.
+
+The code's MIT licence does not cover source datasets. See [Data licences](../DATA-LICENCES.md); the Post Office-derived column remains available for non-commercial use only.
+
 ## Rebuild with Docker
 
 This downloads the sources and rebuilds the data without installing Python:
