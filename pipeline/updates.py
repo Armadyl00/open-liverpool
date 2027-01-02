@@ -275,7 +275,13 @@ def spills():
 
 def trains():
     years = re.findall(r"April 20\d\d to March (20\d\d)", fetch.get(RAIL).text)
-    return "March " + stated(r"ticket sales, April 20\d\d to March (20\d\d)"), "March " + max(years)
+    published = {load(p.path + "facts")["city"]["stationYears"][-1][0] for p in PLACES.values()}
+    if len(published) != 1:
+        raise ValueError("Published station years differ between boroughs")
+    start, end = published.pop().split("/")
+    if end != str(int(start) + 1)[-2:]:
+        raise ValueError("Invalid station year")
+    return f"March {int(start) + 1}", "March " + max(years)
 
 
 def fires():
