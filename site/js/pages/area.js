@@ -191,7 +191,8 @@ function area(code, params) {
     $(".extra").innerHTML = part === "local" ? localFood(a, street) : part === "homes" ? homeChecks(a.at) : "";
     if (part === "local") $(".extra").append(busSection(a, postcode));
     if (part === "local" || part === "homes") $(".extra").insertAdjacentHTML("beforeend", localIndicators(a, part));
-    if (part === "homes") $(".extra").append(lhaSection(a, postcode), affordabilitySection(a.at, a.x.life.m));
+    if (part === "homes")
+      $(".extra").append(epcSection(a.at, a), lhaSection(a, postcode), affordabilitySection(a.at, a.x.life.m));
     main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
   }
   function fill() {

@@ -236,6 +236,15 @@ def compare(base):
         diff.update(differences(*domains))
 
         diff.update(differences(bus_asset_metrics(prefix, base), bus_asset_metrics(prefix, None)))
+
+        # EPC is one shared asset covering both boroughs and England.
+        def epc(revision):
+            path = "site/data/epc.js"
+            exists = bool(subprocess.check_output(["git", "ls-tree", revision, "--", path])) if revision else Path(path).exists()
+            return {("epc", "city"): read("epc", revision)} if exists else {}
+
+        if not prefix:
+            diff.update(differences(epc(base), epc(None)))
         if diff:
             changes[prefix.rstrip("/") or "liverpool"] = diff
     return changes

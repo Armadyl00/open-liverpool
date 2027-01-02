@@ -63,6 +63,12 @@ Download the 2025 [purchase affordability workbook](https://www.ons.gov.uk/peopl
 
 Run `.venv/bin/python pipeline/affordability.py` and `.venv/bin/python -m pytest tests/test_affordability.py`. The separate asset records source periods, publication dates and checksums, validates exact MSOA identities against the existing geography, and contains the two local authority ratios and four MSOA estimates with confidence intervals. Refresh each source independently, updating the relevant period, validation receipt and display labels; do not produce LSOA or street income estimates or ratios from inconsistent sources.
 
+## Energy performance certificates
+
+Download the 2026 [LT1 median EPC rating](https://assets.publishing.service.gov.uk/media/6ae0bf43779378370fd80a3f/LT_1_Median_energy_efficiency_rating_2026.ods) and [LT2 percentage rated C or above](https://assets.publishing.service.gov.uk/media/6ae0bf63ee0b648ce360623d/LT_2_Band_C_or_above_energy_efficiency_rating_2026.ods) workbooks as `raw/epc-lt1.ods` and `raw/epc-lt2.ods`. Run `.venv/bin/python pipeline/epc.py` and `.venv/bin/python -m pytest tests/test_epc.py`. The separate asset uses official all-dwellings aggregates, joins every small-area code to the site's 2021 LSOAs and checks the local authority identities. It also keeps the published borough and England figures, source dates and file checksums.
+
+The MHCLG coverage estimate of 52% refers to England's dwellings, not the local denominator. The two tables do not publish local sample counts or ward figures. Do not estimate ward figures, aggregate area medians, or use the anomalous regional property-type columns. The next announced release is 28 October 2027; review the edition, cohort, source paths and test receipt before refreshing manually.
+
 ## Keep it up to date
 
 ```sh
