@@ -396,6 +396,30 @@ def test_plain_area_pages_compare_with_the_borough(web_dir):
 
 
 @pytest.mark.parametrize("prefix", ["", "sefton/"])
+def test_static_area_sale_samples_and_previews(web_dir, prefix):
+    published = data(prefix + "core")
+    period = for_site()["sales"]
+
+    def sample(sold):
+        price, count = sold[:2]
+        if not count:
+            return "No standard sales"
+        return f"£{((price + 500) // 1000) * 1000:,} from {count:,} standard {'sale' if count == 1 else 'sales'}"
+
+    borough = sample(published["citySold"])
+    for area in published["areas"]:
+        slug = re.sub(r"[^a-z0-9]+", "-", re.sub(r"['’]", "", area["n"].lower())).strip("-")
+        html = (web_dir / prefix / "area" / slug / "index.html").read_text(encoding="utf-8")
+        local = sample(area["sold"])
+        assert f"{period}</th><td>{local}</td><td>{borough}</td>" in html
+        assert '<th scope="col">Property type</th><th scope="col">This area</th>' in html
+        for tag in ('name="description"', 'property="og:description"'):
+            preview = re.search(rf'{tag} content="([^"]+)"', html)[1]
+            assert "surrounding area" in preview.lower()
+            assert local in preview and period in preview
+
+
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
 def test_static_council_tax_estimates_round_to_pounds(web_dir, prefix):
     local_facts = data(prefix + "facts")
     for area, extra in zip(data(prefix + "core")["areas"], local_facts["areas"], strict=True):
