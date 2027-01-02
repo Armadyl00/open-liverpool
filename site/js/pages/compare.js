@@ -31,6 +31,14 @@ const compareRank = (a) => {
   const rank = a.at.facts.rank?.[a.at.core.areas.indexOf(a)];
   return Number.isInteger(rank) && rank >= 1 && Number.isInteger(total) && rank <= total ? { rank, total } : null;
 };
+// Only proportions whose denominator is 100; counts, rates per 1,000, years and ranks use their own scales.
+const COMPARE_PERCENTAGES = ["btl", "old", "giga", "crime", ...OUT_OF_100, ...HOMES];
+function percentageBar(key, value, fill, scale = true) {
+  const label = show(key, value);
+  if (!Number.isFinite(value) || value < 0 || value > 100) return `<b>${label}</b>`;
+  return `<div class="bar percent-bar"><span class="percent-track" aria-hidden="true"><i style="width:${value}%;background:${fill}"></i></span><b>${label}</b>
+    ${scale ? '<span class="percent-scale" aria-hidden="true"><span>0%</span><span>100%</span></span>' : ""}</div>`;
+}
 const validDecile = (d) => Number.isInteger(d) && d >= 1 && d <= 10;
 const rankLabel = (a, decile, prefix = "Rank") => {
   const result = compareRank(a);
@@ -278,7 +286,8 @@ function compare(codes, params) {
         ${valid ? `<p>${deprivationDescription(v)}.</p>${levelBoxes(v)}${ends("Very high", "Very low")}` : ""}
         <p class="cap">${rankLabel(s.a, v, "National rank")}</p></div>`;
     }
-    if (key === "old" && v === null) return `<div class="chart"><p>${unit(s)}</p><b>${show(key, v)}</b></div>`;
+    if (COMPARE_PERCENTAGES.includes(key) && !PICTURED.includes(key))
+      return `<div class="chart"><p>${unit(s)}</p>${percentageBar(key, v, colours[k])}</div>`;
     return LIFE.includes(key)
       ? `<div class="chart">${lifePanel(s.a, key)}</div>`
       : !PICTURED.includes(key)
@@ -563,7 +572,7 @@ function differences(pair, colours, names, propertyType = "all") {
         if (said && !said.startsWith("Less than")) said = `About ${said}`;
       }
     }
-    return `<tr>${heading}<td>${v.map((x, k) => bar((x / top) * 84, colours[k], show(key, x))).join("")}</td>
+    return `<tr>${heading}<td>${v.map((x, k) => (COMPARE_PERCENTAGES.includes(key) ? percentageBar(key, x, colours[k], k === 1) : bar((x / top) * 84, colours[k], show(key, x)))).join("")}</td>
       <td>${said ? `${said} ${name(gap > 0 ? 0 : 1)}` : equal}</td></tr>`;
   };
   // Gaps in different units use the same area reference from either route and either side order.
