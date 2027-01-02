@@ -57,6 +57,7 @@ const money = (v) => `£${number(v)}`;
 const pounds = (v) => money(Math.round(v / 1000) * 1000);
 const whole = (v) => `${v}%`;
 const tenth = (v) => `${v.toFixed(1)}%`;
+const claimantPercent = (v) => (Number.isFinite(v) ? (v > 0 && v < 0.1 ? "Under 0.1%" : tenth(v)) : "Not available");
 const share = (v) => (v < 10 ? tenth(v) : `${Math.round(v)}%`);
 const millions = (v) => `${(v / 1e6).toFixed(1)}m`;
 const kwh = (v) => `${number(v)} kWh`;
@@ -291,14 +292,15 @@ const MEASURES = {
   lifeMale: lifeMeasure("male"),
   lifeFemale: lifeMeasure("female"),
   claims: {
-    name: "Claiming unemployment benefits",
-    unit: "Claimants per 100 residents aged 16–64",
+    name: "Benefit claimants",
+    unit: "Benefit claimants (%)",
+    none: "Not available",
     explain:
       "This includes Universal Credit claimants required to look for work and Jobseeker’s Allowance claimants, including some in low-paid jobs. The count covers all claimant ages; it is not the unemployment rate.",
     source: `Claimant Count, Office for National Statistics, ${WHEN.claims}`,
     value: (x) => x.x.claims,
     city: () => facts.city.claims,
-    write: tenth,
+    write: claimantPercent,
     split: [3, 6],
     ward: true,
   },

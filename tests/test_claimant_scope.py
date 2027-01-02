@@ -21,15 +21,17 @@ def test_claimant_scope_and_trend(visit, prefix, width):  # noqa: F811
         assert (city["claimants"], city["claims"], city["claimsEngland"]) == (*CLAIMANT_NOV26[prefix], 4.0)
     page = visit(f"#/{prefix}", width=width)
     link = page.locator(".index a[href$='?show=claims']")
-    expect(link).to_contain_text("per 100 residents aged 16–64")
+    expect(link.locator("span")).to_have_text("Benefit claimants")
+    expect(link.locator("b")).to_have_text(f"{city['claims']:.1f}%")
+    expect(link).not_to_contain_text("per 100 residents aged 16–64")
     link.click()
-    expect(page.locator("main")).to_contain_text(f"{city['claims']:.1f} claimants per 100 residents aged 16–64")
+    expect(page.locator(".headline")).to_contain_text(f"{city['claims']:.1f}% benefit claimants")
     expect(page.locator("main")).to_contain_text(f"{city['claimants']:,} people were claiming")
     expect(page.locator(".trend .reading:not([hidden])")).to_contain_text(f"{city['claimants']:,} claimants")
     expect(page.locator(".trend")).to_contain_text("From May 2024")
     expect(page.locator(".trend")).to_contain_text("provisional")
     page.locator(".trend summary").click()
-    expect(page.locator(".trend thead")).to_contain_text("Claimants per 100 residents aged 16–64")
+    expect(page.locator(".trend thead")).to_contain_text("Benefit claimants (%)")
     expect(page.locator(".trend thead")).to_contain_text("Claimants")
     for index, (year, rate, count) in enumerate(city["claimYears"]):
         row = page.locator(".trend tbody tr").filter(has=page.get_by_role("rowheader", name=str(year), exact=True))
@@ -38,13 +40,18 @@ def test_claimant_scope_and_trend(visit, prefix, width):  # noqa: F811
         page.locator(".trend select").select_option(index=index)
         expect(page.locator(".trend .reading:not([hidden])")).to_contain_text(f"{count:,} claimants")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("() => [show('claims', 0), show('claims', 0.01), show('claims', null)]") == [
+        "0.0%",
+        "Under 0.1%",
+        "Not available",
+    ]
 
     ward = data(prefix + "core")["wards"][0]["c"]
     ward_facts = data(prefix + "facts")["wards"][0]
     page = visit(f"#/{prefix}ward/{ward}?show=claims", width=width)
     expect(page.locator(".sentence")).to_contain_text(f"{ward_facts['claimants']:,} people were claiming")
-    expect(page.locator(".sentence")).to_contain_text(f"{ward_facts['claims']:.1f} claimants per 100 residents aged 16–64")
-    expect(page.get_by_role("columnheader", name="Claimants per 100 residents aged 16–64")).to_be_visible()
+    expect(page.locator(".sentence")).to_contain_text(f"The claimant rate was {ward_facts['claims']:.1f}%")
+    expect(page.get_by_role("columnheader", name="Benefit claimants (%)")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
@@ -53,6 +60,7 @@ def test_claimant_export_and_sources(visit, prefix):  # noqa: F811
     page = visit(f"#/{prefix}sources", width=375)
     page.get_by_text("Unemployment benefits", exact=True).first.click()
     expect(page.locator("main")).to_contain_text("including claimants aged 65 or over")
+    expect(page.locator("main")).to_contain_text("this is not the percentage of that age group who claim")
     expect(page.locator("main")).to_contain_text("From May 2024")
     with page.expect_download() as got:
         page.get_by_role("button", name="Download the CSV data dictionary (JSON)").click()
@@ -91,10 +99,11 @@ def test_claimant_old_snapshot_and_area_scope(visit, prefix):  # noqa: F811
 
     area = data(prefix + "core")["areas"][0]["c"]
     page = visit(f"#/{prefix}area/{area}?show=claims", width=375)
-    expect(page.locator('tr[data-key="claims"]')).to_contain_text("claimants per 100 residents aged 16–64")
+    expect(page.locator('tr[data-key="claims"]')).to_contain_text("Benefit claimants")
+    expect(page.locator('tr[data-key="claims"]')).not_to_contain_text("per 100 residents aged 16–64")
     expect(page.locator('tr[data-key="claims"]')).to_contain_text("ward")
     expect(page.locator(".detail h2").first).to_contain_text("people claiming")
-    expect(page.get_by_role("columnheader", name="Claimants per 100 residents aged 16–64")).to_be_visible()
+    expect(page.get_by_role("columnheader", name="Benefit claimants (%)")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 

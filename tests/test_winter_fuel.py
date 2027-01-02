@@ -115,6 +115,62 @@ def test_winter_fuel_borough_lazy(visit, prefix, name, recipients, beneficiaries
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+@pytest.mark.parametrize("prefix", ["", "sefton/"])
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_front_disclosures_collapse_without_reserved_space(visit, prefix, width):
+    page = visit(f"#/{prefix}", width=width)
+    page.evaluate("() => document.fonts.ready.then(() => true)")
+    index = page.locator(".index")
+    # A one-column layout does not need a multicolumn fragmentation context.
+    assert index.evaluate("(node) => getComputedStyle(node).columnCount") == ("auto" if width <= 760 else "3")
+
+    def layout():
+        return index.evaluate(
+            """node => ({
+                height: node.getBoundingClientRect().height,
+                heading: node.nextElementSibling.getBoundingClientRect().top + window.scrollY
+            })"""
+        )
+
+    before = layout()
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    for name, selector, asset in (
+        ("Winter Fuel Payments", ".winter-fuel", "winter-fuel"),
+        ("Fly-tipping recorded by council", ".fly-tipping", "fly-tipping"),
+    ):
+        details = page.locator(selector)
+        summary = details.locator(":scope > summary")
+        expect(summary).to_have_text(name)
+        # Load the actual figures, and leave the nested payment amounts disclosure open.
+        summary.click()
+        expect(details.locator(".wide table").first).to_be_visible()
+        if asset == "winter-fuel":
+            details.get_by_text("Payments by amount, 2025/26", exact=True).click()
+            expect(details.get_by_role("row", name="£100", exact=False)).to_be_visible()
+
+        for _ in range(2):
+            assert layout()["height"] > before["height"]
+            summary.click()
+            assert details.evaluate("(node) => !node.open")
+            # Chromium's native closed details can still retain descendant layout boxes.
+            # Explicit removal also prevents stale column fragmentation when a disclosure closes.
+            assert details.evaluate(
+                """node => Array.from(node.children).filter(child => child.tagName !== "SUMMARY")
+                    .every(child => child.getClientRects().length === 0)"""
+            )
+            after = layout()
+            assert abs(after["height"] - before["height"]) <= 1
+            assert abs(after["heading"] - before["heading"]) <= 1
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            summary.click()
+            expect(details.locator(".wide table").first).to_be_visible()
+
+        summary.click()
+        assert len([url for url in requests if url.endswith(f"/{asset}.js")]) == 1
+        assert abs(layout()["height"] - before["height"]) <= 1
+
+
 @pytest.mark.parametrize("prefix,count", [("", "73,285"), ("sefton/", "62,714")])
 def test_winter_fuel_offline_and_sources(visit, base, prefix, count):
     page = visit(f"#/{prefix}", base=base, width=390)

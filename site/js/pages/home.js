@@ -447,7 +447,7 @@ const HEADLINES = {
   giga: () => `${show("giga", cityGet("giga"))} of ${borough.name} homes ${MEASURES.giga.house}`,
   electricity: () => `A typical ${borough.name} home uses ${show("electricity", cityGet("electricity"))} of electricity a year`,
   gas: () => `A typical ${borough.name} home with gas uses ${show("gas", cityGet("gas"))} of it a year`,
-  claims: () => `${cityGet("claims").toFixed(1)} claimants per 100 residents aged 16–64 in ${borough.name}`,
+  claims: () => `${show("claims", cityGet("claims"))} benefit claimants in ${borough.name}`,
   flood: () => `${number(facts.city.flood)} ${borough.name} addresses are at medium or high risk of flooding`,
   older: () => `${cityGet("older")}% of people in ${borough.name} are aged 65 or over`,
   young: () => `${cityGet("young")}% of people in ${borough.name} are aged 15 to 24`,
@@ -511,7 +511,7 @@ const EXPLAINS = {
   crimeRate: () =>
     `${number(facts.city.crimes)} recorded crimes (${WHEN.crimes}, excluding anti-social behaviour); ${crimePopulation(facts.city)} residents in mid-${facts.city.residentsYear}. Visitors and workers are included in crime counts but not the population. This is not a person's chance of being a victim.`,
   claims: () =>
-    `In ${WHEN.claims}, ${number(facts.city.claimants)} people were claiming. Across England the rate was ${tenth(facts.city.claimsEngland)}. ${MEASURES.claims.explain}`,
+    `In ${WHEN.claims}, ${number(facts.city.claimants)} people were claiming. Across England the rate was ${show("claims", facts.city.claimsEngland)}. ${MEASURES.claims.explain}`,
   flood: () =>
     `The map shows how many there are per postcode with data. Search for a postcode to see if it is at high, medium or low risk. ${MEASURES.flood.explain}`,
   stations: () =>
@@ -597,10 +597,10 @@ const CHARTS = {
       facts.city.claimYears.map(([year, share, count]) => [String(year), share, count]),
       {
         title: `People claiming in ${borough.name} each ${WHEN.claims.split(" ")[0]}`,
-        write: tenth,
+        write: claimantPercent,
         tick: whole,
         step: 1,
-        counts: "Claimants per 100 residents aged 16–64",
+        counts: MEASURES.claims.unit,
         detailHeader: "Claimants",
         detailReading: (n) => `${number(n)} claimants`,
         note: "From May 2024, a higher Universal Credit earnings threshold increased the Claimant Count. The latest month is provisional; changes do not measure unemployment alone.",

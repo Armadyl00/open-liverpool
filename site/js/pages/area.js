@@ -44,7 +44,6 @@ function area(code, params) {
   const name = (k) =>
     (NAMES[k] || MEASURES[k].name) +
     (k === "crime" ? `<small>${WHEN.outcomes}</small>` : "") +
-    (k === "claims" ? "<small>claimants per 100 residents aged 16–64</small>" : "") +
     (DISTANCES.includes(k) ? `<small>${own(k) ? `From ${spaced(postcode.code)}` : "Typical for this area"}</small>` : "") +
     (k === "flood"
       ? `<small>${postcodeFlood(k) ? `At ${spaced(postcode.code)}` : "Per postcode with data in this area"}</small>`

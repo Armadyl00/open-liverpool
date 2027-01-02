@@ -1,7 +1,6 @@
 /* The front page: find a street, pick a ward on the map, or choose a topic. */
 // The one figure beside each topic, with what it counts. Counts over a period say how long it was.
 const ANSWERS = {
-  claims: () => `${cityGet("claims").toFixed(1)} <small>per 100 residents aged 16–64</small>`,
   decile: () => `${mostDeprived()} <small>of ${core.areas.length} areas very high</small>`,
   crimes: () => `${number(facts.city.crimes)} <small>a year</small>`,
   crimeRate: () => `${show("crimeRate", cityGet("crimeRate"))} <small>a year</small>`,
@@ -41,7 +40,7 @@ const boroughs = () =>
     (place) => `<a href="${homeOf(place)}"${place === borough ? ' aria-current="true"' : ""}>${place.name}</a>`,
   ).join("")}</p>`;
 function front() {
-  const shortNames = { claims: "Unemployment benefit claimants", btl: "Buy-to-let, firms &amp; repos" };
+  const shortNames = { btl: "Buy-to-let, firms &amp; repos" };
   const topics = ([name, keys]) =>
     `<section><h3>${name}</h3><ul>${keys
       .map(

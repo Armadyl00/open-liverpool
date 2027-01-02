@@ -103,7 +103,7 @@ function ward(code, params) {
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
       flood: `${number(w.x.flood)} addresses are at medium or high risk of flooding. That is ${v} per postcode with data, compared with ${city} across ${borough.name}. ${MEASURES.flood.explain}`,
-      claims: `${number(w.x.claimants)} people were claiming in ${WHEN.claims}. That is ${w.x.claims.toFixed(1)} claimants per 100 residents aged 16–64, compared with ${facts.city.claims.toFixed(1)} across ${borough.name}. ${MEASURES.claims.explain}`,
+      claims: `${number(w.x.claimants)} people were claiming in ${WHEN.claims}. The claimant rate was ${show("claims", w.x.claims)}, compared with ${show("claims", facts.city.claims)} across ${borough.name}. ${MEASURES.claims.explain}`,
       crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across ${borough.name}.`,
       stops: `${v} of the ${city} stop and searches in ${borough.name} in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across ${borough.name}.`}`,
       take: `${v} of ${borough.name}’s ${city} takeaways.`,
@@ -280,7 +280,6 @@ function wardFigures(w, keys) {
       crime: WHEN.outcomes,
       old: "Ward estimate",
       flood: "Per postcode with data",
-      claims: "claimants per 100 residents aged 16–64",
     }[key];
     const name = MEASURES[key].name + (note ? `<small>${note}</small>` : "");
     return [name, `<b>${show(key, get(w, key))}</b>`, counted ? each(key) : show(key, cityGet(key))];
