@@ -4,6 +4,7 @@ Set SITE_URL to the address the site will have, such as https://example.org/, to
 Set ANALYTICS=cloudflare to let Cloudflare Web Analytics count visits. Without it, browsers block that script.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -53,6 +54,38 @@ HEADERS = f"""/*
 """
 SAFETY = f"""<meta http-equiv="Content-Security-Policy" content="{RULES}">
 <meta name="referrer" content="strict-origin-when-cross-origin">"""
+
+
+RUNTIME = ("js", "data", "vendor", "style.css")
+
+
+def move_runtime(root):
+    """Immutable release paths keep lazy data and scripts from mixing across deployments."""
+    digest = hashlib.sha256(b"open-liverpool-runtime-v1\0")
+    files = sorted(
+        path
+        for name in RUNTIME
+        for path in ((root / name).rglob("*") if (root / name).is_dir() else [root / name])
+        if path.is_file()
+    )
+    for path in files:
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    release = digest.hexdigest()
+    target = root / "releases" / release
+    target.mkdir(parents=True)
+    for name in RUNTIME:
+        shutil.move(root / name, target / name)
+    for path in (target / "data").rglob("*.js"):
+        text = path.read_text(encoding="utf-8")
+        match = re.match(r'OL\.data\("([^"]+)",\s*', text)
+        name = path.stem if path.parent.name == "homes" else path.relative_to(target / "data").with_suffix("").as_posix()
+        if not match or match[1] != name:
+            raise ValueError(f"Unexpected data registration: {path}")
+        _, end = json.JSONDecoder().raw_decode(text, match.end())
+        if text[end:].strip() != ");":
+            raise ValueError(f"Unexpected data registration ending: {path}")
+        path.write_text(text[:end] + "," + json.dumps(release) + text[end:], encoding="utf-8")
+    return release
 
 
 def load(name):
@@ -157,13 +190,21 @@ def page(path, title, description, content=None, canonical=None):
         ]
     html = (SITE / "index.html").read_text(encoding="utf-8")
     swaps = [
-        (r"<html ", f'<html data-root="{up}" '),
+        (r"<html ", f'<html data-root="{up}" data-release="{RELEASE}" '),
         (r'<meta charset="utf-8">', f'<meta charset="utf-8">\n{SAFETY}'),
         (r"<title>.*?</title>", f"<title>{escape(title)}</title>"),
         (r'<meta name="description"[^>]*>', "\n".join([f'<meta name="description" content="{escape(description)}">', *tags])),
         (r'href="#/contact"', f'href="{up}contact/"'),
         (r'href="#/sources"', f'href="{up}{"sefton/" if key == "sefton" else ""}sources/"'),
     ]
+    swaps.append(
+        (
+            r'<main id="main"',
+            '<div id="release-status" class="w pad" role="status"><span>If the interactive page has not loaded, '
+            "use your browser’s refresh button or</span> "
+            '<a href="" target="_self">reload this page</a>.</div><main id="main"',
+        )
+    )
     if content:
         swaps.append((r'<p class="w pad">Loading the figures.</p>', content))
     for old, new in swaps:
@@ -172,7 +213,8 @@ def page(path, title, description, content=None, canonical=None):
     # Download the ordered application scripts in parallel on web pages. The source
     # HTML is also used from disk and for the single-file build, so only change this copy.
     html = re.sub(r'<script src="(?=(?:js|vendor)/)', '<script defer src="', html)
-    html = re.sub(r'(src|href)="(js/|vendor/|style\.css|icon\.svg|apple-touch-icon\.png)', rf'\1="{up}\2', html)
+    html = re.sub(r'(src|href)="(js/|vendor/|style\.css)', rf'\1="{up}releases/{RELEASE}/\2', html)
+    html = re.sub(r'(src|href)="(icon\.svg|apple-touch-icon\.png)', rf'\1="{up}\2', html)
     target = OUT / path if error else OUT / path / "index.html"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(html, encoding="utf-8")
@@ -287,6 +329,7 @@ def borough(place):
 
 shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(SITE, OUT)
+RELEASE = move_runtime(OUT)
 (OUT / "licences.txt").write_text(licences(), encoding="utf-8")
 (OUT / ".nojekyll").touch()
 # Only Cloudflare reads this. Other hosts can ignore it.

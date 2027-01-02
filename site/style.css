@@ -38,6 +38,16 @@ main section { padding-top: 32px; }
 
 .w { width: min(1200px, 100% - 48px); margin: auto; }
 .pad { padding: 40px 0; }
+/* The static fallback is useful if old scripts disappeared, not during ordinary startup.
+   A real load error is immediate. No space is reserved before the fallback becomes visible. */
+#release-status { padding: 12px 0; }
+#release-status:not([data-failed]) {
+  visibility: hidden; max-height: 0; padding: 0; overflow: hidden;
+  animation: release-fallback 0s 8s forwards;
+}
+@keyframes release-fallback {
+  to { visibility: visible; max-height: none; padding: 12px 0; overflow: visible; }
+}
 .mute { color: var(--mute); }
 .cap { font-size: 0.91rem; color: var(--mute); margin-top: 10px; max-width: 860px; }
 .src { font-size: 0.84rem; color: var(--mute); margin-top: 6px; }

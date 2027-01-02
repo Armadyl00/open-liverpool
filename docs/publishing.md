@@ -19,3 +19,5 @@ Cloudflare Web Analytics is turned on in the Cloudflare dashboard. The workflow 
 Merging a pull request publishes it. The workflow doesn't run the tests, so protect `main` and require them to pass before merging. To publish again without a change, open **Actions → Publish → Run workflow** and choose `main`.
 
 To go back to an earlier version, open the Worker's **Deployments** in Cloudflare and roll back. To stop publishing, delete `PUBLISH`. That leaves the current site up.
+
+The Pages build stores runtime files in one content-addressed release directory. Each data registration must match the page release, so an older tab cannot silently load newer positional tables. If the old release is no longer deployed, reload the page. The source files and offline bundle are unchanged.

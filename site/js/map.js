@@ -1,36 +1,75 @@
 /* Draws the maps on a canvas inside Leaflet. All shapes are whole pixels at zoom 18, measured from OL.origin. */
 const OL = (() => {
-  const store = {},
-    waiting = {};
-  let origin; // where the shapes are measured from. It is the same for every borough
-  // Found from this script's own address, as pages sit in different folders. The single-file copy has no address.
+  const store = Object.create(null),
+    waiting = Object.create(null),
+    scripts = new WeakMap();
+  let origin;
   const from = document.currentScript.src;
   const base = from ? new URL("../data/", from).href : "data/";
-
-  // Data files call OL.data(name, value). This also works when the page is opened straight from disk.
-  function data(name, value) {
+  const release = document.documentElement.dataset.release;
+  const failedLoads = new Map();
+  let active = false;
+  function showReleaseStatus() {
+    const status = release && document.getElementById("release-status");
+    if (!status) return;
+    status.toggleAttribute("data-failed", failedLoads.size > 0);
+    status.hidden = active && !failedLoads.size;
+    if (failedLoads.size) {
+      status.querySelector("span").textContent = [...failedLoads.values()].includes("version")
+        ? "The data version doesn’t match this page. To load the matching figures,"
+        : "Some data couldn’t load. Check your connection or";
+    }
+  }
+  function releaseStarting() {
+    active = true;
+    showReleaseStatus();
+  }
+  const releaseReady = releaseStarting;
+  function finish(request, error, value, kind = "load") {
+    if (waiting[request.name] !== request) return;
+    delete waiting[request.name];
+    clearTimeout(request.timer);
+    if (error) {
+      request.script.remove();
+      failedLoads.set(request.name, kind);
+    } else {
+      failedLoads.delete(request.name);
+    }
+    showReleaseStatus();
+    request.listeners.forEach((w) => (error ? w.fail(error) : w.done(value)));
+  }
+  function data(name, value, version) {
+    const request = scripts.get(document.currentScript);
+    // Only the expected script may register a hosted release. Bundles remain self-contained.
+    if (request && waiting[request.name] !== request) return;
+    if ((release && (!request || version !== release)) || (request && request.name !== name)) {
+      if (request)
+        finish(
+          request,
+          new Error(`Wrong data release or registration: ${request.name}`),
+          undefined,
+          release && version && version !== release ? "version" : "load",
+        );
+      return;
+    }
     store[name] = value;
-    if (value.origin) origin = value.origin;
-    (waiting[name] || []).forEach((w) => w.done(value));
-    delete waiting[name];
+    if (value?.origin) origin = value.origin;
+    if (request) finish(request, null, value);
   }
   function load(name, folder = "") {
-    if (store[name]) return Promise.resolve(store[name]);
+    if (Object.hasOwn(store, name)) return Promise.resolve(store[name]);
     return new Promise((done, fail) => {
-      if (waiting[name]) return waiting[name].push({ done, fail });
-      waiting[name] = [{ done, fail }];
-      const s = document.createElement("script");
-      s.src = `${base}${folder}${name}.js`;
-      const failed = () => {
-        s.remove();
-        (waiting[name] || []).forEach((w) => w.fail(new Error(`Could not load ${name}`)));
-        delete waiting[name];
-      };
-      s.onerror = failed;
-      s.onload = () => {
-        if (waiting[name]) failed();
-      };
-      document.head.append(s);
+      if (waiting[name]) return waiting[name].listeners.push({ done, fail });
+      const script = document.createElement("script");
+      const request = { name, script, listeners: [{ done, fail }] };
+      waiting[name] = request;
+      scripts.set(script, request);
+      const error = () => finish(request, new Error(`Could not load ${name}. Reload the page to get the current release.`));
+      script.src = `${base}${folder}${name}.js`;
+      script.onerror = error;
+      script.onload = error; // A successful HTTP response must also register the expected data.
+      request.timer = setTimeout(error, 30000);
+      document.head.append(script);
     });
   }
 
@@ -457,5 +496,20 @@ const OL = (() => {
     return { map, layer, fit };
   }
 
-  return { data, load, store, prepare, contains, toLocal, toLatLng, bounds, create, picture, COLOURS, STREETS_FROM };
+  return {
+    data,
+    load,
+    store,
+    releaseStarting,
+    releaseReady,
+    prepare,
+    contains,
+    toLocal,
+    toLatLng,
+    bounds,
+    create,
+    picture,
+    COLOURS,
+    STREETS_FROM,
+  };
 })();
