@@ -1,0 +1,179 @@
+{
+  "checked": "2027-01-01",
+  "boroughCodes": {
+    "Liverpool": "E08000012",
+    "Sefton": "E08000014"
+  },
+  "sources": {
+    "2023-24": {
+      "publication": "2024-09-24",
+      "url": "https://assets.publishing.service.gov.uk/media/66ec0d166d1800802a31e7a6/winter-fuel-payments-caseload-2023-to-2024.ods",
+      "sha256": "104339e751046d943be5cb3f99407d23daacd11a54bcb080d2e1dfaf338c1503",
+      "tables": {
+        "2_Local_Authority": [
+          "Local Authority",
+          "Total"
+        ],
+        "5_LA_Amount": [
+          "Local Authority",
+          "AllTotal",
+          "£250",
+          "£300",
+          "£350",
+          "£500",
+          "£600"
+        ]
+      }
+    },
+    "2024-25": {
+      "publication": "2025-09-16",
+      "url": "https://assets.publishing.service.gov.uk/media/68c42545d65a1a2a5172aa7b/winter-fuel-payment-england-and-wales-winter-2024-to-2025.ods",
+      "sha256": "edd22f8e76616c4883390faf77d9bb42c5d6aca384ec3ec01d0ea47a6993be8b",
+      "tables": {
+        "2_Local_Authority": [
+          "Local Authority",
+          "Total"
+        ],
+        "5_LA_Amount": [
+          "Local Authority",
+          "AllTotal",
+          "£200",
+          "£300"
+        ],
+        "8_LA_(Ben)_": [
+          "Region",
+          "Total beneficiaries",
+          "% pensioner population aged 66 and over"
+        ]
+      }
+    },
+    "2025-26": {
+      "publication": "2026-09-15",
+      "url": "https://assets.publishing.service.gov.uk/media/6aa293b362ec7fe7bedf5321/Winter_Fuel_Payment_statistics_final.ods",
+      "sha256": "d9ac5f8fa1dd9f392546477076375c394ecf7ec668ce0942be467d82180e4b0a",
+      "tables": {
+        "2_Local_Authority": [
+          "Local Authority",
+          "Total recipients",
+          "£100",
+          "£150",
+          "£200",
+          "£300",
+          "Total beneficiaries"
+        ]
+      }
+    }
+  },
+  "data": {
+    "2023-24": {
+      "2_Local_Authority": {
+        "headerRowOneIndexed": 8,
+        "rows": {
+          "Liverpool": {
+            "rowOneIndexed": 53,
+            "Total": 70774
+          },
+          "Sefton": {
+            "rowOneIndexed": 54,
+            "Total": 61134
+          }
+        }
+      },
+      "5_LA_Amount": {
+        "headerRowOneIndexed": 8,
+        "rows": {
+          "Liverpool": {
+            "rowOneIndexed": 53,
+            "AllTotal": 70774,
+            "£250": 22312,
+            "£300": 3793,
+            "£350": 1613,
+            "£500": 30379,
+            "£600": 12678
+          },
+          "Sefton": {
+            "rowOneIndexed": 54,
+            "AllTotal": 61134,
+            "£250": 22452,
+            "£300": 5498,
+            "£350": 2026,
+            "£500": 20180,
+            "£600": 10982
+          }
+        }
+      }
+    },
+    "2024-25": {
+      "2_Local_Authority": {
+        "headerRowOneIndexed": 8,
+        "rows": {
+          "Liverpool": {
+            "rowOneIndexed": 53,
+            "Total": 17264
+          },
+          "Sefton": {
+            "rowOneIndexed": 55,
+            "Total": 8365
+          }
+        }
+      },
+      "5_LA_Amount": {
+        "headerRowOneIndexed": 8,
+        "rows": {
+          "Liverpool": {
+            "rowOneIndexed": 53,
+            "AllTotal": 17264,
+            "£200": 11376,
+            "£300": 5885
+          },
+          "Sefton": {
+            "rowOneIndexed": 55,
+            "AllTotal": 8365,
+            "£200": 5058,
+            "£300": 3304
+          }
+        }
+      },
+      "8_LA_(Ben)_": {
+        "headerRowOneIndexed": 7,
+        "rows": {
+          "Liverpool": {
+            "rowOneIndexed": 52,
+            "Total beneficiaries": 19196,
+            "% pensioner population aged 66 and over": 26.4
+          },
+          "Sefton": {
+            "rowOneIndexed": 54,
+            "Total beneficiaries": 9211,
+            "% pensioner population aged 66 and over": 14.4
+          }
+        }
+      }
+    },
+    "2025-26": {
+      "2_Local_Authority": {
+        "headerRowOneIndexed": 8,
+        "rows": {
+          "Liverpool": {
+            "rowOneIndexed": 53,
+            "Total recipients": 73285,
+            "£100": 23222,
+            "£150": 3826,
+            "£200": 33388,
+            "£300": 12839,
+            "Total beneficiaries": 75136
+          },
+          "Sefton": {
+            "rowOneIndexed": 55,
+            "Total recipients": 62714,
+            "£100": 22871,
+            "£150": 5739,
+            "£200": 22965,
+            "£300": 11139,
+            "Total beneficiaries": 63512
+          }
+        }
+      }
+    }
+  }
+}

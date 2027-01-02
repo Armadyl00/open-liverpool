@@ -1,18 +1,18 @@
 {
   "changes": {
     "liverpool": {
-      "hpi": {
+      "winterFuel": {
         "added": [
           "city"
         ],
-        "sha256": "580399e0dadac6b7e18481a2f3659f4817c1ca11196f638ffc46b49ea941cce5"
+        "sha256": "78a013332b282145d679368031e361f12208b19895f1e30735911bd1d048b422"
       }
     }
   },
-  "sha256": "68765a630207946467a8e506f2e860d1cab35bafefbcc3f743e6a7e5585d82a5",
-  "source": "https://publicdata.landregistry.gov.uk/market-trend-data/house-price-index-data/Indices-2026-10.csv",
+  "sha256": "d9ac5f8fa1dd9f392546477076375c394ecf7ec668ce0942be467d82180e4b0a",
+  "source": "https://www.gov.uk/government/collections/winter-fuel-payment-statistics; all three exact DWP workbook source hashes and published LA rows are recorded in tests/winter-fuel-source-audit.json.",
   "tests": [
-    "tests/test_hpi_benchmark.py::test_hpi_annual_publication_matches_independent_monthly_source"
+    "tests/test_winter_fuel.py::test_winter_fuel_source"
   ],
-  "vintage": "UK HPI October 2026, published 16 December 2026; 166 actual monthly index values for each borough, 2013\u2013October 2026; January 2023 = 100. Annual arithmetic means of the non-seasonally adjusted, mix-adjusted official index. Existing transaction medians unchanged."
+  "vintage": "Winter 2023/24, 2024/25 and 2025/26; latest publication 15 September 2026."
 }

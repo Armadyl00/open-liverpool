@@ -289,6 +289,17 @@ def compare(base):
                 return optional_asset(read("hpi-benchmark", revision) if exists else None, "hpi")
 
             diff.update(differences(hpi_data(base), hpi_data(None)))
+
+        if not prefix:
+
+            def winter_fuel(revision, read=read):
+                path = "site/data/winter-fuel.js"
+                exists = (
+                    bool(subprocess.check_output(["git", "ls-tree", revision, "--", path])) if revision else Path(path).exists()
+                )
+                return {("winterFuel", "city"): read("winter-fuel", revision)} if exists else {}
+
+            diff.update(differences(winter_fuel(base), winter_fuel(None)))
         if diff:
             changes[prefix.rstrip("/") or "liverpool"] = diff
     return changes
