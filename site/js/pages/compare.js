@@ -209,7 +209,7 @@ function compare(codes, params) {
   }<div class="show"><label for="show" class="hide">Figure to compare</label> <select id="show">${compared.map(option).join("")}</select>
     <div class="property-type"${key === "price" ? "" : " hidden"}><label for="property-type">Property type</label><select id="property-type">${typeOptions}</select></div></div>
     <div class="pair charts" aria-live="polite"></div>
-    <section><h2>How they differ</h2><div class="comparison-differences">${differences(pair, colours, propertyType)}</div>
+    <section><h2>How they differ</h2><p class="cap">Biggest differences first, relative to the variation across small areas in ${pair[0].a.at === pair[1].a.at ? pair[0].a.at.name : "Liverpool and Sefton"}. This is not statistical significance.</p><div class="comparison-differences">${differences(pair, colours, propertyType)}</div>
       <p class="cap">Census 2021, except life expectancy (2019 to 2023), fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (reporting year ${WHEN.electricityYear}) and gas (${WHEN.gasPeriod}).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
@@ -383,6 +383,18 @@ const streetLabel = ({ a, street, code, areaOnly }, pair) =>
         ? `${street}, ${areaName(a)}`
         : `${street} area`;
 
+// A descriptive gap relative to the population standard deviation of valid small-area figures.
+// A missing value or no usable variation cannot be ranked; the row can still show its figures.
+function comparisonGapSize(compared, reference) {
+  if (!compared.every(Number.isFinite)) return -1;
+  const values = reference.filter(Number.isFinite);
+  if (values.length < 2) return -1;
+  const middle = sum(values) / values.length;
+  const spread = Math.sqrt(sum(values.map((v) => (v - middle) ** 2)) / values.length);
+  const gap = Number.isFinite(spread) && spread > 0 ? Math.abs(compared[0] - compared[1]) / spread : -1;
+  return Number.isFinite(gap) ? gap : -1;
+}
+
 // The table of figures for both streets, biggest difference first, each with the gap in words.
 function differences(pair, colours, propertyType = "all") {
   const name = (k) => `<b style="color:${colours[k]}">${esc(streetLabel(pair[k], pair))}</b>`;
@@ -507,20 +519,20 @@ function differences(pair, colours, propertyType = "all") {
     return `<tr>${heading}<td>${v.map((x, k) => bar((x / top) * 84, colours[k], show(key, x))).join("")}</td>
       <td>${said ? `${said} ${name(gap > 0 ? 0 : 1)}` : equal}</td></tr>`;
   };
-  // Gaps are in different units, so each is measured against how much that figure varies across the city.
+  // Gaps in different units use the same area reference from either route and either side order.
+  // Pool both boroughs for cross-borough pairs, counting each valid small area once.
+  const areas = EVERYWHERE.filter((place) => pair.some((s) => s.a.at === place)).flatMap((place) => place.core.areas);
   const size = ([key]) => {
     const typed = key === "price" && propertyType !== "all";
     const compared = pair.map((s) => (typed ? areaPriceSample(s.a, propertyType)[0] : figureOf(s, key)));
-    if (compared.includes(null)) return -Infinity;
-    const values = core.areas.map((a) => (typed ? areaPriceSample(a, propertyType)[0] : get(a, key))).filter((v) => v !== null);
-    const middle = sum(values) / values.length;
-    const spread = Math.sqrt(sum(values.map((v) => (v - middle) ** 2)) / values.length);
-    return typed && !spread ? 0 : Math.abs(compared[0] - compared[1]) / spread;
+    const reference = areas.map((a) => (typed ? areaPriceSample(a, propertyType)[0] : get(a, key)));
+    return comparisonGapSize(compared, reference);
   };
   const rows = Object.entries(ROWS)
     .filter(([key]) => comparedFor(pair).includes(key))
-    .sort((a, b) => size(b) - size(a));
-  return `<table class="diff"><tbody>${rows.map(row).join("")}</tbody></table>`;
+    .map((entry) => ({ entry, size: size(entry) }))
+    .sort((a, b) => b.size - a.size);
+  return `<table class="diff"><tbody>${rows.map(({ entry }) => row(entry)).join("")}</tbody></table>`;
 }
 
 function compareCensus(params) {
