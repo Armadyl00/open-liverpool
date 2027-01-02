@@ -178,7 +178,7 @@ th { font-weight: 600; }
 .grid th, .grid td { padding: 7px 14px 7px 0; }
 .grid thead th { font-size: 0.91rem; border: 0; }
 .grid tbody th { font-weight: 400; }
-.grid tbody th small { display: block; }
+.grid tbody th small, .grid tbody td > .figure-note { display: block; }
 .lha-rent-evidence .grid { width: 100%; max-width: 680px; table-layout: fixed; }
 .lha-rent-evidence .grid :is(th, td) { overflow-wrap: anywhere; vertical-align: top; }
 .lha-rent-evidence .grid small { display: block; color: var(--mute); }
