@@ -62,7 +62,7 @@ function sources() {
     <p>Average bills are published for Merseyside and North Wales together, for ${kwh(facts.city.electricityBill[2])} of standard electricity (not Economy 7) and ${kwh(facts.city.gasBill[2])} of gas. They include VAT and standing charges. Provisional estimates can be revised. We don’t work out a bill for each area, as that would be a guess.</p>
     </details>
     <details class="more"><summary>Unemployment benefits</summary>
-    <p>The Claimant Count is the number of people on Universal Credit who have to look for work, or on Jobseeker’s Allowance. Some of them have low-paid jobs, and many people without work claim nothing or get other benefits, so it isn’t the unemployment rate. Counts are rounded to the nearest 5 and are published for wards and boroughs, not small areas. The share is of residents aged 16 to 64, using official population estimates. We show the same month each year from 2019, by when Universal Credit had replaced Jobseeker’s Allowance for most new claims.</p>
+    <p>The Claimant Count is the number of people on Universal Credit who have to look for work, or on Jobseeker’s Allowance. Some of them have low-paid jobs, and many people without work claim nothing or get other benefits, so it isn’t the unemployment rate. Counts are rounded to the nearest 5 and are published for wards and boroughs, not small areas. Nomis publishes the total Claimant Count, including claimants aged 65 or over, divided by the resident population aged 16–64; this is not the percentage of that age group who claim. We show the same month each year from 2019, by when Universal Credit had replaced Jobseeker’s Allowance for most new claims. From May 2024, DWP raised the Universal Credit administrative earnings threshold for full work search requirements, increasing the count independently of changes in employment. The latest month is provisional and can be revised. ${link("https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/employmentandemployeetypes/methodologies/claimantcountqmi", "ONS Claimant Count methodology")}.</p>
     </details>
     <details class="more"><summary>Council tax</summary>
     <p>We estimate the average before discounts by weighting each band’s full bill by its published count of homes. The VOA rounds counts independently to tens. We exclude suppressed counts. Bills use what homes were worth in 1991. Many households pay less through discounts or support, and homes that sell may not be typical of all homes.${borough.parishes ? ` ${borough.parishes}` : ""}</p>
@@ -217,6 +217,8 @@ function sources() {
     <p class="cap">The Post Office distance column in both CSVs is for non-commercial use only.</p>
     <p><button class="btn csv">Download all ${core.areas.length} ${borough.name} areas (CSV)</button> <button class="btn csv-wards">Download all ${core.wards.length} ${borough.name} wards (CSV)</button></p>
     <p><button class="btn csv-metadata">Download the CSV data dictionary (JSON)</button></p>
+    <p><button class="btn csv-claim-history">Download ${borough.name} Claimant Count history (CSV)</button></p>
+    <p class="cap">Borough counts for all claimant ages and rates per 100 residents aged 16–64, in the same month each year. Blank historical counts are unavailable. Latest month provisional; source and licence included.</p>
     <p class="cap">Column definitions, units, periods, sources and reuse terms for both CSVs.</p>
     <p class="cap">The area CSV includes household counts from the 27 March 2011 Census (ONS KS404EW for cars and KS402EW for tenure). Blank 2011 cells mark split boundaries.</p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
@@ -235,6 +237,9 @@ function sources() {
   const suffix = borough.path && `-${borough.path.slice(0, -1)}`;
   $(".csv").addEventListener("click", () => download(core.areas, COLUMNS, `open-liverpool${suffix}.csv`));
   $(".csv-wards").addEventListener("click", () => download(core.wards, WARD_COLUMNS, `open-liverpool${suffix}-wards.csv`));
+  $(".csv-claim-history").addEventListener("click", () =>
+    download(facts.city.claimYears, CLAIM_HISTORY_COLUMNS, `open-liverpool${suffix}-claimant-history.csv`),
+  );
   $(".csv-metadata").addEventListener("click", () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(csvMetadata(suffix), null, 2)], { type: "application/json" }));
     save(url, `open-liverpool${suffix}-data-dictionary.json`);
@@ -383,6 +388,16 @@ const WARD_COLUMNS = {
   [`unemployment_claimants_${WHEN.claimsColumns}`]: (w) => w.x.claimants,
   [`unemployment_claimants_pct_of_16_64_${WHEN.claimsColumns}`]: (w) => w.x.claims,
   registered_betting_shop_addresses: (w) => w.x.bets,
+};
+// Separate from the area and ward CSVs: this is a borough-level historical series.
+const CLAIM_HISTORY_COLUMNS = {
+  borough: () => borough.name,
+  reference_period: ([year]) => `${WHEN.claims.split(" ")[0]} ${year}`,
+  claimant_count_all_ages: ([, , count]) => count,
+  claimants_per_100_residents_aged_16_64: ([, rate]) => rate,
+  period_status: ([year]) => (String(year) === WHEN.claims.split(" ").at(-1) ? "Provisional" : ""),
+  source: () => "Office for National Statistics, Claimant Count (Nomis NM_162_1): https://www.nomisweb.co.uk/datasets/ucjsa",
+  licence: () => "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
 };
 function download(places, columns, file) {
   const cell = (v) => (/[", ]/.test(v) ? `"${v.replace(/"/g, '""')}"` : (v ?? ""));

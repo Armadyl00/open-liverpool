@@ -218,10 +218,10 @@ const stopTable = ({ stopResults, stopCount }) =>
   );
 const claimTable = ({ claims, claimants }) =>
   grid(
-    ["", "Share of people aged 16 to 64"],
+    ["", "Claimants per 100 residents aged 16–64"],
     [
       [`Here <small>${number(claimants)} people</small>`, claims, BLUE],
-      [borough.name, facts.city.claims, GREY],
+      [`${borough.name} <small>${number(facts.city.claimants)} people</small>`, facts.city.claims, GREY],
       ["England", facts.city.claimsEngland, GREY],
     ].map(([name, v, fill]) => [
       name,
