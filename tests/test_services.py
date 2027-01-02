@@ -163,6 +163,8 @@ def test_an_area_and_a_ward(visit, kind):
     a, x = core["areas"][40], facts["areas"][40]
     page = visit(f"#/sefton/area/{a['c']}?show={kind}")
     expect(page.locator(".detail h2")).to_have_text(f"Typically {said(x[kind])} to the nearest {WORDS[kind]}")
+    expect(page.locator(".detail")).to_contain_text("each postcode’s nearest")
+    expect(page.locator(".detail .grid thead th").last).to_have_text("Median to this site")
     expect(page.locator(".detail .grid tbody tr")).to_have_count(3)
     page = visit(f"#/sefton/ward/{core['wards'][a['w']]['c']}?show={kind}")
     expect(page.locator(".sentence")).to_contain_text(said(facts["wards"][a["w"]][kind]))

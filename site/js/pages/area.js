@@ -322,6 +322,8 @@ function marketsFrom({ code, near: { market: near } }) {
     ${marketTable([...near.slice(0, 5), ...near.slice(5).filter((s) => s === discount)], spaced(code))}`;
 }
 
+const nearestNote = '<p class="cap">The median above uses each postcode’s nearest site, which can differ between postcodes.</p>';
+
 const serviceDetail =
   (kind) =>
   ({ x }, { postcode }) => {
@@ -332,8 +334,8 @@ const serviceDetail =
         ? `${distance(first[1])} from ${spaced(postcode.code)} to ${serviceName(kind, first[0])}`
         : `Typically ${distance(x[kind])} to the nearest ${SERVICE_WORDS[kind][1]}`
     }</h2>
-    ${near ? "" : hereAndCity(kind, x[kind])}
-    ${near ? serviceTable(kind, near.slice(0, 3), spaced(postcode.code)) : serviceTable(kind, x.near[kind], "Typical distance")}
+    ${near ? "" : hereAndCity(kind, x[kind]) + nearestNote}
+    ${near ? serviceTable(kind, near.slice(0, 3), spaced(postcode.code)) : serviceTable(kind, x.near[kind], "Median to this site")}
     <p class="cap">These are straight lines from the middle of each postcode, so the walk will be longer. ${MEASURES[kind].explain}</p>`;
   };
 
@@ -493,7 +495,8 @@ const DETAILS = {
       ? marketsFrom(postcode)
       : `<h2>Typically ${distance(x.market)} to the nearest supermarket</h2>
       ${hereAndCity("market", x.market)}
-      ${marketTable(x.markets, "Typical distance")}
+      ${nearestNote}
+      ${marketTable(x.markets, "Median to this site")}
       <p class="cap">The nearest Aldi or Lidl is typically ${distance(x.discount)} away. Across ${borough.name} it is ${distance(facts.city.discount)}.</p>`
   }
     <p class="cap">${MEASURES.market.explain} Independent shops and smaller branches aren’t included.</p>`,
