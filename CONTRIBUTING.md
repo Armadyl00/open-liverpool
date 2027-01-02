@@ -31,7 +31,7 @@ CI runs browser-independent checks once and splits browser tests across Chromium
 
 ### Reviewing generated figures
 
-For changes to either borough’s core, facts or food directory/location data, run
+For changes to either borough’s core, facts, food directory/location data, street sale figures, search mappings, GP appointment or neighbourhood indicator data, run
 `python tests/snapshot.py origin/main --report`. Review the affected metrics and
 geographical codes against the source. The digest covers both old and new values.
 Investigate unexpected differences before recording the reviewed report as
@@ -43,10 +43,19 @@ values from the source so these tests can run without private downloads.
 Run `python tests/snapshot.py origin/main` to check the evidence. The required
 static job repeats this against the merge commit’s first parent. A changed
 value, missing field or skipped evidence test fails the check. Recheck against
-current main after integrating other data changes. This check covers core, facts and the food directory, locations and street food counts. It does not establish the validity of the source or replace a rebuild.
+current main after integrating other data changes. This check covers core, facts,
+the food directory, locations, street food counts and street sales (matched
+transactions, median price, standard-sale count and flat/address flags). Street
+sale records are tied to the row, name and area codes they describe. The GP appointment
+asset is bound by its exact bytes, and neighbourhood indicators by area code,
+school URN and borough-level fields. It does not
+establish the validity of the source or replace a rebuild.
 
-Area and ward positions are foreign keys. Keep their order stable. If a rebuild
-changes positions, the report also compares the resolved ward of each area,
-postcode destinations and street area indices by geographical code. Review
-any changed destinations and include evidence tests for all other dependent
-assets, including services and flood risk, before approving position changes.
+Area, ward and postcode positions are foreign keys. Keep their order stable.
+The report always compares the resolved ward of each area, postcode destinations
+and street area indices by geographical code, even if the core order is unchanged.
+It also compares the postcode sequence used by the points and flood-risk assets.
+A postcode can legitimately have a ward different from the area's default ward;
+this exact override is preserved, not inferred from an area summary. Review
+changed destinations against the source, and include evidence for all dependent
+assets before approving position changes.

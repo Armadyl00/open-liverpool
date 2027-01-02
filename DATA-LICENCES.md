@@ -44,7 +44,7 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **Fire statistics incident level datasets, outdoor fires** (Ministry of Housing, Communities and Local Government). © Crown copyright 2026. Open Government Licence v3.0.
 
-**Patients Registered at a GP Practice, December 2026** and **General Practice Workforce, 30 November 2026**. Copyright © 2026 NHS England. Contains information from NHS England, licenced under the current version of the Open Government Licence.
+**Patients Registered at a GP Practice, December 2026**, **General Practice Workforce, 30 November 2026** and **[Appointments in General Practice, October 2026](https://digital.nhs.uk/data-and-information/publications/statistical/appointments-in-general-practice/october-2026)**. Copyright © 2026 NHS England. Contains information from NHS England, licenced under the current version of the Open Government Licence.
 
 **Event Duration Monitoring, storm overflows annual return 2025** (Environment Agency, from United Utilities' figures). © Environment Agency copyright and/or database right 2026. Open Government Licence v3.0.
 

@@ -1367,7 +1367,7 @@ def gps(city):
         [[x, y]] = city.to_map(np.array([grid[r["postcode"].replace(" ", "")]], float))
         out.append({
             "n": gp_name(r["code"], r["name"]), "p": r["postcode"], "patients": patients, "gps": note or round(posts, 1),
-            "each": None if note else round(patients / posts), "i": place[0], "x": round(x), "y": round(y),
+            "each": None if note else round(patients / posts), "i": place[0], "x": round(x), "y": round(y), "ods": r["code"],
         })  # fmt: skip
     each = lambda practices: round(sum(p for p, _ in practices) / sum(g for _, g in practices))
     city.out["gps"] = sorted(out, key=lambda s: s["n"].removeprefix("The "))
