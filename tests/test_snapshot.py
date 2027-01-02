@@ -222,6 +222,21 @@ def test_compare_checks_search_only_changes_in_both_boroughs(tmp_path, monkeypat
     changed = compare("HEAD")
     assert changed["liverpool"]["deprivationDomains"]["sha256"] != report["liverpool"]["deprivationDomains"]["sha256"]
     (tmp_path / "site/data/deprivation-domains.js").unlink()
+
+    # Shared EPC must be checked once, including values for Sefton and source metadata.
+    epc = {"areas": {"A": [71, 6303]}, "boroughs": {"Liverpool": [71, 6303], "Sefton": [69, 5311]}, "source": {"year": 2026}}
+    write("", "epc", epc)
+    report = compare("HEAD")
+    assert set(report) == {"liverpool"} and set(report["liverpool"]) == {"epc"}
+    assert report["liverpool"]["epc"]["added"] == ["city"]
+    epc["boroughs"]["Sefton"][1] = 5312
+    write("", "epc", epc)
+    changed = compare("HEAD")
+    assert changed["liverpool"]["epc"]["sha256"] != report["liverpool"]["epc"]["sha256"]
+    epc["source"]["year"] = 2027
+    write("", "epc", epc)
+    assert compare("HEAD")["liverpool"]["epc"]["sha256"] != changed["liverpool"]["epc"]["sha256"]
+    (tmp_path / "site/data/epc.js").unlink()
     assert compare("HEAD") == {}
     # No core change; Liverpool changes an area, Sefton changes just the ward override.
     write("", "search", {"postcodes": "P:1 Q:1:1", "streets": search["streets"]})

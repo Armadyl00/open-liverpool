@@ -1,27 +1,18 @@
 {
   "changes": {
     "liverpool": {
-      "bus.asset": {
+      "epc": {
         "added": [
-          "bus-postcodes",
-          "bus-summary"
+          "city"
         ],
-        "sha256": "50950d32d827f8b644252599250a05693dccc072579ec9d5c7bdfca3a5ec0de6"
-      }
-    },
-    "sefton": {
-      "bus.asset": {
-        "added": [
-          "sefton/bus-postcodes"
-        ],
-        "sha256": "d22cd5f870dd7844597e31740b543e48d4d06f61451700c01833d70cf7fd73d1"
+        "sha256": "826b5fc7aee6ebebbf5558d4da2753ab877faff3aa48d4395ac3bf7f9a72b3b3"
       }
     }
   },
-  "sha256": "252b4262b65f7f936e2c1f2ccabe423a737096fc0cf6e175a7ef1a03d8218e5c",
-  "source": "https://data.bus-data.dft.gov.uk/timetable/download/gtfs-file/north_west/; NaPTAN, Code-Point Open and ONS coordinate source receipts in bus-summary.js",
+  "sha256": "dfa1a871b0bccee6e8ce041b9cff5a5d5f9cc33afbb9f8833a2b053e597eb61a",
+  "source": "MHCLG annual energy performance of new and existing dwellings, LT1 median EPC and LT2 percentage rated C or above; direct independent OpenDocument XML read validated exact 493 LSOA and 3 regional totals.",
   "tests": [
-    "tests/test_bus_access.py::test_bus_source_snapshot"
+    "tests/test_epc.py::test_epc_source_receipt"
   ],
-  "vintage": "BODS 20270101_045843; selected civil dates 2027-01-05, 2027-01-09, 2027-01-10"
+  "vintage": "29 October 2026 annual release, valid EPCs lodged April 2016\u2013March 2026. Official LSOA and authority figures only; no invented ward or street-level medians. Existing indicators and all data unchanged."
 }

@@ -378,6 +378,40 @@ function affordabilitySection(place, msoa = null) {
   return section;
 }
 
+// The published annual EPC statistics describe assessed dwellings, not individual streets or wards.
+const epcBand = (score) =>
+  score >= 92 ? "A" : score >= 81 ? "B" : score >= 69 ? "C" : score >= 55 ? "D" : score >= 39 ? "E" : score >= 21 ? "F" : "G";
+function epcSection(place, area = null) {
+  const section = document.createElement("section");
+  section.className = "home-epc";
+  const heading = "<h2>Home energy efficiency (EPC)</h2>";
+  const sourceLink = `<a href="${sectionUrl("sources", "", place)}">Source: Ministry of Housing, Communities and Local Government</a>.`;
+  section.innerHTML = heading + '<p class="cap">Loading figures…</p>';
+  OL.load("epc").then(
+    (data) => {
+      if (!section.isConnected) return;
+      const row = (name, values) =>
+        values
+          ? [esc(name), `${number(values[0])} (band ${epcBand(values[0])})`, `${(values[1] / 100).toFixed(2)}%`]
+          : [esc(name), "Not available", "Not available"];
+      section.innerHTML =
+        heading +
+        `<p class="cap">Dwellings with valid EPCs only · ${esc(data.source.period)}</p>${grid(
+          ["Geography", "Median EPC", "Rated C or better"],
+          [
+            ...(area ? [row(areaName(area), data.areas[area.c])] : []),
+            row(place.name, data.boroughs[place.name]),
+            row("England", data.boroughs.England),
+          ],
+        )}<p class="src">${sourceLink}</p>`;
+    },
+    () => {
+      if (section.isConnected) section.innerHTML = heading + `<p>Figures unavailable. ${sourceLink}</p>`;
+    },
+  );
+  return section;
+}
+
 // Two plain sentences: the age group that stands out most, and what homes sell for.
 function summary(place) {
   const here = place.w === undefined ? "in this ward" : "in this area";
