@@ -138,6 +138,7 @@ function compare(codes, params) {
       value: s?.code ? spaced(s.code) : s && !s.areaOnly ? s.street : "",
       pick: (r) => {
         if (!sides[k].isConnected) return;
+        if (r.ward) return go(sectionUrl("census", new URLSearchParams({ [k ? "right" : "left"]: r.ward.c })));
         const notes = pair.map((side) => side?.known ?? null);
         notes[k] = r.code ? r : null;
         go(

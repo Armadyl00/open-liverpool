@@ -318,6 +318,11 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     const found = find(text);
     results = (found.list || []).filter((r) => wards || r.a);
     needsChoice = !!(found.close || found.partial || found.unfinished);
+    if (!wards && !results.length && found.list) {
+      results = found.list.filter((r) => r.ward).map((r) => ({ ...r, sub: `Compare ward · ${r.at.name}` }));
+      // Switching comparison tools requires an explicit selection.
+      needsChoice = !!results.length || needsChoice;
+    }
     list.classList.toggle("unfinished", !!found.unfinished);
     list.classList.toggle("partial", !!found.partial);
     list.classList.toggle("guess", !!found.close);
