@@ -129,7 +129,7 @@ function go(url, state = null) {
 // The part of the address that names the page: the path, or what follows the # when there is only one page.
 function address() {
   if (!ROOT || location.hash.startsWith("#/")) return location.hash.replace(/^#\/?/, "");
-  return location.pathname.slice(ROOT.length) + location.search;
+  return location.pathname.replace(/\/index\.html$/, "/").slice(ROOT.length) + location.search;
 }
 // Pages used to live after the # on the web too. Swap such a link for the page's own address.
 function modernise(page, codes, query) {

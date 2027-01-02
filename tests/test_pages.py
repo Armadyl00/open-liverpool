@@ -505,6 +505,7 @@ PAIR = f"{BRAMPTON['c']},{OTHER['c']}"
         ("#/ward/toxteth", "ward/toxteth/"),
         ("#/place/everton", "place/everton/"),
         ("#/sefton/", "sefton/"),
+        ("index.html#/sefton/?show=price", "sefton/?show=price"),
         ("#/sefton/?show=price", "sefton/?show=price"),
         ("#/sefton/sources", "sefton/sources/"),
         ("#/sefton/food", "sefton/food/"),
@@ -586,9 +587,21 @@ def hosted(web_dir, tmp_path):
     s.shutdown()
 
 
+def test_explicit_index_files_open_the_borough_map(hosted, web, page):
+    for base in (hosted, web):
+        for path, name in (("", "Liverpool"), ("sefton/", "Sefton")):
+            url = base + path + "index.html"
+            assert page.goto(url).status == 200
+            current = page.locator(".boroughs [aria-current]")
+            expect(current).to_have_text(name)
+            page.goto(url + "?show=price")
+            expect(page.get_by_role("button", name="Typical home price", pressed=True)).to_be_visible()
+            expect(current).to_have_text(name)
+
+
 def test_a_wrong_address_gets_our_own_page(hosted, browser):
     page = browser.new_page()
-    for path in ("nonsense", "area/no-such-street/", "sefton/ward/nowhere/deeper/"):
+    for path in ("nonsense", "nonsense/index.html", "area/no-such-street/", "sefton/ward/nowhere/deeper/"):
         assert page.goto(hosted + path).status == 404
         expect(page.locator("nav a")).to_have_count(2)
         expect(page.locator("h1")).to_have_text("We can’t find that page")
