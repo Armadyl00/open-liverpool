@@ -13,11 +13,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from notices import licences
+from periods import for_site
 from places import PLACES
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 OUT = ROOT / "dist" / "web"
+SALES_PERIOD = for_site()["sales"]
 URL = os.environ.get("SITE_URL", "").strip()
 if URL:
     parts = urlsplit(URL)
@@ -73,9 +75,19 @@ def summary_of(told):
     return "".join(f"<p>{escape(line)}</p>" for line in told["say"]) + f'<p class="cap">{told["dates"]}</p>'
 
 
-def figures(place, extra):
+def area_sale_sample(sold):
+    price, count = sold[:2]
+    if not count:
+        return "No standard sales"
+    return f"{pounds(price)} from {count:,} standard {'sale' if count == 1 else 'sales'}"
+
+
+def figures(place, extra, *, area=False):
+    sold = place["sold"]
     rows = [
-        ("Typical sold price", place["sold"][0] and pounds(place["sold"][0])),
+        (f"Typical sold price (median), {SALES_PERIOD}", area_sale_sample(sold))
+        if area
+        else ("Typical sold price", sold[0] and pounds(sold[0])),
         ("Buy-to-let, company sales and repossessions", extra["btl"] is not None and f"{extra['btl']}%"),
         ("Homes owned by the people living there", f"{whole(place['v'][5])}%"),
         ("Homes rented privately", f"{whole(place['v'][3])}%"),
@@ -87,7 +99,7 @@ def figures(place, extra):
 def area_figures(area, extra, core, facts, name):
     """An area's figures beside the same figures for its borough."""
     here, there = (
-        dict(figures(p, x)) for p, x in ((area, extra), ({"v": core["city"], "sold": core["citySold"]}, facts["city"]))
+        dict(figures(p, x, area=True)) for p, x in ((area, extra), ({"v": core["city"], "sold": core["citySold"]}, facts["city"]))
     )
     for found, place, more in ((here, area["v"], extra), (there, core["city"], facts["city"])):
         found["Homes rented from the council or a housing association"] = f"{whole(place[4])}%"
@@ -98,7 +110,7 @@ def area_figures(area, extra, core, facts, name):
     return [("Figure", "This area", name)] + [(label, value, there[label]) for label, value in here.items()]
 
 
-def prices_by_type(sold, city_sold, borough):
+def prices_by_type(sold, city_sold, borough, scope="This ward"):
     def value(sale):
         price, count = sale
         return f"{pounds(price)} ({count:,} {'sale' if count == 1 else 'sales'})" if count else "No sales"
@@ -109,7 +121,7 @@ def prices_by_type(sold, city_sold, borough):
     )
     return (
         "<section><h2>Median sold prices by property type</h2><table><thead><tr>"
-        f'<th scope="col">Property type</th><th scope="col">This ward</th><th scope="col">{escape(borough)}</th>'
+        f'<th scope="col">Property type</th><th scope="col">{scope}</th><th scope="col">{escape(borough)}</th>'
         f"</tr></thead><tbody>{rows}</tbody></table></section>"
     )
 
@@ -211,17 +223,21 @@ def borough(place):
     sentence = lambda rows: ", ".join(f"{name[0].lower()}{name[1:]} {value}" for name, value in rows[:3])
     for i, area in enumerate(areas):
         ward = wards[area["w"]]
-        rows = figures(area, facts["areas"][i])
+        rows = figures(area, facts["areas"][i], area=True)
+        sample = rows[0][1]
+        price = f"Median sold price {sample}" if area["sold"][1] else sample
         near = [link("area", a) for a in areas if a["w"] == area["w"] and a is not area]
         page(
             f"{place.path}area/{slug(area['n'])}/",
             f"{area['n']}, {place.name} {area['pc']} | Open Liverpool",
-            f"Public records for the streets around {area['n']} in {ward['n']}: {sentence(rows)}.",
+            f"{area['n']} and the surrounding area in {ward['n']}, {place.name}. "
+            f"{price} ({SALES_PERIOD}). Other figures include {sentence(rows[1:3])}.",
             body(
                 area["n"],
                 f"{link('ward', ward)}, {place.name}, {area['pc']}. Figures cover the surrounding area. {about['dates']}",
                 area_figures(area, facts["areas"][i], core, facts, place.name),
                 [("Streets in this area", [escape(s) for s in streets[i]]), (f"More of {escape(ward['n'])}", near)],
+                detail=prices_by_type(area["sold"], core["citySold"], place.name, "This area"),
             ),
         )
     for i, ward in enumerate(wards):
