@@ -803,3 +803,17 @@ dialog .actions { margin-top: 16px; }
 .deprivation-domains .grid th:first-child { width: 54%; }
 .deprivation-domains .grid td, .deprivation-domains .grid th { overflow-wrap: anywhere; vertical-align: top; }
 .deprivation-domains .grid small { color: var(--mute); }
+
+/* GP appointment comparisons on local pages keep one accessible table, stacked at phone widths. */
+.gp-mobile-label { display: none; }
+@media (max-width: 759px) {
+  .gp-local-table, .gp-local-table tbody { display: block; width: 100%; }
+  .gp-local-table { position: relative; }
+  .gp-local-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .gp-local-table tbody tr { display: block; padding: 4px 0; }
+  .gp-local-table tbody th { display: block; padding: 6px 0; font-weight: 700; overflow-wrap: anywhere; }
+  .gp-local-table tbody td { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 8px; padding: 3px 0; border: 0; }
+  .gp-mobile-label { display: block; overflow-wrap: anywhere; }
+  .gp-reading { text-align: right; overflow-wrap: anywhere; }
+  .gp-reading small { display: block; color: var(--mute); }
+}

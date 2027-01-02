@@ -31,14 +31,32 @@ def test_local_indicators(visit, width):
     page = visit(width=width)
     look_up(page, "Penny Lane")
     page.get_by_role("tab", name="Homes", exact=True).first.click()
-    expect(page.locator(".indicators")).to_contain_text("£922")
-    expect(page.locator(".indicators")).to_contain_text("£846")
+    rent = page.locator(".indicators .local-stats")
+    expect(rent.locator("dt")).to_have_text(
+        ["Average monthly rent", "1 bedroom", "2 bedrooms", "3 bedrooms", "4 bedrooms or more"]
+    )
+    expect(rent.locator("dd")).to_have_text(["£922", "£692", "£846", "£975", "£1,307"])
     expect(page.locator(".housing-affordability")).to_have_count(1)
     expect(page.locator(".housing-affordability")).to_contain_text("4.73")
     expect(page.locator(".lha-rates")).to_have_count(1)
     page.get_by_role("tab", name="Local", exact=True).first.click()
     expect(page.locator(".indicators")).to_contain_text("14.3 µg/m³")
     expect(page.locator(".indicators .local-stats").first.locator("dt")).to_have_text(["Weekday", "Saturday", "Sunday"])
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.parametrize("width", [320, 390, 1366])
+def test_sefton_rents_are_separate_monthly_figures(visit, width):
+    code = data("sefton/core")["areas"][0]["c"]
+    page = visit(f"#/sefton/area/{code}", width=width)
+    page.get_by_role("tab", name="Homes", exact=True).first.click()
+    rent = page.locator(".indicators .local-stats")
+    expect(page.locator(".indicators h2")).to_have_text("Private rents in Sefton")
+    expect(rent.locator("dt")).to_have_text(
+        ["Average monthly rent", "1 bedroom", "2 bedrooms", "3 bedrooms", "4 bedrooms or more"]
+    )
+    expect(rent.locator("dd")).to_have_text(["£944", "£626", "£819", "£1,001", "£1,422"])
+    expect(page.locator(".indicators .cap")).to_contain_text("November 2026. New and existing tenancies")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 

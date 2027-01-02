@@ -254,9 +254,36 @@ const gpTable = (list) =>
     ]),
   );
 // Separate historical activity from the current workforce table; load only when opened.
-function gpAppointments(list) {
+function gpAppointments(list, local = false) {
   if (!list.length || !list.some((s) => s.ods)) return "";
-  return '<details class="more gp-appointments"><summary>Recorded appointments (October 2026)</summary><div class="gp-appointment-data"></div></details>';
+  return `<details class="more gp-appointments${local ? " gp-local" : ""}"><summary>Recorded appointments (October 2026)</summary><div class="gp-appointment-data"></div></details>`;
+}
+
+// On local pages, keep the same table and its headers, but label each cell for the narrow stacked layout.
+function gpAppointmentTable(rows, local) {
+  const head = [
+    "GP surgery",
+    "Recorded appointments",
+    "Booked same day",
+    "Clinically urgent: same day",
+    "Non-urgent: within 7 days",
+    "Non-urgent: within 14 days",
+  ];
+  if (!local) return grid(head, rows);
+  const labels = ["Recorded appointments", "Booked same day", "Urgent: same day", ...head.slice(4)];
+  return `<table class="grid gp-local-table" role="table"><thead role="rowgroup"><tr role="row">${head
+    .map((name) => `<th scope="col" role="columnheader">${name}</th>`)
+    .join("")}</tr></thead><tbody role="rowgroup">${rows
+    .map(
+      ([name, ...values]) =>
+        `<tr role="row"><th scope="row" role="rowheader">${name}</th>${values
+          .map(
+            (value, i) =>
+              `<td role="cell"><span class="gp-mobile-label" aria-hidden="true">${labels[i]}</span><span class="gp-reading">${value}</span></td>`,
+          )
+          .join("")}</tr>`,
+    )
+    .join("")}</tbody></table>`;
 }
 
 function bindGpAppointments(into, list, place) {
@@ -273,27 +300,18 @@ function bindGpAppointments(into, list, place) {
       const total = (a) => a.reduce((n, count) => n + count, 0);
       const share = (part, all) =>
         all ? `${((100 * part) / all).toFixed(1)}% <small>(${number(part)} / ${number(all)})</small>` : "—";
-      box.innerHTML = `<p>October 2026 · time from booking to appointment, not live availability.</p><div class="wide" role="region" tabindex="0" aria-label="Recorded appointment statistics">${grid(
-        [
-          "GP surgery",
-          "Recorded appointments",
-          "Booked same day",
-          "Clinically urgent: same day",
-          "Non-urgent: within 7 days",
-          "Non-urgent: within 14 days",
-        ],
-        list.map((s) => {
-          const a = data.practices[s.ods];
-          return [
-            `${esc(s.n)} <small class="postcode">${esc(s.ods || "")}</small>`,
-            a ? number(total(a.all)) : "—",
-            a ? share(a.all[0], total(a.all)) : "—",
-            a ? share(a.urgent[0], total(a.urgent)) : "—",
-            a ? share(total(a.nonurgent.slice(0, 3)), total(a.nonurgent)) : "—",
-            a ? share(total(a.nonurgent.slice(0, 4)), total(a.nonurgent)) : "—",
-          ];
-        }),
-      )}</div><p class="src">NHS England, Appointments in General Practice, October 2026 · <a href="${sectionUrl("sources", undefined, place)}">Sources and limits</a></p>`;
+      const rows = list.map((s) => {
+        const a = data.practices[s.ods];
+        return [
+          `${esc(s.n)} <small class="postcode">${esc(s.ods || "")}</small>`,
+          a ? number(total(a.all)) : "—",
+          a ? share(a.all[0], total(a.all)) : "—",
+          a ? share(a.urgent[0], total(a.urgent)) : "—",
+          a ? share(total(a.nonurgent.slice(0, 3)), total(a.nonurgent)) : "—",
+          a ? share(total(a.nonurgent.slice(0, 4)), total(a.nonurgent)) : "—",
+        ];
+      });
+      box.innerHTML = `<p>October 2026 · time from booking to appointment, not live availability.</p><div class="wide" role="region" tabindex="0" aria-label="Recorded appointment statistics">${gpAppointmentTable(rows, details.classList.contains("gp-local"))}</div><p class="src">NHS England, Appointments in General Practice, October 2026 · <a href="${sectionUrl("sources", undefined, place)}">Sources and limits</a></p>`;
       loaded = true;
     } catch {
       box.textContent = "Recorded appointment data unavailable.";
