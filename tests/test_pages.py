@@ -4,6 +4,7 @@ import functools
 import http.server
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,41 @@ def web_dir(tmp_path_factory):
     env = {**os.environ, "SITE_URL": "https://example.org/liverpool"}
     subprocess.run([sys.executable, root / "pipeline/pages.py"], check=True, env=env)
     return root / "dist/web"
+
+
+def test_docker_pages_stage_matches_static_pages(web_dir, tmp_path):
+    # Reproduce the pages stage's actual COPY inventory, not the full pipeline directory.
+    # This deliberately handles only the simple local COPY syntax used by this Dockerfile.
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    pages = re.search(r"^FROM [^\n]+ AS pages\n(.*?)(?=^FROM |\Z)", dockerfile, re.M | re.S)
+    assert pages, "Dockerfile has no pages stage"
+    for line in pages[1].splitlines():
+        if not line.startswith("COPY "):
+            continue
+        *sources, target = shlex.split(line.removeprefix("COPY "))
+        assert sources and (len(sources) == 1 or target.endswith("/"))
+        assert all(not name.startswith(("/", "-")) and ".." not in name.split("/") for name in (*sources, target))
+        destination = tmp_path / target
+        for name in sources:
+            source = ROOT / name
+            if source.is_dir():
+                assert len(sources) == 1
+                shutil.copytree(source, destination, dirs_exist_ok=True)
+            else:
+                out = destination / source.name if target.endswith("/") or destination.is_dir() else destination
+                out.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, out)
+
+    # The pages image has no project Python packages installed. Ignore the host's PYTHONPATH
+    # and site-packages so a missing COPY cannot be masked by imports from the checkout.
+    env = {**os.environ, "SITE_URL": "https://example.org/liverpool"}
+    subprocess.run([sys.executable, "-E", "-S", "pipeline/pages.py"], cwd=tmp_path, env=env, check=True)
+    out = tmp_path / "dist/web"
+    expected = {p.relative_to(web_dir) for p in web_dir.rglob("*") if p.is_file()}
+    actual = {p.relative_to(out) for p in out.rglob("*") if p.is_file()}
+    assert actual == expected
+    for name in sorted(expected):
+        assert (out / name).read_bytes() == (web_dir / name).read_bytes(), name
 
 
 @pytest.fixture(scope="module")
