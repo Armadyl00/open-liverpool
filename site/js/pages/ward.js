@@ -20,6 +20,7 @@ function ward(code, params) {
   header("ward", w.n);
   main.innerHTML = `<div class="home ward"><div class="side"><h1 tabindex="-1">${esc(w.n)}</h1>
       <p class="mute">Council ward in ${borough.name}, about ${number(Math.round(w.v[0] / 100) * 100)} people in 2021${shared}</p><p class="lead">${summary(w)}</p>
+      <p class="save-action"><button type="button" class="save-place" aria-pressed="false">Save ward</button><span class="saved-status" role="status"></span></p>
       <div class="show"><label for="show">Colour the map by</label> <select id="show">${keys.map(option).join("")}</select>
         <div class="legend"></div></div></div>
       <div class="map" role="region" aria-label="Map of ${esc(w.n)}. The list below gives the same figures."></div></div>
@@ -30,6 +31,7 @@ function ward(code, params) {
       <p><a href="${sectionUrl("census", "left=" + w.c + "&right=" + borough.name)}">Compare ${esc(w.n)} with another ward or borough</a></p><div class="council"></div>
       <section><p class="cap">Health and more: the council’s <a href="${borough.profiles}">ward profiles</a>.</p></section></div>`;
 
+  savePlaceButton($(".save-place"), w, "ward");
   function openPart() {
     markTab(part);
     $(".charted").innerHTML = CHARTS_OF[part]?.(w) || "";

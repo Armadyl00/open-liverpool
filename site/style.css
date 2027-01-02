@@ -61,6 +61,20 @@ header .slot { width: 320px; }
 nav { margin-left: auto; display: flex; gap: 24px; font-size: 1rem; }
 nav a { padding: 8px 0; text-decoration: none; border-bottom: 2px solid transparent; }
 nav a:hover, nav a[aria-current] { border-color: var(--ink); }
+nav .saved-open { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 8px 0; }
+nav .saved-open:hover, nav .saved-open:focus-visible { border-color: var(--ink); }
+.save-action { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; }
+.save-place, .saved-remove { background: #fff; border: 1px solid var(--field); padding: 6px 10px; }
+.save-place[aria-pressed="true"] { background: var(--tint); border-color: var(--key); font-weight: 600; }
+.save-place[aria-pressed="true"]::after { content: " ✓"; }
+.saved-status { font-size: .9rem; color: var(--mute); }
+.saved-places { overflow: auto; width: min(480px, calc(100% - 24px)); }
+.saved-list { list-style: none; padding: 0; margin-top: 16px; }
+.saved-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.saved-list a { flex: 1; overflow-wrap: anywhere; }
+.saved-list input { width: 24px; height: 24px; flex: none; }
+.saved-message { margin-top: 10px; }
+.saved-places button:disabled, .save-place:disabled { opacity: .55; cursor: default; }
 footer { border-top: 1px solid var(--line); margin-top: 44px; font-size: 0.91rem; color: var(--mute); }
 footer .w { padding: 16px 0 22px; }
 
@@ -418,7 +432,7 @@ dialog .actions { margin-top: 16px; }
   header { flex-wrap: wrap; gap: 6px 18px; padding: 8px 16px 12px; }
   header .slot { order: 3; width: 100%; }
   header .slot:empty { display: none; }
-  nav { gap: 18px; }
+  nav { gap: 6px 12px; flex-wrap: wrap; max-width: 100%; }
   .logo { font-size: 1.03rem; }
   .logo svg { width: 29px; height: 35px; }
   .find input, .find button { padding-top: 10px; padding-bottom: 10px; }
