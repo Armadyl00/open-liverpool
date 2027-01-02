@@ -696,6 +696,8 @@ def test_sefton_broad_search_preserves_explicit_street_scope(visit):
     page.get_by_role("searchbox").fill("Northway")
     expect(page.locator(".food tbody tr:has(a[href$='/68045'])")).to_be_visible()
     page = visit("#/sefton/food?street=Northway", width=390)
-    ids = {int(a.get_attribute("href").rsplit("/", 1)[1]) for a in page.locator(".food tbody th a").all()}
+    links = page.locator(".food tbody th a")
+    expect(links).to_have_count(len(street_ids))
+    ids = {int(a.get_attribute("href").rsplit("/", 1)[1]) for a in links.all()}
     assert ids == street_ids
     expect(page.locator(".food tbody tr:has(a[href$='/68045'])")).to_have_count(0)
