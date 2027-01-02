@@ -240,10 +240,17 @@ def borough(place):
     others = [p for p in PLACES.values() if p is not place]
     up = "../" * place.path.count("/") or "./"
     beside = [f'<a href="{up}{p.path}">{p.name}</a>' for p in others]
+    tools = (
+        '<section><h2>Explore the data</h2><p class="actions">'
+        f'<a href="{up}compare/">Compare two streets</a>'
+        f'<a href="{up}census/">Compare wards and boroughs</a>'
+        f'<a href="./food/">Food hygiene ratings in {escape(place.name)}</a>'
+        "</p></section>"
+    )
     lists = [(f"Areas of {place.name}", front), ("Also on this site", beside)]
     covers = place.name if place.path else "Liverpool and Sefton"
     title = f"House prices, crime and food ratings in {covers} | Open Liverpool"  # the same as in front.js
-    page(place.path, title, summary, body("Look up a street in Liverpool or Sefton", escape(summary), [], lists))
+    page(place.path, title, summary, body("Look up a street in Liverpool or Sefton", escape(summary), [], lists, detail=tools))
     for name, heading, about_it in (
         ("food", f"Food hygiene ratings in {place.name}", f"Look up the food hygiene rating of any business in {place.name}."),
         (
