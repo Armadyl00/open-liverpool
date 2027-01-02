@@ -317,28 +317,38 @@ function compare(codes, params) {
 // The street sample covers its whole matched length, not only the selected area.
 function comparisonStreetPrice(el, { a, street, section }, propertyType = "all") {
   const mine = turn;
-  const whole = propertyType === "all" ? "Whole street" : "Whole street (all types)";
+  const scope = section ? "Street section" : "Whole street";
+  const whole = propertyType === "all" ? scope : `${scope} (all types)`;
   const unavailable = () => {
     if (mine === turn && el.isConnected) el.innerHTML = "<p>Street sales unavailable</p>";
   };
-  Promise.all([loadStreets(a.at), OL.load(`${a.at.path}onstreet`)]).then(([_, rows]) => {
-    if (mine !== turn || !el.isConnected) return;
-    const match = streetGroup(a, street, section);
-    const row = match && rows?.[match.row];
-    if (!Array.isArray(row) || !Number.isInteger(row[0])) return unavailable();
-    const [sales, price, , standard, flats, addresses] = row;
-    if (sales === 0) {
-      el.innerHTML = `<p>${whole} · No sales matched</p>`;
-      return;
-    }
-    if (!Number.isFinite(price) || !Number.isInteger(standard)) return unavailable();
-    const used = standard || sales;
-    const kind = used === 1 ? (flats ? "flat sale" : "sale") : flats ? "flat median" : "median";
-    const basis = `${number(used)} ${standard ? "standard" : "additional"} ${used === 1 ? "sale" : "sales"}`;
-    const total = sales !== used ? ` · ${number(sales)} residential sales matched` : "";
-    const at = addresses ? ` · ${number(addresses)} ${addresses === 1 ? "address" : "addresses"}` : "";
-    el.innerHTML = `<p>${whole} · ${kind}</p><p><b>${money(price)}</b></p><p class="cap">${basis}${total}${at}</p>`;
-  }, unavailable);
+  Promise.all([loadStreets(a.at), OL.load(`${a.at.path}onstreet`)])
+    .then(async ([_, rows]) => {
+      if (mine !== turn || !el.isConnected) return;
+      const candidates = streetCandidates(a, street, section);
+      const match = candidates.length === 1 ? candidates[0] : null;
+      const shared = candidates.length ? await sharedStreetSales(a.at, rows, candidates) : [];
+      if (mine !== turn || !el.isConnected) return;
+      const extra = sharedStreetDetail(a.at, shared);
+      const row = match && rows?.[match.row];
+      if (!Array.isArray(row) || !Number.isInteger(row[0])) {
+        el.innerHTML = `<p>Street sales unavailable. No unique match for this street section.</p>${extra}`;
+        return;
+      }
+      const [sales, price, , standard, flats, addresses] = row;
+      if (sales === 0) {
+        el.innerHTML = `<p>${whole} · No sales independently matched</p>${extra}`;
+        return;
+      }
+      if (!Number.isFinite(price) || !Number.isInteger(standard)) return unavailable();
+      const used = standard || sales;
+      const kind = used === 1 ? (flats ? "flat sale" : "sale") : flats ? "flat median" : "median";
+      const basis = `${number(used)} ${standard ? "standard" : "additional"} ${used === 1 ? "sale" : "sales"}`;
+      const total = sales !== used ? ` · ${number(sales)} residential sales matched` : "";
+      const at = addresses ? ` · ${number(addresses)} ${addresses === 1 ? "address" : "addresses"}` : "";
+      el.innerHTML = `<p>${whole} · ${kind}</p><p><b>${money(price)}</b></p><p class="cap">${basis}${total}${at}</p>${extra}`;
+    })
+    .catch(unavailable);
 }
 
 // The area average stays comparable; exact-postcode risk is a distinct source count, not another area average.

@@ -1,6 +1,7 @@
 """Work out the figures that build.py doesn't, and write facts.js for each borough. Run it after build.py."""
 
 import csv
+import hashlib
 import io
 import json
 import re
@@ -679,42 +680,59 @@ def food_street_counts(city):
     return [None if len(named[street_key(name)]) > 1 else counts[i] for i, (name, _) in enumerate(city.streets)]
 
 
+def street_sale_row(standard, additional, food):
+    used = standard or additional
+    middle = build.median_price([int(r["price"]) for r in used])
+    flats, addresses = street_sale_flags(used)
+    return [len(standard) + len(additional), middle, food, len(standard), flats, addresses]
+
+
 def on_street(city):
     """[Residential sales, median, food businesses, standard sales, all flats, address count] in street order.
 
-    Police move incidents to anonymised map points. Their labels cannot measure crime on a named street.
+    Direct rows never inherit another section's sales. Unassigned shared-area sales are aggregated separately.
     """
     named, loose = defaultdict(list), defaultdict(list)
     for i, (name, areas) in enumerate(city.streets):
         named[street_key(name)].append((i, areas))
         loose[loose_key(name)].append((i, areas))
 
-    def match(name, area):
-        """The street with this name. Where several share it, the one that runs through this area."""
+    def matches(name, area):
         found = named.get(street_key(name)) or loose.get(loose_key(name), [])
         if len(found) > 1:
             found = [s for s in found if area in s[1]]
-        return found[0][0] if len(found) == 1 else None
+        return tuple(i for i, _ in found)
 
-    # Keep additional sales separate. Only use their prices when the street has no standard sales.
-    # In that case the fourth column is zero and the site labels the price as non-standard.
     prices, others = defaultdict(list), defaultdict(list)
+    shared = defaultdict(lambda: ([], []))
     for r in rows("sales.csv"):
-        if r["type"] in HOMES and NOW[0] <= r["date"] < NOW[1]:
-            place = city.find(r["postcode"])
-            if place and (i := match(r["street"], place[0])) is not None:
-                if r["category"] == "A":
-                    prices[i].append(r)
-                else:
-                    others[i].append(r)
+        if r["type"] not in HOMES or not NOW[0] <= r["date"] < NOW[1]:
+            continue
+        place = city.find(r["postcode"])
+        if not place:
+            continue
+        found = matches(r["street"], place[0])
+        if len(found) == 1:
+            (prices if r["category"] == "A" else others)[found[0]].append(r)
+        elif len(found) > 1:
+            # A transaction belongs to exactly one shared cohort, not to each possible section.
+            shared[(place[0], found)][r["category"] != "A"].append(r)
     food = food_street_counts(city)
-    city.on_street = []
-    for i in range(len(city.streets)):
-        used = prices[i] or others[i]
-        middle = build.median_price([int(r["price"]) for r in used])
-        sold = len(prices[i]) + len(others[i])
-        flats, addresses = street_sale_flags(used)
-        city.on_street.append([sold, middle, food[i], len(prices[i]), flats, addresses])
+    city.on_street = [street_sale_row(prices[i], others[i], food[i]) for i in range(len(city.streets))]
+    city.street_shared = {group: street_sale_row(*sales, None) for group, sales in shared.items()}
+
+
+def street_shared_asset(city, publication=None):
+    """Bind shared cohorts to the exact street index and direct-sale rows, excluding independent food counts."""
+    values = [[a["c"] for a in city.areas], city.streets, [[r[0], r[1], *r[3:]] for r in city.on_street]]
+    digest = hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+    return {
+        "schemaVersion": 1,
+        "publication": publication,
+        "period": periods.for_site()["sales"],
+        "baselineSha256": digest,
+        "unassigned": [[area, list(candidates), row] for (area, candidates), row in sorted(city.street_shared.items())],
+    }
 
 
 RESULTS = {
@@ -1618,6 +1636,7 @@ def main():
     print(f"food: {build.write(HERE.path + 'food', city.directory) / 1e6:.2f} MB")
     periods.write()
     print(f"on street: {build.write(HERE.path + 'onstreet', city.on_street) / 1e6:.2f} MB")
+    build.write(HERE.path + "streetshared", street_shared_asset(city, city.out.get("salesPublication")))
     print(f"points: {build.write(HERE.path + 'points', city.points) / 1e6:.2f} MB")
     print(f"flood risk: {build.write(HERE.path + 'floodrisk', city.floods) / 1e6:.2f} MB")
     print(f"facts: {build.write(HERE.path + 'facts', city.out) / 1e6:.2f} MB")

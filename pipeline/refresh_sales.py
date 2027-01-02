@@ -30,8 +30,11 @@ from places import HERE, PLACES
 SOURCE = "sales-source-receipt.json"
 INPUTS = ("sales.csv", SOURCE)
 FIELDS = ("price", "date", "postcode", "type", "category", "new", "number", "flat", "street", "council")
-OUTPUTS = ("core", "facts", "onstreet", "about")
-BASE_FILES = tuple(p.path + f"{name}.js" for p in PLACES.values() for name in (*OUTPUTS, "search", "food"))
+OUTPUTS = ("core", "facts", "onstreet", "about", "streetshared")
+BASE_FILES = tuple(
+    p.path + f"{name}.js" for p in PLACES.values() for name in ("core", "facts", "onstreet", "about", "search", "food")
+)
+SHARED_FILES = tuple(p.path + "streetshared.js" for p in PLACES.values())
 CITY_FIELDS = {"btl", "btlYears", "twice", "newBuild", "newTypes", "tax"}
 AREA_FIELDS = {"btl", "sales", "btlSales", "newBuild", "newTypes", "years", "tax"}
 WARD_FIELDS = {"btl", "sales", "btlSales", "newBuild", "newTypes", "twice"}
@@ -240,6 +243,7 @@ def borough(raw, stage, *, type_history, publication):
         ("facts", values),
         ("onstreet", city.on_street),
         ("about", about.generate(core, values)),
+        ("streetshared", facts.street_shared_asset(city, publication)),
     ):
         build.write(HERE.path + name, value, folder=stage)
 
@@ -257,7 +261,11 @@ def stage_sales(raw, output, *, type_history=False):
     cpi_receipt = validate_cpi(raw, required=required)
     inputs = (*INPUTS, "cpi.json", "manifest.json") if cpi_receipt else INPUTS
     before = {name: digest(raw / name) for name in inputs}
-    baseline = {name: digest(build.DATA / name) for name in BASE_FILES}
+    shared = tuple(name for name in SHARED_FILES if (build.DATA / name).exists())
+    if shared and shared != SHARED_FILES:
+        raise ValueError("Incomplete two-borough shared street baseline")
+    baseline_files = (*BASE_FILES, *shared)
+    baseline = {name: digest(build.DATA / name) for name in baseline_files}
     periods_sha = digest(periods.FILE)
     receipt = validate(raw)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
@@ -270,7 +278,7 @@ def stage_sales(raw, output, *, type_history=False):
             subprocess.run(command, env=os.environ | {"PLACE": name}, check=True)
         if before != {name: digest(raw / name) for name in inputs}:
             raise ValueError("Sales input changed while building")
-        if baseline != {name: digest(build.DATA / name) for name in BASE_FILES} or periods_sha != digest(periods.FILE):
+        if baseline != {name: digest(build.DATA / name) for name in baseline_files} or periods_sha != digest(periods.FILE):
             raise ValueError("Published baseline or periods changed while building")
         outputs = {str(f.relative_to(stage)): digest(f) for f in stage.rglob("*.js")}
         if set(outputs) != {p.path + name + ".js" for p in PLACES.values() for name in OUTPUTS}:

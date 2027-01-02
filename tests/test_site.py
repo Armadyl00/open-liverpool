@@ -1316,7 +1316,7 @@ def test_compare_explicit_street_named_like_area(visit):
 
 def test_compare_street_sales_no_sales_single_additional(visit):
     page = visit("#/compare/E01006689/E01006580?a=Abbotts+Close&b=Abbey+View&show=price")
-    expect(page.locator(".street-price").first).to_contain_text("No sales matched")
+    expect(page.locator(".street-price").first).to_contain_text("No sales independently matched")
     expect(page.locator(".street-price").last).to_contain_text("£420,000")
     expect(page.locator(".street-price").last).to_contain_text("1 standard sale")
     page = visit("#/compare/E01034401/E01006520?a=Alexandra+Road&b=Alexandra+Drive&show=price")
@@ -1432,7 +1432,7 @@ def test_compare_distinct_manor_way_sections_in_same_area(visit, width):
     page.reload()
     prices = page.locator(".street-price")
     expect(prices.nth(0)).to_contain_text("£285,750")
-    expect(prices.nth(1)).to_contain_text("No sales matched")
+    expect(prices.nth(1)).to_contain_text("No sales independently matched")
     page.get_by_role("combobox").nth(1).fill("Manor Way ")
     page.get_by_role("option").filter(has_text="3 parts").first.click()
     expect(page.locator(".pair h2 a")).to_have_count(1)
