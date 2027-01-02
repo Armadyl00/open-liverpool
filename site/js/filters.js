@@ -181,11 +181,21 @@ function matchList(into, key, only) {
     return k === "price" ? `${formatted}<small>${number(a.sold[1])} standard sales</small>` : formatted;
   };
   const row = (a) => [placeLink(a, key), ...keys.map((k) => value(a, k)), ...(crime ? [crimePopulation(a.x)] : [])];
+  const headings = ["Area", ...keys.map((k) => exact[k]?.heading || MEASURES[k].name), ...(crime ? ["Residents"] : [])];
+  const contextual = headings.length > 2;
+  const wide = contextual || limits.length;
+  const scrollNote = contextual ? '<p class="cap match-scroll-note">Scroll sideways to see all figures.</p>' : "";
+  const table = (some) => {
+    const figures = grid(headings, some.map(row));
+    return wide
+      ? `${scrollNote}<div class="wide match-figures${contextual ? " contextual" : ""}" role="region" aria-label="Filtered area figures" tabindex="0" style="--match-columns:${headings.length}">${figures}</div>`
+      : figures;
+  };
   const box = document.createElement("section");
   box.className = limits.length ? "matches threshold-matches" : "matches";
   const fill = (some) => {
     box.innerHTML = found.length
-      ? `<h2>${found.length === 1 ? "1 area" : `${found.length} areas`}</h2>${crime || limits.length ? '<div class="wide">' : ""}${grid(["Area", ...keys.map((k) => exact[k]?.heading || MEASURES[k].name), ...(crime ? ["Residents"] : [])], some.map(row))}${crime || limits.length ? "</div>" : ""}
+      ? `<h2>${found.length === 1 ? "1 area" : `${found.length} areas`}</h2>${table(some)}
         ${some.length < found.length ? `<button class="btn plain">Show all ${found.length}</button>` : ""}`
       : "<h2>No areas fit all of these</h2>";
     $(".btn", box)?.addEventListener("click", () => {
