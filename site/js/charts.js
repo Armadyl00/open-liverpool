@@ -298,6 +298,27 @@ function bindGpAppointments(into, list, place) {
     }
   });
 }
+// DfE attendance is a separate school-level cohort, matched only by the published URN.
+const SCHOOL_ATTENDANCE_SOURCE =
+  "https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/b01feede-e832-43ce-a806-8e70ec0a9d0a";
+function schoolAttendanceText(data, urn) {
+  if (!data) return "DfE persistent absence: loading…";
+  const row = data.schools[urn];
+  if (!row || row.enrolments === null || row.persistent === null || !row.enrolments)
+    return "DfE persistent absence: no figure for this school identifier.";
+  return `DfE persistent absence: ${tenth((100 * row.persistent) / row.enrolments)} (${number(row.persistent)} of ${number(row.enrolments)} enrolments)`;
+}
+function showSchoolAttendance(place) {
+  const name = `${place.path}attendance`;
+  if (OL.store[name]) return;
+  function fill(data) {
+    if (borough !== place) return;
+    document.querySelectorAll(".school-attendance[data-urn]").forEach((el) => {
+      el.textContent = data ? schoolAttendanceText(data, el.dataset.urn) : "DfE persistent absence: figures couldn’t load.";
+    });
+  }
+  OL.load(name).then(fill, () => fill(null));
+}
 // Canonical report categories verified against Ofsted's live URN registry; unknown phases use its URN search.
 const OFSTED_PROVIDER_TYPES = {
   Nursery: "20",
@@ -328,16 +349,19 @@ function ofstedEntry(s) {
   if (result?.ks4 != null) lines.push(`Average Attainment 8 score, 2025/26 (provisional): ${result.ks4}`);
   if (result?.absence != null) lines.push(`Sessions missed, autumn and spring 2025/26: ${result.absence}%`);
   return `<li><h3><a href="${esc(ofstedReportUrl(s))}">${esc(s.n)}</a></h3>
-    <p class="mute">${s.k}${o ? `, inspected ${day(o.d)}` : ""}</p>${lines.map((line) => `<p>${line}</p>`).join("")}</li>`;
+    <p class="mute">${s.k}${o ? `, inspected ${day(o.d)}` : ""}</p>${lines.map((line) => `<p>${line}</p>`).join("")}
+    <p class="school-attendance" data-urn="${esc(s.urn)}">${esc(schoolAttendanceText(OL.store[`${borough.path}attendance`], s.urn))}</p></li>`;
 }
-const ofstedList = (
-  list,
-) => `<p class="cap">Results up to ${day(facts.city.ofstedDate)}. Select a school for its report. Ofsted has changed
+function ofstedList(list) {
+  if (list.length) showSchoolAttendance(borough);
+  return `<p class="cap">Results up to ${day(facts.city.ofstedDate)}. Select a school for its report. Ofsted has changed
     how it reports results, so older and newer ones can’t be compared.</p>
+  <p class="cap">DfE persistent absence, autumn and spring 2025/26: enrolments aged 5–15 missing at least 10% of sessions. <a href="${SCHOOL_ATTENDANCE_SOURCE}">Source</a>.</p>
   <ul class="ofsted">${[...list]
     .sort((a, b) => a.n.localeCompare(b.n))
     .map(ofstedEntry)
     .join("")}</ul>`;
+}
 const ofsted = (list) =>
   list.length ? `<section><h2>Ofsted results</h2>${ofstedList(list)}</section>` : "<p>No schools are listed for this ward.</p>";
 

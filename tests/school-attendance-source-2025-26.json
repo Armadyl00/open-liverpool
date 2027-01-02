@@ -1,0 +1,1890 @@
+{
+  "geography": {
+    "rows": {
+      "E08000012": {
+        "Special": [
+          14,
+          2096,
+          755,
+          "36.02099"
+        ],
+        "State-funded primary": [
+          115,
+          34181,
+          5276,
+          "15.43548"
+        ],
+        "State-funded secondary": [
+          33,
+          29207,
+          7339,
+          "25.12754"
+        ],
+        "Total": [
+          162,
+          65484,
+          13370,
+          "20.4172"
+        ]
+      },
+      "E08000014": {
+        "Special": [
+          6,
+          828,
+          261,
+          "31.52174"
+        ],
+        "State-funded primary": [
+          74,
+          17820,
+          2385,
+          "13.38384"
+        ],
+        "State-funded secondary": [
+          18,
+          16171,
+          4435,
+          "27.42564"
+        ],
+        "Total": [
+          98,
+          34819,
+          7081,
+          "20.3366"
+        ]
+      }
+    },
+    "sha256": "41ac4dc6227db79c03ff71404b893e38d82195bf05dd25c55ecd4cd3c5af9680",
+    "source": "https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/b452323a-9c6c-4d24-929e-200b5a368116"
+  },
+  "period": "2025/26 autumn and spring terms",
+  "release": "2026-10-15",
+  "schools": {
+    "E08000012": {
+      "104516": [
+        "Banks Road Primary School",
+        "State-funded primary",
+        229,
+        37,
+        "16.15721"
+      ],
+      "104517": [
+        "Barlows Primary School",
+        "State-funded primary",
+        359,
+        84,
+        "23.39833"
+      ],
+      "104519": [
+        "Belle Vale Community Primary School",
+        "State-funded primary",
+        238,
+        30,
+        "12.60504"
+      ],
+      "104521": [
+        "Blackmoor Park Junior School",
+        "State-funded primary",
+        353,
+        86,
+        "24.36261"
+      ],
+      "104522": [
+        "Booker Avenue Junior School",
+        "State-funded primary",
+        417,
+        26,
+        "6.23501"
+      ],
+      "104530": [
+        "Corinthian Community Primary School",
+        "State-funded primary",
+        291,
+        63,
+        "21.64948"
+      ],
+      "104545": [
+        "Springwood Heath Primary School",
+        "State-funded primary",
+        184,
+        28,
+        "15.21739"
+      ],
+      "104549": [
+        "Hunts Cross Primary School",
+        "State-funded primary",
+        315,
+        62,
+        "19.68254"
+      ],
+      "104554": [
+        "Lister Junior School",
+        "State-funded primary",
+        242,
+        27,
+        "11.15702"
+      ],
+      "104555": [
+        "Lister Infant and Nursery School",
+        "State-funded primary",
+        112,
+        13,
+        "11.60714"
+      ],
+      "104557": [
+        "Matthew Arnold Primary School",
+        "State-funded primary",
+        180,
+        39,
+        "21.66667"
+      ],
+      "104564": [
+        "Northcote Primary School",
+        "State-funded primary",
+        360,
+        79,
+        "21.94444"
+      ],
+      "104569": [
+        "Pleasant Street Primary School",
+        "State-funded primary",
+        191,
+        16,
+        "8.37696"
+      ],
+      "104570": [
+        "Whitefield Primary School",
+        "State-funded primary",
+        271,
+        19,
+        "7.01107"
+      ],
+      "104571": [
+        "Ranworth Square Primary School",
+        "State-funded primary",
+        182,
+        40,
+        "21.97802"
+      ],
+      "104589": [
+        "Windsor Community Primary School",
+        "State-funded primary",
+        188,
+        27,
+        "14.3617"
+      ],
+      "104591": [
+        "Middlefield Community Primary School",
+        "State-funded primary",
+        297,
+        44,
+        "14.81481"
+      ],
+      "104593": [
+        "Booker Avenue Infant School",
+        "State-funded primary",
+        183,
+        10,
+        "5.46448"
+      ],
+      "104600": [
+        "Netherley Park Primary School",
+        "State-funded primary",
+        159,
+        56,
+        "35.22013"
+      ],
+      "104610": [
+        "Gwladys Street Primary and Nursery School",
+        "State-funded primary",
+        376,
+        97,
+        "25.79787"
+      ],
+      "104611": [
+        "Broadgreen Primary",
+        "State-funded primary",
+        189,
+        31,
+        "16.40212"
+      ],
+      "104616": [
+        "Wavertree Church of England School",
+        "State-funded primary",
+        146,
+        37,
+        "25.34247"
+      ],
+      "104622": [
+        "St Anne's (Stanley) Junior Mixed and Infant School",
+        "State-funded primary",
+        346,
+        34,
+        "9.82659"
+      ],
+      "104624": [
+        "St Mary's Church of England Primary School, West Derby",
+        "State-funded primary",
+        181,
+        18,
+        "9.94475"
+      ],
+      "104629": [
+        "Christ The King Catholic Primary School",
+        "State-funded primary",
+        356,
+        21,
+        "5.89888"
+      ],
+      "104632": [
+        "Our Lady and St Swithin's Catholic Primary School",
+        "State-funded primary",
+        186,
+        38,
+        "20.43011"
+      ],
+      "104633": [
+        "Holy Cross Catholic Primary School",
+        "State-funded primary",
+        169,
+        35,
+        "20.71006"
+      ],
+      "104634": [
+        "Holy Name Catholic Primary School",
+        "State-funded primary",
+        273,
+        52,
+        "19.04762"
+      ],
+      "104635": [
+        "Holy Trinity Catholic Primary School",
+        "State-funded primary",
+        179,
+        30,
+        "16.75978"
+      ],
+      "104636": [
+        "Much Woolton Catholic Primary School",
+        "State-funded primary",
+        357,
+        34,
+        "9.52381"
+      ],
+      "104638": [
+        "Our Lady Immaculate Catholic Primary School",
+        "State-funded primary",
+        302,
+        55,
+        "18.21192"
+      ],
+      "104640": [
+        "St Finbar's Catholic Primary School",
+        "State-funded primary",
+        134,
+        25,
+        "18.65672"
+      ],
+      "104641": [
+        "Sacred Heart Catholic Primary School and Nursery",
+        "State-funded primary",
+        206,
+        21,
+        "10.19417"
+      ],
+      "104642": [
+        "Our Lady's Bishop Eton Catholic Primary School",
+        "State-funded primary",
+        360,
+        12,
+        "3.33333"
+      ],
+      "104643": [
+        "St Austin's Catholic Primary School",
+        "State-funded primary",
+        345,
+        37,
+        "10.72464"
+      ],
+      "104648": [
+        "St Clare's Catholic Primary School",
+        "State-funded primary",
+        172,
+        14,
+        "8.13953"
+      ],
+      "104649": [
+        "St Cuthbert's Catholic Primary and Nursery School",
+        "State-funded primary",
+        181,
+        18,
+        "9.94475"
+      ],
+      "104650": [
+        "St Francis de Sales Catholic Junior School",
+        "State-funded primary",
+        473,
+        66,
+        "13.95349"
+      ],
+      "104651": [
+        "St Francis de Sales Catholic Infant and Nursery School",
+        "State-funded primary",
+        234,
+        29,
+        "12.39316"
+      ],
+      "104652": [
+        "St Hugh's Catholic Primary School",
+        "State-funded primary",
+        176,
+        16,
+        "9.09091"
+      ],
+      "104656": [
+        "St Michael's Catholic Primary School",
+        "State-funded primary",
+        379,
+        58,
+        "15.30343"
+      ],
+      "104660": [
+        "St Patrick's Catholic Primary School",
+        "State-funded primary",
+        181,
+        28,
+        "15.46961"
+      ],
+      "104661": [
+        "St Paul's Catholic Junior School",
+        "State-funded primary",
+        505,
+        60,
+        "11.88119"
+      ],
+      "104664": [
+        "St Sebastian's Catholic Primary School and Nursery",
+        "State-funded primary",
+        188,
+        31,
+        "16.48936"
+      ],
+      "104667": [
+        "St Vincent de Paul Catholic Primary School",
+        "State-funded primary",
+        196,
+        38,
+        "19.38776"
+      ],
+      "104670": [
+        "Our Lady of Good Help Catholic Primary School",
+        "State-funded primary",
+        155,
+        27,
+        "17.41935"
+      ],
+      "104673": [
+        "St Paul's and St Timothy's Catholic Infant School",
+        "State-funded primary",
+        244,
+        30,
+        "12.29508"
+      ],
+      "104676": [
+        "St Anthony of Padua Catholic Primary School",
+        "State-funded primary",
+        189,
+        6,
+        "3.1746"
+      ],
+      "104678": [
+        "St Gregory's Catholic Primary School",
+        "State-funded primary",
+        162,
+        31,
+        "19.1358"
+      ],
+      "104679": [
+        "St Paschal Baylon Catholic Primary School",
+        "State-funded primary",
+        362,
+        30,
+        "8.28729"
+      ],
+      "104681": [
+        "St Anne's Catholic Primary School",
+        "State-funded primary",
+        213,
+        15,
+        "7.04225"
+      ],
+      "104682": [
+        "King David Primary School",
+        "State-funded primary",
+        376,
+        36,
+        "9.57447"
+      ],
+      "104688": [
+        "Holly Lodge Girls' College",
+        "State-funded secondary",
+        944,
+        272,
+        "28.81356"
+      ],
+      "104698": [
+        "Calderstones School",
+        "State-funded secondary",
+        1380,
+        256,
+        "18.55072"
+      ],
+      "104703": [
+        "King David High School",
+        "State-funded secondary",
+        595,
+        101,
+        "16.97479"
+      ],
+      "104712": [
+        "St Julie's Catholic High School",
+        "State-funded secondary",
+        891,
+        183,
+        "20.53872"
+      ],
+      "104713": [
+        "Broughton Hall Catholic High School",
+        "State-funded secondary",
+        1059,
+        324,
+        "30.5949"
+      ],
+      "104714": [
+        "Cardinal Heenan Catholic High School",
+        "State-funded secondary",
+        1165,
+        280,
+        "24.03433"
+      ],
+      "104715": [
+        "St John Bosco Arts College",
+        "State-funded secondary",
+        937,
+        262,
+        "27.96158"
+      ],
+      "104717": [
+        "Archbishop Beck Catholic College",
+        "State-funded secondary",
+        930,
+        288,
+        "30.96774"
+      ],
+      "104721": [
+        "St Hilda's Church of England High School",
+        "State-funded secondary",
+        887,
+        140,
+        "15.78354"
+      ],
+      "104734": [
+        "St Vincent's School - A Specialist School for Sensory Impairment and Other Needs",
+        "Special",
+        39,
+        14,
+        "35.89744"
+      ],
+      "104735": [
+        "Royal School for the Blind (Liverpool)",
+        "Special",
+        73,
+        31,
+        "42.46575"
+      ],
+      "104736": [
+        "Abbot's Lea School",
+        "Special",
+        232,
+        67,
+        "28.87931"
+      ],
+      "104739": [
+        "Woolton High School",
+        "Special",
+        81,
+        29,
+        "35.80247"
+      ],
+      "104742": [
+        "Clifford Holroyde Sen College",
+        "Special",
+        75,
+        54,
+        "72"
+      ],
+      "104748": [
+        "Palmerston School",
+        "Special",
+        126,
+        39,
+        "30.95238"
+      ],
+      "104749": [
+        "Redbridge High School",
+        "Special",
+        104,
+        35,
+        "33.65385"
+      ],
+      "104750": [
+        "Princes School",
+        "Special",
+        230,
+        64,
+        "27.82609"
+      ],
+      "104751": [
+        "Millstead School",
+        "Special",
+        273,
+        86,
+        "31.50183"
+      ],
+      "130296": [
+        "Dovecot Primary School",
+        "State-funded primary",
+        156,
+        37,
+        "23.71795"
+      ],
+      "130395": [
+        "Lawrence Community Primary School",
+        "State-funded primary",
+        385,
+        94,
+        "24.41558"
+      ],
+      "130961": [
+        "Sandfield Park School",
+        "Special",
+        56,
+        29,
+        "51.78571"
+      ],
+      "131065": [
+        "North Liverpool Academy",
+        "State-funded secondary",
+        1155,
+        190,
+        "16.45022"
+      ],
+      "131105": [
+        "Emmaus Church of England and Catholic Primary School",
+        "State-funded primary",
+        364,
+        47,
+        "12.91209"
+      ],
+      "131480": [
+        "Mab Lane Junior Mixed and Infant School",
+        "State-funded primary",
+        284,
+        39,
+        "13.73239"
+      ],
+      "131597": [
+        "Smithdown Primary School",
+        "State-funded primary",
+        385,
+        31,
+        "8.05195"
+      ],
+      "131800": [
+        "Kingsley Community School",
+        "State-funded primary",
+        371,
+        41,
+        "11.05121"
+      ],
+      "131818": [
+        "Fazakerley Primary School",
+        "State-funded primary",
+        350,
+        67,
+        "19.14286"
+      ],
+      "131837": [
+        "Our Lady and St Philomena's Catholic Primary School",
+        "State-funded primary",
+        178,
+        41,
+        "23.03371"
+      ],
+      "132793": [
+        "St Matthew's Catholic Primary School",
+        "State-funded primary",
+        346,
+        57,
+        "16.47399"
+      ],
+      "132796": [
+        "St John's Catholic Primary School",
+        "State-funded primary",
+        372,
+        56,
+        "15.05376"
+      ],
+      "133329": [
+        "Wellesbourne Community Primary School",
+        "State-funded primary",
+        327,
+        72,
+        "22.01835"
+      ],
+      "133330": [
+        "St Michael-in-the-Hamlet Community Primary School",
+        "State-funded primary",
+        389,
+        65,
+        "16.70951"
+      ],
+      "133331": [
+        "Monksdown Primary School",
+        "State-funded primary",
+        536,
+        86,
+        "16.04478"
+      ],
+      "133332": [
+        "Greenbank Primary School",
+        "State-funded primary",
+        370,
+        38,
+        "10.27027"
+      ],
+      "133333": [
+        "Leamington Community Primary School",
+        "State-funded primary",
+        359,
+        77,
+        "21.44847"
+      ],
+      "133334": [
+        "Longmoor Community Primary School",
+        "State-funded primary",
+        352,
+        45,
+        "12.78409"
+      ],
+      "133335": [
+        "Broad Square Community Primary School",
+        "State-funded primary",
+        335,
+        59,
+        "17.61194"
+      ],
+      "133336": [
+        "Florence Melly Community Primary School",
+        "State-funded primary",
+        362,
+        65,
+        "17.9558"
+      ],
+      "133337": [
+        "Our Lady of the Assumption Catholic Primary School",
+        "State-funded primary",
+        174,
+        45,
+        "25.86207"
+      ],
+      "133338": [
+        "Stockton Wood Community Primary School",
+        "State-funded primary",
+        295,
+        37,
+        "12.54237"
+      ],
+      "133421": [
+        "Hope School",
+        "Special",
+        69,
+        21,
+        "30.43478"
+      ],
+      "133441": [
+        "Bank View High School",
+        "Special",
+        483,
+        202,
+        "41.82195"
+      ],
+      "133615": [
+        "St Christopher's Catholic Primary School",
+        "State-funded primary",
+        325,
+        60,
+        "18.46154"
+      ],
+      "133691": [
+        "Blueberry Park",
+        "State-funded primary",
+        304,
+        76,
+        "25"
+      ],
+      "133702": [
+        "Phoenix Primary School",
+        "State-funded primary",
+        194,
+        38,
+        "19.58763"
+      ],
+      "134210": [
+        "Childwall Valley Primary School",
+        "State-funded primary",
+        182,
+        37,
+        "20.32967"
+      ],
+      "134245": [
+        "St. Margaret's Anfield Church of England Primary School",
+        "State-funded primary",
+        388,
+        82,
+        "21.13402"
+      ],
+      "134250": [
+        "All Saints' Catholic Voluntary Aided Primary School",
+        "State-funded primary",
+        399,
+        103,
+        "25.81454"
+      ],
+      "134471": [
+        "Pinehurst Primary School",
+        "State-funded primary",
+        354,
+        83,
+        "23.44633"
+      ],
+      "134658": [
+        "Childwall Abbey School",
+        "Special",
+        185,
+        67,
+        "36.21622"
+      ],
+      "135174": [
+        "The Belvedere Academy",
+        "State-funded secondary",
+        907,
+        128,
+        "14.11246"
+      ],
+      "135267": [
+        "Arnot St Mary CofE Primary School",
+        "State-funded primary",
+        368,
+        69,
+        "18.75"
+      ],
+      "136062": [
+        "Holy Family Catholic Primary School",
+        "State-funded primary",
+        173,
+        24,
+        "13.87283"
+      ],
+      "136118": [
+        "Kensington Primary School",
+        "State-funded primary",
+        494,
+        82,
+        "16.59919"
+      ],
+      "136119": [
+        "The Academy of St Nicholas",
+        "State-funded secondary",
+        771,
+        264,
+        "34.24125"
+      ],
+      "136735": [
+        "St Edward's College",
+        "State-funded secondary",
+        902,
+        140,
+        "15.52106"
+      ],
+      "136810": [
+        "Mosspits Lane Primary School",
+        "State-funded primary",
+        346,
+        28,
+        "8.09249"
+      ],
+      "136813": [
+        "Woolton Primary School",
+        "State-funded primary",
+        530,
+        83,
+        "15.66038"
+      ],
+      "137675": [
+        "King's Leadership Academy, Liverpool",
+        "State-funded secondary",
+        1000,
+        315,
+        "31.5"
+      ],
+      "137888": [
+        "Rudston Primary School",
+        "State-funded primary",
+        360,
+        24,
+        "6.66667"
+      ],
+      "137916": [
+        "The Blue Coat School",
+        "State-funded secondary",
+        899,
+        35,
+        "3.89321"
+      ],
+      "138183": [
+        "Bellerive FCJ Catholic College",
+        "State-funded secondary",
+        872,
+        247,
+        "28.32569"
+      ],
+      "138696": [
+        "West Derby School",
+        "State-funded secondary",
+        920,
+        231,
+        "25.1087"
+      ],
+      "138787": [
+        "Childwall Sports & Science Academy",
+        "State-funded secondary",
+        993,
+        257,
+        "25.88117"
+      ],
+      "138850": [
+        "St Margaret's Church of England Academy",
+        "State-funded secondary",
+        854,
+        143,
+        "16.74473"
+      ],
+      "139588": [
+        "Liverpool Life Sciences UTC",
+        "State-funded secondary",
+        357,
+        102,
+        "28.57143"
+      ],
+      "139589": [
+        "The Studio School Liverpool",
+        "State-funded secondary",
+        177,
+        74,
+        "41.80791"
+      ],
+      "139686": [
+        "Liverpool College",
+        "State-funded secondary",
+        1360,
+        145,
+        "10.66176"
+      ],
+      "140975": [
+        "Anfield Road Primary School",
+        "State-funded primary",
+        574,
+        124,
+        "21.60279"
+      ],
+      "141076": [
+        "Blessed Sacrament Catholic Primary School",
+        "State-funded primary",
+        561,
+        135,
+        "24.06417"
+      ],
+      "141103": [
+        "LIPA School",
+        "State-funded secondary",
+        504,
+        185,
+        "36.70635"
+      ],
+      "141330": [
+        "Heygreen Primary School",
+        "State-funded primary",
+        180,
+        32,
+        "17.77778"
+      ],
+      "141582": [
+        "St Silas Church of England Primary School",
+        "State-funded primary",
+        272,
+        39,
+        "14.33824"
+      ],
+      "141937": [
+        "Rice Lane Primary School and Nursery",
+        "State-funded primary",
+        497,
+        103,
+        "20.72435"
+      ],
+      "141960": [
+        "Dovedale Community Primary School",
+        "State-funded primary",
+        728,
+        34,
+        "4.67033"
+      ],
+      "142523": [
+        "St Oswald's Catholic Primary School",
+        "State-funded primary",
+        512,
+        108,
+        "21.09375"
+      ],
+      "144493": [
+        "The Academy of St Francis of Assisi",
+        "State-funded secondary",
+        937,
+        255,
+        "27.21451"
+      ],
+      "145086": [
+        "The Beacon Church of England Primary School",
+        "State-funded primary",
+        362,
+        44,
+        "12.1547"
+      ],
+      "145359": [
+        "New Park Primary School",
+        "State-funded primary",
+        369,
+        45,
+        "12.19512"
+      ],
+      "145360": [
+        "Roscoe Primary School",
+        "State-funded primary",
+        174,
+        35,
+        "20.11494"
+      ],
+      "145438": [
+        "Bishop Martin Church of England Primary School, Woolton",
+        "State-funded primary",
+        183,
+        10,
+        "5.46448"
+      ],
+      "145735": [
+        "Garston Church of England Primary School",
+        "State-funded primary",
+        180,
+        31,
+        "17.22222"
+      ],
+      "146768": [
+        "Croxteth Community Primary School",
+        "State-funded primary",
+        258,
+        53,
+        "20.54264"
+      ],
+      "148177": [
+        "Runnymede St Edward's Catholic Primary School",
+        "State-funded primary",
+        355,
+        18,
+        "5.07042"
+      ],
+      "148226": [
+        "Alsop High School",
+        "State-funded secondary",
+        1362,
+        476,
+        "34.9486"
+      ],
+      "148655": [
+        "Dixons Fazakerley Academy",
+        "State-funded secondary",
+        775,
+        345,
+        "44.51613"
+      ],
+      "148792": [
+        "Dixons Broadgreen Academy",
+        "State-funded secondary",
+        1029,
+        285,
+        "27.69679"
+      ],
+      "149132": [
+        "St Nicholas Catholic Academy",
+        "State-funded primary",
+        181,
+        46,
+        "25.41436"
+      ],
+      "149133": [
+        "St Ambrose Catholic Academy",
+        "State-funded primary",
+        152,
+        42,
+        "27.63158"
+      ],
+      "149134": [
+        "The Trinity Catholic Academy",
+        "State-funded primary",
+        240,
+        57,
+        "23.75"
+      ],
+      "149406": [
+        "Faith Primary Academy",
+        "State-funded primary",
+        157,
+        14,
+        "8.9172"
+      ],
+      "149530": [
+        "Dixons Croxteth Academy",
+        "State-funded secondary",
+        492,
+        189,
+        "38.41463"
+      ],
+      "150131": [
+        "Four Oaks Community Primary School",
+        "State-funded primary",
+        274,
+        35,
+        "12.77372"
+      ],
+      "150149": [
+        "Sudley Primary School",
+        "State-funded primary",
+        696,
+        59,
+        "8.47701"
+      ],
+      "150202": [
+        "Blackmoor Park Infants' School",
+        "State-funded primary",
+        155,
+        30,
+        "19.35484"
+      ],
+      "150210": [
+        "Gilmour Primary School",
+        "State-funded primary",
+        503,
+        36,
+        "7.15706"
+      ],
+      "150244": [
+        "St Cleopas' Church of England Primary Academy",
+        "State-funded primary",
+        249,
+        47,
+        "18.8755"
+      ],
+      "150311": [
+        "King's Leadership Academy Wavertree",
+        "State-funded secondary",
+        196,
+        53,
+        "27.04082"
+      ],
+      "150352": [
+        "St Teresa of Lisieux Catholic Primary Academy",
+        "State-funded primary",
+        375,
+        97,
+        "25.86667"
+      ],
+      "150373": [
+        "Notre Dame Catholic Academy",
+        "State-funded secondary",
+        910,
+        378,
+        "41.53846"
+      ],
+      "150535": [
+        "St Cecilia's Catholic Primary School",
+        "State-funded primary",
+        363,
+        53,
+        "14.60055"
+      ],
+      "150713": [
+        "St Francis Xavier's Catholic Academy",
+        "State-funded secondary",
+        897,
+        234,
+        "26.08696"
+      ],
+      "150850": [
+        "Knotty Ash Primary School",
+        "State-funded primary",
+        199,
+        36,
+        "18.09045"
+      ],
+      "150956": [
+        "Gateacre School",
+        "State-funded secondary",
+        1182,
+        428,
+        "36.20981"
+      ],
+      "151314": [
+        "King's Northway Primary Academy",
+        "State-funded primary",
+        298,
+        31,
+        "10.40268"
+      ],
+      "151673": [
+        "St Charles' Catholic Academy",
+        "State-funded primary",
+        160,
+        29,
+        "18.125"
+      ],
+      "151857": [
+        "Co-op Academy Rathbone",
+        "Special",
+        70,
+        17,
+        "24.28571"
+      ],
+      "152033": [
+        "Childwall Church of England Primary School",
+        "State-funded primary",
+        369,
+        19,
+        "5.14905"
+      ],
+      "152034": [
+        "Archbishop Blanch CofE High School",
+        "State-funded secondary",
+        968,
+        134,
+        "13.84298"
+      ],
+      "152038": [
+        "Kirkdale St Lawrence CofE VA Primary School",
+        "State-funded primary",
+        256,
+        50,
+        "19.53125"
+      ]
+    },
+    "E08000014": {
+      "104853": [
+        "Linacre Primary School",
+        "State-funded primary",
+        120,
+        44,
+        "36.66667"
+      ],
+      "104856": [
+        "Netherton Moss Primary School",
+        "State-funded primary",
+        173,
+        32,
+        "18.49711"
+      ],
+      "104860": [
+        "Birkdale Primary School",
+        "State-funded primary",
+        356,
+        53,
+        "14.88764"
+      ],
+      "104862": [
+        "Farnborough Road Junior School",
+        "State-funded primary",
+        473,
+        46,
+        "9.72516"
+      ],
+      "104863": [
+        "Farnborough Road Infant School",
+        "State-funded primary",
+        219,
+        11,
+        "5.02283"
+      ],
+      "104865": [
+        "Norwood Primary School",
+        "State-funded primary",
+        540,
+        46,
+        "8.51852"
+      ],
+      "104866": [
+        "Marshside Primary School",
+        "State-funded primary",
+        179,
+        27,
+        "15.0838"
+      ],
+      "104868": [
+        "Aintree Davenhill Primary School",
+        "State-funded primary",
+        355,
+        50,
+        "14.08451"
+      ],
+      "104869": [
+        "Hudson Primary School",
+        "State-funded primary",
+        216,
+        34,
+        "15.74074"
+      ],
+      "104878": [
+        "Hatton Hill Primary School",
+        "State-funded primary",
+        259,
+        52,
+        "20.07722"
+      ],
+      "104879": [
+        "Northway Primary School",
+        "State-funded primary",
+        278,
+        22,
+        "7.91367"
+      ],
+      "104881": [
+        "Woodlands Primary School",
+        "State-funded primary",
+        263,
+        25,
+        "9.5057"
+      ],
+      "104882": [
+        "Summerhill Primary School",
+        "State-funded primary",
+        186,
+        16,
+        "8.60215"
+      ],
+      "104883": [
+        "Freshfield Primary School",
+        "State-funded primary",
+        210,
+        16,
+        "7.61905"
+      ],
+      "104884": [
+        "Green Park Primary School",
+        "State-funded primary",
+        183,
+        16,
+        "8.74317"
+      ],
+      "104885": [
+        "Redgate Community Primary School",
+        "State-funded primary",
+        206,
+        46,
+        "22.3301"
+      ],
+      "104886": [
+        "Kings Meadow Primary School and Early Years Education Centre",
+        "State-funded primary",
+        144,
+        22,
+        "15.27778"
+      ],
+      "104887": [
+        "Larkfield Primary School",
+        "State-funded primary",
+        226,
+        26,
+        "11.50442"
+      ],
+      "104889": [
+        "Melling Primary School",
+        "State-funded primary",
+        182,
+        20,
+        "10.98901"
+      ],
+      "104891": [
+        "Lydiate Primary School",
+        "State-funded primary",
+        187,
+        28,
+        "14.97326"
+      ],
+      "104893": [
+        "Christ Church Church of England Controlled Primary School",
+        "State-funded primary",
+        339,
+        88,
+        "25.9587"
+      ],
+      "104894": [
+        "St John's Church of England Primary School",
+        "State-funded primary",
+        140,
+        18,
+        "12.85714"
+      ],
+      "104897": [
+        "St Luke's Church of England Primary School",
+        "State-funded primary",
+        331,
+        37,
+        "11.17825"
+      ],
+      "104898": [
+        "St Philip's Church of England Controlled Primary School",
+        "State-funded primary",
+        172,
+        29,
+        "16.86047"
+      ],
+      "104900": [
+        "St Oswald's Church of England Primary School",
+        "State-funded primary",
+        175,
+        26,
+        "14.85714"
+      ],
+      "104902": [
+        "St Philip's Church of England Primary School",
+        "State-funded primary",
+        178,
+        7,
+        "3.93258"
+      ],
+      "104905": [
+        "St Monica's Catholic Primary School",
+        "State-funded primary",
+        359,
+        40,
+        "11.14206"
+      ],
+      "104906": [
+        "St Robert Bellarmine Catholic Primary School",
+        "State-funded primary",
+        184,
+        10,
+        "5.43478"
+      ],
+      "104915": [
+        "Holy Family Catholic Primary School",
+        "State-funded primary",
+        181,
+        32,
+        "17.67956"
+      ],
+      "104918": [
+        "St Patrick's Catholic Primary School",
+        "State-funded primary",
+        286,
+        22,
+        "7.69231"
+      ],
+      "104920": [
+        "St John's Church of England Primary School",
+        "State-funded primary",
+        169,
+        23,
+        "13.60947"
+      ],
+      "104921": [
+        "St Luke's Halsall Church of England Primary School",
+        "State-funded primary",
+        179,
+        8,
+        "4.46927"
+      ],
+      "104922": [
+        "St Nicholas Church of England Primary School",
+        "State-funded primary",
+        186,
+        6,
+        "3.22581"
+      ],
+      "104925": [
+        "St George's Catholic Primary School",
+        "State-funded primary",
+        186,
+        26,
+        "13.97849"
+      ],
+      "104926": [
+        "Great Crosby Catholic Primary School",
+        "State-funded primary",
+        599,
+        48,
+        "8.01336"
+      ],
+      "104929": [
+        "Our Lady Star of the Sea Catholic Primary School",
+        "State-funded primary",
+        166,
+        47,
+        "28.31325"
+      ],
+      "104930": [
+        "Our Lady of Compassion Catholic Primary School",
+        "State-funded primary",
+        176,
+        18,
+        "10.22727"
+      ],
+      "104931": [
+        "English Martyrs' Catholic Primary School",
+        "State-funded primary",
+        362,
+        49,
+        "13.53591"
+      ],
+      "104932": [
+        "St Elizabeth's Catholic Primary School",
+        "State-funded primary",
+        331,
+        62,
+        "18.73112"
+      ],
+      "104934": [
+        "St William of York Catholic Primary School",
+        "State-funded primary",
+        182,
+        32,
+        "17.58242"
+      ],
+      "104935": [
+        "Our Lady Queen of Peace Catholic Primary School",
+        "State-funded primary",
+        126,
+        34,
+        "26.98413"
+      ],
+      "104936": [
+        "St Gregory's Catholic Primary School",
+        "State-funded primary",
+        185,
+        6,
+        "3.24324"
+      ],
+      "104937": [
+        "Ursuline Catholic Primary School",
+        "State-funded primary",
+        355,
+        33,
+        "9.29577"
+      ],
+      "104938": [
+        "St Jerome's Catholic Primary School",
+        "State-funded primary",
+        169,
+        23,
+        "13.60947"
+      ],
+      "104940": [
+        "Holy Rosary Catholic Primary School",
+        "State-funded primary",
+        363,
+        63,
+        "17.35537"
+      ],
+      "104941": [
+        "St John Bosco Catholic Primary School",
+        "State-funded primary",
+        182,
+        7,
+        "3.84615"
+      ],
+      "104942": [
+        "Bishop David Sheppard Church of England Primary School",
+        "State-funded primary",
+        142,
+        38,
+        "26.76056"
+      ],
+      "104960": [
+        "Maricourt Catholic High School",
+        "State-funded secondary",
+        1037,
+        273,
+        "26.32594"
+      ],
+      "104962": [
+        "Holy Family Catholic High School",
+        "State-funded secondary",
+        889,
+        237,
+        "26.65917"
+      ],
+      "104964": [
+        "Christ The King Catholic High School and Sixth Form Centre",
+        "State-funded secondary",
+        798,
+        200,
+        "25.06266"
+      ],
+      "104977": [
+        "Presfield High School and Specialist College",
+        "Special",
+        96,
+        30,
+        "31.25"
+      ],
+      "104980": [
+        "Crosby High School",
+        "Special",
+        176,
+        55,
+        "31.25"
+      ],
+      "104982": [
+        "Newfield School",
+        "Special",
+        133,
+        65,
+        "48.87218"
+      ],
+      "132208": [
+        "All Saints Catholic Primary School",
+        "State-funded primary",
+        279,
+        37,
+        "13.26165"
+      ],
+      "133748": [
+        "Peterhouse School",
+        "Special",
+        57,
+        21,
+        "36.84211"
+      ],
+      "134343": [
+        "Springwell Park Community Primary School",
+        "State-funded primary",
+        353,
+        56,
+        "15.86402"
+      ],
+      "134371": [
+        "Rimrose Hope CofE Primary School",
+        "State-funded primary",
+        249,
+        36,
+        "14.45783"
+      ],
+      "135085": [
+        "St Benedict's Catholic Primary School",
+        "State-funded primary",
+        179,
+        20,
+        "11.17318"
+      ],
+      "137297": [
+        "Birkdale High School",
+        "State-funded secondary",
+        953,
+        203,
+        "21.30115"
+      ],
+      "137436": [
+        "Formby High School",
+        "State-funded secondary",
+        888,
+        181,
+        "20.38288"
+      ],
+      "137514": [
+        "Chesterfield High School",
+        "State-funded secondary",
+        1539,
+        352,
+        "22.87199"
+      ],
+      "137520": [
+        "Maghull High School",
+        "State-funded secondary",
+        1043,
+        321,
+        "30.77661"
+      ],
+      "137533": [
+        "Deyes High School",
+        "State-funded secondary",
+        1205,
+        351,
+        "29.12863"
+      ],
+      "137604": [
+        "Greenbank High School",
+        "State-funded secondary",
+        1051,
+        239,
+        "22.74025"
+      ],
+      "137612": [
+        "Range High School",
+        "State-funded secondary",
+        824,
+        162,
+        "19.66019"
+      ],
+      "138260": [
+        "King's Leadership Academy Hawthornes",
+        "State-funded secondary",
+        750,
+        295,
+        "39.33333"
+      ],
+      "141693": [
+        "Hillside High School",
+        "State-funded secondary",
+        823,
+        305,
+        "37.05954"
+      ],
+      "141694": [
+        "Litherland High School",
+        "State-funded secondary",
+        787,
+        267,
+        "33.9263"
+      ],
+      "144618": [
+        "Stanley High School",
+        "State-funded secondary",
+        812,
+        194,
+        "23.89163"
+      ],
+      "145096": [
+        "St Thomas Church of England Primary School, Lydiate",
+        "State-funded primary",
+        182,
+        9,
+        "4.94505"
+      ],
+      "145453": [
+        "St Andrews Church of England Primary School, Maghull",
+        "State-funded primary",
+        185,
+        12,
+        "6.48649"
+      ],
+      "145454": [
+        "Holy Trinity Church of England Primary School, Southport",
+        "State-funded primary",
+        179,
+        23,
+        "12.84916"
+      ],
+      "146187": [
+        "Litherland Moss Primary School",
+        "State-funded primary",
+        162,
+        43,
+        "26.54321"
+      ],
+      "146313": [
+        "Shoreside Primary School",
+        "State-funded primary",
+        164,
+        14,
+        "8.53659"
+      ],
+      "146688": [
+        "Churchtown Primary School",
+        "State-funded primary",
+        511,
+        39,
+        "7.63209"
+      ],
+      "146895": [
+        "Kew Woods Primary School",
+        "State-funded primary",
+        351,
+        35,
+        "9.97151"
+      ],
+      "149029": [
+        "Holy Spirit Catholic Academy",
+        "State-funded primary",
+        132,
+        33,
+        "25"
+      ],
+      "149047": [
+        "Sacred Heart Catholic Academy",
+        "State-funded secondary",
+        648,
+        210,
+        "32.40741"
+      ],
+      "149486": [
+        "The Salesian Academy of St John Bosco",
+        "State-funded secondary",
+        606,
+        213,
+        "35.14851"
+      ],
+      "149828": [
+        "Meols Cop High School",
+        "State-funded secondary",
+        957,
+        198,
+        "20.68966"
+      ],
+      "149829": [
+        "Bedford Primary School",
+        "State-funded primary",
+        351,
+        62,
+        "17.66382"
+      ],
+      "150557": [
+        "Ainsdale St John's Church of England Primary School",
+        "State-funded primary",
+        169,
+        8,
+        "4.73373"
+      ],
+      "150657": [
+        "Waterloo Primary School",
+        "State-funded primary",
+        354,
+        64,
+        "18.0791"
+      ],
+      "150658": [
+        "Forefield Junior School",
+        "State-funded primary",
+        367,
+        31,
+        "8.44687"
+      ],
+      "150659": [
+        "Valewood Primary School",
+        "State-funded primary",
+        180,
+        12,
+        "6.66667"
+      ],
+      "150660": [
+        "Rowan Park School",
+        "Special",
+        266,
+        72,
+        "27.06767"
+      ],
+      "150762": [
+        "Thomas Gray Primary School",
+        "State-funded primary",
+        215,
+        76,
+        "35.34884"
+      ],
+      "150813": [
+        "Forefield Community Infant and Nursery School",
+        "State-funded primary",
+        183,
+        18,
+        "9.83607"
+      ],
+      "150851": [
+        "The Grange Primary School",
+        "State-funded primary",
+        232,
+        77,
+        "33.18966"
+      ],
+      "150852": [
+        "King's Lander Primary Academy",
+        "State-funded primary",
+        173,
+        30,
+        "17.34104"
+      ],
+      "151021": [
+        "Our Lady of Lourdes Catholic Primary School",
+        "State-funded primary",
+        344,
+        41,
+        "11.9186"
+      ],
+      "151022": [
+        "St Mary's Catholic Primary School",
+        "State-funded primary",
+        89,
+        13,
+        "14.60674"
+      ],
+      "151023": [
+        "St Edmund's and St Thomas' Catholic Primary School",
+        "State-funded primary",
+        209,
+        26,
+        "12.44019"
+      ],
+      "151111": [
+        "Our Lady of Walsingham Primary School",
+        "State-funded primary",
+        171,
+        36,
+        "21.05263"
+      ],
+      "151292": [
+        "Trinity St Peter's CofE Primary School",
+        "State-funded primary",
+        181,
+        18,
+        "9.94475"
+      ],
+      "151390": [
+        "Linaker Primary School",
+        "State-funded primary",
+        318,
+        52,
+        "16.3522"
+      ],
+      "151777": [
+        "St Michaels Church of England Academy",
+        "State-funded secondary",
+        561,
+        234,
+        "41.71123"
+      ],
+      "152092": [
+        "Merefield School",
+        "Special",
+        100,
+        18,
+        "18"
+      ]
+    }
+  },
+  "sha256": "e670dbc0f4e13d25094930477c4f5d667d3f81daaad21b43fd53632e607a1bac",
+  "source": "https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/b01feede-e832-43ce-a806-8e70ec0a9d0a"
+}
