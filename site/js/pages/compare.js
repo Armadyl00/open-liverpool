@@ -446,9 +446,7 @@ function differences(pair, colours, names, propertyType = "all") {
     const name = (k) => {
       const side = pair[k];
       const label =
-        DISTANCES.includes(key) && side.near
-          ? names[k]
-          : (LIFE.includes(key) ? side.a.x.life?.m?.[1] : null) || areaNames[k];
+        DISTANCES.includes(key) && side.near ? names[k] : (LIFE.includes(key) ? side.a.x.life?.m?.[1] : null) || areaNames[k];
       return `<b style="color:${colours[k]}">${esc(label)}</b>`;
     };
     if (key === "price" && propertyType !== "all") {
