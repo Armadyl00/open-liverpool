@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from gp_appointments import attach_codes
@@ -58,30 +59,44 @@ def test_identity_requires_unique_original_tuple():
         ("sefton/", "N84012", "Ainsdale Medical Centre", "5,891", 390),
     ],
 )
-def test_gp_appointment_browser(visit, prefix, code, name, total, width):  # noqa: F811
-    page = visit(f"#/{prefix}?show=gps", width=width)
-    requests = []
-    page.on("request", lambda request: requests.append(request.url))
-    box = page.locator(".gp-appointments")
-    expect(box).to_have_count(1)
-    assert not any("gpappointments.js" in url for url in requests)
-    page.get_by_role("button", name=f"Show all {len(data(prefix + 'facts')['gps'])}").click()
-    box.locator("summary").click()
-    row = box.locator("tbody tr").filter(has_text=name)
-    expect(row).to_have_count(1)
-    expect(row).to_contain_text(code)
-    expect(row).to_contain_text(total)
-    expect(row).to_contain_text("38.1%" if not prefix else "43.0%")
-    expect(row).to_contain_text("86.6%" if not prefix else "85.5%")
-    expect(row).to_contain_text("49.5%" if not prefix else "70.5%")
-    assert len([url for url in requests if "gpappointments.js" in url]) == 1
-    assert all("digital.nhs.uk" not in url for url in requests)
-    if width == 390:
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        region = box.get_by_role("region", name="Recorded appointment statistics")
-        expect(region).to_have_attribute("tabindex", "0")
-    empty = box.locator("tbody tr").filter(has_text="N82671" if not prefix else "N84002")
-    expect(empty.locator("td").nth(2 if not prefix else 3)).to_have_text("—")
+def test_gp_appointment_browser(browser, server, prefix, code, name, total, width):  # noqa: F811
+    requests, errors = [], []
+    origin = server.rsplit("/", 1)[0] + "/"
+    context = browser.new_context(viewport={"width": width, "height": 800})
+    try:
+        # Install both the observer and an external-request block before navigation.
+        # Even a regression cannot send a real request to NHS England during this test.
+        context.on("request", lambda request: requests.append(request.url))
+        context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(origin) else route.abort())
+        page = context.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda message: message.type == "error" and errors.append(message.text))
+        page.goto(f"{server}#/{prefix}?show=gps")
+        box = page.locator(".gp-appointments")
+        expect(box).to_have_count(1)
+        assert not any("gpappointments.js" in url for url in requests)
+        page.get_by_role("button", name=f"Show all {len(data(prefix + 'facts')['gps'])}").click()
+        assert not any("gpappointments.js" in url for url in requests)
+        box.locator("summary").click()
+        row = box.locator("tbody tr").filter(has_text=name)
+        expect(row).to_have_count(1)
+        expect(row).to_contain_text(code)
+        expect(row).to_contain_text(total)
+        expect(row).to_contain_text("38.1%" if not prefix else "43.0%")
+        expect(row).to_contain_text("86.6%" if not prefix else "85.5%")
+        expect(row).to_contain_text("49.5%" if not prefix else "70.5%")
+        appointment_requests = [urlsplit(url).path for url in requests if "gpappointments.js" in url]
+        assert appointment_requests == [f"/data/{prefix}gpappointments.js"]
+        assert all(url.startswith(origin) for url in requests)
+        assert not errors, "\n".join(errors)
+        if width == 390:
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            region = box.get_by_role("region", name="Recorded appointment statistics")
+            expect(region).to_have_attribute("tabindex", "0")
+        empty = box.locator("tbody tr").filter(has_text="N82671" if not prefix else "N84002")
+        expect(empty.locator("td").nth(2 if not prefix else 3)).to_have_text("—")
+    finally:
+        context.close()
 
 
 @pytest.mark.parametrize("prefix,code", [("", "N82053"), ("sefton/", "N84012")])
