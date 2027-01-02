@@ -1,135 +1,39 @@
 {
   "changes": {
     "liverpool": {
-      "facts.city.twice": {
+      "facts.gps": {
         "changed": [
           "city"
         ],
-        "sha256": "4349ede9a4accfcdc5493ebf73f32da8d87d74194f3a7f807fa39593816aecd1"
+        "sha256": "cf8a237d48100849e70a8721fbb2586a19d82fc6b143954e5da94b314a6326ee"
       },
-      "facts.repeatCpiPublication": {
+      "gpappointments.asset": {
         "added": [
           "city"
         ],
-        "sha256": "4c81a0fd5282280d3e3f95bd3aa03df35380d29459c87c5de48107d2480e31b9"
-      },
-      "facts.wards.twice": {
-        "changed": [
-          "E05015277",
-          "E05015278",
-          "E05015279",
-          "E05015280",
-          "E05015281",
-          "E05015282",
-          "E05015283",
-          "E05015284",
-          "E05015285",
-          "E05015286",
-          "E05015287",
-          "E05015288",
-          "E05015289",
-          "E05015290",
-          "E05015291",
-          "E05015292",
-          "E05015293",
-          "E05015294",
-          "E05015295",
-          "E05015296",
-          "E05015297",
-          "E05015298",
-          "E05015299",
-          "E05015300",
-          "E05015301",
-          "E05015302",
-          "E05015303",
-          "E05015304",
-          "E05015305",
-          "E05015306",
-          "E05015307",
-          "E05015308",
-          "E05015309",
-          "E05015310",
-          "E05015311",
-          "E05015312",
-          "E05015313",
-          "E05015314",
-          "E05015315",
-          "E05015316",
-          "E05015317",
-          "E05015318",
-          "E05015319",
-          "E05015320",
-          "E05015321",
-          "E05015322",
-          "E05015323",
-          "E05015324",
-          "E05015325",
-          "E05015326",
-          "E05015327",
-          "E05015328",
-          "E05015329",
-          "E05015330",
-          "E05015331",
-          "E05015332",
-          "E05015333",
-          "E05015334",
-          "E05015335",
-          "E05015336",
-          "E05015337",
-          "E05015338",
-          "E05015339",
-          "E05015340"
-        ],
-        "sha256": "d99dac5ca609d526fbc0ac4e85478c23df5299effe392fffac1b46bc4699c534"
+        "sha256": "bfc0f61ca1c83b1fd01fddb5e8bb26f04dcb20cd4072ec1413dd62f51a6a5b8a"
       }
     },
     "sefton": {
-      "facts.city.twice": {
+      "facts.gps": {
         "changed": [
           "city"
         ],
-        "sha256": "ec798786c159ebf10e64e598895da638c1072d5d021167e4420a54b2453c5dac"
+        "sha256": "35458ad8f49796e1ba1e002417fec26fec5745654c5c4dbc18e8376656d82cd2"
       },
-      "facts.repeatCpiPublication": {
+      "gpappointments.asset": {
         "added": [
           "city"
         ],
-        "sha256": "4c81a0fd5282280d3e3f95bd3aa03df35380d29459c87c5de48107d2480e31b9"
-      },
-      "facts.wards.twice": {
-        "changed": [
-          "E05016325",
-          "E05016326",
-          "E05016327",
-          "E05016328",
-          "E05016329",
-          "E05016330",
-          "E05016331",
-          "E05016332",
-          "E05016333",
-          "E05016334",
-          "E05016335",
-          "E05016336",
-          "E05016337",
-          "E05016338",
-          "E05016339",
-          "E05016340",
-          "E05016341",
-          "E05016342",
-          "E05016343",
-          "E05016344",
-          "E05016345",
-          "E05016346"
-        ],
-        "sha256": "7c5b3f28c97c8660a8f355ceca5634e45afc652f7659d207da7cade1b0662551"
+        "sha256": "e212115ff77cb332fde54956043fcb196c52d0674a5f1654a1025642f3ed3536"
       }
     }
   },
-  "sha256": "633f859d8c5a3a30f400f2f8d89594e1514402862f095774345cbba63c975e27",
-  "source": "ONS CPI monthly all-items index D7BT (MM23) official release; matched sales are from the exact already audited HMLR annual files, see tests/repeat-cpi-source-audit.json and tests/sales-source-audit.json.",
+  "sha256": "79e6471f37c4730251340037d8d569978eaebd81099f6818e34a2b377885470c",
+  "source": "https://files.digital.nhs.uk/E5/1B793E/GPAD_Annex1_Practice_Level_Breakdown_Summary_October_2026.xlsx; NHS England October 2026 Appointments in General Practice Annex 1 Tables 1/2a/2d/2e, exact ODS identity reconstructed from official November workforce and December patient ZIPs independently (see tests/gp-appointments-source-audit.json).",
   "tests": [
-    "tests/test_repeat_cpi_snapshot.py::test_repeat_cpi_source_snapshot",
-    "tests/test_sales_source_snapshot.py::test_sales_source_snapshot"
+    "tests/test_gp_appointments_source.py::test_gp_appointment_source_snapshot",
+    "tests/test_gp_appointments.py::test_gp_snapshot"
   ],
-  "vintage": "ONS 16 December 2026 CPI publication; HM Land Registry 30 December 2026 annual-file publication, current transaction cutoff 30 September 2026. All earlier nominal slots, matching cohorts and unrelated datasets unchanged. CPI publication metadata derived from verified payload, not reporting period."
+  "vintage": "Appointments October 2026 (26 November publication); workforce 30 November 2026 and patients 1 December 2026. All existing figures and geography unchanged; only stable ODS codes added to the 123 practice rows. Separate assets contain published appointment counts."
 }
