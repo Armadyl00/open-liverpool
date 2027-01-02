@@ -1,6 +1,7 @@
 import json
 import re
 import sys
+from types import SimpleNamespace
 
 import pytest
 from test_data import ROOT
@@ -45,10 +46,23 @@ def test_the_site_states_each_date_the_check_reads():
         r"patients on 1 (\w+ \d{4})",
         r"Ofcom, (\w+ \d{4})",
         r"Department for Education, (\w+ \d{4})",
-        r"ticket sales, April 20\d\d to March (20\d\d)",
         r"Full (20\d\d)/\d\d bills",
     ):
         assert updates.stated(pattern)
+
+
+def test_station_refresh_reads_both_published_years(monkeypatch):
+    monkeypatch.setattr(updates.fetch, "get", lambda url: SimpleNamespace(text="April 2027 to March 2028"))
+    published = {p.path + "facts": updates.load(p.path + "facts") for p in updates.PLACES.values()}
+    current = published["facts"]["city"]["stationYears"][-1][0]
+    assert updates.trains() == (f"March {int(current[:4]) + 1}", "March 2028")
+    monkeypatch.setattr(updates, "load", published.__getitem__)
+    for item in published.values():
+        item["city"]["stationYears"] = [["2026/27", 100]]
+    assert updates.trains() == ("March 2027", "March 2028")
+    published["sefton/facts"]["city"]["stationYears"] = [["2025/26", 100]]
+    with pytest.raises(ValueError, match="station years"):
+        updates.trains()
 
 
 def test_dates_on_the_site_come_from_the_periods():

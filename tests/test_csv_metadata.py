@@ -42,7 +42,14 @@ def test_download_csv_metadata(visit, base, route, suffix, counts):  # noqa: F81
             == "Matching postcodes present in flood source"
         )
         assert columns["shared_or_student_homes_pct_2021"]["definition"].endswith("not a count of student homes or HMOs")
-        assert columns["takeaways_2026"]["period"] is None
+        prefix = "sefton/" if suffix else ""
+        extract = data(prefix + "food")["date"]
+        assert "takeaways_2026" not in columns
+        assert columns["takeaways"]["period"] == sources["food"]["extractDate"] == extract
+        assert columns["food_extract_date"]["sourceIds"] == ["food"]
+        assert {row["food_extract_date"] for row in rows} == {extract}
+        geography = "areas" if selector == ".csv" else "wards"
+        assert [int(row["takeaways"]) for row in rows] == [x["take"] for x in data(prefix + "facts")[geography]]
         if selector == ".csv":
             # CTSOP 4.1, 31 March 2026, band All; count [c] source cells in each of the five periods.
             code, expected = ("E01006920", "0|0|1|0|6") if suffix else ("E01006514", "0|1|0|0|2")
@@ -118,3 +125,23 @@ def test_repeat_real_csv_and_dictionary_use_same_verified_values(visit, prefix):
     panel = page.locator("details", has=page.locator("summary", has_text="Home prices"))
     panel.locator("summary").click()
     expect(panel.locator(".cap", has_text="ONS monthly CPI release published")).to_have_count(0)
+
+
+@pytest.mark.parametrize("route", ["#/sources", "#/sefton/sources"])
+def test_station_labels_follow_latest_usage_year(visit, route):  # noqa: F811
+    page = visit(route)
+    page.evaluate("""() => {
+        facts.city.stationYears.push(["2026/27", 100]);
+        sources();
+    }""")
+    assert "2026/27" in page.evaluate("MEASURES.rail.source")
+    period = "April 2026 to March 2027"
+    assert period in page.evaluate("MEASURES.stations.source")
+    expect(page.locator("main")).to_contain_text("recorded entries or exits in 2026/27")
+    expect(page.locator("tr").filter(has_text="Estimates of station usage")).to_contain_text(period)
+    with page.expect_download() as got:
+        page.locator(".csv-metadata").click()
+    files = json.loads(got.value.path().read_text(encoding="utf-8"))["files"]
+    for file in files:
+        column = next(c for c in file["columns"] if c["name"] == "median_metres_to_train_station_straight_line")
+        assert column["period"] == period

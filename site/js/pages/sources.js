@@ -141,7 +141,7 @@ function sources() {
     <p>Storm overflows release rainwater mixed with sewage when sewers are too full. We include the ones inside the ${borough === PLACES.liverpool ? "city boundary that empty into the Mersey" : `${borough.name} boundary, whichever water they empty into. The regulator treats one that was monitored for less than 90% of the year as incomplete, and we mark those`}, as reported by United Utilities. A counted spill is a regulator’s measure: one long release can count several times, and several short ones can count once. Overflows can run at the same time, so their hours can’t be added up to say how long sewage was entering the water. The figures don’t show how much came out or whether the water is safe.</p>
     </details>
     <details class="more"><summary>Train stations</summary>
-    <p>We measure straight lines from postcode centres to stations with recorded entries or exits in 2025/26. We include nearby stations outside the borough, excluding those across the ${borough === PLACES.liverpool ? "Mersey" : "Mersey or Ribble"}. Areas and wards show the median postcode distance.</p>
+    <p>We measure straight lines from postcode centres to stations with recorded entries or exits in ${stationYear()}. We include nearby stations outside the borough, excluding those across the ${borough === PLACES.liverpool ? "Mersey" : "Mersey or Ribble"}. Areas and wards show the median postcode distance.</p>
     <p>Station figures are estimated entries plus exits, not people or journeys. Most come from ticket sales. The source works out one total for Liverpool’s Central, Lime Street, Moorfields and James Street, and has shared it between them in the same proportions since 2011/12, so we show them together. Local tickets are included from 2008/09, more Saveaway and Trio tickets from 2019/20, and the method for Merseyside changed again in 2024/25 and 2025/26. Small changes between years may come from the counting. The regulator says use of Sandhills went up in line with attendances at Everton in 2025/26.</p>
     </details>
     <details class="more"><summary>Councillors, MPs and mentions in Parliament</summary>
@@ -201,7 +201,7 @@ function sources() {
     <tr><td>Bank branches, yearly count</td><td>${link("https://www.nomisweb.co.uk/datasets/idbrlu", "UK Business Counts, Office for National Statistics")}</td><td>March 2012 to ${bankYear()[0]}</td></tr>
     <tr><td>Betting shops</td><td>${link("https://www.gamblingcommission.gov.uk/public-register/premises", "Gambling Commission, register of gambling premises")}</td><td>${WHEN.bettingMonth}</td></tr>
     <tr><td>Storm overflows</td><td>${link("https://www.data.gov.uk/dataset/19f6064d-7356-466f-844e-d20ea10ae9fd/event-duration-monitoring-storm-overflows-annual-returns", "Environment Agency, Event Duration Monitoring annual return")}</td><td>2025</td></tr>
-    <tr><td>Train stations</td><td>${link("https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage", "Office of Rail and Road, Estimates of station usage")}</td><td>April 2025 to March 2026</td></tr>
+    <tr><td>Train stations</td><td>${link("https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage", "Office of Rail and Road, Estimates of station usage")}</td><td>${stationPeriod()}</td></tr>
     <tr><td>Council tax bands and when homes were built</td><td>${link("https://www.gov.uk/government/statistics/council-tax-stock-of-properties-2026", "Council Tax: stock of properties, Valuation Office Agency")}</td><td>March 2026</td></tr>
     <tr><td>Councillors</td><td>${link("https://opencouncildata.co.uk/productsAndDownloads.php", "Open Council Data UK")}</td><td>May 2026</td></tr>
     <tr><td>Speeches and MPs</td><td>${link("https://hansard.parliament.uk/", "Hansard")} and ${link("https://members.parliament.uk/", "UK Parliament")}</td><td>2016 to December 2026</td></tr>
@@ -358,7 +358,8 @@ const COLUMNS = {
   deliberate_outdoor_fires_apr23_mar26: (a) => a.x.fires,
   road_injuries_in_or_on_edge_2023_2025: (a) => a.x.hurt,
   road_killed_or_seriously_hurt_in_or_on_edge_2023_2025: (a) => a.x.hurtBadly,
-  takeaways_2026: (a) => a.x.take,
+  takeaways: (a) => a.x.take,
+  food_extract_date: () => facts.city.foodDate,
   median_metres_to_supermarket_straight_line: (a) => a.x.market,
   median_metres_to_aldi_or_lidl_straight_line: (a) => a.x.discount,
   median_metres_to_bank_or_building_society_straight_line: (a) => a.x.bank,
