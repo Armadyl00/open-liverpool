@@ -59,13 +59,26 @@ function priceHistory(area) {
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
 function trend(
   rows,
-  { title, write, tick, step, compare = false, compareCount = false, note = "", counts = "Entries and exits", period = "year" },
+  {
+    title,
+    write,
+    tick,
+    step,
+    compare = false,
+    compareCount = false,
+    note = "",
+    counts = "Entries and exits",
+    period = "year",
+    detailHeader = "Sales",
+    detailReading = (n) => `${number(n)} standard ${n === 1 ? "sale" : "sales"}`,
+  },
 ) {
   const last = rows.length - 1;
   const latest = rows.findLastIndex(([, v]) => v !== null);
   // Open on the latest local figure, or the latest reporting year if this type has no sales.
   const start = latest < 0 ? (compareCount ? last : 0) : latest;
-  const price = rows[0][2] !== undefined;
+  const detail = rows.some((r) => r[2] !== undefined);
+  const price = detail && detailHeader === "Sales";
   const max = Math.max(...rows.flatMap(([, v, , city]) => [v || 0, city || 0]));
   const top = Math.max(1, Math.ceil(max / (step * 4))) * step * 4;
   const x = (i) => (100 * i) / last;
@@ -91,11 +104,11 @@ function trend(
   const item = ([year, value, sales, city, citySales], i) =>
     `<p class="reading" ${i === start ? "" : "hidden"}>
       <span>${compare ? '<i aria-hidden="true"></i>Here ' : ""}<b>${value === null ? "No sales" : write(value)}</b>
-        ${price ? `<small> · ${number(sales)} standard ${sales === 1 ? "sale" : "sales"}</small>` : ""}</span>
+        ${detail && sales != null ? `<small> · ${detailReading(sales)}</small>` : ""}</span>
       ${compare ? `<span><i aria-hidden="true"></i>${borough.name} <b>${city === null ? "No sales" : write(city)}</b>${compareCount ? `<small> · ${number(citySales)} standard ${citySales === 1 ? "sale" : "sales"}</small>` : ""}</span>` : ""}</p>`;
   const tableRow = ([year, value, sales, city, citySales]) =>
     `<tr><th scope="row">${year}</th><td>${value === null ? "No sales" : write(value)}</td>${
-      price ? `<td>${number(sales)}</td>` : ""
+      detail ? `<td>${sales == null ? "Not available" : number(sales)}</td>` : ""
     }${compare ? `<td>${city === null ? "No sales" : write(city)}</td>` : ""}${compareCount ? `<td>${number(citySales)}</td>` : ""}</tr>`;
   const options = rows.map(([year], i) => `<option value="${i}"${i === start ? " selected" : ""}>${year}</option>`).join("");
   return `<figure class="trend">
@@ -106,7 +119,7 @@ function trend(
     ${note ? `<p class="cap">${note}</p>` : ""}
     <details><summary>Figures for every ${period}</summary><table>
       <thead><tr><th scope="col">${capital(period)}</th><th scope="col">${price ? "Typical price" : counts}</th>
-        ${price ? '<th scope="col">Sales</th>' : ""}${compare ? `<th scope="col">${borough.name}</th>` : ""}${compareCount ? `<th scope="col">${borough.name} sales</th>` : ""}</tr></thead>
+        ${detail ? `<th scope="col">${detailHeader}</th>` : ""}${compare ? `<th scope="col">${borough.name}</th>` : ""}${compareCount ? `<th scope="col">${borough.name} sales</th>` : ""}</tr></thead>
       <tbody>${[...rows].reverse().map(tableRow).join("")}</tbody></table></details></figure>`;
 }
 

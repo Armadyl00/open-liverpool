@@ -353,7 +353,7 @@ def population(path):
 
 
 def claimants(path):
-    """People on unemployment benefits in each borough, ward and England, and their share of residents aged 16 to 64.
+    """Claimant Count and official rate (all claimant ages per 100 residents aged 16 to 64) for each borough, ward and England.
 
     Boroughs and England also have the same month in earlier years. Nomis has no figures for small areas.
     """

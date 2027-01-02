@@ -278,7 +278,7 @@ def test_front_page_has_one_figure_beside_each_topic(visit):
             topic
         )
     shares = [b for b in page.locator(".index b").all_inner_texts() if "%" in b]
-    assert len(shares) == 12 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
+    assert len(shares) == 11 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
     expect(page.locator(".index a[href$='show=stops']")).to_contain_text(f"{facts['city']['stopCount']:,} a year")
 
 
@@ -1370,3 +1370,42 @@ def test_repeat_sales_table_uses_real_transaction_median_or_clear_fallback(visit
     else:
         expect(table).to_contain_text("After inflation")
         expect(page.locator(".resales > .cap")).to_contain_text("not a transaction-month median")
+
+
+@pytest.mark.parametrize("width", [390, 1366])
+def test_broad_lane_selection_and_header(visit, width):
+    page = visit(width=width)
+    page.get_by_role("combobox").first.fill("Broad Lane")
+    page.get_by_role("option").filter(has_text="Norris Green").click()
+    expect(page.locator(".onstreet")).to_contain_text("£260,000")
+    page.locator(".parts summary").click()
+    page.get_by_text("Lorenzo Drive area", exact=True).first.click()
+    expect(page.locator(".onstreet")).to_contain_text("£260,000")
+    page.reload()
+    expect(page.locator(".onstreet")).to_contain_text("11 residential sales")
+    page.locator("#top nav a").first.click()
+    expect(page.get_by_role("combobox").first).to_have_value("Broad Lane")
+    page.locator(".pair h2 a").first.click()
+    expect(page.locator(".onstreet")).to_contain_text("£260,000")
+
+
+def test_front_neighbourhood_finder(visit):
+    page = visit(width=390)
+    page.get_by_text("Find neighbourhoods", exact=True).click()
+    expect(page.locator(".limits-finder")).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_compare_distinct_manor_way_sections_in_same_area(visit, width):
+    page = visit("#/compare/-/-?show=price", width=width)
+    for slot, parts in enumerate(["3 parts", "2 parts"]):
+        page.get_by_role("combobox").nth(slot).fill("Manor Way")
+        page.get_by_role("option").filter(has_text=parts).first.click()
+    expect(page.locator(".pair h2 a")).to_have_count(2)
+    page.reload()
+    prices = page.locator(".street-price")
+    expect(prices.nth(0)).to_contain_text("£285,750")
+    expect(prices.nth(1)).to_contain_text("No sales matched")
+    page.get_by_role("combobox").nth(1).fill("Manor Way ")
+    page.get_by_role("option").filter(has_text="3 parts").first.click()
+    expect(page.locator(".pair h2 a")).to_have_count(1)

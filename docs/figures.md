@@ -40,7 +40,7 @@ What each figure counts, what it leaves out and what it can't tell you.
 
 ## Unemployment benefits
 
-- The Claimant Count (Nomis dataset NM_162_1) is people claiming mainly because they are unemployed. It includes some with low-paid work, so never call it an unemployment rate. It is published for wards and councils, not small areas, and rounded to 5. Asking Nomis for a ward by its code alone gives the 2025 wards, which lack Sefton's new ones, so `fetch.py` asks for the May 2026 set.
+- The Claimant Count (Nomis dataset NM_162_1) is people claiming mainly because they are unemployed. It includes some with low-paid work, so never call it an unemployment rate. The rate uses the total count (including claimants aged 65+) over residents aged 16–64, not the number claiming in that age range. The latest month is provisional; the May 2024 Universal Credit administrative earnings threshold change raised the count independently of employment. It is published for wards and councils, not small areas, and rounded to 5. Asking Nomis for a ward by its code alone gives the 2025 wards, which lack Sefton's new ones, so `fetch.py` asks for the May 2026 set.
 - The yearly chart starts in 2019, after new claims had moved to Universal Credit, which asks more people to look for work.
 
 ## Crime and fires

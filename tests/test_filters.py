@@ -198,7 +198,7 @@ def check_results(page, prefix):
 def test_custom_limits_real_results_both_boroughs(visit, width):
     page = visit("#/?show=price", width=width)
     page.get_by_text("Filter the map").click()
-    assert page.locator(".limit-fields input").count() == 4
+    assert page.locator(".limit-fields input").count() == 7
     assert page.locator(".limit-fields input").evaluate_all("(items) => items.every((input) => input.value === '')")
     apply_limits(page, {"maxprice": 200000, "maxmarket": 800, "maxrail": 1000, "mingiga": 90.1})
     expect(page).to_have_url(re.compile(r"show=price&only=maxprice-200000,maxmarket-800,maxrail-1000,mingiga-90\.1$"))
@@ -269,3 +269,12 @@ def test_custom_limits_inclusive_and_missing_values(visit):
     page.locator("input[name=maxprice]").fill("")
     page.get_by_role("button", name="Apply limits").click()
     expect(status(page)).to_have_text("")
+
+
+def test_school_and_crime_limits(visit):
+    page = visit("#/?show=price&find=1")
+    apply_limits(page, {"maxprimary": 750, "maxsecondary": 1500, "maxcrime": 100})
+    count = int(status(page).inner_text().split()[0])
+    assert 0 < count < len(core["areas"])
+    page.reload()
+    expect(status(page)).to_have_text(f"{count} of 302 areas")
