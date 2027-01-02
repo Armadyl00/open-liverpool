@@ -9,6 +9,7 @@ function area(code, params) {
   if (w !== wardOf(a)) history.replaceState({ ...history.state, ward: w.c }, "", location.href);
   const street = streetIn(a, params.get("street"));
   if (!street) return missing();
+  const section = params.get("section");
   const schools = inspectedSchools().filter((s) => core.wards[s.w] === w);
   const lists = { schools, gps: facts.gps.filter((s) => s.i === i) }; // rows that list places instead of giving one figure
   const place = (k) => (MEASURES[k].ward ? w : a); // some figures are only counted by ward
@@ -124,15 +125,17 @@ function area(code, params) {
   locator($(".where"), a);
   copyButton($(".copy"));
   showStreets($(".streets"), a);
-  if (!areaOnly) onStreet($(".onstreet"), a, street);
+  if (!areaOnly) onStreet($(".onstreet"), a, street, section);
   areaSize($(".around .cap"), a);
 
-  $(".with").addEventListener("click", (e) => {
-    if (!ordinaryClick(e)) return;
-    const notes = [w === wardOf(a) ? postcode : { ...postcode, a, codeWard: w }, null];
-    e.preventDefault();
-    go(e.currentTarget.getAttribute("href"), comparisonEntry(notes));
-  });
+  const compareLink = $("#top nav a");
+  for (const link of [compareLink, $(".with")])
+    link.addEventListener("click", (e) => {
+      if (!ordinaryClick(e)) return;
+      const notes = [w === wardOf(a) ? postcode : { ...postcode, a, codeWard: w }, null];
+      e.preventDefault();
+      go(e.currentTarget.getAttribute("href"), comparisonEntry(notes));
+    });
   const phone = innerWidth <= 760;
   const view = {
     kind: "area",
@@ -167,6 +170,7 @@ function area(code, params) {
       .map(row)
       .join("");
     $(".extra").innerHTML = part === "local" ? localFood(a, street) : part === "homes" ? homeChecks(a.at) : "";
+    if (part === "local" || part === "homes") $(".extra").insertAdjacentHTML("beforeend", localIndicators(a, part));
     if (part === "homes") $(".extra").append(lhaSection(a, postcode), affordabilitySection(a.at, a.x.life.m));
     main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
   }
@@ -185,8 +189,11 @@ function area(code, params) {
       <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
     if (key === "flood") showFloodCoverage($(".detail .flood-coverage"), a.at, ([, area]) => area === a);
     bindTrends($(".detail"));
-    if (!areaOnly) roadAreas($(".parts"), a, street, key);
-    $(".with").href = compareUrl([{ a, street, areaOnly }, null], COMPARED.includes(key) ? key : "nocar");
+    if (!areaOnly) roadAreas($(".parts"), a, street, key, section);
+    compareLink.href = $(".with").href = compareUrl(
+      [{ a, street, areaOnly, section, numberIgnored: params.has("streetOnly") }, null],
+      COMPARED.includes(key) ? key : "nocar",
+    );
     $(".btn.shot").hidden = !PICTURED.includes(key);
     const noNearby = byWard() || MEASURES[key].noMap;
     $(".shade").hidden = $(".nextdoor").hidden = Boolean(noNearby);
@@ -207,6 +214,7 @@ function area(code, params) {
   function open(k) {
     key = k;
     const p = new URLSearchParams(street === a.n ? {} : { street });
+    if (section) p.set("section", section);
     if (areaOnly) p.set("areaOnly", "1");
     if (params.has("streetOnly")) p.set("streetOnly", "1");
     p.set("show", key);
@@ -249,11 +257,17 @@ function streetPrice(sales, price, standard, flats, addresses) {
 }
 
 // What is known about the street itself, along its whole length, rather than the areas it runs through.
-function onStreet(el, a, street) {
+function onStreet(el, a, street, section) {
   const mine = turn;
   const fill = () => {
-    const found = a.at.streets.find((s) => s.n === street && s.areas.includes(a));
-    if (mine !== turn || !found) return;
+    const found = streetGroup(a, street, section);
+    if (mine !== turn) return;
+    if (!found) {
+      if (!section && !a.at.streets.some((s) => s.n === street && s.areas.includes(a))) return;
+      el.textContent = "Street sales unavailable. No unique match for this street section.";
+      el.hidden = false;
+      return;
+    }
     const [sales, price, food, standard, flats, addresses] = OL.store[`${a.at.path}onstreet`][found.row];
     const homes = `<div>${streetPrice(sales, price, standard, flats, addresses)}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
     const places = food
@@ -501,3 +515,23 @@ const DETAILS = {
     <p><b>${borough.name}’s areas at each level</b></p>
     ${deprivationChart(get(a, "decile"))}`,
 };
+
+function localIndicators(a, part) {
+  const data = a.at.indicators;
+  if (!data) return '<p class="cap">Additional local figures unavailable.</p>';
+  if (part === "local") {
+    const values = data.areas[a.c];
+    if (!values) return "";
+    const [no2, pm, tue, sat, sun] = values;
+    return `<section class="indicators"><h2>Bus trips within 400 m</h2>
+ <p>Tuesday 5 Jan <b>${tue}</b> · Saturday 9 Jan <b>${sat}</b> · Sunday 10 Jan <b>${sun}</b></p>
+ <p class="cap">January 2027 timetable. Median daily trips across postcode centres, counting each trip once within 400 m in a straight line. Includes both directions at Merseyside stops. Actual services may vary.</p>
+ <h2>Air quality</h2><p>Nitrogen dioxide <b>${no2} µg/m³</b> · Fine particles (PM₂.₅) <b>${pm} µg/m³</b></p>
+ <p class="cap">Defra 2025 modelled annual background concentrations. Average of 1 km grid values at postcode centres. Roadside levels can differ.</p></section>`;
+  }
+  const [all, one, two, three, four] = data.rent;
+  return `<section class="indicators"><h2>Private rents in ${esc(a.at.name)}</h2>
+ <p>Average monthly rent <b>${money(all)}</b></p>
+ <p>1 bedroom <b>${money(one)}</b> · 2 bedrooms <b>${money(two)}</b> · 3 bedrooms <b>${money(three)}</b> · 4 or more <b>${money(four)}</b></p>
+ <p class="cap">ONS, November 2026. New and existing tenancies across the borough.</p></section>`;
+}

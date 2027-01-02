@@ -1,12 +1,13 @@
 /* A street can run through several statistical areas. Keep streets with the same name in different parts of
    a borough separate. Area names identify the figures, not necessarily cross streets or junctions. */
-function roadAreas(el, here, street, selected) {
+function roadAreas(el, here, street, selected, section) {
   const mine = turn;
   const fill = () => {
     if (mine !== turn) return;
-    const match = here.at.streets.find((s) => s.n === street && s.areas.includes(here));
+    const match = streetGroup(here, street, section);
     if (!match || match.areas.length < 2) return;
     const { areas } = match;
+    section = match.section;
     const available = COMPARED.filter((k) => !MEASURES[k].noMap && areas.some((a) => get(a, k) !== null));
     const key = available.includes(selected) ? selected : available[0];
     const option = (k) => `<option value="${k}"${k === key ? " selected" : ""}>${MEASURES[k].name}</option>`;
@@ -29,8 +30,11 @@ function roadAreas(el, here, street, selected) {
       const order = (a) => (a === here ? -2 : get(a, k) === null ? 1 : -get(a, k) / max);
       const row = (a) => {
         const value = get(a, k);
-        const item = { a, street };
-        const url = areaUrl(a) + "?" + new URLSearchParams(value === null ? { street } : { street, show: k });
+        const item = { a, street, section };
+        const query = new URLSearchParams({ street });
+        if (section) query.set("section", section);
+        if (value !== null) query.set("show", k);
+        const url = areaUrl(a) + "?" + query;
         const name = esc(areaName(a));
         const where = a === here ? `<b>${name}</b>` : `<a href="${esc(url)}">${name}</a>`;
         const compare =
@@ -38,7 +42,7 @@ function roadAreas(el, here, street, selected) {
             ? "Selected"
             : value === null || get(here, k) === null
               ? ""
-              : `<a href="${esc(compareUrl([{ a: here, street }, item], k))}">Compare<span class="hide"> ${name} with ${esc(areaName(here))}</span></a>`;
+              : `<a href="${esc(compareUrl([{ a: here, street, section }, item], k))}">Compare<span class="hide"> ${name} with ${esc(areaName(here))}</span></a>`;
         const scale = k === "decile" || value === null ? "" : `<i style="width:${(100 * value) / max}%"></i>`;
         return `<li${a === here ? ' class="selected"' : ""}>
           <span>${where}<small>${esc(wardOf(a).n)} ward</small></span>
