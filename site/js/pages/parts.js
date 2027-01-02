@@ -150,6 +150,78 @@ const CHARTS_OF = {
   },
 };
 
+// Scheduled pickups on three actual dates, not a live journey planner.
+// Capture borough before asynchronous loading; a visitor can navigate meanwhile.
+function busSection(place, postcode = null) {
+  const section = document.createElement("section");
+  section.className = "bus-access";
+  const heading = "<h2>Bus services nearby</h2>";
+  const official =
+    '<a href="https://www.merseytravel.gov.uk/timetables/" referrerpolicy="no-referrer">Check current timetables</a>';
+  const unavailable = () => {
+    if (section.isConnected) section.innerHTML = heading + "<p>Bus timetable figures unavailable. " + official + ".</p>";
+  };
+  const displayBusDistance = (metres) => (metres < 1000 ? `${number(metres)} m` : `${(metres / 1000).toFixed(2)} km`);
+  const district = borough.path;
+  const code = postcode?.code?.replace(/ /g, "");
+  section.innerHTML = heading + '<p class="cap">Loading bus timetables…</p>';
+  Promise.all([OL.load("bus-summary"), code ? OL.load(district + "bus-postcodes") : Promise.resolve(null)])
+    .then(([summary, shard]) => {
+      if (!section.isConnected) return;
+      const days = summary.dates;
+      const area = summary.places[place.c];
+      const rows = code ? shard?.postcodes[code] : null;
+      if (code ? !rows || shard.feedVersion !== summary.feed.feed_version || shard.dates.join() !== days.join() : !area) {
+        unavailable();
+        return;
+      }
+      const dateLabel = (iso) =>
+        new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        });
+      section.innerHTML =
+        heading +
+        '<p><label for="bus-day">Scheduled services on</label> <select id="bus-day">' +
+        days.map((date, i) => `<option value="${i}">${esc(dateLabel(date))}</option>`).join("") +
+        '</select></p><div class="bus-day" aria-live="polite"></div>' +
+        `<p class="cap">Straight-line distances from postcode centres. Timetable snapshot, not live arrivals. ${official}.</p>`;
+      const render = () => {
+        const i = Number($("#bus-day", section).value);
+        const panel = $(".bus-day", section);
+        if (code) {
+          const [stopId, metres, frequent, best] = rows[i];
+          const stop = shard.stops[stopId];
+          const [, name, indicator, locality, bearing, counts] = stop;
+          const descriptor = [name, indicator || bearing, locality].filter(Boolean).map(esc).join(" · ");
+          const daytime = counts[i][1];
+          panel.innerHTML = `<h3>Nearest stop served that day</h3><p><strong>${displayBusDistance(metres)}</strong> from ${esc(spaced(code))} to ${descriptor}</p>
+            <p><strong>${number(daytime)}</strong> scheduled daytime departures (7am to 7pm)</p>
+            <p>${best < 0 ? "No served stop within 400 m." : `Up to ${number(best)} daytime departures at a single stop within 400 m.`}</p>
+            <p>Nearest stop with 48 or more daytime departures: ${displayBusDistance(frequent)}.</p>
+            ${stop[7] ? `<p class="cap">${esc(stop[7])}.</p>` : ""}`;
+        } else {
+          const [metres, served, frequent] = area.days[i];
+          panel.innerHTML = `<p><strong>${displayBusDistance(metres)}</strong> typical distance to a served stop</p>
+            <p><strong>${tenth((100 * served) / area.postcodes)}</strong> of postcodes within 400 m of a served stop</p>
+            <p><strong>${tenth((100 * frequent) / area.postcodes)}</strong> within 400 m of a stop with 48 or more daytime departures (7am to 7pm).</p>
+            <p class="cap">Based on ${number(area.postcodes)} postcodes in this ${place.w === undefined ? "ward" : "area"}.</p>`;
+        }
+        panel.insertAdjacentHTML(
+          "beforeend",
+          '<p class="cap">48 departures in 12 hours is an average of four per hour, not a guaranteed interval or a service to the same destination.</p>',
+        );
+      };
+      $("#bus-day", section).addEventListener("change", render);
+      render();
+    })
+    .catch(unavailable);
+  return section;
+}
+
 // Keep the weekly Housing Benefit and rent-sample comparison optional and distinct from monthly UC.
 function lhaRentEvidence(ids, ratePeriod) {
   const details = document.createElement("details");

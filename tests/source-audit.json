@@ -1,26 +1,27 @@
 {
   "changes": {
     "liverpool": {
-      "deprivationDomains": {
+      "bus.asset": {
         "added": [
-          "city"
+          "bus-postcodes",
+          "bus-summary"
         ],
-        "sha256": "00d9ec516961af824e99952ead6dd1d83d729cb0e32844b95124755922831efd"
+        "sha256": "50950d32d827f8b644252599250a05693dccc072579ec9d5c7bdfca3a5ec0de6"
       }
     },
     "sefton": {
-      "deprivationDomains": {
+      "bus.asset": {
         "added": [
-          "city"
+          "sefton/bus-postcodes"
         ],
-        "sha256": "edec2f48deb255dfb689155e0a96642d22cb53d33cb3aaa186cf48ed1566facb"
+        "sha256": "d22cd5f870dd7844597e31740b543e48d4d06f61451700c01833d70cf7fd73d1"
       }
     }
   },
-  "sha256": "b1b716aa2e476449f987b9de3e08255b4794eabfd270626de5de18b2f5eff3ef",
-  "source": "https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv",
+  "sha256": "252b4262b65f7f936e2c1f2ccabe423a737096fc0cf6e175a7ef1a03d8218e5c",
+  "source": "https://data.bus-data.dft.gov.uk/timetable/download/gtfs-file/north_west/; NaPTAN, Code-Point Open and ONS coordinate source receipts in bus-summary.js",
   "tests": [
-    "tests/test_deprivation_domains.py::test_domain_source_snapshot"
+    "tests/test_bus_access.py::test_bus_source_snapshot"
   ],
-  "vintage": "English indices of deprivation 2025, corrected File 7, 17 November 2025; exact official 2021 LSOA code, rank and decile for all 493 local neighbourhoods. Only new standalone domain assets; all old overall deprivation figures and other data unchanged."
+  "vintage": "BODS 20270101_045843; selected civil dates 2027-01-05, 2027-01-09, 2027-01-10"
 }

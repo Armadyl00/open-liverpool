@@ -1,0 +1,25 @@
+{
+  "feedVersion": "20270101_045843",
+  "bodsSha256": "252b4262b65f7f936e2c1f2ccabe423a737096fc0cf6e175a7ef1a03d8218e5c",
+  "activeAggregateSha256": "43ff48c4ef67ccff1dee5b2db3a6b0dbb3c8ba5fb27dbf6b4d8d46c729ce23fe",
+  "activeAuditSha256": "11599ee164e54cbc4d327eccc9991bfd706a21f1fb44bccb90c63717a0c68a29",
+  "dates": ["2027-01-05","2027-01-09","2027-01-10"],
+  "verification": "Exact BODS stops.txt identities read directly. Counts independently recounted twice from actual stop_times.txt, numeric maximum stop_sequence terminal exclusion, regular pickup_type, local route_type=3, exact calendar/calendar_dates additions/removals, prior service-day midnight offsets. Same results from distinct implementations. No claim of current live service or active NaPTAN status.",
+  "fields": ["all day scheduled pickups","07:00–19:00","07:00–10:00","10:00–16:00","16:00–19:00"],
+  "stops": {
+    "2800S64073A": {
+      "name":"Park Avenue","bodsLat":"53.550557","bodsLon":"-3.062729","bodsStopCode":"","locationType":"0",
+      "naptanStatus":"missing","naptanCoordinate":null,
+      "routesSource":["https://www.merseytravel.gov.uk/timetables/bus/f3/"],
+      "counts":[[12,12,3,6,3],[12,12,3,6,3],[0,0,0,0,0]],
+      "routes":[[["Arriva North West","F3","Formby Village"]],[["Arriva North West","F3","Formby Village"]],[]]
+    },
+    "2800S48002B": {
+      "name":"Woodend Lane","bodsLat":"53.34894","bodsLon":"-2.85435","bodsStopCode":"merdtgpj","locationType":"0",
+      "naptanStatus":"inactive","naptanCoordinate":[343224,383901],"naptanModificationDateTime":"2024-03-11T10:59:42",
+      "routesSource":["https://www.merseytravel.gov.uk/timetables/bus/3a/","https://www.merseytravel.gov.uk/timetables/bus/80-speke/"],
+      "counts":[[38,31,7,16,8],[29,27,6,14,7],[0,0,0,0,0]],
+      "routes":[[["Arriva North West","3A","Huyton Bus Station"],["Arriva North West","3A","Wilson Road"],["Arriva North West","80","Morrisons"]],[["Arriva North West","3A","Wilson Road"],["Arriva North West","80","Morrisons"]],[]]
+    }
+  }
+}
