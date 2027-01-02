@@ -234,9 +234,13 @@ async function route() {
     return;
   }
   if (mine !== turn) return;
-  use(place);
-  modernise(page, codes, query);
-  draw(page, codes, query);
+  try {
+    use(place);
+    modernise(page, codes, query);
+    draw(page, codes, query);
+  } catch (e) {
+    if (mine === turn) failed(e);
+  }
 }
 // The same private search result can be restored by Back/Forward before its
 // first distance lookup has finished. Wait for that lookup rather than treating
@@ -365,9 +369,10 @@ function failed(e) {
   $("button", main).onclick = () => location.reload();
 }
 async function start() {
+  OL.releaseStarting();
   // Map labels are drawn on a canvas, so wait a moment for the font.
   const wait = new Promise((done) => setTimeout(done, 1500));
   await Promise.race([document.fonts.load("600 16px Cabin"), wait]).catch(() => {});
-  route();
+  await route();
 }
 start().catch(failed);

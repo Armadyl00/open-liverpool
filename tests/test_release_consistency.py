@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import pytest
 from playwright.sync_api import expect
@@ -304,5 +304,80 @@ def test_optional_gp_appointments_reject_wrong_release_and_recover(web, web_dir,
         box.locator("summary").click()
         expect(box.locator("tbody")).to_contain_text(practice)
         expect(page.locator("#release-status")).to_be_hidden()
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_release_startup_uses_no_space_while_waiting_for_data(web, web_dir, browser, width):
+    (release,) = (web_dir / "releases").iterdir()
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    app = "**/js/app.js"
+    try:
+        page.route(app, lambda route: route.abort())
+        page.goto(web)
+        status = page.locator("#release-status")
+        expect(status).to_be_hidden()
+        # Compare the static content with and without the entire fallback element.
+        bounds = status.evaluate("""el => {
+            const main = document.querySelector('main');
+            const before = main.getBoundingClientRect().top;
+            const height = el.getBoundingClientRect().height;
+            el.hidden = true;
+            const after = main.getBoundingClientRect().top;
+            el.hidden = false;
+            return {height, before, after};
+        }""")
+        assert bounds["height"] == 0 and bounds["before"] == bounds["after"]
+        expect(page.locator("main h1")).to_be_visible()
+
+        # Allow the real app to start, but pause its first data request.
+        page.evaluate("""() => {
+            const load = OL.load;
+            OL.load = (name, ...args) => name === 'core'
+                ? new Promise(resolve => { window.resumeCore = () => resolve(load(name, ...args)); })
+                : load(name, ...args);
+        }""")
+        page.unroute(app)
+        page.add_script_tag(url=urljoin(web, f"releases/{release.name}/js/app.js"))
+        page.wait_for_function("typeof window.resumeCore === 'function'")
+        assert status.evaluate("(el) => el.hidden")
+        assert status.evaluate("(el) => el.getBoundingClientRect().height") == 0
+        expect(page.locator("main h1")).to_be_visible()
+        page.evaluate("window.resumeCore()")
+        expect(page.get_by_role("combobox", name="Street or postcode")).to_be_visible()
+        expect(status).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        page.close()
+
+
+def test_missing_app_with_styles_reveals_delayed_reload(web, browser):
+    page = browser.new_page(viewport={"width": 390, "height": 800})
+    app = "**/js/app.js"
+    try:
+        page.route(app, lambda route: route.abort())
+        page.goto(web + "contact/")
+        status = page.locator("#release-status")
+        expect(status).to_be_hidden()
+        expect(page.get_by_role("heading", name="Contact", exact=True)).to_be_visible()
+        expect(status).to_be_visible(timeout=12000)
+        expect(status.get_by_role("link", name="reload this page")).to_be_visible()
+        page.unroute(app)
+        status.get_by_role("link", name="reload this page").click()
+        expect(page.get_by_role("heading", name="Contact", exact=True)).to_be_visible()
+        expect(status).to_be_hidden()
+    finally:
+        page.close()
+
+
+def test_started_app_surfaces_unexpected_render_failure(web, browser):
+    page = browser.new_page()
+    try:
+        # app.js still starts, but a required page script is absent.
+        page.route("**/js/pages/front.js", lambda route: route.abort())
+        page.goto(web)
+        expect(page.locator("main [role=alert]")).to_contain_text("The data couldn’t load")
+        expect(page.get_by_role("button", name="Reload the page")).to_be_visible()
     finally:
         page.close()

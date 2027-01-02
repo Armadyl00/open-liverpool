@@ -8,21 +8,23 @@ const OL = (() => {
   const base = from ? new URL("../data/", from).href : "data/";
   const release = document.documentElement.dataset.release;
   const failedLoads = new Map();
-  let booted = false;
+  let active = false;
   function showReleaseStatus() {
     const status = release && document.getElementById("release-status");
     if (!status) return;
-    status.hidden = booted && !failedLoads.size;
+    status.toggleAttribute("data-failed", failedLoads.size > 0);
+    status.hidden = active && !failedLoads.size;
     if (failedLoads.size) {
       status.querySelector("span").textContent = [...failedLoads.values()].includes("version")
         ? "The data version doesn’t match this page. To load the matching figures,"
         : "Some data couldn’t load. Check your connection or";
     }
   }
-  function releaseReady() {
-    booted = true;
+  function releaseStarting() {
+    active = true;
     showReleaseStatus();
   }
+  const releaseReady = releaseStarting;
   function finish(request, error, value, kind = "load") {
     if (waiting[request.name] !== request) return;
     delete waiting[request.name];
@@ -498,6 +500,7 @@ const OL = (() => {
     data,
     load,
     store,
+    releaseStarting,
     releaseReady,
     prepare,
     contains,
