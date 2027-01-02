@@ -9,7 +9,7 @@ pytest_plugins = ["test_site"]
 
 @pytest.mark.parametrize(
     "borough,street,postcode,ward",
-    [("", "Gwladys Street", "L4 4EJ", "County"), ("sefton/", "Sandbrook Road", "PR8 3HR", "Ainsdale")],
+    [("", "Gwladys Street", "L4 4EJ", "County"), ("sefton/", "Sandbrook Road, Ainsdale", "PR8 3HR", "Ainsdale")],
 )
 @pytest.mark.parametrize(
     "topic,local,label",
@@ -46,7 +46,7 @@ def test_search_from_facility_map(visit, borough, street, postcode, ward, topic,
 @pytest.mark.parametrize("topic", ["schools", "ofsted"])
 def test_school_search_in_a_ward_without_listings(visit, topic):
     page = visit(f"#/?show={topic}")
-    for query in ("Fern Grove", "L8 0QF", "Arundel"):
+    for query in ("Fern Grove, Arundel", "L8 0QF", "Arundel"):
         expect(page.locator(".headline")).to_be_visible()
         look_up(page, query)
         expect(page.get_by_role("tab", name="Local")).to_have_attribute("aria-selected", "true")

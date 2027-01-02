@@ -35,7 +35,7 @@ COMMON = [
     "borough,area,ward,street,postcode",
     [
         ("", "E01034401", "E05015296", "Gwladys Street", "L4 4EJ"),
-        ("sefton/", "E01006920", "E05016325", "Sandbrook Road", "PR8 3HR"),
+        ("sefton/", "E01006920", "E05016325", "Sandbrook Road, Ainsdale", "PR8 3HR"),
     ],
 )
 @pytest.mark.parametrize("width", [390, 1280])

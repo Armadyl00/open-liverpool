@@ -38,6 +38,12 @@ async function loadStreets(place) {
     const [code, area, ward] = entry.split(":");
     return [code, areas[area], ward === undefined ? areas[area].ward : wards[ward]];
   });
+  // The display label a.pc only names predominant districts. Search every published postcode.
+  place.districts = new Map();
+  for (const [code, area] of place.codes) {
+    if (!place.districts.has(area)) place.districts.set(area, new Set());
+    place.districts.get(area).add(code.slice(0, -3));
+  }
   const counts = new Map();
   for (const [name] of s.streets) counts.set(name, (counts.get(name) || 0) + 1);
   place.streets = s.streets.map(([n, at], row) => ({
@@ -116,18 +122,21 @@ function slips(a, b) {
 // Parse a partial address only after trying the complete name. A road can cross several
 // wards or postcode districts. Keep the section the person asked for, even on the other borough's page.
 function addressParts(text) {
-  let street = text
-    .replace(/^((flat|apartment|apt|unit)( \w+)?( |$))?(\d+[a-z]?( |$))*/, "")
-    .replace(/( (merseyside|england|uk))+$/, "");
+  const withoutNumber = (s) => s.replace(/^((flat|apartment|apt|unit)( \w+)?( |$))?(\d+[a-z]?( |$))*/, "");
+  // Prefer real street names, including names whose words could be localities or address prefixes.
+  const isStreet = (s) => index.names.has(s) || index.names.has(withoutNumber(s));
+  let street = text.replace(/( (merseyside|england|uk))+$/, "");
   const district = street.match(/ ((?:l|pr?)\d{0,2})$/)?.[1].toUpperCase();
   if (district) street = street.slice(0, -district.length - 1).replace(/( (merseyside|england|uk))+$/, "");
-  const council = EVERYWHERE.find((b) => street.endsWith(" " + plain(b.name)));
+  const council = !isStreet(street) && EVERYWHERE.find((b) => street.endsWith(" " + plain(b.name)));
   if (council) street = street.slice(0, -council.name.length - 1);
 
-  const local = index.localities.find((p) => p.town && street.endsWith(" " + p.name));
+  const local = !isStreet(street) && index.localities.find((p) => p.town && street.endsWith(" " + p.name));
   if (local) street = street.slice(0, -local.name.length - 1);
-  const crosby = street.endsWith(" crosby");
+  const crosby = !isStreet(street) && street.endsWith(" crosby");
   if (crosby) street = street.replace(/ crosby$/, "");
+  const numbered = !index.names.has(street) && street !== withoutNumber(street);
+  if (numbered) street = withoutNumber(street);
 
   // Keep the street visible while someone types e.g. "Lord Street, Southp".
   // A single matching suggestion still needs confirmation until the town is complete.
@@ -155,7 +164,7 @@ function addressParts(text) {
       return town === a.ward || town.wards?.includes(a.w) || town.areas?.includes(a.at.core.areas.indexOf(a));
     });
   };
-  return { street, matches, council, district, pending, streetOnly: !!(district || places.length || crosby) };
+  return { street, matches, council, district, pending, numbered, streetOnly: !!(district || places.length || crosby) };
 }
 const spaced = (c) => `${c.slice(0, -3)} ${c.slice(-3)}`;
 function find(text) {
@@ -230,34 +239,66 @@ function find(text) {
       );
   let exact = places(score, wardScore);
   if (!exact.length) {
-    const { street, matches, council, district, pending, streetOnly } = addressParts(q);
+    const { street, matches, council, district, pending, numbered, streetOnly } = addressParts(q);
     if (street !== q) {
       q = street;
       if (q.length < 2) return { none: "" };
       exact = places(score, wardScore);
       if ((council || streetOnly) && exact.length) {
-        const nearby = [];
+        const nearby = [],
+          prefixes = [];
         let typing = pending || (district && !/\d/.test(district));
-        for (const r of exact) {
+        // Prefer the complete street name before partial names.
+        const named = exact.filter((r) => r.street && r.s === 0);
+        const samePlace = (r) => !streetOnly && !numbered && !r.street && r.at === council && plain(r.title) === q;
+        const candidates = named.length ? exact.filter((r) => (r.street && r.s === 0) || samePlace(r)) : exact;
+        for (const r of candidates) {
           if (!streetOnly && !r.street && r.at === council) nearby.push(r);
-          // Use the main districts shown for the area. L1 can still become L18 or L19.
           const sections = r.areas?.filter(matches) || [];
-          const districts = (a) => a.pc.split(" and ");
-          const exactDistrict = (a) => districts(a).includes(district);
-          const prefix = (a) => districts(a).some((d) => d !== district && d.startsWith(district));
-          if (district && sections.some(prefix)) typing = true;
-          const a = district ? sections.find(exactDistrict) || sections.find(prefix) : sections[0];
-          if (a) nearby.push(a === r.a ? r : { ...r, a, sub: `${a.ward.n}, ${a.at.name}, ${r.areas.length} parts` });
+          const result = (a, d = "") => ({
+            ...r,
+            a,
+            sub: `${a.n} area · ${a.ward.n}, ${a.at.name}${d ? ` · ${d} area match` : ""}`,
+          });
+          if (!district) {
+            if (sections.length) nearby.push(result(sections[0]));
+            continue;
+          }
+          for (const a of sections) {
+            const districts = [...(a.at.districts.get(a) || [])];
+            if (districts.includes(district)) nearby.push(result(a, district));
+            else if (districts.some((d) => d.startsWith(district))) prefixes.push(result(a));
+            if (districts.some((d) => d !== district && d.startsWith(district))) typing = true;
+          }
         }
+        // District membership proves the area has postcodes in that district, not which
+        // street addresses do. Keep every candidate area and require explicit confirmation.
+        if (typing) return { list: nearby.length ? nearby : prefixes.length ? prefixes : exact.slice(0, 8), unfinished: true };
         // Never silently substitute another town when we cannot verify the requested area.
-        if (typing) return { list: (nearby.length ? nearby : exact).slice(0, 8), unfinished: true };
         if (!nearby.length) return { list: exact.slice(0, 8), close: true };
+        if (district) return { list: nearby, choice: "Choose an area match or enter a full postcode" };
+        // A bare name plus the council can still describe its street or its ward/place.
+        if (nearby.some((r) => r.street && r.s === 0) && nearby.some(samePlace))
+          return { list: nearby, choice: "Choose the street or place you mean" };
         exact = nearby;
       }
     }
   }
   if (q === "crosby" && exact.length) return { list: exact.slice(0, 8), close: true };
-  if (exact.length) return { list: exact.slice(0, 8) };
+  if (exact.length) {
+    const sameName = exact.filter((r) => r.street && r.s === 0);
+    if (sameName.length > 1) {
+      const list = exact
+        .slice(0, Math.max(8, sameName.length))
+        .map((r) =>
+          r.street && r.s === 0
+            ? { ...r, sub: `${r.a.n} area · ${r.a.ward.n}, ${r.at.name}${r.areas.length > 1 ? `, ${r.areas.length} parts` : ""}` }
+            : r,
+        );
+      return { list, choice: "Choose the street you mean" };
+    }
+    return { list: exact.slice(0, 8) };
+  }
   // Nothing matches, so look for names spelled nearly the same, whole or as far as has been typed.
   const allowed = q.length < 4 ? 0 : q.length < 8 ? 1 : 2;
   const near = (p) => {
@@ -276,13 +317,16 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
   el.innerHTML = `<form class="find" role="search" aria-label="${label}" autocomplete="off"><label class="hide" for="${id}">${label}</label>
     <input id="${id}" type="text" role="combobox" aria-expanded="false" aria-controls="${id}l" aria-autocomplete="list"
       placeholder="${label}" value="${esc(value)}" spellcheck="false" autocapitalize="words"><button>Search</button>
-    <ul id="${id}l" role="listbox" aria-label="Results" hidden></ul><p class="none" role="status" hidden></p></form>`;
-  const [form, input, list, none] = ["form", "input", "ul", ".none"].map((s) => $(s, el));
+    <ul id="${id}l" role="listbox" aria-label="Results" hidden></ul><p class="none" role="status" hidden></p>
+    <p class="hide choice-hint" id="${id}hint" role="status" hidden></p></form>`;
+  const [form, input, list, none, hint] = ["form", "input", "ul", ".none", ".choice-hint"].map((s) => $(s, el));
   let results = [];
   let at = -1;
   let needsChoice = false;
+  let suggestedText = "";
   const close = () => {
-    list.hidden = none.hidden = true;
+    list.hidden = none.hidden = hint.hidden = true;
+    input.removeAttribute("aria-describedby");
     input.setAttribute("aria-expanded", "false");
     input.removeAttribute("aria-activedescendant");
     at = -1;
@@ -317,7 +361,13 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
     if (text !== input.value) return;
     const found = find(text);
     results = (found.list || []).filter((r) => wards || r.a);
-    needsChoice = !!(found.close || found.partial || found.unfinished);
+    suggestedText = text;
+    needsChoice = !!(found.close || found.partial || found.unfinished || found.choice);
+    hint.textContent = found.choice || "";
+    hint.hidden = !found.choice || !results.length;
+    list.dataset.choice = found.choice || "";
+    if (!hint.hidden) input.setAttribute("aria-describedby", hint.id);
+    else input.removeAttribute("aria-describedby");
     list.classList.toggle("unfinished", !!found.unfinished);
     list.classList.toggle("partial", !!found.partial);
     list.classList.toggle("guess", !!found.close);
@@ -357,9 +407,9 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
   });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const chosen = at;
-    if (list.hidden || !results.length) await suggest();
-    if (needsChoice && chosen < 0) return input.focus(); // Require a choice for partial postcodes and spelling suggestions.
+    const chosen = suggestedText === input.value ? at : -1;
+    if (list.hidden || !results.length || suggestedText !== input.value) await suggest();
+    if (needsChoice && chosen < 0) return input.focus(); // Uncertain matches need a deliberate choice.
     const r = results[Math.max(0, chosen)];
     if (r) choose(r);
     else input.focus();

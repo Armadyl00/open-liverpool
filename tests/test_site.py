@@ -91,7 +91,30 @@ def test_opens_every_way(visit, base):
 def test_street_search(visit, text, title):
     page = visit()
     look_up(page, text)
+    if text in ("Bold Street", "Penny Lane, Liverpool", "12-14 Penny Lane, Liverpool L18"):
+        expect(page.locator(".front")).to_be_visible()
+        page.get_by_role("option").first.click()
     expect(page.locator("h1")).to_have_text(title)
+
+
+@pytest.mark.parametrize("name,ward", [("Penny Lane", "E05015318"), ("Brownlow Hill", "E05015283")])
+def test_council_qualified_same_name_street_and_ward_require_a_choice(visit, name, ward):
+    page = visit(width=390, has_touch=True)
+    field = page.get_by_role("combobox", name="Street or postcode")
+    options = page.get_by_role("option").filter(has=page.locator("b", has_text=re.compile(f"^{name}$")))
+    field.fill(name)
+    expect(options).to_have_count(2)
+    expect(options.filter(has_text="Ward in Liverpool")).to_be_visible()
+    field.fill(f"{name}, Liverpool")
+    expect(page.locator(".choice-hint")).to_contain_text("Choose the street or place")
+    expect(options).to_have_count(2)
+    expect(options.filter(has_text="Ward in Liverpool")).to_be_visible()
+    expect(options.first).to_contain_text("area")
+    field.press("Enter")
+    expect(page.locator(".front")).to_be_visible()
+    options.filter(has_text="Ward in Liverpool").tap()
+    expect(page.locator("h1")).to_have_text(name)
+    assert ward in page.url
 
 
 @pytest.mark.parametrize("text", ["L4 0TH", "l40th", "L1 1JQ"])
