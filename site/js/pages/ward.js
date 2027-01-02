@@ -250,7 +250,7 @@ function wardFigures(w, keys) {
     if (key === "fuel" && w.x.fuelEstimate)
       return [
         `${MEASURES[key].name}<small>Ward estimate, 2024</small>`,
-        `<b>About ${wardFuelRate(w)}%</b><small>Small-area range: ${rangeOf(w, key)}</small>`,
+        `<b>About ${wardFuelRate(w)}%</b> <small class="figure-note">Small-area range: ${rangeOf(w, key)}</small>`,
         show(key, cityGet(key)),
       ];
     if (AREA_ONLY.includes(key)) {
@@ -289,8 +289,8 @@ function wardFigures(w, keys) {
   if (keys.includes("crime") && w.about.rate != null) {
     rows.unshift([
       rateName(),
-      `<b>${number(w.about.rate)}</b><small>${number(w.x.residents)} residents</small>`,
-      `${number(about.city)}<small>${number(facts.city.residents)} residents</small>`,
+      `<b>${number(w.about.rate)}</b> <small class="figure-note">${number(w.x.residents)} residents</small>`,
+      `${number(about.city)} <small class="figure-note">${number(facts.city.residents)} residents</small>`,
     ]);
   }
   return rows.length ? grid(["", "Here", borough.name], rows) : "";
