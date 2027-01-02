@@ -276,6 +276,7 @@ function csvMetadata(suffix) {
     cars_base: "Total car availability households",
     two_cars: "Households with two or more cars or vans",
   });
+  add("census_no_car_2021", "Households with no car or van", "households", day21, [census("ts045")], "census_cars_base_2021");
   censusCounts("ts052", "households", {
     beds_base: "Total bedroom occupancy households",
     spare: "Households with at least one spare bedroom",
@@ -309,6 +310,15 @@ function csvMetadata(suffix) {
     not_answered: "Did not answer voluntary religion question",
   });
   censusCounts("ts054", "households", { tenure_households: "Total housing tenure households" });
+  for (const [name, definition] of [
+    ["census_owned_2021", "Households owned outright or with a mortgage"],
+    ["census_social_2021", "Social rented households"],
+    [
+      "census_private_landlord_or_agency_2021",
+      "Households rented from a private landlord or letting agency (narrower than all private rented households)",
+    ],
+  ])
+    add(name, definition, "households", day21, [census("ts054")], "census_tenure_households_2021");
   const pct = (n, d, period, src, denom, coverage = null) =>
     add(n, d, "percent", period, src, denom, "Blank: unavailable; zero is a reported zero or rounded zero.", coverage);
   for (const [age, description] of Object.entries({
@@ -335,8 +345,8 @@ function csvMetadata(suffix) {
     "Whole-number shares rounded together.",
   );
   pct(
-    "shared_or_student_homes_pct_2021",
-    "Other household types without dependent children (legacy header); includes housemates, all-student and all-66+ households, not a count of student homes or HMOs",
+    "other_households_without_dependent_children_pct_2021",
+    "Other household types without dependent children; includes housemates, all-student and all-66+ households, not a count of student homes or HMOs",
     day21,
     [census("ts003")],
     "All households in TS003",
@@ -377,7 +387,7 @@ function csvMetadata(suffix) {
     ["name", "name"],
   ])
     add(`life_expectancy_msoa_${key}`, `Wider neighbourhood (MSOA) ${desc}`, "text", "2021", [boundaries, life]);
-  for (const sex of ["male", "female"])
+  for (const sex of ["male", "female"]) {
     for (const [key, desc] of [
       ["years", "estimate"],
       ["lci", "lower 95% confidence limit"],
@@ -393,6 +403,75 @@ function csvMetadata(suffix) {
         "Blank: ONS withheld or implausible value.",
         "MSOA estimate assigned to the LSOA, not its own estimate.",
       );
+    add(
+      `life_expectancy_${sex}_imputed_age_groups_2019_2023`,
+      `Number of age groups for which ONS imputed underlying population or deaths data in the ${sex} estimate`,
+      "age groups",
+      "2019 to 2023",
+      [life, boundaries],
+      null,
+      "Blank: no available imputation count; zero: no imputed age groups.",
+      "MSOA estimate assigned to the LSOA, not its own estimate.",
+    );
+    add(
+      `life_expectancy_${sex}_status_2019_2023`,
+      `Whether the ${sex} life expectancy estimate is available`,
+      "status",
+      "2019 to 2023",
+      [life, boundaries],
+      null,
+      "Unavailable: no reliable estimate in the published data; Available: an estimate is present.",
+      "MSOA estimate assigned to the LSOA, not its own estimate.",
+    );
+  }
+  const wardAgeSources = [voa, census("ts003"), boundaries];
+  const wardAgeMethod =
+    "OpenLiverpool estimate, not official ward observations. March 2026 published small-area counts allocated to wards using 2021 output-area household shares. Suppressed cells excluded; allocated counts can be fractional.";
+  add(
+    "estimated_built_before_1900_pct_2026",
+    "Estimated share of homes of known age built before 1900 in the ward",
+    "percent",
+    "March 2026",
+    wardAgeSources,
+    "estimated_built_known_age_homes_2026",
+    "Suppressed: no publishable pre-1900 estimate; blank: unavailable.",
+    wardAgeMethod,
+  );
+  add(
+    "estimated_built_known_age_homes_2026",
+    "Estimated ward homes with a published construction period",
+    "estimated homes",
+    "March 2026",
+    wardAgeSources,
+    null,
+    "Blank: unavailable.",
+    wardAgeMethod,
+  );
+  add(
+    "estimated_built_unknown_age_homes_2026",
+    "Estimated ward homes with unknown construction period, from available source cells",
+    "estimated homes",
+    "March 2026",
+    wardAgeSources,
+    null,
+    "Suppressed: unknown-age count withheld and no available count; blank: unavailable; zero: available zero.",
+    wardAgeMethod,
+  );
+  for (const [name, definition] of [
+    ["estimated_built_age_suppression_2026", "At least one allocated construction-period source cell is suppressed"],
+    ["estimated_built_before_1900_suppression_2026", "At least one allocated pre-1900 source count is suppressed"],
+    ["estimated_built_unknown_age_suppression_2026", "At least one allocated unknown-age source count is suppressed"],
+  ])
+    add(
+      name,
+      definition,
+      "boolean",
+      "March 2026",
+      wardAgeSources,
+      null,
+      "true: suppression present; false: no corresponding suppression; blank: unavailable.",
+      wardAgeMethod,
+    );
   add("deprivation_decile_2025", "National IMD decile: 1 most deprived, 10 least", "ordinal decile", "2025", [imd]);
   pct(
     "fuel_poverty_pct_2024",
@@ -636,13 +715,23 @@ function csvMetadata(suffix) {
       "Within area or 20 metres of boundary; can count in both adjacent areas.",
     );
   add(
-    "takeaways_2026",
+    "takeaways",
     "Takeaways and sandwich shops with matched postcodes",
     "businesses",
     null,
     [food, pc],
     null,
     "Zero: no matched businesses.",
+    "Snapshot count, not an annual total; exact source extract date is in takeaways_extract_date.",
+  );
+  add(
+    "takeaways_extract_date",
+    "Date of the Food Standards Agency extract used for the takeaway count",
+    "date (ISO 8601)",
+    null,
+    [food],
+    null,
+    "Blank: source extract date unavailable.",
   );
   for (const [key, definition, period, src] of [
     ["supermarket", "Supermarket", facts.city.marketDate, market],
@@ -700,8 +789,14 @@ function csvMetadata(suffix) {
       return result[name];
     }),
   });
+  const release = document.documentElement.dataset.release;
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
+    runtimeRelease: /^[0-9a-f]{64}$/.test(release || "") ? release : null,
+    renamedColumns: {
+      shared_or_student_homes_pct_2021: "other_households_without_dependent_children_pct_2021",
+      takeaways_2026: "takeaways",
+    },
     borough: borough.name,
     files: [
       file(core.areas, COLUMNS, "", {
@@ -719,8 +814,11 @@ function csvMetadata(suffix) {
     notes: [
       "Periods are reference periods unless a source extract or retrieval date is stated. Null means unavailable or not applicable.",
       "Blank is not zero; columns with suppressed values retain the word Suppressed. Census counts include ONS disclosure control.",
-      "Keep the source credits and terms with exports. Post Office-derived distances are non-commercial only.",
-      "Source dates are those in the currently loaded published assets; source retrieval timestamps, release revision and file hashes are not supplied by all assets.",
+      "Keep the source credits and terms with exports. Post Office-derived distances are non-commercial only. The MIT licence covers code, not these data; a null licence is not permission to reuse.",
+      "Full attribution and reuse terms: https://github.com/Armadyl00/open-liverpool/blob/main/DATA-LICENCES.md",
+      "Schema 2 renames two misleading columns without changing their figures and adds exact source counts and reliability fields.",
+      "runtimeRelease identifies the content-addressed runtime when supplied by the build; otherwise it is null. It is not a Git commit or source publication date.",
+      "Source dates are those in the currently loaded published assets; source retrieval timestamps and file hashes are not supplied by all assets.",
     ],
   };
 }

@@ -247,7 +247,7 @@ function sources() {
     <p><button class="btn csv-metadata">Download the CSV data dictionary (JSON)</button></p>
     <p><button class="btn csv-claim-history">Download ${borough.name} Claimant Count history (CSV)</button></p>
     <p class="cap">Borough counts for all claimant ages and rates per 100 residents aged 16–64, in the same month each year. Blank historical counts are unavailable. Latest month provisional; source and licence included.</p>
-    <p class="cap">Column definitions, units, periods, sources and reuse terms for both CSVs.</p>
+    <p class="cap">Column definitions, units, periods, sources and reuse terms for both CSVs. Keep the dictionary with the files.</p>
     <p class="cap">The area CSV includes household counts from the 27 March 2011 Census (ONS KS404EW for cars and KS402EW for tenure). Blank 2011 cells mark split boundaries.</p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
     <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. Opening a result loads the page or map for that area or street, so the web host can see which one you opened. If you open or refresh a link to a topic, filter or comparison, it can see that link too. There are no cookies or adverts. The public site is hosted by Cloudflare, which ${link("https://www.cloudflare.com/privacypolicy/", "handles visitors’ IP addresses")} to deliver and protect it. ${link("https://www.cloudflare.com/web-analytics/", "Cloudflare Web Analytics")} counts visits and page speed without cookies.</p></div>`;
@@ -307,6 +307,7 @@ const COLUMNS = {
       "bedsBase",
       "spare",
       "carsBase",
+      "noCar",
       "twoCars",
       "disabled",
       "people",
@@ -338,11 +339,15 @@ const COLUMNS = {
   life_expectancy_male_years_2019_2023: (a) => a.x.life.male?.[0],
   life_expectancy_male_lci_2019_2023: (a) => a.x.life.male?.[1],
   life_expectancy_male_uci_2019_2023: (a) => a.x.life.male?.[2],
+  life_expectancy_male_imputed_age_groups_2019_2023: (a) => a.x.life.male?.[3],
+  life_expectancy_male_status_2019_2023: (a) => (a.x.life.male?.[0] == null ? "Unavailable" : "Available"),
   life_expectancy_female_years_2019_2023: (a) => a.x.life.female?.[0],
   life_expectancy_female_lci_2019_2023: (a) => a.x.life.female?.[1],
   life_expectancy_female_uci_2019_2023: (a) => a.x.life.female?.[2],
+  life_expectancy_female_imputed_age_groups_2019_2023: (a) => a.x.life.female?.[3],
+  life_expectancy_female_status_2019_2023: (a) => (a.x.life.female?.[0] == null ? "Unavailable" : "Available"),
   living_alone_pct_2021: (a) => a.x.living[0],
-  shared_or_student_homes_pct_2021: (a) => a.x.living[2],
+  other_households_without_dependent_children_pct_2021: (a) => a.x.living[2],
   deprivation_decile_2025: (a) => get(a, "decile"),
   census_cars_households_2011: (a) => a.x.census2011?.carsBase,
   census_no_car_2011: (a) => a.x.census2011?.nocar,
@@ -351,6 +356,9 @@ const COLUMNS = {
   census_social_rented_2011: (a) => a.x.census2011?.social,
   census_owned_2011: (a) => a.x.census2011?.owned,
   census_tenure_households_2021: (a) => a.x.census.tenureBase,
+  census_owned_2021: (a) => a.x.census.owned,
+  census_social_2021: (a) => a.x.census.social,
+  census_private_landlord_or_agency_2021: (a) => a.x.census.landlord,
   no_car_pct_2021: (a) => get(a, "nocar"),
   private_rented_pct_2021: (a) => get(a, "private"),
   social_rented_pct_2021: (a) => get(a, "social"),
@@ -398,7 +406,8 @@ const COLUMNS = {
   deliberate_outdoor_fires_apr23_mar26: (a) => a.x.fires,
   road_injuries_in_or_on_edge_2023_2025: (a) => a.x.hurt,
   road_killed_or_seriously_hurt_in_or_on_edge_2023_2025: (a) => a.x.hurtBadly,
-  takeaways_2026: (a) => a.x.take,
+  takeaways: (a) => a.x.take,
+  takeaways_extract_date: () => facts.city.foodDate,
   median_metres_to_supermarket_straight_line: (a) => a.x.market,
   median_metres_to_aldi_or_lidl_straight_line: (a) => a.x.discount,
   median_metres_to_bank_or_building_society_straight_line: (a) => a.x.bank,
@@ -415,6 +424,13 @@ const NOT_FOR_WARDS =
 const WARD_COLUMNS = {
   ward_code: (w) => w.c,
   ward: (w) => w.n,
+  estimated_built_before_1900_pct_2026: (w) => w.x.old ?? (w.x.ageCoverage?.pre1900Suppressed ? "Suppressed" : ""),
+  estimated_built_known_age_homes_2026: (w) => w.x.ageCoverage?.known,
+  estimated_built_unknown_age_homes_2026: (w) =>
+    w.x.ageCoverage?.unknownSuppressed && !w.x.ageCoverage.unknown ? "Suppressed" : w.x.ageCoverage?.unknown,
+  estimated_built_age_suppression_2026: (w) => w.x.ageCoverage?.suppressed,
+  estimated_built_before_1900_suppression_2026: (w) => w.x.ageCoverage?.pre1900Suppressed,
+  estimated_built_unknown_age_suppression_2026: (w) => w.x.ageCoverage?.unknownSuppressed,
   fuel_poverty_estimated_ward_pct_2024: (w) => wardFuelRate(w),
   fuel_poverty_estimated_split_household_share_pct_2024: (w) => wardFuelSplit(w),
   ...Object.fromEntries(Object.entries(COLUMNS).filter(([name]) => !NOT_FOR_WARDS.test(name))),

@@ -8,6 +8,7 @@ import pytest
 from periods import for_site
 from playwright.sync_api import expect
 from test_data import data
+from test_pages import web, web_dir  # noqa: F401
 from test_site import base, server, visit  # noqa: F401, F811
 
 
@@ -21,14 +22,22 @@ def test_download_csv_metadata(visit, base, route, suffix, counts):  # noqa: F81
     assert got.value.suggested_filename == f"open-liverpool{suffix}-data-dictionary.json"
     text = got.value.path().read_text(encoding="utf-8")
     metadata = json.loads(text)
-    assert metadata["schemaVersion"] == 1
+    assert metadata["schemaVersion"] == 2
+    assert metadata["runtimeRelease"] is None  # raw HTTP, disk and single-file source builds
+    assert metadata["renamedColumns"] == {
+        "shared_or_student_homes_pct_2021": "other_households_without_dependent_children_pct_2021",
+        "takeaways_2026": "takeaways",
+    }
     assert not re.search(r"\b(?:L|PR)\d{1,2}\s?\d[A-Z]{2}\b", text)
     sources = metadata["sources"]
     for selector, file, count in zip([".csv", ".csv-wards"], metadata["files"], counts, strict=True):
         with page.expect_download() as got:
             page.locator(selector).click()
         assert file["filename"] == got.value.suggested_filename
-        rows = list(csv.DictReader(got.value.path().read_text(encoding="utf-8").splitlines()))
+        payload = got.value.path().read_bytes()
+        assert b"\r\n" in payload and payload.endswith(b"\r\n")
+        assert payload.count(b"\n") == payload.count(b"\r\n")
+        rows = list(csv.DictReader(payload.decode("utf-8").splitlines()))
         assert len(rows) == file["rows"] == count
         columns = {column["name"]: column for column in file["columns"]}
         assert list(columns) == list(rows[0])
@@ -41,8 +50,62 @@ def test_download_csv_metadata(visit, base, route, suffix, counts):  # noqa: F81
             columns["addresses_medium_or_high_flood_risk_per_postcode"]["denominator"]
             == "Matching postcodes present in flood source"
         )
-        assert columns["shared_or_student_homes_pct_2021"]["definition"].endswith("not a count of student homes or HMOs")
-        assert columns["takeaways_2026"]["period"] is None
+        assert "shared_or_student_homes_pct_2021" not in columns
+        assert "takeaways_2026" not in columns
+        assert columns["other_households_without_dependent_children_pct_2021"]["definition"].endswith(
+            "not a count of student homes or HMOs"
+        )
+        assert columns["takeaways"]["period"] is None
+        assert columns["takeaways_extract_date"]["sourceIds"] == ["food"]
+        assert columns["takeaways_extract_date"]["unit"] == "date (ISO 8601)"
+        assert columns["census_private_landlord_or_agency_2021"]["denominator"] == "census_tenure_households_2021"
+        assert columns["census_no_car_2021"]["denominator"] == "census_cars_base_2021"
+        prefix = "sefton/" if suffix else ""
+        level = "areas" if selector == ".csv" else "wards"
+        published = data(prefix + "facts")
+        source_rows = published[level]
+        for row, actual in zip(rows, source_rows, strict=True):
+            assert row["takeaways"] == str(actual["take"])
+            assert row["takeaways_extract_date"] == published["city"]["foodDate"]
+            assert row["other_households_without_dependent_children_pct_2021"] == str(actual["living"][2])
+            for name, key in {
+                "census_no_car_2021": "noCar",
+                "census_owned_2021": "owned",
+                "census_social_2021": "social",
+                "census_private_landlord_or_agency_2021": "landlord",
+            }.items():
+                assert row[name] == str(actual["census"][key])
+            if selector == ".csv":
+                for sex in ("male", "female"):
+                    values = actual["life"][sex]
+                    flag = row[f"life_expectancy_{sex}_imputed_age_groups_2019_2023"]
+                    status = row[f"life_expectancy_{sex}_status_2019_2023"]
+                    assert flag == (str(values[3]) if values and len(values) > 3 else "")
+                    assert status == ("Available" if values else "Unavailable")
+            else:
+                coverage = actual["ageCoverage"]
+                value = row["estimated_built_before_1900_pct_2026"]
+                if actual["old"] is None:
+                    assert value == ("Suppressed" if coverage["pre1900Suppressed"] else "")
+                else:
+                    assert float(value) == pytest.approx(actual["old"])
+                assert float(row["estimated_built_known_age_homes_2026"]) == pytest.approx(coverage["known"])
+                unknown = row["estimated_built_unknown_age_homes_2026"]
+                if coverage["unknownSuppressed"] and not coverage["unknown"]:
+                    assert unknown == "Suppressed"
+                else:
+                    assert float(unknown) == pytest.approx(coverage["unknown"])
+                for name, key in {
+                    "estimated_built_age_suppression_2026": "suppressed",
+                    "estimated_built_before_1900_suppression_2026": "pre1900Suppressed",
+                    "estimated_built_unknown_age_suppression_2026": "unknownSuppressed",
+                }.items():
+                    assert row[name] == str(coverage[key]).lower()
+        if selector == ".csv":
+            assert not any(name.startswith("estimated_built_") for name in columns)
+        else:
+            assert not any(name.startswith("life_expectancy_") for name in columns)
+            assert columns["estimated_built_before_1900_pct_2026"]["denominator"] == "estimated_built_known_age_homes_2026"
         if selector == ".csv":
             # CTSOP 4.1, 31 March 2026, band All; count [c] source cells in each of the five periods.
             code, expected = ("E01006920", "0|0|1|0|6") if suffix else ("E01006514", "0|1|0|0|2")
@@ -118,3 +181,59 @@ def test_repeat_real_csv_and_dictionary_use_same_verified_values(visit, prefix):
     panel = page.locator("details", has=page.locator("summary", has_text="Home prices"))
     panel.locator("summary").click()
     expect(panel.locator(".cap", has_text="ONS monthly CPI release published")).to_have_count(0)
+
+
+@pytest.mark.parametrize("route", ["#/sources", "#/sefton/sources"])
+def test_takeaway_date_follows_snapshot_without_renaming_header(visit, route):  # noqa: F811
+    page = visit(route)
+    for day in ("2027-01-01", "2027-02-03"):
+        page.evaluate("(day) => {facts.city.foodDate = day}", day)
+        with page.expect_download() as got:
+            page.locator(".csv").click()
+        rows = list(csv.DictReader(got.value.path().read_text(encoding="utf-8").splitlines()))
+        assert "takeaways" in rows[0] and "takeaways_2026" not in rows[0]
+        assert {row["takeaways_extract_date"] for row in rows} == {day}
+        with page.expect_download() as got:
+            page.locator(".csv-metadata").click()
+        metadata = json.loads(got.value.path().read_text(encoding="utf-8"))
+        assert metadata["sources"]["food"]["extractDate"] == day
+
+
+def test_life_missingness_not_zero_and_export_scope(visit):  # noqa: F811
+    page = visit("#/sources")
+    page.evaluate("""() => {
+        facts.areas[0].life.male = null;
+        facts.areas[0].life.female = facts.areas[0].life.female.slice(0, 3);
+    }""")
+    with page.expect_download() as got:
+        page.locator(".csv").click()
+    first = next(csv.DictReader(got.value.path().read_text(encoding="utf-8").splitlines()))
+    assert first["life_expectancy_male_years_2019_2023"] == ""
+    assert first["life_expectancy_male_imputed_age_groups_2019_2023"] == ""
+    assert first["life_expectancy_male_status_2019_2023"] == "Unavailable"
+    assert first["life_expectancy_female_years_2019_2023"] != ""
+    assert first["life_expectancy_female_imputed_age_groups_2019_2023"] == ""
+    assert first["life_expectancy_female_status_2019_2023"] == "Available"
+
+
+def test_hosted_dictionary_reports_runtime_release_only_when_known(web, web_dir, browser):  # noqa: F811
+    page = browser.new_page(accept_downloads=True)
+    try:
+        page.goto(web + "sources/")
+        release = page.evaluate("document.documentElement.dataset.release ?? null")
+        if (web_dir / "releases").is_dir():
+            (actual,) = (web_dir / "releases").iterdir()
+            assert release == actual.name
+        else:
+            assert release is None
+        for stamp, expected in [(release, release), ("a" * 64, "a" * 64), ("invalid", None)]:
+            if stamp is not None:
+                page.evaluate("(stamp) => document.documentElement.dataset.release = stamp", stamp)
+            with page.expect_download() as got:
+                page.locator(".csv-metadata").click()
+            metadata = json.loads(got.value.path().read_text(encoding="utf-8"))
+            assert metadata["runtimeRelease"] == expected
+            assert metadata["schemaVersion"] == 2
+            assert metadata["sources"]["food"]["extractDate"] == "2027-01-01"
+    finally:
+        page.close()

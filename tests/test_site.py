@@ -687,7 +687,16 @@ def test_downloads(visit):
             assert areas["E01006512"]["census_tenure_households_2011"] == "799"
             assert areas["E01034403"]["census_owned_2011"] == ""
     assert not any(k.endswith("_2011") for k in table[0])
-    estimated = {"fuel_poverty_estimated_ward_pct_2024", "fuel_poverty_estimated_split_household_share_pct_2024"}
+    estimated = {
+        "fuel_poverty_estimated_ward_pct_2024",
+        "fuel_poverty_estimated_split_household_share_pct_2024",
+        "estimated_built_before_1900_pct_2026",
+        "estimated_built_known_age_homes_2026",
+        "estimated_built_unknown_age_homes_2026",
+        "estimated_built_age_suppression_2026",
+        "estimated_built_before_1900_suppression_2026",
+        "estimated_built_unknown_age_suppression_2026",
+    }
     assert {k for k in table[0] if re.search("fuel|depriv|built|tax|fire", k)} == estimated
     for row, ward in zip(table, facts["wards"], strict=True):
         expected = ward["fuelEstimate"]
