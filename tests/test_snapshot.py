@@ -237,6 +237,20 @@ def test_compare_checks_search_only_changes_in_both_boroughs(tmp_path, monkeypat
     write("", "epc", epc)
     assert compare("HEAD")["liverpool"]["epc"]["sha256"] != changed["liverpool"]["epc"]["sha256"]
     (tmp_path / "site/data/epc.js").unlink()
+
+    fly_tipping = {"boroughs": {"Liverpool": [[20300, 508961, 399]], "Sefton": [[4110, 286281, 144]]}, "source": {"year": 2026}}
+    write("", "fly-tipping", fly_tipping)
+    report = compare("HEAD")
+    assert set(report) == {"liverpool"} and set(report["liverpool"]) == {"flyTipping"}
+    assert report["liverpool"]["flyTipping"]["added"] == ["city"]
+    fly_tipping["boroughs"]["Sefton"][0][0] = 4111
+    write("", "fly-tipping", fly_tipping)
+    changed = compare("HEAD")
+    assert changed["liverpool"]["flyTipping"]["sha256"] != report["liverpool"]["flyTipping"]["sha256"]
+    fly_tipping["source"]["year"] = 2027
+    write("", "fly-tipping", fly_tipping)
+    assert compare("HEAD")["liverpool"]["flyTipping"]["sha256"] != changed["liverpool"]["flyTipping"]["sha256"]
+    (tmp_path / "site/data/fly-tipping.js").unlink()
     assert compare("HEAD") == {}
     # No core change; Liverpool changes an area, Sefton changes just the ward override.
     write("", "search", {"postcodes": "P:1 Q:1:1", "streets": search["streets"]})

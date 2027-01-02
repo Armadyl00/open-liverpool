@@ -51,7 +51,7 @@ function front() {
             ? `<li><a href="${foodUrl()}"><span>Food hygiene ratings</span> <b>${number(facts.city.foodBusinesses)} <small>businesses</small></b></a></li>`
             : ""),
       )
-      .join("")}</ul></section>`;
+      .join("")}</ul>${name === "Local" ? flyTippingDetails() : ""}</section>`;
   header("front");
   main.innerHTML = `<div class="front"><div class="ask">${boroughs()}<h1 tabindex="-1">Look up a street in Liverpool or Sefton</h1>
       <p class="lead">Find sold prices and food hygiene ratings on your street. Explore crime, housing, schools and the people who live in the surrounding area.</p>
@@ -61,6 +61,7 @@ function front() {
     <div class="w across"><h2>Or see all of ${borough.name} by topic</h2><div class="index">${GROUPS.map(topics).join("")}</div>
       <h2>Or choose an area of ${borough.name}</h2><ul class="everywhere">${everywhere()}</ul></div>`;
   addSearch($(".front .slot"), { pick: openResult });
+  bindFlyTipping($(".fly-tipping"), borough);
   main.querySelectorAll(".try button").forEach((b) =>
     b.addEventListener("click", async () => {
       const mine = turn;
@@ -90,4 +91,34 @@ function everywhere() {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, url]) => `<li><a href="${url}">${esc(name)}</a></li>`)
     .join("");
+}
+
+// Borough-only data: no area-level colouring or street-level estimates.
+function flyTippingDetails() {
+  return `<details class="more fly-tipping"><summary>Fly-tipping recorded by council</summary><p class="cap">Borough-wide figures</p><div class="wide"></div></details>`;
+}
+function bindFlyTipping(details, place) {
+  details.addEventListener("toggle", () => {
+    if (!details.open || details.dataset.loaded) return;
+    details.dataset.loaded = "1";
+    const target = $(".wide", details);
+    target.textContent = "Loading figures…";
+    OL.load("fly-tipping").then(
+      ({ boroughs, years, source }) => {
+        if (!target.isConnected) return;
+        const rows = boroughs[place.name];
+        target.innerHTML = rows
+          ? `<p>All of ${esc(place.name)} · financial years (April–March)</p>${grid(
+              ["Year", "Recorded incidents", "Per 1,000 people"],
+              rows.map(([count, , rate], i) => [years[i].replace("-", "/"), number(count), (rate / 10).toFixed(1)]),
+            )}<p class="src"><a href="${esc(source.url)}">Defra · ${day(source.publicationDate)}</a>. <a href="${sectionUrl("sources", "", place)}">Sources and definitions</a></p>`
+          : "<p>Figures unavailable.</p>";
+      },
+      () => {
+        if (!target.isConnected) return;
+        delete details.dataset.loaded;
+        target.textContent = "Figures unavailable. Close and reopen to retry.";
+      },
+    );
+  });
 }

@@ -261,6 +261,17 @@ def compare(base):
             return attendance_metrics(read("attendance", revision)) if exists else {}
 
         diff.update(differences(attendance(base), attendance(None)))
+
+        if not prefix:
+
+            def fly_tipping_data(revision):
+                path = "site/data/fly-tipping.js"
+                exists = (
+                    bool(subprocess.check_output(["git", "ls-tree", revision, "--", path])) if revision else Path(path).exists()
+                )
+                return {("flyTipping", "city"): read("fly-tipping", revision)} if exists else {}
+
+            diff.update(differences(fly_tipping_data(base), fly_tipping_data(None)))
         if diff:
             changes[prefix.rstrip("/") or "liverpool"] = diff
     return changes
