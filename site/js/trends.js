@@ -56,6 +56,53 @@ function priceHistory(area) {
   </div>`;
 }
 
+// UK HPI is a separate mix-adjusted borough index, not a price in pounds or a local LSOA estimate.
+function hpiBenchmark() {
+  return '<section class="hpi-benchmark"><h2>Official UK House Price Index</h2><div class="hpi-benchmark-chart" aria-live="polite">Loading the borough index…</div></section>';
+}
+
+async function showHpiBenchmark(section, place) {
+  const box = $(".hpi-benchmark-chart", section);
+  const code = place === PLACES.liverpool ? "E08000012" : "E08000014";
+  try {
+    const data = await OL.load("hpi-benchmark");
+    if (!section.isConnected) return;
+    if (data.base !== "2023-01" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(data.through)) throw new Error("Invalid HPI period");
+    const annual = data.annualIndex[code];
+    const [endYear, endMonth] = data.through.split("-").map(Number);
+    if (
+      !Array.isArray(annual) ||
+      annual.length !== endYear - 2012 ||
+      !annual.every(
+        ([year, value, months], i) =>
+          year === 2013 + i && Number.isFinite(value) && value > 0 && months === (year === endYear ? endMonth : 12),
+      )
+    )
+      throw new Error("Incomplete HPI series");
+    const lastMonth = new Date(Date.UTC(endYear, endMonth - 1, 1)).toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
+    const label = (year) => (year === endYear && endMonth < 12 ? `Jan–${lastMonth} ${year}` : String(year));
+    box.innerHTML =
+      trend(
+        annual.map(([year, index, months]) => [label(year), index, months]),
+        {
+          title: `${place.name} · mix-adjusted price index`,
+          write: (index) => index.toFixed(2),
+          tick: (value) => String(value),
+          step: 30,
+          counts: "Average index",
+          detailHeader: "Months",
+          detailReading: (months) => `${months} ${months === 1 ? "month" : "months"}`,
+          note: `January 2023 = 100. Annual mean of monthly index values, adjusted for the mix of homes sold. ${endMonth < 12 ? `${endYear} includes January to ${lastMonth} (${endMonth} months); ` : ""}recent figures may be revised. This is a borough index, not a median sold price.`,
+          axisLabel: (year) => String(year).match(/\d{4}$/)?.[0] || String(year),
+        },
+      ) +
+      `<p class="src"><a href="https://www.gov.uk/government/statistical-data-sets/uk-house-price-index-data-downloads-october-2026">UK HPI, published ${day(data.publication)}</a></p>`;
+    bindTrend($(".trend", box));
+  } catch {
+    if (section.isConnected) box.textContent = "Official borough index unavailable.";
+  }
+}
+
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
 function trend(
   rows,
@@ -71,6 +118,7 @@ function trend(
     period = "year",
     detailHeader = "Sales",
     detailReading = (n) => `${number(n)} standard ${n === 1 ? "sale" : "sales"}`,
+    axisLabel = (label) => String(label).replace("Jan–Sep ", ""),
   },
 ) {
   const last = rows.length - 1;
@@ -99,7 +147,7 @@ function trend(
     .map((i) => `<span class="guide" style="bottom:${25 * i}%"><span>${tick((top * i) / 4)}</span></span>`)
     .join("");
   const labels = [0, Math.round(last / 3), Math.round((2 * last) / 3), last]
-    .map((i) => `<span style="left:${x(i)}%">${String(rows[i][0]).replace("Jan–Sep ", "")}</span>`)
+    .map((i) => `<span style="left:${x(i)}%">${axisLabel(rows[i][0])}</span>`)
     .join("");
   const item = ([year, value, sales, city, citySales], i) =>
     `<p class="reading" ${i === start ? "" : "hidden"}>
@@ -146,6 +194,7 @@ function bindTrend(chart) {
 
 function bindTrends(el) {
   el.querySelectorAll(".trend").forEach(bindTrend);
+  el.querySelectorAll(".hpi-benchmark").forEach((section) => showHpiBenchmark(section, borough));
   el.querySelectorAll(".price-history").forEach((history) => {
     const typePicker = $("#year-price-type", history);
     const chart = $(".price-history-chart", history);
