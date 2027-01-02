@@ -178,7 +178,7 @@ def test_front_page_figures(visit):
         "Gigabit broadband": "93% of homes",
         "Flood risk": "12,111 addresses",
         "Ofsted results": f"{sum(bool(s['ofsted']) for s in SCHOOLS)} schools",
-        "Unemployment benefit claimants": "per 100 residents aged 16–64",
+        "Benefit claimants": f"{facts['city']['claims']:.1f}%",
     }
     for name, said in figures.items():
         expect(page.locator(".index a", has_text=name)).to_contain_text(said)

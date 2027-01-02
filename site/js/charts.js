@@ -218,14 +218,16 @@ const stopTable = ({ stopResults, stopCount }) =>
   );
 const claimTable = ({ claims, claimants }) =>
   grid(
-    ["", "Claimants per 100 residents aged 16–64"],
+    ["", MEASURES.claims.unit],
     [
       [`Here <small>${number(claimants)} people</small>`, claims, BLUE],
       [`${borough.name} <small>${number(facts.city.claimants)} people</small>`, facts.city.claims, GREY],
       ["England", facts.city.claimsEngland, GREY],
     ].map(([name, v, fill]) => [
       name,
-      bar((v / Math.max(claims, facts.city.claims, facts.city.claimsEngland)) * 65, fill, tenth(v)),
+      Number.isFinite(v)
+        ? bar((v / Math.max(claims, facts.city.claims, facts.city.claimsEngland, 0.1)) * 65, fill, show("claims", v))
+        : show("claims", v),
     ]),
   );
 // Figures that are only counted by ward, shown on ward and street pages.
@@ -336,27 +338,42 @@ function ofstedReportUrl({ urn, k }) {
 }
 
 // Each school's latest inspection in Ofsted's own words. The kinds of result can't be compared, so it runs from A to Z.
+function ofstedSummary(o) {
+  if (!o) return "No result listed";
+  const overall = o.r.find(([, areas]) => areas === "overall");
+  if (overall) return `${overall[0]} overall`;
+  // Report cards and later legacy inspections grade individual categories, not the whole school.
+  if (o.r.every(([, areas]) => areas)) {
+    return `Graded areas: ${o.r.map(([grade, areas]) => `${areas.split(", ").length} ${grade.toLowerCase()}`).join(" · ")}`;
+  }
+  return o.r.map(([grade]) => grade).join(" · ");
+}
 function ofstedEntry(s) {
   const { ofsted: o } = s;
   const lines = o
-    ? o.r.map(([grade, areas]) => (areas === "overall" ? `<b>${grade}</b> overall` : `<b>${grade}</b>${areas && `: ${areas}`}`))
+    ? o.r.map(([grade, areas]) =>
+        areas === "overall" ? `<b>${esc(grade)}</b> overall` : `<b>${esc(grade)}</b>${areas && `: ${esc(areas)}`}`,
+      )
     : ["No result listed"];
-  if (o?.c) lines.unshift(`<b>${o.c}</b>`);
-  if (o && !o.same) lines.push("From before the school became an academy or changed trust");
   const result = borough.indicators?.schools[s.urn];
   if (result?.ks2 != null)
     lines.push(`Year 6 meeting the expected standard in reading, writing and maths, 2025/26: ${result.ks2}%`);
   if (result?.ks4 != null) lines.push(`Average Attainment 8 score, 2025/26 (provisional): ${result.ks4}`);
   if (result?.absence != null) lines.push(`Sessions missed, autumn and spring 2025/26: ${result.absence}%`);
   return `<li><h3><a href="${esc(ofstedReportUrl(s))}">${esc(s.n)}</a></h3>
-    <p class="mute">${s.k}${o ? `, inspected ${day(o.d)}` : ""}</p>${lines.map((line) => `<p>${line}</p>`).join("")}
-    <p class="school-attendance" data-urn="${esc(s.urn)}">${esc(schoolAttendanceText(OL.store[`${borough.path}attendance`], s.urn))}</p></li>`;
+    <p class="mute">${esc(s.k)}${o ? `, ${o.k === 2 ? "short visit" : "inspected"} ${day(o.d)}` : ""}</p>
+    <p class="ofsted-result">${esc(ofstedSummary(o))}</p>
+    ${o?.c ? `<p><b>${esc(o.c)}</b></p>` : ""}
+    ${o && !o.same ? '<p class="mute">From before the school became an academy or changed trust</p>' : ""}
+    <details class="school-details"><summary aria-label="More details for ${esc(s.n)}">More details</summary>
+      ${lines.map((line) => `<p>${line}</p>`).join("")}
+      <p class="school-attendance" data-urn="${esc(s.urn)}">${esc(schoolAttendanceText(OL.store[`${borough.path}attendance`], s.urn))}</p>
+    </details></li>`;
 }
 function ofstedList(list) {
   if (list.length) showSchoolAttendance(borough);
-  return `<p class="cap">Results up to ${day(facts.city.ofstedDate)}. Select a school for its report. Ofsted has changed
-    how it reports results, so older and newer ones can’t be compared.</p>
-  <p class="cap">DfE persistent absence, autumn and spring 2025/26: enrolments aged 5–15 missing at least 10% of sessions. <a href="${SCHOOL_ATTENDANCE_SOURCE}">Source</a>.</p>
+  return `<p class="cap">Results up to ${day(facts.city.ofstedDate)}. Older and newer inspection scales differ.
+    <a href="${sectionUrl("sources")}">Sources and definitions</a>.</p>
   <ul class="ofsted">${[...list]
     .sort((a, b) => a.n.localeCompare(b.n))
     .map(ofstedEntry)

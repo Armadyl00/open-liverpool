@@ -196,6 +196,10 @@ th { font-weight: 600; }
 .ofsted { margin: 10px 0 16px; padding: 0; list-style: none; max-width: 900px; }
 .ofsted li { padding: 12px 0; border-top: 1px solid var(--line); }
 .ofsted h3, .ofsted p { margin: 0; font-size: 1rem; line-height: 1.45; }
+.ofsted h3 { white-space: normal; overflow-wrap: anywhere; }
+.ofsted .school-details { margin-top: 3px; }
+.ofsted .school-details > summary { width: fit-content; padding: 3px 0; color: var(--key); }
+.ofsted .school-details[open] > summary { margin-bottom: 6px; }
 .postcode { white-space: nowrap; }
 .grid td:has(.bar) { width: 34%; }
 
@@ -228,6 +232,8 @@ th { font-weight: 600; }
 .across { padding-top: 38px; }
 .index { columns: 3; column-gap: 44px; margin-top: 6px; }
 .index section { break-inside: avoid; padding-top: 20px; }
+/* Do not retain layout boxes for collapsed disclosures inside a column. */
+.index details:not([open]) > :not(summary) { display: none; }
 .index h3 { font-size: 1rem; color: var(--mute); font-weight: 600; margin-bottom: 4px; }
 .index ul { list-style: none; padding: 0; }
 .index a { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 1.12rem; text-decoration: none; }
@@ -456,7 +462,7 @@ dialog .actions { margin-top: 16px; }
   .ask .lead { font-size: 1.09rem; }
   .front .map { height: 340px; }
   .across { padding-top: 26px; }
-  .index { columns: 1; }
+  .index { columns: auto; }
   .index a { padding: 11px 0; flex-wrap: wrap; row-gap: 4px; }
 
   .home { display: block; }

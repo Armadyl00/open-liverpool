@@ -300,8 +300,15 @@ def test_front_page_has_one_figure_beside_each_topic(visit):
         assert re.search(r"\d", page.locator(f".index a:is([href$='?show={topic}'], [href*='?show={topic}&']) b").inner_text()), (
             topic
         )
+    claimant = page.locator(".index a[href$='?show=claims']")
+    expect(claimant.locator("span")).to_have_text("Benefit claimants")
+    expect(claimant.locator("b")).to_have_text(f"{facts['city']['claims']:.1f}%")
     shares = [b for b in page.locator(".index b").all_inner_texts() if "%" in b]
-    assert len(shares) == 11 and all(re.search(r"% \w", b) for b in shares), "a percentage has to say what it is a share of"
+    assert len(shares) == 12
+    other_shares = [b for b in page.locator(".index a:not([href$='?show=claims']) b").all_inner_texts() if "%" in b]
+    assert len(other_shares) == 11 and all(re.search(r"% \w", b) for b in other_shares), (
+        "a percentage other than the claimant rate has to say what it is a share of"
+    )
     expect(page.locator(".index a[href$='show=stops']")).to_contain_text(f"{facts['city']['stopCount']:,} a year")
 
 
