@@ -44,7 +44,8 @@ def school_entry(page, urn):
 def test_compact_ofsted_rows_expand_all_existing_details(
     visit, width, route, urn, name, headline, result, attainment, absence, persistent
 ):
-    page = visit(f"#/{route}?show=ofsted", width=width)
+    page = visit(f"#/{route}?show=schools", width=width)
+    expect(page.get_by_role("tab", name="Local")).to_have_attribute("aria-selected", "true")
     entry = school_entry(page, urn)
     borough = "Sefton" if route.startswith("sefton/") else "Liverpool"
     expect(entry.get_by_role("link", name=name, exact=True)).to_have_attribute("href", AUDIT["boroughs"][borough][urn])
@@ -86,7 +87,8 @@ def test_compact_ofsted_rows_expand_all_existing_details(
     ],
 )
 def test_summary_is_not_an_invented_overall_grade_and_retains_warnings(visit, route, urn, headline, warning):
-    page = visit(f"#/{route}?show=ofsted", width=390)
+    page = visit(f"#/{route}?show=schools", width=390)
+    expect(page.get_by_role("tab", name="Local")).to_have_attribute("aria-selected", "true")
     entry = school_entry(page, urn)
     expect(entry.locator(".ofsted-result")).to_have_text(headline)
     if warning:
