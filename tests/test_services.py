@@ -214,10 +214,14 @@ def test_postcode_distances_and_flood_risk_load_independently(visit, missing):
 def test_nearest_station_from_source_coordinates(name):
     _, facts, codes, points, files, _ = BOROUGHS[name]
     stations = raw("stations.csv")
+    latest = max(key for key in stations[0] if re.fullmatch(r"\d{4}/\d{2}", key))
+    assert facts["city"]["stationYears"][-1][0] == latest
     eligible = {
         r["station"].removesuffix(" (Merseyside)"): (int(r["easting"]), int(r["northing"]))
         for r in stations
-        if r["council"] not in {"Wirral", "Cheshire West and Chester", "Blackpool", "Fylde"} and int(r["2025/26"]) > 0
+        if r["council"] not in {"Wirral", "Cheshire West and Chester", "Blackpool", "Fylde"}
+        and r[latest] != "[z]"
+        and int(r[latest]) > 0
     }
     places = facts["services"]["rail"]
     assert all(s["n"] in eligible for s in places)

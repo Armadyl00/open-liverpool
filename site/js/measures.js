@@ -130,6 +130,12 @@ const outOf = (list, at, more) => ({
   ...more,
 });
 
+const stationYear = () => facts.city.stationYears.at(-1)[0];
+function stationPeriod() {
+  const start = Number(stationYear().split("/")[0]);
+  return `April ${start} to March ${start + 1}`;
+}
+
 // split: where the three map colours change. house: finishes "12% of homes ...". ward: only counted by ward.
 // How far away the nearest one is, for an area, a ward or the borough.
 const nearestOf = (key, more) =>
@@ -416,7 +422,9 @@ const MEASURES = {
     name: "Nearest train station",
     unit: "Straight-line distance to the nearest train station",
     explain: "Includes nearby stations outside the borough. Routes and step-free access vary.",
-    source: "Office of Rail and Road, station locations and usage in 2025/26, and Ordnance Survey postcode locations",
+    get source() {
+      return `Office of Rail and Road, station locations and usage in ${stationYear()}, and Ordnance Survey postcode locations`;
+    },
     split: [1000, 2000],
     legend: ["Under 1 km", "1 to 2 km", "Over 2 km"],
   }),
@@ -513,8 +521,9 @@ const MEASURES = {
   stations: {
     name: "Train stations",
     unit: "Times people went in or out in a year",
-    source:
-      "Office of Rail and Road, estimated mostly from ticket sales, April 2025 to March 2026. Changes to the counting affect some years, including 2019/20",
+    get source() {
+      return `Office of Rail and Road, estimated mostly from ticket sales, ${stationPeriod()}. Changes to the counting affect some years, including 2019/20`;
+    },
     city: () => facts.city.stations,
     write: millions,
     split: [500000, 1000000],

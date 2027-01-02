@@ -636,14 +636,15 @@ function csvMetadata(suffix) {
       "Within area or 20 metres of boundary; can count in both adjacent areas.",
     );
   add(
-    "takeaways_2026",
+    "takeaways",
     "Takeaways and sandwich shops with matched postcodes",
     "businesses",
-    null,
+    facts.city.foodDate,
     [food, pc],
     null,
     "Zero: no matched businesses.",
   );
+  add("food_extract_date", "Food Hygiene Rating Scheme extract date", "ISO date", facts.city.foodDate, [food]);
   for (const [key, definition, period, src] of [
     ["supermarket", "Supermarket", facts.city.marketDate, market],
     ["aldi_or_lidl", "Aldi or Lidl", facts.city.marketDate, market],
@@ -652,7 +653,7 @@ function csvMetadata(suffix) {
     ["pharmacy", "Pharmacy", facts.city.pharmacyDate, pharmacy],
     ["state_primary_school", "State primary school", facts.city.schoolDate, schools],
     ["state_secondary_school", "State secondary school", facts.city.schoolDate, schools],
-    ["train_station", "Train station", "April 2025 to March 2026", rail],
+    ["train_station", "Train station", stationPeriod(), rail],
     ["council_library", "Council library", "December 2026", libraries],
   ])
     add(
