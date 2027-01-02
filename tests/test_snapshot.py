@@ -127,3 +127,13 @@ def test_food_snapshot_binds_visible_ids_and_postcode_locations():
     source["locations"]["10"] = [0, 1]
     with pytest.raises(ValueError, match="without public food record"):
         food_metrics(source, [])
+
+
+def test_gp_appointments_asset_binds_added_changed_removed():
+    from snapshot import gp_asset_metrics
+
+    missing, old, new = map(gp_asset_metrics, (None, b"old", b"new"))
+    assert differences(missing, old)["gpappointments.asset"]["added"] == ["city"]
+    assert differences(old, new)["gpappointments.asset"]["changed"] == ["city"]
+    assert differences(old, missing)["gpappointments.asset"]["removed"] == ["city"]
+    assert differences(old, old) == {}

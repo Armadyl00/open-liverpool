@@ -1,0 +1,103 @@
+{
+  "boroughs": {
+    "Liverpool": {
+      "appointment_rows_sha256": "8786028a715c62cd4a773c216ac71641b19019d9d7bf28f0648ce23b25e639b5",
+      "counts": {
+        "all": [
+          166462,
+          26759,
+          53898,
+          32519,
+          18250,
+          11837,
+          10582,
+          511
+        ],
+        "nonurgent": [
+          31892,
+          8713,
+          23090,
+          15732,
+          7734,
+          4719,
+          3904,
+          105
+        ],
+        "urgent": [
+          51356,
+          5109,
+          6915,
+          1880,
+          874,
+          648,
+          334,
+          15
+        ]
+      },
+      "directory_tuple_sha256": "03b8f908c0e36dea1c9f77a9f85b9b7bf93cb393b7a166b9d01b3fbca3fb5bbd",
+      "old_directory_sha256": "1e2abb848693545dc4fc3c4904cf8eea68a9771ee7dc570f89dde45b587b2fc6",
+      "practices": 85
+    },
+    "Sefton": {
+      "appointment_rows_sha256": "f2a84d0ca0ae13c0c864e982d6ba785071b7b8c8d6464efc37b49de388a69d26",
+      "counts": {
+        "all": [
+          70942,
+          18874,
+          21893,
+          16655,
+          11206,
+          8606,
+          11374,
+          142
+        ],
+        "nonurgent": [
+          12510,
+          2610,
+          6596,
+          7185,
+          4326,
+          2938,
+          1801,
+          20
+        ],
+        "urgent": [
+          26810,
+          1755,
+          2967,
+          1687,
+          913,
+          282,
+          326,
+          8
+        ]
+      },
+      "directory_tuple_sha256": "a5d3cc5748f0da4c0f0bc0f50d0e448c9b3efab192e60e5247da4202c57aa7d0",
+      "old_directory_sha256": "919ebdd4b52dc338ecb39f4f12a1c90544c0865e671a95c60290852adc9a3b75",
+      "practices": 38
+    }
+  },
+  "periods": {
+    "appointments": "2026-10",
+    "patients": "2026-12-01",
+    "publication": "2026-11-26",
+    "workforce": "2026-11-30"
+  },
+  "sources": {
+    "gp-oct26.xlsx": {
+      "bytes": 7185177,
+      "sha256": "79e6471f37c4730251340037d8d569978eaebd81099f6818e34a2b377885470c",
+      "url": "https://files.digital.nhs.uk/E5/1B793E/GPAD_Annex1_Practice_Level_Breakdown_Summary_October_2026.xlsx"
+    },
+    "patients.zip": {
+      "bytes": 73099,
+      "sha256": "122b852dd66d28061881c47f51bec50566a834930d5227c9631942bc9d46bb84",
+      "url": "https://files.digital.nhs.uk/99/E328BB/gp-reg-pat-prac-all.zip"
+    },
+    "workforce.zip": {
+      "bytes": 6376807,
+      "sha256": "25ca70e89610d2a6877a6d1f7d661d84a9cbbede996700d6fe0dbf8733ce8509",
+      "url": "https://files.digital.nhs.uk/D9/A76753/GPWPracticeCSV.112026.zip"
+    }
+  }
+}

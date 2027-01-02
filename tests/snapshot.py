@@ -101,6 +101,10 @@ def food_metrics(directory, onstreet):
     return result
 
 
+def gp_asset_metrics(raw):
+    return {} if raw is None else {("gpappointments.asset", "city"): hashlib.sha256(raw).hexdigest()}
+
+
 def compare(base):
     changes = {}
     for prefix in ("", "sefton/"):
@@ -114,6 +118,20 @@ def compare(base):
         diff = differences(before, after)
         food_before, food_after = (food_metrics(read("food", rev), read("onstreet", rev)) for rev in (base, None))
         diff.update(differences(food_before, food_after))
+
+        # Historical GP records are lazy standalone data, rather than facts fields.
+        def gp_asset(rev, prefix=prefix):
+            path = Path(f"site/data/{prefix}gpappointments.js")
+            if rev:
+                obj = subprocess.run(["git", "show", f"{rev}:{path}"], capture_output=True)
+                if obj.returncode:
+                    return gp_asset_metrics(None)
+                raw = obj.stdout
+            else:
+                raw = path.read_bytes() if path.is_file() else None
+            return gp_asset_metrics(raw)
+
+        diff.update(differences(gp_asset(base), gp_asset(None)))
         if any(key.startswith("position.") for key in diff):
             links = (references(read("core", rev), read("search", rev)) for rev in (base, None))
             diff.update(differences(*links))

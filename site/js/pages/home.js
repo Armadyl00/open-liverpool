@@ -920,8 +920,13 @@ const LISTS = {
 function gpList(into) {
   const FEW = 15;
   const box = document.createElement("section");
-  box.innerHTML = `<h2>All GP surgeries</h2>${gpTable(facts.gps.slice(0, FEW))}<button class="btn plain">Show all ${facts.gps.length}</button>`;
-  $(".btn", box).addEventListener("click", () => (box.innerHTML = `<h2>All GP surgeries</h2>${gpTable(facts.gps)}`));
+  function render(all) {
+    const list = all ? facts.gps : facts.gps.slice(0, FEW);
+    box.innerHTML = `<h2>All GP surgeries</h2>${gpTable(list)}${all ? "" : `<button class="btn plain">Show all ${facts.gps.length}</button>`}${gpAppointments(list)}`;
+    $(".btn", box)?.addEventListener("click", () => render(true));
+    bindGpAppointments(box, list, borough);
+  }
+  render(false);
   into.append(box);
 }
 
