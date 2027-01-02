@@ -57,10 +57,10 @@ def test_every_annual_price_matches_the_source():
 @pytest.mark.parametrize("width", [320, 390, 1024])
 def test_yearly_prices_from_the_city_into_a_street(visit, width):
     page = visit("#/?show=price", width=width)
-    select = page.locator(".trend select")
+    select = page.locator(".price-history-chart .trend select")
     expect(select.locator("option:checked")).to_have_text(for_site()["salesYearLabel"])
     select.select_option(label="2013")
-    expect(page.locator(".reading:visible")).to_contain_text(f"£{facts['years'][0][1]:,}")
+    expect(page.locator(".price-history-chart .reading:visible")).to_contain_text(f"£{facts['years'][0][1]:,}")
     look_up(page, "Smithdown Road")
     expect(page.locator(".title")).to_contain_text("Russell Road area")
     expect(page.locator(".sheet tr.on")).to_contain_text("Typical home price")

@@ -1,27 +1,18 @@
 {
-  "source": "HM Land Registry Price Paid Data exact official annual files 2023\u20132026, independently replayed; see tests/street-shared-source-audit.json. Existing direct count and food assets unchanged.",
-  "vintage": "2026-12-30 publication; transaction window 2023-10-01 <= date < 2026-10-01",
-  "sha256": "d869ad04c015fecc2555a76696352bdc7b6ae8bf13db8fd5cd081664fa2e452f",
-  "tests": [
-    "tests/test_street_shared.py::test_street_shared_source_receipt",
-    "tests/test_street_shared.py::test_unassigned_sales_do_not_change_direct_section_counts"
-  ],
   "changes": {
     "liverpool": {
-      "streetshared": {
+      "hpi": {
         "added": [
           "city"
         ],
-        "sha256": "e582f68fd0ccbe36ea2a822b70b8e04c2a66319e0859c25883c917eaa4c8fada"
-      }
-    },
-    "sefton": {
-      "streetshared": {
-        "added": [
-          "city"
-        ],
-        "sha256": "c91d7ef9aef5480b88557c4a1684af7dc2f949b100a0ecd89cdb0918c2f966e5"
+        "sha256": "580399e0dadac6b7e18481a2f3659f4817c1ca11196f638ffc46b49ea941cce5"
       }
     }
-  }
+  },
+  "sha256": "68765a630207946467a8e506f2e860d1cab35bafefbcc3f743e6a7e5585d82a5",
+  "source": "https://publicdata.landregistry.gov.uk/market-trend-data/house-price-index-data/Indices-2026-10.csv",
+  "tests": [
+    "tests/test_hpi_benchmark.py::test_hpi_annual_publication_matches_independent_monthly_source"
+  ],
+  "vintage": "UK HPI October 2026, published 16 December 2026; 166 actual monthly index values for each borough, 2013\u2013October 2026; January 2023 = 100. Annual arithmetic means of the non-seasonally adjusted, mix-adjusted official index. Existing transaction medians unchanged."
 }

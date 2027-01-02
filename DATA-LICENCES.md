@@ -20,6 +20,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **HM Land Registry Price Paid Data** (sold prices). Contains HM Land Registry data © Crown copyright and database right 2021. This data is licensed under the Open Government Licence v3.0. The build uses addresses to match homes that sold twice, keeps them in `raw/`, and never publishes house numbers. The site shows middle prices, counts and shares, and the exact price where only one sale is behind it. Royal Mail and Ordnance Survey limit how the address data in the original files can be used, so read [the terms](https://www.gov.uk/government/statistical-data-sets/price-paid-data-downloads) before using it for something else.
 
+**[UK House Price Index, October 2026](https://www.gov.uk/government/statistical-data-sets/uk-house-price-index-data-downloads-october-2026)** (annual mean of monthly borough indices, published 16 December 2026). Contains HM Land Registry data © Crown copyright and database right 2026. Open Government Licence v3.0.
+
 **Council Tax: stock of properties 2026** (Valuation Office Agency, council tax bands and when homes were built). Open Government Licence v3.0.
 
 **[data.police.uk](https://data.police.uk/data/)** (crimes and their results, and stop and searches, Merseyside Police) and **Get Information about Schools**, [January 2026 school census](https://explore-education-statistics.service.gov.uk/find-statistics/school-pupils-and-their-characteristics/2025-26) and [May 2025 school capacity](https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/d99443e1-1258-4894-b705-5bfb51751a37) (Department for Education). Open Government Licence v3.0.

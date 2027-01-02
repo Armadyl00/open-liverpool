@@ -278,6 +278,17 @@ def compare(base):
                 return {("flyTipping", "city"): read("fly-tipping", revision)} if exists else {}
 
             diff.update(differences(fly_tipping_data(base), fly_tipping_data(None)))
+
+        if not prefix:
+
+            def hpi_data(revision):
+                path = "site/data/hpi-benchmark.js"
+                exists = (
+                    bool(subprocess.check_output(["git", "ls-tree", revision, "--", path])) if revision else Path(path).exists()
+                )
+                return optional_asset(read("hpi-benchmark", revision) if exists else None, "hpi")
+
+            diff.update(differences(hpi_data(base), hpi_data(None)))
         if diff:
             changes[prefix.rstrip("/") or "liverpool"] = diff
     return changes
