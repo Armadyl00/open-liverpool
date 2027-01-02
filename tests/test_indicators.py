@@ -38,7 +38,7 @@ def test_local_indicators(visit, width):
     expect(page.locator(".lha-rates")).to_have_count(1)
     page.get_by_role("tab", name="Local", exact=True).first.click()
     expect(page.locator(".indicators")).to_contain_text("14.3 µg/m³")
-    expect(page.locator(".indicators")).to_contain_text("Saturday 9 Jan")
+    expect(page.locator(".indicators .local-stats").first.locator("dt")).to_have_text(["Weekday", "Saturday", "Sunday"])
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 

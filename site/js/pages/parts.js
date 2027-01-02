@@ -150,6 +150,18 @@ const CHARTS_OF = {
   },
 };
 
+// Compact label/value rows for the Local transport and air-quality figures.
+function localStats(rows) {
+  return `<dl class="local-stats">${rows.map(([label, value, note]) => `<div><dt>${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</dt><dd>${esc(value ?? "Unavailable")}</dd></div>`).join("")}</dl>`;
+}
+function busCoverage(count, total) {
+  const value = (100 * count) / total;
+  if (Number.isInteger(value)) return `${value}%`;
+  if (value < 0.1) return "<0.1%";
+  if (value > 99.9) return ">99.9%";
+  return tenth(value);
+}
+
 // Scheduled pickups on three actual dates, not a live journey planner.
 // Capture borough before asynchronous loading; a visitor can navigate meanwhile.
 function busSection(place, postcode = null) {
@@ -158,8 +170,9 @@ function busSection(place, postcode = null) {
   const heading = "<h2>Bus services nearby</h2>";
   const official =
     '<a href="https://www.merseytravel.gov.uk/timetables/" referrerpolicy="no-referrer">Check current timetables</a>';
+  const sources = `<a href="${sectionUrl("sources")}">Sources and definitions</a>`;
   const unavailable = () => {
-    if (section.isConnected) section.innerHTML = heading + "<p>Bus timetable figures unavailable. " + official + ".</p>";
+    if (section.isConnected) section.innerHTML = heading + `<p>Bus timetable figures unavailable. ${official}. ${sources}.</p>`;
   };
   const displayBusDistance = (metres) => (metres < 1000 ? `${number(metres)} m` : `${(metres / 1000).toFixed(2)} km`);
   const district = borough.path;
@@ -188,7 +201,7 @@ function busSection(place, postcode = null) {
         '<p><label for="bus-day">Scheduled services on</label> <select id="bus-day">' +
         days.map((date, i) => `<option value="${i}">${esc(dateLabel(date))}</option>`).join("") +
         '</select></p><div class="bus-day" aria-live="polite"></div>' +
-        `<p class="cap">Straight-line distances from postcode centres. Timetable snapshot, not live arrivals. ${official}.</p>`;
+        `<p class="cap">Timetable snapshot, not live arrivals. Straight-line distances. ${official}. ${sources}.</p>`;
       const render = () => {
         const i = Number($("#bus-day", section).value);
         const panel = $(".bus-day", section);
@@ -205,15 +218,12 @@ function busSection(place, postcode = null) {
             ${stop[7] ? `<p class="cap">${esc(stop[7])}.</p>` : ""}`;
         } else {
           const [metres, served, frequent] = area.days[i];
-          panel.innerHTML = `<p><strong>${displayBusDistance(metres)}</strong> typical distance to a served stop</p>
-            <p><strong>${tenth((100 * served) / area.postcodes)}</strong> of postcodes within 400 m of a served stop</p>
-            <p><strong>${tenth((100 * frequent) / area.postcodes)}</strong> within 400 m of a stop with 48 or more daytime departures (7am to 7pm).</p>
-            <p class="cap">Based on ${number(area.postcodes)} postcodes in this ${place.w === undefined ? "ward" : "area"}.</p>`;
+          panel.innerHTML = `${localStats([
+            ["Typical distance to a bus stop", displayBusDistance(metres)],
+            ["Postcodes within 400 m of a bus stop", busCoverage(served, area.postcodes)],
+            ["Within 400 m of frequent services", busCoverage(frequent, area.postcodes)],
+          ])}<p class="cap">Based on ${number(area.postcodes)} postcodes in this ${place.w === undefined ? "ward" : "area"}.</p>`;
         }
-        panel.insertAdjacentHTML(
-          "beforeend",
-          '<p class="cap">48 departures in 12 hours is an average of four per hour, not a guaranteed interval or a service to the same destination.</p>',
-        );
       };
       $("#bus-day", section).addEventListener("change", render);
       render();
@@ -341,8 +351,8 @@ function affordabilitySection(place, msoa = null) {
       ];
       const income =
         wider && wider.name === msoa[1]
-          ? `<h3>Wider neighbourhood: ${esc(wider.name)} (${esc(msoa[0])})</h3>
-            <p class="cap">${esc(data.source.income.period)} · Middle Layer Super Output Area</p>
+          ? `<h3>Wider neighbourhood: ${esc(msoaDisplayName(msoa))}</h3>
+            <p class="cap">${esc(data.source.income.period)}</p>
             <p>Mean annual disposable household income after housing costs: <strong>${money(wider.measures[3][0])}</strong> (adjusted for household size).</p>
             <details class="more"><summary>All household income estimates and confidence intervals</summary><div class="wide">${grid(
               ["Annual household income", "Mean", "95% confidence interval"],

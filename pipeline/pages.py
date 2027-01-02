@@ -243,7 +243,7 @@ def borough(place):
     tools = (
         '<section><h2>Explore the data</h2><p class="actions">'
         f'<a href="{up}compare/">Compare two streets</a>'
-        f'<a href="{up}census/">Compare wards and boroughs</a>'
+        f'<a href="{up}census/">Compare council areas and wards</a>'
         f'<a href="./food/">Food hygiene ratings in {escape(place.name)}</a>'
         "</p></section>"
     )
@@ -260,9 +260,9 @@ def borough(place):
         ),
         (
             "census",
-            "Compare Liverpool and Sefton wards | Census 2001–2021",
-            "Compare households and general health across Liverpool and Sefton wards in 2021. "
-            "See how housing and car ownership changed in each borough from 2001 to 2021.",
+            "Compare Liverpool and Sefton council areas and wards | Census 2001–2021",
+            "Compare households and general health across Liverpool and Sefton council areas and wards in 2021. "
+            "See how housing and car ownership changed in each council area from 2001 to 2021.",
         ),
         ("compare", "Compare", "Compare two streets in Liverpool or Sefton side by side."),
     ):

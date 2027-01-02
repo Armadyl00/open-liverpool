@@ -140,10 +140,19 @@ def test_bus_exact_local_day_choice(visit, postcode, stop, departures, sunday, s
     # Keep the distinct-trip area median unchanged alongside actual single-stop departures.
     daily = {"L18 2DD": (808, 708.5, 505), "PR8 4BL": (183, 154, 76), "L37 6AE": (147, 138, 98)}[postcode]
     indicators = page.locator(".indicators")
-    expect(indicators.get_by_role("heading", name="Bus trips within 400 m")).to_be_visible()
-    expect(indicators).to_contain_text("distinct-trip area median")
-    for value in daily:
-        expect(indicators.locator("p").first).to_contain_text(str(value))
+    expect(indicators.get_by_role("heading", name="Typical bus trips within 400 m")).to_be_visible()
+    expect(indicators).to_contain_text("Area median, straight-line distance; not departures at one stop")
+    expect(indicators.locator(".local-stats").first.locator("dt")).to_have_text(["Weekday", "Saturday", "Sunday"])
+    expect(indicators).to_contain_text("January 2027 timetable sample")
+    expect(section).to_contain_text("Timetable snapshot, not live arrivals")
+    expect(section).to_contain_text("Straight-line distances")
+    expect(section.get_by_role("link", name="Check current timetables")).to_have_attribute(
+        "href", "https://www.merseytravel.gov.uk/timetables/"
+    )
+    expect(section.get_by_role("link", name="Sources and definitions")).to_have_attribute(
+        "href", "#/sefton/sources" if shard.startswith("sefton/") else "#/sources"
+    )
+    expect(indicators.locator(".local-stats").first.locator("dd")).to_have_text([str(value) for value in daily])
     expect(section.locator(".bus-day")).not_to_contain_text("area median")
     expect(section.locator("select").locator("option")).to_have_text(
         [
@@ -173,21 +182,45 @@ def test_bus_exact_local_day_choice(visit, postcode, stop, departures, sunday, s
     page.get_by_role("tab", name="Local").click()
     expect(section.locator(".bus-day")).to_contain_text(stop)
     page.reload()
-    expect(section.locator(".bus-day")).to_contain_text("typical distance")
+    expect(section.locator(".bus-day")).to_contain_text("Typical distance to a bus stop")
 
 
 @pytest.mark.parametrize("route", ["area/E01006609", "sefton/ward/E05016345"])
-def test_bus_area_scope_and_lazy_loading(visit, route):
-    page = visit("#/" + route, width=320)
+@pytest.mark.parametrize("width", [320, 1280])
+def test_bus_area_scope_and_lazy_loading(visit, route, width):
+    page = visit("#/" + route, width=width)
     requests = []
     page.on("request", lambda req: requests.append(req.url))
     page.get_by_role("tab", name="Homes").click()
     assert not page.locator(".bus-access").count()
     page.get_by_role("tab", name="Local").click()
     section = page.locator(".bus-access")
-    expect(section.locator(".bus-day")).to_contain_text("typical distance")
-    expect(section.locator(".bus-day")).to_contain_text("of postcodes within 400 m")
-    expect(section.locator(".bus-day")).to_contain_text("48 or more daytime departures")
+    panel = section.locator(".bus-day")
+    expect(panel.locator("dt")).to_have_text(
+        ["Typical distance to a bus stop", "Postcodes within 400 m of a bus stop", "Within 400 m of frequent services"]
+    )
+    ward = route.startswith("sefton/")
+    expect(panel.locator("dd")).to_have_text(["141 m", "97.2%", "30.2%"] if ward else ["118 m", "100%", "100%"])
+    denominator = "Based on 318 postcodes in this ward." if ward else "Based on 28 postcodes in this area."
+    expect(panel).to_contain_text(denominator)
+    section.get_by_label("Scheduled services on").select_option("2")
+    expect(panel.locator("dd")).to_have_text(["228 m", "65.7%", "19.2%"] if ward else ["118 m", "100%", "0%"])
+    if not ward:
+        indicators = page.locator(".indicators")
+        expect(indicators.get_by_role("heading", name="Typical bus trips within 400 m")).to_be_visible()
+        expect(indicators.locator(".local-stats").first.locator("dt")).to_have_text(["Weekday", "Saturday", "Sunday"])
+        expect(indicators.locator(".local-stats").first.locator("dd")).to_have_text(["376", "322", "184"])
+        expect(indicators.get_by_role("heading", name="Air quality (2025)")).to_be_visible()
+        air = indicators.locator(".local-stats").last
+        expect(air.locator("dt").first).to_contain_text("Nitrogen dioxide (NO₂)")
+        expect(air.locator("dt").last).to_contain_text("Fine particles (PM₂.₅)")
+        expect(air.locator("dt small")).to_have_text(
+            ["Above WHO recommended level (10 µg/m³)", "Above WHO recommended level (5 µg/m³)"]
+        )
+        expect(indicators.locator(".local-stats").last.locator("dd")).to_have_text(["16.8 µg/m³", "7.4 µg/m³"])
+        expect(indicators).to_contain_text("Annual modelled background levels")
+        expect(indicators).to_contain_text("Lower is better")
+    expect(section.get_by_role("link", name="Sources and definitions")).to_be_visible()
     assert not any(url.endswith("/bus-postcodes.js") for url in requests)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.evaluate("document.documentElement.style.fontSize = '200%'")
@@ -218,7 +251,7 @@ def test_bus_missing_exact_shard_not_presented_as_area(visit):
     page.get_by_role("tab", name="Local").click()
     section = page.locator(".bus-access")
     expect(section).to_contain_text("Bus timetable figures unavailable")
-    expect(section).not_to_contain_text("typical distance")
+    expect(section).not_to_contain_text("Typical distance to a bus stop")
     expect(section.get_by_role("link", name="Check current timetables")).to_be_visible()
 
 
@@ -230,4 +263,29 @@ def test_bus_sources_include_snapshot_dates(visit):
     expect(detail).to_contain_text("Park Avenue in Formby and Woodend Lane in Speke")
     expect(detail).to_contain_text("not current departures")
     expect(detail).to_contain_text("counts each distinct daily trip once")
+    expect(detail).to_contain_text("in either direction within 400 m in a straight line of a postcode centre")
+    expect(detail).to_contain_text("Frequent services means a stop with at least 48 scheduled daytime pickups (7am to 7pm)")
+    expect(detail).to_contain_text("four per hour on average, not a fixed interval or the same route or destination")
     expect(detail).to_contain_text("These measures are not added together")
+    air = page.locator("details").filter(has=page.get_by_text("Air quality", exact=True))
+    air.locator("summary").click()
+    expect(air).to_contain_text("Defra 2025 modelled annual background concentrations")
+    expect(air).to_contain_text("1 km grid values at postcode centres")
+    expect(air).to_contain_text("Roadside levels can differ")
+    expect(air).to_contain_text("recommend 10 µg/m³ for NO₂ and 5 µg/m³ for PM₂.₅")
+    expect(air).to_contain_text("not legal limits or a guarantee of no harm")
+
+
+def test_local_stats_preserve_zeros_and_small_positive_coverage(visit):
+    page = visit()
+    assert page.evaluate(
+        "[busCoverage(0, 10000), busCoverage(10000, 10000), busCoverage(2, 3), "
+        "busCoverage(1, 10000), busCoverage(9999, 10000), busCoverage(1, 2)]"
+    ) == ["0%", "100%", "66.7%", "<0.1%", ">99.9%", "50%"]
+    assert page.evaluate("localStats([['Zero', 0], ['Missing', null]])").endswith(
+        "<div><dt>Zero</dt><dd>0</dd></div><div><dt>Missing</dt><dd>Unavailable</dd></div></dl>"
+    )
+    html = page.evaluate("localIndicators({c: 'x', at: {indicators: {areas: {x: [null, 5, 0, null, 1]}}}}, 'local')")
+    assert "At/below WHO recommended level (5 µg/m³)" in html
+    assert "WHO recommended level (10 µg/m³)" not in html
+    assert "<dd>0</dd>" in html and html.count("<dd>Unavailable</dd>") == 2

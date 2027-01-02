@@ -48,7 +48,7 @@ function area(code, params) {
     (k === "flood"
       ? `<small>${postcodeFlood(k) ? `At ${spaced(postcode.code)}` : "Per postcode with data in this area"}</small>`
       : "") +
-    (LIFE.includes(k) ? `<small class="life">Wider neighbourhood: ${esc(a.x.life.m[1])}</small>` : "") +
+    (LIFE.includes(k) ? `<small class="life">Wider neighbourhood: ${esc(msoaDisplayName(a.x.life.m))}</small>` : "") +
     (k === "schools" || MEASURES[k].ward ? `<small>In all of ${esc(w.n)} ward</small>` : "");
   // The bar in the table, with a line for the borough.
   function meter(k) {
@@ -565,11 +565,20 @@ function localIndicators(a, part) {
     const values = data.areas[a.c];
     if (!values) return "";
     const [no2, pm, tue, sat, sun] = values;
-    return `<section class="indicators"><h2>Bus trips within 400 m</h2>
- <p>Tuesday 5 Jan <b>${tue}</b> · Saturday 9 Jan <b>${sat}</b> · Sunday 10 Jan <b>${sun}</b></p>
- <p class="cap">January 2027 timetable. Median daily trips across postcode centres, counting each trip once within 400 m in a straight line. Includes both directions at Merseyside stops. This is a distinct-trip area median, not departure frequency at a single stop. Actual services may vary.</p>
- <h2>Air quality</h2><p>Nitrogen dioxide <b>${no2} µg/m³</b> · Fine particles (PM₂.₅) <b>${pm} µg/m³</b></p>
- <p class="cap">Defra 2025 modelled annual background concentrations. Average of 1 km grid values at postcode centres. Roadside levels can differ.</p></section>`;
+    const recommendation = (value, level) =>
+      value == null ? null : `${value > level ? "Above" : "At/below"} WHO recommended level (${level} µg/m³)`;
+    return `<section class="indicators"><h2>Typical bus trips within 400 m</h2>
+ ${localStats([
+   ["Weekday", tue],
+   ["Saturday", sat],
+   ["Sunday", sun],
+ ])}
+ <p class="cap">January 2027 timetable sample. Area median, straight-line distance; not departures at one stop.</p>
+ <h2>Air quality (2025)</h2>${localStats([
+   ["Nitrogen dioxide (NO₂)", no2 == null ? null : `${no2} µg/m³`, recommendation(no2, 10)],
+   ["Fine particles (PM₂.₅)", pm == null ? null : `${pm} µg/m³`, recommendation(pm, 5)],
+ ])}
+ <p class="cap">Annual modelled background levels. Lower is better.</p></section>`;
   }
   const [all, one, two, three, four] = data.rent;
   return `<section class="indicators"><h2>Private rents in ${esc(a.at.name)}</h2>

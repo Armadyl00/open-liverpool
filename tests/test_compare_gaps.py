@@ -58,7 +58,7 @@ def test_mixed_comparison_names_the_area_not_the_postcode_for_aggregate_rows(vis
     expect(row).to_contain_text("From L1 1JD, typical for the other area")
     expect(row.locator("td").last).to_have_text("250 m further in Penny Lane area")
     life = page.get_by_role("row").filter(has=page.get_by_role("rowheader", name="Male life expectancy", exact=True))
-    expect(life.locator("td").last).to_have_text("6.3 years higher in Liverpool 042")
+    expect(life.locator("td").last).to_have_text("6.3 years higher in Wavertree Penny Lane")
 
     page.locator("#show").select_option("price")
     postcode = page.locator(".charts > div").filter(has=page.get_by_role("heading", name="L1 1JD", exact=True))

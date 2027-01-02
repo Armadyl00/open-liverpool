@@ -680,22 +680,129 @@ const get = (place, key) => MEASURES[key].value(place);
 const cityGet = (key) => MEASURES[key].city();
 const show = (key, v) => (v === null ? MEASURES[key].none || "No sales" : MEASURES[key].write(v));
 const source = (key) => MEASURES[key].source || CENSUS_SOURCE;
+// Descriptive local names for the 2021 ONS MSOAs, House of Commons Library v2.3 (13 February 2026).
+// The source and licence are linked in Sources; retain the ONS identity to guard against a different vintage.
+const MSOA_NAMES = {
+  E02001347: ["Liverpool 001", "Fazakerley North"],
+  E02001348: ["Liverpool 002", "Walton Vale"],
+  E02001349: ["Liverpool 003", "Orrell Park"],
+  E02001350: ["Liverpool 004", "Croxteth West & Gillmoss"],
+  E02001351: ["Liverpool 005", "Fazakerley South"],
+  E02001352: ["Liverpool 006", "Walton North"],
+  E02001353: ["Liverpool 007", "Croxteth East"],
+  E02001354: ["Liverpool 008", "Walton East"],
+  E02001355: ["Liverpool 009", "Walton Hall"],
+  E02001356: ["Liverpool 010", "Norris Green East"],
+  E02001357: ["Liverpool 011", "Norris Green West"],
+  E02001358: ["Liverpool 012", "Walton South"],
+  E02001359: ["Liverpool 013", "Croxteth Park"],
+  E02001360: ["Liverpool 014", "Kirkdale North"],
+  E02001361: ["Liverpool 015", "Anfield North"],
+  E02001362: ["Liverpool 016", "Muirhead Avenue"],
+  E02001363: ["Liverpool 017", "Yewtree"],
+  E02001364: ["Liverpool 018", "Anfield West"],
+  E02001365: ["Liverpool 019", "Anfield East"],
+  E02001366: ["Liverpool 020", "Tuebrook"],
+  E02001367: ["Liverpool 021", "Sandfield Park & Holly Lodge"],
+  E02001368: ["Liverpool 022", "Kirkdale South & Vauxhall"],
+  E02001369: ["Liverpool 023", "Everton West"],
+  E02001370: ["Liverpool 024", "Everton East"],
+  E02001371: ["Liverpool 025", "Knotty Ash"],
+  E02001372: ["Liverpool 026", "Dovecot"],
+  E02001373: ["Liverpool 027", "Fairfield East"],
+  E02001374: ["Liverpool 028", "Fairfield West & Newsham Park"],
+  E02001375: ["Liverpool 029", "Stoneycroft"],
+  E02001376: ["Liverpool 030", "Kensington"],
+  E02001377: ["Liverpool 031", "Edge Hill"],
+  E02001378: ["Liverpool 032", "Wavertree East"],
+  E02001380: ["Liverpool 034", "Broad Green"],
+  E02001381: ["Liverpool 035", "Wavertree West"],
+  E02001382: ["Liverpool 036", "Childwall East"],
+  E02001383: ["Liverpool 037", "Chinatown, St James & Georgian Quarter"],
+  E02001384: ["Liverpool 038", "Wavertree South"],
+  E02001385: ["Liverpool 039", "Toxteth Park"],
+  E02001386: ["Liverpool 040", "Belle Vale"],
+  E02001387: ["Liverpool 041", "Childwall West & Wavertree Green"],
+  E02001388: ["Liverpool 042", "Wavertree Penny Lane"],
+  E02001389: ["Liverpool 043", "Princes Park"],
+  E02001390: ["Liverpool 044", "Toxteth"],
+  E02001391: ["Liverpool 045", "Netherley"],
+  E02001392: ["Liverpool 046", "Gateacre"],
+  E02001393: ["Liverpool 047", "Calderstones"],
+  E02001394: ["Liverpool 048", "Mossley Hill West & Sefton Park"],
+  E02001395: ["Liverpool 049", "Mossley Hill East"],
+  E02001396: ["Liverpool 050", "Dingle"],
+  E02001397: ["Liverpool 051", "Woolton"],
+  E02001398: ["Liverpool 052", "St Michael's & Otterspool"],
+  E02001399: ["Liverpool 053", "West Allerton"],
+  E02001400: ["Liverpool 054", "Allerton"],
+  E02001401: ["Liverpool 055", "Hunts Cross"],
+  E02001402: ["Liverpool 056", "Aigburth & Grassendale"],
+  E02001403: ["Liverpool 057", "Garston"],
+  E02001404: ["Liverpool 058", "Speke West & Airport"],
+  E02001405: ["Liverpool 059", "Speke East"],
+  E02001429: ["Sefton 001", "Crossens"],
+  E02001430: ["Sefton 002", "Marshside"],
+  E02001431: ["Sefton 003", "Hesketh Park"],
+  E02001432: ["Sefton 004", "Southport Waterfront"],
+  E02001433: ["Sefton 005", "Southport High Park"],
+  E02001434: ["Sefton 006", "Meols Cop"],
+  E02001435: ["Sefton 007", "Southport South"],
+  E02001436: ["Sefton 008", "Southport Kew"],
+  E02001437: ["Sefton 009", "Birkdale"],
+  E02001438: ["Sefton 010", "Hillside"],
+  E02001439: ["Sefton 011", "Ainsdale East"],
+  E02001440: ["Sefton 012", "Ainsdale West"],
+  E02001441: ["Sefton 013", "Formby West & Freshfield North"],
+  E02001442: ["Sefton 014", "Formby Central & Freshfield South"],
+  E02001443: ["Sefton 015", "Formby South West"],
+  E02001444: ["Sefton 016", "Formby South East & Ince Blundell"],
+  E02001445: ["Sefton 017", "Maghull North West & Lydiate"],
+  E02001446: ["Sefton 018", "Maghull North East"],
+  E02001447: ["Sefton 019", "Maghull South East"],
+  E02001448: ["Sefton 020", "Maghull South West"],
+  E02001449: ["Sefton 021", "Hightown & Thornton"],
+  E02001450: ["Sefton 022", "Blundellsands"],
+  E02001451: ["Sefton 023", "Netherton North"],
+  E02001452: ["Sefton 024", "Ford"],
+  E02001453: ["Sefton 025", "Crosby East"],
+  E02001454: ["Sefton 026", "Aintree East & Waddicar"],
+  E02001455: ["Sefton 027", "Aintree West & Old Roan"],
+  E02001456: ["Sefton 028", "Brighton le Sands & Crosby West"],
+  E02001457: ["Sefton 029", "Netherton South"],
+  E02001458: ["Sefton 030", "Waterloo"],
+  E02001459: ["Sefton 031", "Litherland North"],
+  E02001460: ["Sefton 032", "Seaforth North"],
+  E02001461: ["Sefton 033", "Litherland South"],
+  E02001462: ["Sefton 034", "Seaforth South"],
+  E02001463: ["Sefton 035", "Orrell"],
+  E02001464: ["Sefton 036", "Bootle North"],
+  E02001465: ["Sefton 037", "Bootle South"],
+  E02001466: ["Sefton 038", "Bootle East"],
+  E02006932: ["Liverpool 060", "Central & Islington"],
+  E02006933: ["Liverpool 061", "Albert Dock & Queen's Dock"],
+  E02006934: ["Liverpool 062", "Pier Head"],
+};
+function msoaDisplayName(msoa) {
+  const match = msoa && Object.hasOwn(MSOA_NAMES, msoa[0]) ? MSOA_NAMES[msoa[0]] : null;
+  return match && match[0] === msoa[1] ? match[1] : msoa?.[1];
+}
 const lifeInterval = (f) => `${f[1].toFixed(1)} to ${f[2].toFixed(1)} years`;
 function lifePanel(a, key) {
   const sex = key === "lifeMale" ? "male" : "female";
-  const [code, name] = a.x.life?.m || ["", "unknown neighbourhood"];
+  const name = msoaDisplayName(a.x.life?.m) || "unknown neighbourhood";
   const own = a.x.life?.[sex];
   const city = a.at.facts.city.life[sex];
   const england = a.at.facts.city.lifeEngland[sex];
   const line = (label, f, fill) =>
     f
-      ? `<div class="pricebar lifebar"><span>${label}</span>${bar((f[0] / 100) * 70, fill, show(key, f[0]))}<small>95% confidence interval: ${lifeInterval(f)}</small></div>`
-      : `<p>${label}: No reliable figure</p>`;
+      ? `<div class="pricebar lifebar"><span>${esc(label)}</span>${bar((f[0] / 100) * 70, fill, show(key, f[0]))}<small>95% confidence interval: ${lifeInterval(f)}</small></div>`
+      : `<p>${esc(label)}: No reliable figure</p>`;
   const imputed = own?.[3]
     ? `<p class="cap">ONS imputed underlying population or deaths data for ${own[3]} age ${own[3] === 1 ? "group" : "groups"} in this ${sex} estimate.</p>`
     : "";
   return `<p class="value"><b>${show(key, own?.[0] ?? null)}</b></p>
-    <p>For the wider neighbourhood, ${esc(name)} (${code}), not the small area on the map.</p>
+    <p>For the wider neighbourhood of ${esc(name)}, not the small area on the map.</p>
     ${line(name, own, BLUE)}${line(a.at.name, city, GREY)}${line("England", england, GREY)}
     <p class="cap">At birth, 2019 to 2023. These are period estimates, not a prediction for a baby born there.</p>${imputed}`;
 }

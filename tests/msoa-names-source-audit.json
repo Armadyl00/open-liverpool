@@ -1,0 +1,511 @@
+{
+  "publisher": "House of Commons Library",
+  "dataset": "2021 MSOA Names",
+  "version": "2.3",
+  "published": "2026-02-13",
+  "retrieved": "2027-01-02",
+  "source": "https://houseofcommonslibrary.github.io/msoanames/MSOA-Names-2.3.csv",
+  "licence": "https://www.parliament.uk/site-information/copyright/open-parliament-licence/",
+  "licenceAttribution": "Contains Parliamentary information licensed under the Open Parliament Licence v3.0.",
+  "sha256": "87a409877889a9b750f713c240706191fb34fe326233405df9c7da1b64305b63",
+  "bytes": 663408,
+  "sourceRows": 7264,
+  "localRows": 99,
+  "names": {
+    "E02001347": {
+      "onsName": "Liverpool 001",
+      "displayName": "Fazakerley North",
+      "borough": "Liverpool"
+    },
+    "E02001348": {
+      "onsName": "Liverpool 002",
+      "displayName": "Walton Vale",
+      "borough": "Liverpool"
+    },
+    "E02001349": {
+      "onsName": "Liverpool 003",
+      "displayName": "Orrell Park",
+      "borough": "Liverpool"
+    },
+    "E02001350": {
+      "onsName": "Liverpool 004",
+      "displayName": "Croxteth West & Gillmoss",
+      "borough": "Liverpool"
+    },
+    "E02001351": {
+      "onsName": "Liverpool 005",
+      "displayName": "Fazakerley South",
+      "borough": "Liverpool"
+    },
+    "E02001352": {
+      "onsName": "Liverpool 006",
+      "displayName": "Walton North",
+      "borough": "Liverpool"
+    },
+    "E02001353": {
+      "onsName": "Liverpool 007",
+      "displayName": "Croxteth East",
+      "borough": "Liverpool"
+    },
+    "E02001354": {
+      "onsName": "Liverpool 008",
+      "displayName": "Walton East",
+      "borough": "Liverpool"
+    },
+    "E02001355": {
+      "onsName": "Liverpool 009",
+      "displayName": "Walton Hall",
+      "borough": "Liverpool"
+    },
+    "E02001356": {
+      "onsName": "Liverpool 010",
+      "displayName": "Norris Green East",
+      "borough": "Liverpool"
+    },
+    "E02001357": {
+      "onsName": "Liverpool 011",
+      "displayName": "Norris Green West",
+      "borough": "Liverpool"
+    },
+    "E02001358": {
+      "onsName": "Liverpool 012",
+      "displayName": "Walton South",
+      "borough": "Liverpool"
+    },
+    "E02001359": {
+      "onsName": "Liverpool 013",
+      "displayName": "Croxteth Park",
+      "borough": "Liverpool"
+    },
+    "E02001360": {
+      "onsName": "Liverpool 014",
+      "displayName": "Kirkdale North",
+      "borough": "Liverpool"
+    },
+    "E02001361": {
+      "onsName": "Liverpool 015",
+      "displayName": "Anfield North",
+      "borough": "Liverpool"
+    },
+    "E02001362": {
+      "onsName": "Liverpool 016",
+      "displayName": "Muirhead Avenue",
+      "borough": "Liverpool"
+    },
+    "E02001363": {
+      "onsName": "Liverpool 017",
+      "displayName": "Yewtree",
+      "borough": "Liverpool"
+    },
+    "E02001364": {
+      "onsName": "Liverpool 018",
+      "displayName": "Anfield West",
+      "borough": "Liverpool"
+    },
+    "E02001365": {
+      "onsName": "Liverpool 019",
+      "displayName": "Anfield East",
+      "borough": "Liverpool"
+    },
+    "E02001366": {
+      "onsName": "Liverpool 020",
+      "displayName": "Tuebrook",
+      "borough": "Liverpool"
+    },
+    "E02001367": {
+      "onsName": "Liverpool 021",
+      "displayName": "Sandfield Park & Holly Lodge",
+      "borough": "Liverpool"
+    },
+    "E02001368": {
+      "onsName": "Liverpool 022",
+      "displayName": "Kirkdale South & Vauxhall",
+      "borough": "Liverpool"
+    },
+    "E02001369": {
+      "onsName": "Liverpool 023",
+      "displayName": "Everton West",
+      "borough": "Liverpool"
+    },
+    "E02001370": {
+      "onsName": "Liverpool 024",
+      "displayName": "Everton East",
+      "borough": "Liverpool"
+    },
+    "E02001371": {
+      "onsName": "Liverpool 025",
+      "displayName": "Knotty Ash",
+      "borough": "Liverpool"
+    },
+    "E02001372": {
+      "onsName": "Liverpool 026",
+      "displayName": "Dovecot",
+      "borough": "Liverpool"
+    },
+    "E02001373": {
+      "onsName": "Liverpool 027",
+      "displayName": "Fairfield East",
+      "borough": "Liverpool"
+    },
+    "E02001374": {
+      "onsName": "Liverpool 028",
+      "displayName": "Fairfield West & Newsham Park",
+      "borough": "Liverpool"
+    },
+    "E02001375": {
+      "onsName": "Liverpool 029",
+      "displayName": "Stoneycroft",
+      "borough": "Liverpool"
+    },
+    "E02001376": {
+      "onsName": "Liverpool 030",
+      "displayName": "Kensington",
+      "borough": "Liverpool"
+    },
+    "E02001377": {
+      "onsName": "Liverpool 031",
+      "displayName": "Edge Hill",
+      "borough": "Liverpool"
+    },
+    "E02001378": {
+      "onsName": "Liverpool 032",
+      "displayName": "Wavertree East",
+      "borough": "Liverpool"
+    },
+    "E02001380": {
+      "onsName": "Liverpool 034",
+      "displayName": "Broad Green",
+      "borough": "Liverpool"
+    },
+    "E02001381": {
+      "onsName": "Liverpool 035",
+      "displayName": "Wavertree West",
+      "borough": "Liverpool"
+    },
+    "E02001382": {
+      "onsName": "Liverpool 036",
+      "displayName": "Childwall East",
+      "borough": "Liverpool"
+    },
+    "E02001383": {
+      "onsName": "Liverpool 037",
+      "displayName": "Chinatown, St James & Georgian Quarter",
+      "borough": "Liverpool"
+    },
+    "E02001384": {
+      "onsName": "Liverpool 038",
+      "displayName": "Wavertree South",
+      "borough": "Liverpool"
+    },
+    "E02001385": {
+      "onsName": "Liverpool 039",
+      "displayName": "Toxteth Park",
+      "borough": "Liverpool"
+    },
+    "E02001386": {
+      "onsName": "Liverpool 040",
+      "displayName": "Belle Vale",
+      "borough": "Liverpool"
+    },
+    "E02001387": {
+      "onsName": "Liverpool 041",
+      "displayName": "Childwall West & Wavertree Green",
+      "borough": "Liverpool"
+    },
+    "E02001388": {
+      "onsName": "Liverpool 042",
+      "displayName": "Wavertree Penny Lane",
+      "borough": "Liverpool"
+    },
+    "E02001389": {
+      "onsName": "Liverpool 043",
+      "displayName": "Princes Park",
+      "borough": "Liverpool"
+    },
+    "E02001390": {
+      "onsName": "Liverpool 044",
+      "displayName": "Toxteth",
+      "borough": "Liverpool"
+    },
+    "E02001391": {
+      "onsName": "Liverpool 045",
+      "displayName": "Netherley",
+      "borough": "Liverpool"
+    },
+    "E02001392": {
+      "onsName": "Liverpool 046",
+      "displayName": "Gateacre",
+      "borough": "Liverpool"
+    },
+    "E02001393": {
+      "onsName": "Liverpool 047",
+      "displayName": "Calderstones",
+      "borough": "Liverpool"
+    },
+    "E02001394": {
+      "onsName": "Liverpool 048",
+      "displayName": "Mossley Hill West & Sefton Park",
+      "borough": "Liverpool"
+    },
+    "E02001395": {
+      "onsName": "Liverpool 049",
+      "displayName": "Mossley Hill East",
+      "borough": "Liverpool"
+    },
+    "E02001396": {
+      "onsName": "Liverpool 050",
+      "displayName": "Dingle",
+      "borough": "Liverpool"
+    },
+    "E02001397": {
+      "onsName": "Liverpool 051",
+      "displayName": "Woolton",
+      "borough": "Liverpool"
+    },
+    "E02001398": {
+      "onsName": "Liverpool 052",
+      "displayName": "St Michael's & Otterspool",
+      "borough": "Liverpool"
+    },
+    "E02001399": {
+      "onsName": "Liverpool 053",
+      "displayName": "West Allerton",
+      "borough": "Liverpool"
+    },
+    "E02001400": {
+      "onsName": "Liverpool 054",
+      "displayName": "Allerton",
+      "borough": "Liverpool"
+    },
+    "E02001401": {
+      "onsName": "Liverpool 055",
+      "displayName": "Hunts Cross",
+      "borough": "Liverpool"
+    },
+    "E02001402": {
+      "onsName": "Liverpool 056",
+      "displayName": "Aigburth & Grassendale",
+      "borough": "Liverpool"
+    },
+    "E02001403": {
+      "onsName": "Liverpool 057",
+      "displayName": "Garston",
+      "borough": "Liverpool"
+    },
+    "E02001404": {
+      "onsName": "Liverpool 058",
+      "displayName": "Speke West & Airport",
+      "borough": "Liverpool"
+    },
+    "E02001405": {
+      "onsName": "Liverpool 059",
+      "displayName": "Speke East",
+      "borough": "Liverpool"
+    },
+    "E02001429": {
+      "onsName": "Sefton 001",
+      "displayName": "Crossens",
+      "borough": "Sefton"
+    },
+    "E02001430": {
+      "onsName": "Sefton 002",
+      "displayName": "Marshside",
+      "borough": "Sefton"
+    },
+    "E02001431": {
+      "onsName": "Sefton 003",
+      "displayName": "Hesketh Park",
+      "borough": "Sefton"
+    },
+    "E02001432": {
+      "onsName": "Sefton 004",
+      "displayName": "Southport Waterfront",
+      "borough": "Sefton"
+    },
+    "E02001433": {
+      "onsName": "Sefton 005",
+      "displayName": "Southport High Park",
+      "borough": "Sefton"
+    },
+    "E02001434": {
+      "onsName": "Sefton 006",
+      "displayName": "Meols Cop",
+      "borough": "Sefton"
+    },
+    "E02001435": {
+      "onsName": "Sefton 007",
+      "displayName": "Southport South",
+      "borough": "Sefton"
+    },
+    "E02001436": {
+      "onsName": "Sefton 008",
+      "displayName": "Southport Kew",
+      "borough": "Sefton"
+    },
+    "E02001437": {
+      "onsName": "Sefton 009",
+      "displayName": "Birkdale",
+      "borough": "Sefton"
+    },
+    "E02001438": {
+      "onsName": "Sefton 010",
+      "displayName": "Hillside",
+      "borough": "Sefton"
+    },
+    "E02001439": {
+      "onsName": "Sefton 011",
+      "displayName": "Ainsdale East",
+      "borough": "Sefton"
+    },
+    "E02001440": {
+      "onsName": "Sefton 012",
+      "displayName": "Ainsdale West",
+      "borough": "Sefton"
+    },
+    "E02001441": {
+      "onsName": "Sefton 013",
+      "displayName": "Formby West & Freshfield North",
+      "borough": "Sefton"
+    },
+    "E02001442": {
+      "onsName": "Sefton 014",
+      "displayName": "Formby Central & Freshfield South",
+      "borough": "Sefton"
+    },
+    "E02001443": {
+      "onsName": "Sefton 015",
+      "displayName": "Formby South West",
+      "borough": "Sefton"
+    },
+    "E02001444": {
+      "onsName": "Sefton 016",
+      "displayName": "Formby South East & Ince Blundell",
+      "borough": "Sefton"
+    },
+    "E02001445": {
+      "onsName": "Sefton 017",
+      "displayName": "Maghull North West & Lydiate",
+      "borough": "Sefton"
+    },
+    "E02001446": {
+      "onsName": "Sefton 018",
+      "displayName": "Maghull North East",
+      "borough": "Sefton"
+    },
+    "E02001447": {
+      "onsName": "Sefton 019",
+      "displayName": "Maghull South East",
+      "borough": "Sefton"
+    },
+    "E02001448": {
+      "onsName": "Sefton 020",
+      "displayName": "Maghull South West",
+      "borough": "Sefton"
+    },
+    "E02001449": {
+      "onsName": "Sefton 021",
+      "displayName": "Hightown & Thornton",
+      "borough": "Sefton"
+    },
+    "E02001450": {
+      "onsName": "Sefton 022",
+      "displayName": "Blundellsands",
+      "borough": "Sefton"
+    },
+    "E02001451": {
+      "onsName": "Sefton 023",
+      "displayName": "Netherton North",
+      "borough": "Sefton"
+    },
+    "E02001452": {
+      "onsName": "Sefton 024",
+      "displayName": "Ford",
+      "borough": "Sefton"
+    },
+    "E02001453": {
+      "onsName": "Sefton 025",
+      "displayName": "Crosby East",
+      "borough": "Sefton"
+    },
+    "E02001454": {
+      "onsName": "Sefton 026",
+      "displayName": "Aintree East & Waddicar",
+      "borough": "Sefton"
+    },
+    "E02001455": {
+      "onsName": "Sefton 027",
+      "displayName": "Aintree West & Old Roan",
+      "borough": "Sefton"
+    },
+    "E02001456": {
+      "onsName": "Sefton 028",
+      "displayName": "Brighton le Sands & Crosby West",
+      "borough": "Sefton"
+    },
+    "E02001457": {
+      "onsName": "Sefton 029",
+      "displayName": "Netherton South",
+      "borough": "Sefton"
+    },
+    "E02001458": {
+      "onsName": "Sefton 030",
+      "displayName": "Waterloo",
+      "borough": "Sefton"
+    },
+    "E02001459": {
+      "onsName": "Sefton 031",
+      "displayName": "Litherland North",
+      "borough": "Sefton"
+    },
+    "E02001460": {
+      "onsName": "Sefton 032",
+      "displayName": "Seaforth North",
+      "borough": "Sefton"
+    },
+    "E02001461": {
+      "onsName": "Sefton 033",
+      "displayName": "Litherland South",
+      "borough": "Sefton"
+    },
+    "E02001462": {
+      "onsName": "Sefton 034",
+      "displayName": "Seaforth South",
+      "borough": "Sefton"
+    },
+    "E02001463": {
+      "onsName": "Sefton 035",
+      "displayName": "Orrell",
+      "borough": "Sefton"
+    },
+    "E02001464": {
+      "onsName": "Sefton 036",
+      "displayName": "Bootle North",
+      "borough": "Sefton"
+    },
+    "E02001465": {
+      "onsName": "Sefton 037",
+      "displayName": "Bootle South",
+      "borough": "Sefton"
+    },
+    "E02001466": {
+      "onsName": "Sefton 038",
+      "displayName": "Bootle East",
+      "borough": "Sefton"
+    },
+    "E02006932": {
+      "onsName": "Liverpool 060",
+      "displayName": "Central & Islington",
+      "borough": "Liverpool"
+    },
+    "E02006933": {
+      "onsName": "Liverpool 061",
+      "displayName": "Albert Dock & Queen's Dock",
+      "borough": "Liverpool"
+    },
+    "E02006934": {
+      "onsName": "Liverpool 062",
+      "displayName": "Pier Head",
+      "borough": "Liverpool"
+    }
+  }
+}

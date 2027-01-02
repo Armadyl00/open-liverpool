@@ -8,6 +8,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **[Health state life expectancy estimates for Middle Layer Super Output Areas](https://www.ons.gov.uk/peoplepopulationandcommunity/healthandsocialcare/healthandlifeexpectancies/datasets/healthstatelifeexpectancyestimatesformiddlelayersuperoutputareasenglandandwales), 2019 to 2023** (male and female life expectancy at birth and their confidence intervals). Source: Office for National Statistics, © Crown copyright 2026, Open Government Licence v3.0.
 
+**[House of Commons Library 2021 MSOA names v2.3](https://houseofcommonslibrary.github.io/msoanames/)** (13 February 2026; local descriptive names in `site/js/measures.js`). Contains Parliamentary information licensed under the [Open Parliament Licence v3.0](https://www.parliament.uk/site-information/copyright/open-parliament-licence/).
+
 **UK Business Counts** (banks and building societies each March, from [Nomis](https://www.nomisweb.co.uk/datasets/idbrlu)). Source: Office for National Statistics, Open Government Licence v3.0.
 
 **Consumer Prices Index** (D7BT, released 16 December 2026). Source: Office for National Statistics, Open Government Licence v3.0.

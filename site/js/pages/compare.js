@@ -128,7 +128,7 @@ function compare(codes, params) {
     }</section>`;
   header("compare");
   main.innerHTML = `<div class="w compare"><h1 tabindex="-1" class="${both ? "hide" : ""}">Compare two streets in Liverpool or Sefton</h1>
-    ${!pair[0] && !pair[1] ? `<p><a href="${sectionUrl("census")}">Compare boroughs and wards</a></p>` : ""}<div class="pair">${pair.map(side).join("")}</div><div class="result"></div>${phone ? `<div class="maps">${pair.map(mapOf).join("")}</div>` : ""}</div>`;
+    ${!pair[0] && !pair[1] ? `<p><a href="${sectionUrl("census")}">Compare council areas and wards</a></p>` : ""}<div class="pair">${pair.map(side).join("")}</div><div class="result"></div>${phone ? `<div class="maps">${pair.map(mapOf).join("")}</div>` : ""}</div>`;
   const partsAt = (k) => $(`.parts[data-side="${k}"]`);
   const sides = main.querySelectorAll(".pair section");
   pair.forEach((s, k) => {
@@ -207,6 +207,13 @@ function compare(codes, params) {
   const typeOptions = Object.entries(PROPERTY_TYPES)
     .map(([type, label]) => `<option value="${type}"${type === propertyType ? " selected" : ""}>${label}</option>`)
     .join("");
+  const sourcePlaces = [...new Set(pair.map((s) => s.a.at))];
+  const sourceLinks = sourcePlaces
+    .map((place) => {
+      const label = sourcePlaces.length === 1 ? "Sources and dates" : `${place.name} sources and dates`;
+      return `<a href="${esc(sectionUrl("sources", "", place))}">${esc(label)}</a>`;
+    })
+    .join(" · ");
   $(".result").innerHTML = `${
     pair[0].a === pair[1].a
       ? `<p class="lead">Surrounding-area figures are the same. Street sales, postcode distances and postcode flood risk can differ.</p>`
@@ -215,7 +222,7 @@ function compare(codes, params) {
     <div class="property-type"${key === "price" ? "" : " hidden"}><label for="property-type">Property type</label><select id="property-type">${typeOptions}</select></div></div>
     <div class="pair charts" aria-live="polite"></div>
     <section><h2>How they differ</h2><p class="cap">Biggest differences first, relative to the variation across small areas in ${pair[0].a.at === pair[1].a.at ? pair[0].a.at.name : "Liverpool and Sefton"}. This is not statistical significance.</p><div class="comparison-differences">${differences(pair, colours, names, propertyType)}</div>
-      <p class="cap">Census 2021, except life expectancy (2019 to 2023), fuel poverty (2024), deprivation (2025), sold prices (${WHEN.sales}), recorded crime (${WHEN.crimes}), crime outcomes (${WHEN.outcomes}), road injuries (${roadYears()}), council tax, supermarkets, banks, Post Offices, pharmacies, libraries, takeaways, building dates, broadband and flood risk (2026), electricity (reporting year ${WHEN.electricityYear}) and gas (${WHEN.gasPeriod}).${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
+      <p class="cap comparison-periods">Figures use different dates. ${sourceLinks}.${compared.includes("flood") ? "" : " Flood risk can’t be compared between Liverpool and Sefton, as their flood maps were made in different ways."}</p>
       <p class="actions"><button class="btn plain copy">Copy link</button></p></section>`;
   copyButton($(".copy"));
   shorten($(".diff"));
@@ -468,7 +475,7 @@ function differences(pair, colours, names, propertyType = "all") {
     const name = (k) => {
       const side = pair[k];
       const label =
-        DISTANCES.includes(key) && side.near ? names[k] : (LIFE.includes(key) ? side.a.x.life?.m?.[1] : null) || areaNames[k];
+        DISTANCES.includes(key) && side.near ? names[k] : (LIFE.includes(key) ? msoaDisplayName(side.a.x.life?.m) : null) || areaNames[k];
       return `<b style="color:${colours[k]}">${esc(label)}</b>`;
     };
     if (key === "price" && propertyType !== "all") {
@@ -583,7 +590,7 @@ function compareCensus(params) {
     (key, i) => places.find((p) => p.code === params.get(key)) || places.find((p) => p.code === EVERYWHERE[i].name),
   );
   const picker = (p, i) =>
-    `<label>${i ? "Second" : "First"} borough or ward<select>${EVERYWHERE.map(
+    `<label>${i ? "Second" : "First"} council area or ward<select>${EVERYWHERE.map(
       (b) =>
         `<optgroup label="${b.name}">${places
           .filter((o) => o.x === b.facts.city || b.core.wards.some((w) => w.c === o.code))
@@ -605,24 +612,24 @@ function compareCensus(params) {
   const languageRows = Object.keys(languages[0])
     .sort((a, b) => languages[0][b] + languages[1][b] - languages[0][a] - languages[1][a])
     .map((k) => [esc(k), ...languages.map((d, i) => censusCell(d[k], totals[i]))]);
-  main.innerHTML = `<div class="w census-view"><h1 tabindex="-1">Compare boroughs and wards</h1>
+  main.innerHTML = `<div class="w census-view"><h1 tabindex="-1">Compare council areas and wards</h1>
  <p><a href="${sectionUrl("compare")}">Compare streets instead</a> · <a href="#history" class="history-link">Jump to 2001–2021</a></p>
  <h2>Census 2021</h2><div class="census-pickers">${selected.map(picker).join("")}</div>
  <h3>Households</h3>${table([...HOUSEHOLD_ROWS, ...HISTORY_ROWS])}
  <p class="cap">Categories overlap. A spare bedroom is one above the Census bedroom standard. Ward figures use the ONS best fit of Census output areas.</p>
  <h3>General health</h3><p class="cap">Self-reported in 2021, not a diagnosis. Older populations tend to report worse health.</p>${table(GENERAL_HEALTH_ROWS)}
- <details class="more"><summary>Age-standardised general health in both boroughs</summary>
+ <details class="more"><summary>Age-standardised general health by council area</summary>
  ${healthPercentages(
    EVERYWHERE.map((p) => p.name),
    EVERYWHERE.map((p) => p.facts.city.healthStandardised),
  )}
- <p class="cap">Adjusted to allow for each population’s age profile. ONS publishes these percentages for boroughs, not small areas or wards.</p></details>
+ <p class="cap">Adjusted to allow for each population’s age profile. ONS publishes these percentages for whole council areas, not small areas or wards.</p></details>
  <h3>Disability and unpaid care</h3>${table(HEALTH_ROWS)}
  <details class="more"><summary>Religion</summary>${table(FAITH_ROWS)}</details>
- <h2 id="history" tabindex="-1">How the boroughs changed, 2001–2021</h2>
- <p>Each figure is a share of households in that borough. Ward boundaries changed, so the three censuses are compared for whole boroughs only.</p>${history}
+ <h2 id="history" tabindex="-1">How council areas changed, 2001–2021</h2>
+ <p>Each figure is a share of households across its council area. Ward boundaries changed, so the three censuses are compared for whole council areas only.</p>${history}
  <p class="cap">Ownership excludes shared ownership. Private renting here covers private landlords and letting agencies only.</p>
- <details class="more"><summary>Main languages in both boroughs, 2021</summary><p>Residents aged three and over.</p><div class="wide census-table">${grid(["Main language", ...EVERYWHERE.map((p) => p.name)], languageRows)}</div></details>
+ <details class="more"><summary>Main languages by council area, 2021</summary><p>Residents aged three and over.</p><div class="wide census-table">${grid(["Main language", ...EVERYWHERE.map((p) => p.name)], languageRows)}</div></details>
  <p class="src">Office for National Statistics · <a href="${sectionUrl("sources")}">Sources and definitions</a></p></div>`;
   const selects = [...main.querySelectorAll(".census-pickers select")];
   selects.forEach(
@@ -635,5 +642,5 @@ function compareCensus(params) {
     $("#history").focus();
     $("#history").scrollIntoView();
   };
-  return "Compare Liverpool and Sefton wards | Census 2001–2021 | Open Liverpool";
+  return "Compare Liverpool and Sefton council areas and wards | Census 2001–2021 | Open Liverpool";
 }
