@@ -94,3 +94,21 @@ def test_compare_slot_escape_blur_and_selection_keep_other_slot(visit):
     expect(page.locator(".pair h2").first).to_contain_text("L1 8JQ")
     expect(page.locator(".pair h2").nth(1)).to_contain_text(chosen)
     expect(page.get_by_role("heading", level=1)).to_be_focused()
+
+
+@pytest.mark.parametrize("name,code,width", [("Waterfront North", "E05015332", 1280), ("Bootle East", "E05016329", 390)])
+def test_compare_offers_ward_search_when_no_street_matches(visit, name, code, width):
+    page = visit("#/compare", width=width, has_touch=width == 390)
+    side = "Second" if width == 390 else "First"
+    field = page.get_by_role("combobox", name=f"{side} street or postcode")
+    field.fill(name)
+    option = page.get_by_role("option").filter(has_text="Compare ward")
+    expect(option).to_contain_text(name)
+    field.press("Enter")
+    expect(field).to_be_visible()
+    if width == 390:
+        option.tap()
+    else:
+        field.press("ArrowDown")
+        field.press("Enter")
+    expect(page.get_by_label(f"{side} borough or ward")).to_have_value(code)
