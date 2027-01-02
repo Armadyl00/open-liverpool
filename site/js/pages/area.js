@@ -372,9 +372,19 @@ function hereAndCity(key, here) {
   const width = (v) => (v / Math.max(here, city)) * 70;
   return labelledBar("Here", width(here), BLUE, show(key, here)) + labelledBar(borough.name, width(city), GREY, show(key, city));
 }
-// Shoplifting is rarely solved and drug crimes usually are, so this is the figure the area's own mix of crimes would give.
-const usualCrime = ({ outcomeTypes, outcomeCrimes }) =>
-  Math.round(sum(outcomeTypes.map(([kind, all]) => all * facts.city.outcomeTypes[kind][2])) / outcomeCrimes);
+// Weight borough no-suspect rates by the local number of crimes in each category.
+function usualCrime({ outcomeTypes, outcomeCrimes }) {
+  if (!outcomeCrimes) return null;
+  let expected = 0;
+  for (const [kind, count] of outcomeTypes) {
+    const [name, total] = facts.city.outcomeTypes[kind] || [];
+    const counts = facts.city.outcomeCounts?.[name];
+    if (!total || !counts) return null;
+    // The percentages in outcomeTypes are already rounded for display.
+    expected += (count * (counts["Investigation complete; no suspect identified"] ?? 0)) / total;
+  }
+  return Math.round((100 * expected) / outcomeCrimes);
+}
 function shareOfHomes(a, { key, then }) {
   const v = get(a, key);
   const heading = `<h2>${HISTORY_BASE[key] ? tenth(v) : show(key, v)} of homes ${MEASURES[key].house}</h2>`;
@@ -475,13 +485,15 @@ const DETAILS = {
   lifeFemale: (a) => `<h2>Female life expectancy</h2>${lifePanel(a, "lifeFemale")}`,
   claims: (_, { ward }) =>
     `<h2>${number(ward.x.claimants)} people claiming in ${esc(ward.n)}</h2>${WARD_TABLES.claims(ward)}<p class="cap">${MEASURES.claims.explain}</p>`,
-  crime: ({ x }) =>
-    `<h2>${x.crime}% closed with no suspect identified</h2>
+  crime: ({ x }) => {
+    const expected = usualCrime(x);
+    return `<h2>${x.crime}% closed with no suspect identified</h2>
     <p class="cap">Of ${number(x.outcomeCrimes)} crimes recorded from ${WHEN.outcomes}. We allow six months for outcomes.</p>
-    <p class="cap">The same mix of crimes across ${borough.name} would give ${usualCrime(x)}%.</p>${grid(
+    ${expected == null ? "" : `<p class="cap">The same mix of crimes across ${borough.name} would give ${expected}%.</p>`}${grid(
       ["", "Crimes", "No suspect identified"],
       [...x.outcomeTypes].sort((p, q) => q[1] - p[1]).map(([kind, all, none]) => [facts.city.outcomeTypes[kind][0], all, none]),
-    )}`,
+    )}`;
+  },
   fires: ({ x }) =>
     `<h2>${x.fires || "No"} outdoor fire${x.fires === 1 ? "" : "s"} recorded as deliberate in three years</h2>${x.fires ? burnedTable(x.burned) : ""}`,
   hurt: ({ x }) =>
