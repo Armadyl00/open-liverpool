@@ -77,7 +77,21 @@ function showStreets(el, a) {
   const fill = () => {
     const found = a.at.streets.filter((s) => s.areas.includes(a));
     if (mine !== turn || !found.length) return;
-    const links = found.map((s) => `<li><a href="${esc(areaUrl(a, s.n))}">${esc(s.n)}</a></li>`);
+    const groups = new Map();
+    for (const s of found) {
+      const identity = `${s.n}\0${s.section || ""}`;
+      if (!groups.has(identity)) groups.set(identity, []);
+      groups.get(identity).push(s);
+    }
+    const counts = new Map();
+    for (const [s] of groups.values()) counts.set(s.n, (counts.get(s.n) || 0) + 1);
+    const links = [...groups.values()].map((group) => {
+      const [s] = group;
+      const other = s.areas.filter((x) => x !== a).map(areaName);
+      const label = counts.get(s.n) > 1 ? ` · ${other.length ? "Also covers " + other.join(", ") : "This area only"}` : "";
+      const shared = group.length > 1 ? ` (${group.length} published sections share these areas)` : "";
+      return `<li><a href="${esc(streetUrl(a, s.n, s.section))}">${esc(s.n + label + shared)}</a></li>`;
+    });
     el.innerHTML = `<summary>${found.length === 1 ? "The street" : `The ${found.length} streets`} these figures cover</summary><ul>${links.join("")}</ul>`;
     el.hidden = false;
   };
