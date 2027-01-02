@@ -135,7 +135,8 @@ function addressParts(text) {
   if (local) street = street.slice(0, -local.name.length - 1);
   const crosby = !isStreet(street) && street.endsWith(" crosby");
   if (crosby) street = street.replace(/ crosby$/, "");
-  if (!index.names.has(street)) street = withoutNumber(street);
+  const numbered = !index.names.has(street) && street !== withoutNumber(street);
+  if (numbered) street = withoutNumber(street);
 
   // Keep the street visible while someone types e.g. "Lord Street, Southp".
   // A single matching suggestion still needs confirmation until the town is complete.
@@ -163,7 +164,7 @@ function addressParts(text) {
       return town === a.ward || town.wards?.includes(a.w) || town.areas?.includes(a.at.core.areas.indexOf(a));
     });
   };
-  return { street, matches, council, district, pending, streetOnly: !!(district || places.length || crosby) };
+  return { street, matches, council, district, pending, numbered, streetOnly: !!(district || places.length || crosby) };
 }
 const spaced = (c) => `${c.slice(0, -3)} ${c.slice(-3)}`;
 function find(text) {
@@ -238,7 +239,7 @@ function find(text) {
       );
   let exact = places(score, wardScore);
   if (!exact.length) {
-    const { street, matches, council, district, pending, streetOnly } = addressParts(q);
+    const { street, matches, council, district, pending, numbered, streetOnly } = addressParts(q);
     if (street !== q) {
       q = street;
       if (q.length < 2) return { none: "" };
@@ -249,7 +250,9 @@ function find(text) {
         let typing = pending || (district && !/\d/.test(district));
         // Prefer the complete street name before partial names.
         const named = exact.filter((r) => r.street && r.s === 0);
-        for (const r of named.length ? named : exact) {
+        const samePlace = (r) => !streetOnly && !numbered && !r.street && r.at === council && plain(r.title) === q;
+        const candidates = named.length ? exact.filter((r) => (r.street && r.s === 0) || samePlace(r)) : exact;
+        for (const r of candidates) {
           if (!streetOnly && !r.street && r.at === council) nearby.push(r);
           const sections = r.areas?.filter(matches) || [];
           const result = (a, d = "") => ({
@@ -274,6 +277,9 @@ function find(text) {
         // Never silently substitute another town when we cannot verify the requested area.
         if (!nearby.length) return { list: exact.slice(0, 8), close: true };
         if (district) return { list: nearby, choice: "Choose an area match or enter a full postcode" };
+        // A bare name plus the council can still describe its street or its ward/place.
+        if (nearby.some((r) => r.street && r.s === 0) && nearby.some(samePlace))
+          return { list: nearby, choice: "Choose the street or place you mean" };
         exact = nearby;
       }
     }
