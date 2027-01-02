@@ -188,6 +188,7 @@ function area(code, params) {
       $(".detail").innerHTML = `${(DETAILS[key] || shareOfHomes)(a, { i, key, then, ward: w, postcode, ...lists })}
       <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
     if (key === "flood") showFloodCoverage($(".detail .flood-coverage"), a.at, ([, area]) => area === a);
+    if (key === "gps") bindGpAppointments($(".detail"), lists.gps, a.at);
     bindTrends($(".detail"));
     if (!areaOnly) roadAreas($(".parts"), a, street, key, section);
     compareLink.href = $(".with").href = compareUrl(
@@ -508,7 +509,7 @@ const DETAILS = {
   bets: (_, { ward }) =>
     `<h2>${ward.x.bets || "No"} betting shop${ward.x.bets === 1 ? "" : "s"} on the register in ${esc(ward.n)}</h2>${WARD_TABLES.bets(ward)}`,
   schools: (_, { schools, ward }) => `${schoolMeals(schools, ward.n)}${ofsted(schools)}`,
-  gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}`,
+  gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}${gpAppointments(gps)}`,
   decile: (a, { i }) => `<h2>${deprivationLevel(get(a, "decile"))} deprivation</h2>
     <p>${deprivationDescription(get(a, "decile"))}. This covers the neighbourhood outlined on the map. Nearby streets can fall into different neighbourhoods, even within the same ward.</p>
     <p class="cap">National rank ${number(facts.rank[i])} of ${number(facts.ranked)}. Rank 1 is most deprived.</p>

@@ -251,6 +251,53 @@ const gpTable = (list) =>
       show("gps", s.each),
     ]),
   );
+// Separate historical activity from the current workforce table; load only when opened.
+function gpAppointments(list) {
+  if (!list.length || !list.some((s) => s.ods)) return "";
+  return '<details class="more gp-appointments"><summary>Recorded appointments (October 2026)</summary><div class="gp-appointment-data"></div></details>';
+}
+
+function bindGpAppointments(into, list, place) {
+  const details = $(".gp-appointments", into);
+  if (!details) return;
+  let loaded = false;
+  details.addEventListener("toggle", async () => {
+    if (!details.open || loaded) return;
+    const box = $(".gp-appointment-data", details);
+    box.textContent = "Loading recorded appointments…";
+    try {
+      const data = await OL.load(place.path + "gpappointments");
+      if (!details.isConnected) return;
+      const total = (a) => a.reduce((n, count) => n + count, 0);
+      const share = (part, all) =>
+        all ? `${((100 * part) / all).toFixed(1)}% <small>(${number(part)} / ${number(all)})</small>` : "—";
+      box.innerHTML = `<p>October 2026 · time from booking to appointment, not live availability.</p><div class="wide" role="region" tabindex="0" aria-label="Recorded appointment statistics">${grid(
+        [
+          "GP surgery",
+          "Recorded appointments",
+          "Booked same day",
+          "Clinically urgent: same day",
+          "Non-urgent: within 7 days",
+          "Non-urgent: within 14 days",
+        ],
+        list.map((s) => {
+          const a = data.practices[s.ods];
+          return [
+            `${esc(s.n)} <small class="postcode">${esc(s.ods || "")}</small>`,
+            a ? number(total(a.all)) : "—",
+            a ? share(a.all[0], total(a.all)) : "—",
+            a ? share(a.urgent[0], total(a.urgent)) : "—",
+            a ? share(total(a.nonurgent.slice(0, 3)), total(a.nonurgent)) : "—",
+            a ? share(total(a.nonurgent.slice(0, 4)), total(a.nonurgent)) : "—",
+          ];
+        }),
+      )}</div><p class="src">NHS England, Appointments in General Practice, October 2026 · <a href="${sectionUrl("sources", undefined, place)}">Sources and limits</a></p>`;
+      loaded = true;
+    } catch {
+      box.textContent = "Recorded appointment data unavailable.";
+    }
+  });
+}
 // Each school's latest inspection in Ofsted's own words. The kinds of result can't be compared, so it runs from A to Z.
 function ofstedEntry(s) {
   const { ofsted: o } = s;
