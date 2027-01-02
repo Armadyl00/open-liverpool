@@ -98,9 +98,10 @@ function compare(codes, params) {
   }
   const both = pair[0] && pair[1];
   const labels = pair.map((s) => s && streetLabel(s, pair));
-  // Even the area names can match across boroughs. Qualify both sides once for every view.
-  const clash = both && labels[0] === labels[1] && pair[0].a.at !== pair[1].a.at;
-  const names = clash ? pair.map(({ a, street }, k) => `${street === a.n ? areaName(a) : labels[k]}, ${a.at.name}`) : labels;
+  // "Park Street, Park Street area" and "Park Street area" still need boroughs to tell them apart.
+  const baseNames = pair.map((s, k) => (s && !s.code && s.street === s.a.n ? areaName(s.a) : labels[k]));
+  const clash = both && baseNames[0] === baseNames[1] && pair[0].a.at !== pair[1].a.at;
+  const names = clash ? pair.map(({ a }, k) => `${baseNames[k]}, ${a.at.name}`) : labels;
   const places = clash ? names : pair.map((s) => s?.street);
   // The address with one of the two streets changed.
   const swap = (k, s) =>

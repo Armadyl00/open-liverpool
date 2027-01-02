@@ -698,8 +698,11 @@ def test_compare_tells_two_parts_of_a_street_apart(visit):
 
 
 @pytest.mark.parametrize("reverse", [False, True])
-@pytest.mark.parametrize("streets", ["", "&a=Park+Street&b=Park+Street"])
-def test_compare_same_named_areas_in_different_boroughs(visit, reverse, streets):
+@pytest.mark.parametrize(
+    ("streets", "street_count"),
+    [("", 0), ("&a=Park+Street", 1), ("&b=Park+Street", 1), ("&a=Park+Street&b=Park+Street", 2)],
+)
+def test_compare_same_named_areas_in_different_boroughs(visit, reverse, streets, street_count):
     codes = ["E01006630", "E01006967"]
     names = ["Park Street area, Liverpool", "Park Street area, Sefton"]
     if reverse:
@@ -710,12 +713,13 @@ def test_compare_same_named_areas_in_different_boroughs(visit, reverse, streets)
     expect(page.locator(".pair h2 a")).to_have_text(names)
     expect(page.locator(".charts h3")).to_have_text(names)
     expect(page.locator(".maps h3")).to_have_text(names)
+    expect(page).to_have_title(f"{names[0]} and {names[1]} | Open Liverpool")
     for k, label in enumerate(names):
         expect(page.locator(f'.map[data-side="{k}"]')).to_have_accessible_name(f"Map of {label}")
     row = page.locator(".diff tr", has_text="Typical home price")
     expect(row.locator("td").last).to_contain_text("higher in Park Street area, Liverpool")
     assert f"/compare/{codes[0]}/{codes[1]}?" in page.url
-    assert page.locator(".street-price").count() == (2 if streets else 0)
+    assert page.locator(".street-price").count() == street_count
 
 
 def test_compare_keeps_prices(visit):
