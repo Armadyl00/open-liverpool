@@ -257,16 +257,16 @@ function area(code, params) {
 }
 
 // Any recorded sale gives a price. The number of sales behind it is always beside it, so readers can judge it.
-function streetPrice(sales, price, standard, flats, addresses) {
-  if (!sales) return '<p class="value">No sales matched</p>';
+function streetPrice(sales, price, standard, flats, addresses, shared = false) {
+  if (!sales) return '<p class="value">No sales independently matched</p>';
   const matches = `${number(sales)} residential ${sales === 1 ? "sale" : "sales"} matched.`;
   const used = standard || sales; // with no standard sales, the price comes from the others
   const value =
     used === 1
       ? `${flats ? "Flat sold" : "Sold"} for ${money(price)}`
       : flats
-        ? `${pounds(price)} median flat price`
-        : `${pounds(price)} street median`;
+        ? `${shared ? money(price) : pounds(price)} median flat price`
+        : `${shared ? money(price) : pounds(price)} ${shared ? "shared-area" : "street"} median`;
   const others = "a repossession, or a buy-to-let or company purchase";
   const basis = !standard
     ? sales === 1
@@ -279,20 +279,36 @@ function streetPrice(sales, price, standard, flats, addresses) {
   return `<p class="value">${value}</p><p>${matches} ${basis}${at}</p>`;
 }
 
+// A shared cohort is already counted in its area and borough. Never attribute it to a physical street section.
+function sharedStreetDetail(place, shared) {
+  if (shared === null) return '<p class="cap">Shared-area sales detail unavailable.</p>';
+  return shared
+    .map(
+      ([area, , row]) =>
+        `<div class="shared-street-sales"><p><b>Shared-area sales · ${esc(areaName(place.core.areas[area]))}</b></p>${streetPrice(row[0], row[1], row[3], row[4], row[5], true)}<p class="cap">No individual section assigned. Not an additional section count.</p></div>`,
+    )
+    .join("");
+}
+
 // What is known about the street itself, along its whole length, rather than the areas it runs through.
 function onStreet(el, a, street, section) {
   const mine = turn;
-  const fill = () => {
-    const found = streetGroup(a, street, section);
+  const fill = async () => {
     if (mine !== turn) return;
+    const candidates = streetCandidates(a, street, section);
+    if (!candidates.length && !section) return;
+    const found = candidates.length === 1 ? candidates[0] : null;
+    const rows = OL.store[`${a.at.path}onstreet`];
+    const shared = candidates.length ? await sharedStreetSales(a.at, rows, candidates) : [];
+    if (mine !== turn || !el.isConnected) return;
+    const extra = sharedStreetDetail(a.at, shared);
     if (!found) {
-      if (!section && !a.at.streets.some((s) => s.n === street && s.areas.includes(a))) return;
-      el.textContent = "Street sales unavailable. No unique match for this street section.";
+      el.innerHTML = `<h2>On ${esc(street)}</h2><p>Street sales unavailable. No unique match for this street section.</p>${extra}<p class="src">HM Land Registry, ${WHEN.salesShort}</p>`;
       el.hidden = false;
       return;
     }
-    const [sales, price, food, standard, flats, addresses] = OL.store[`${a.at.path}onstreet`][found.row];
-    const homes = `<div>${streetPrice(sales, price, standard, flats, addresses)}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
+    const [sales, price, food, standard, flats, addresses] = rows[found.row];
+    const homes = `<div>${shared?.length && sales ? "<p>Independently matched street sales</p>" : ""}${streetPrice(sales, price, standard, flats, addresses)}${extra}<p class="src">HM Land Registry, ${WHEN.salesShort}</p></div>`;
     const places = food
       ? `<div><p class="value">${number(food)} food ${food === 1 ? "business" : "businesses"}</p>
       <p><a href="${esc(foodUrl(street))}">${food === 1 ? "See its hygiene rating" : "See their hygiene ratings"}</a></p>
@@ -302,7 +318,9 @@ function onStreet(el, a, street, section) {
       <p class="cap">Matched by street name across ${borough.name}. Recent sales can take months to appear.</p>`;
     el.hidden = false;
   };
-  Promise.all([loadStreets(a.at), OL.load(`${a.at.path}onstreet`)]).then(fill, () => {});
+  Promise.all([loadStreets(a.at), OL.load(`${a.at.path}onstreet`)])
+    .then(fill)
+    .catch(() => {});
 }
 // Says how much ground the area covers, as its name alone can suggest a single street.
 function areaSize(el, a) {

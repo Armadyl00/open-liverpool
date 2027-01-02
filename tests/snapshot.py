@@ -210,6 +210,12 @@ def compare(base):
         food_before, food_after = (food_metrics(read("food", rev), read("onstreet", rev)) for rev in (base, None))
         diff.update(differences(food_before, food_after))
 
+        # Shared street cohorts are new audited values, not replacements for existing direct rows.
+        def shared_metric(value):
+            return {} if value is None else {("streetshared", "city"): value}
+
+        diff.update(differences(*(shared_metric(read("streetshared", rev, optional=True)) for rev in (base, None))))
+
         # Historical GP records are lazy standalone data, rather than facts fields.
         def gp_asset(rev, prefix=prefix):
             path = Path(f"site/data/{prefix}gpappointments.js")

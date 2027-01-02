@@ -3,6 +3,7 @@
 import copy
 import csv
 import datetime
+import hashlib
 import json
 from collections import Counter
 
@@ -132,7 +133,17 @@ def test_existing_published_geography_and_family_are_preserved(tmp_path, monkeyp
         txt = (output / (name + ".js")).read_text()
         return json.loads(txt[txt.index(",") + 1 : txt.rindex(")")])
 
-    core_after, facts_after, street_after, generated = (unpack(name) for name in refresh_sales.OUTPUTS)
+    core_after, facts_after, street_after, generated, shared = (unpack(name) for name in refresh_sales.OUTPUTS)
+    assert shared["publication"] == "2026-12-30" and shared["schemaVersion"] == 1
+    expected = [
+        [a["c"] for a in core_after["areas"]],
+        facts.built("search")["streets"],
+        [[r[0], r[1], *r[3:]] for r in street_after],
+    ]
+    assert (
+        shared["baselineSha256"]
+        == hashlib.sha256(json.dumps(expected, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+    )
     assert core_after["citySold"][:2] == [250000, 2]
     assert core_after["areas"][i]["sold"][:2] == [250000, 2]
     assert core_after["wards"][w]["sold"][:2] == [250000, 2]
@@ -172,6 +183,19 @@ def test_staging_second_borough_failure_leaves_no_output(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="second borough"):
         refresh_sales.stage_sales(raw, output, type_history=True)
     assert len(calls) == 2 and not output.exists()
+
+
+def test_partial_existing_shared_street_baseline_is_rejected(tmp_path, monkeypatch):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    for name in refresh_sales.INPUTS:
+        (raw / name).write_text("fixture")
+    cpi_cache(raw)
+    monkeypatch.setattr(refresh_sales, "SHARED_FILES", ("streetshared.js", "missing-shared.js"))
+    output = tmp_path / "output"
+    with pytest.raises(ValueError, match="Incomplete two-borough shared street baseline"):
+        refresh_sales.stage_sales(raw, output, type_history=True)
+    assert not output.exists()
 
 
 def test_full_rebuild_retains_only_proven_publication(tmp_path, monkeypatch):

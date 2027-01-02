@@ -112,7 +112,7 @@ def test_seel_street_flags_only_the_standard_flat_sales():
         (lambda sales, standard: 2 <= standard < 10, "standard sales."),
         (lambda sales, standard: sales == 1 and standard == 0, "It was a repossession, or a buy-to-let or company purchase."),
         (lambda sales, standard: sales > 1 and standard == 0, "Each was a repossession, or a buy-to-let or company purchase."),
-        (lambda sales, standard: sales == 0, "No sales matched"),
+        (lambda sales, standard: sales == 0, "No sales independently matched"),
     ],
 )
 def test_every_recorded_sale_gives_a_street_price(visit, kind, words):

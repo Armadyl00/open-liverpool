@@ -1,0 +1,457 @@
+{
+  "publication_date": "2026-12-30",
+  "window": [
+    "2023-10-01",
+    "2026-10-01"
+  ],
+  "source_receipt_sha256": "fab4146f3e24839af418a41b697c6b3cb15c14cf242b9a0cd1586702d1c80305",
+  "annual": {
+    "2023": {
+      "url": "https://price-paid-data.publicdata.landregistry.gov.uk/pp-2023.csv",
+      "etag": "\"c435b6b853ef42d10467a41bda61a4be-18\"",
+      "last_modified": "Wed, 30 Dec 2026 06:27:27 GMT",
+      "bytes": 150500691,
+      "sha256": "068c8afd59811cf07704785b55e3d8779925d35a25c174d4953b324297a9eca5",
+      "national_rows": 862260,
+      "rows_by_borough": {
+        "Liverpool": 7586,
+        "Sefton": 4457
+      },
+      "months_by_borough": {
+        "Liverpool": {
+          "2023-01": 529,
+          "2023-02": 602,
+          "2023-03": 636,
+          "2023-04": 446,
+          "2023-05": 564,
+          "2023-06": 579,
+          "2023-07": 551,
+          "2023-08": 658,
+          "2023-09": 843,
+          "2023-10": 1028,
+          "2023-11": 623,
+          "2023-12": 527
+        },
+        "Sefton": {
+          "2023-01": 349,
+          "2023-02": 325,
+          "2023-03": 453,
+          "2023-04": 315,
+          "2023-05": 320,
+          "2023-06": 357,
+          "2023-07": 352,
+          "2023-08": 395,
+          "2023-09": 384,
+          "2023-10": 424,
+          "2023-11": 426,
+          "2023-12": 357
+        }
+      },
+      "filtered_sha256": "6b3b08f100ce264eadb858d5f21e295c5d1dcd7c7e71a15841c654f3ea076d72"
+    },
+    "2024": {
+      "url": "https://price-paid-data.publicdata.landregistry.gov.uk/pp-2024.csv",
+      "etag": "\"bb3cf6613e6ac80531a7d6baff3be04a-20\"",
+      "last_modified": "Wed, 30 Dec 2026 06:27:29 GMT",
+      "bytes": 162789222,
+      "sha256": "f3c6403106bbe07ea8bd31b39e979a2a1b088f6bd45ae928516ec98c7bff3ab6",
+      "national_rows": 933514,
+      "rows_by_borough": {
+        "Liverpool": 7324,
+        "Sefton": 4855
+      },
+      "months_by_borough": {
+        "Liverpool": {
+          "2024-01": 524,
+          "2024-02": 550,
+          "2024-03": 538,
+          "2024-04": 524,
+          "2024-05": 608,
+          "2024-06": 774,
+          "2024-07": 595,
+          "2024-08": 626,
+          "2024-09": 585,
+          "2024-10": 757,
+          "2024-11": 678,
+          "2024-12": 565
+        },
+        "Sefton": {
+          "2024-01": 290,
+          "2024-02": 319,
+          "2024-03": 384,
+          "2024-04": 320,
+          "2024-05": 401,
+          "2024-06": 361,
+          "2024-07": 432,
+          "2024-08": 472,
+          "2024-09": 425,
+          "2024-10": 517,
+          "2024-11": 509,
+          "2024-12": 425
+        }
+      },
+      "filtered_sha256": "aedc8d1ab3c2f0454feb8968f763e5328ad5f0fbc2ce867fa766351802008f21"
+    },
+    "2025": {
+      "url": "https://price-paid-data.publicdata.landregistry.gov.uk/pp-2025.csv",
+      "etag": "\"3b402e9f29ac46eac926825faa2916a9-21\"",
+      "last_modified": "Wed, 30 Dec 2026 06:27:31 GMT",
+      "bytes": 175800528,
+      "sha256": "f159777e22220777b4802d16131e52d3e9ba864a17deecb4b64175882b2e496b",
+      "national_rows": 1009006,
+      "rows_by_borough": {
+        "Liverpool": 7566,
+        "Sefton": 5136
+      },
+      "months_by_borough": {
+        "Liverpool": {
+          "2025-01": 582,
+          "2025-02": 628,
+          "2025-03": 976,
+          "2025-04": 429,
+          "2025-05": 618,
+          "2025-06": 562,
+          "2025-07": 602,
+          "2025-08": 679,
+          "2025-09": 585,
+          "2025-10": 715,
+          "2025-11": 611,
+          "2025-12": 579
+        },
+        "Sefton": {
+          "2025-01": 372,
+          "2025-02": 457,
+          "2025-03": 698,
+          "2025-04": 256,
+          "2025-05": 318,
+          "2025-06": 397,
+          "2025-07": 404,
+          "2025-08": 444,
+          "2025-09": 388,
+          "2025-10": 519,
+          "2025-11": 430,
+          "2025-12": 453
+        }
+      },
+      "filtered_sha256": "f819df391c3c1dc2f4c81fcbc4e54974fa7181cfc086abd43cd48bf69e55c4cd"
+    },
+    "2026": {
+      "url": "https://price-paid-data.publicdata.landregistry.gov.uk/pp-2026.csv",
+      "etag": "\"5ab3252859033184857904676bad58f7-13\"",
+      "last_modified": "Wed, 30 Dec 2026 06:27:33 GMT",
+      "bytes": 106768401,
+      "sha256": "7846fe9b6ed66641252a28cb3d6af6926941335e7574f684d26ef4c36b35b252",
+      "national_rows": 613994,
+      "rows_by_borough": {
+        "Liverpool": 4714,
+        "Sefton": 3045
+      },
+      "months_by_borough": {
+        "Liverpool": {
+          "2026-01": 491,
+          "2026-02": 541,
+          "2026-03": 547,
+          "2026-04": 467,
+          "2026-05": 478,
+          "2026-06": 473,
+          "2026-07": 492,
+          "2026-08": 373,
+          "2026-09": 321,
+          "2026-10": 414,
+          "2026-11": 117
+        },
+        "Sefton": {
+          "2026-01": 318,
+          "2026-02": 333,
+          "2026-03": 368,
+          "2026-04": 279,
+          "2026-05": 297,
+          "2026-06": 308,
+          "2026-07": 340,
+          "2026-08": 262,
+          "2026-09": 219,
+          "2026-10": 223,
+          "2026-11": 98
+        }
+      },
+      "filtered_sha256": "a146ac94f91fff2c1b8819fd304b784984cccc04344f4340dea217044bf13e91"
+    }
+  },
+  "aggregate_summary": [
+    {
+      "borough": "Liverpool",
+      "rows": 5802,
+      "residential_input": 19829,
+      "direct": 18950,
+      "unassigned": 15,
+      "unassigned_groups": 6,
+      "unmatched_name_or_area": 826,
+      "unmapped_postcode": 38,
+      "reference_rows": 8,
+      "reference_reported_sales": 47,
+      "published_row_count_sum_not_independent": 18997,
+      "reference_kinds": {
+        "alternate-spelling": 3,
+        "same-name": 5
+      },
+      "all_legacy_rows_exact": true
+    },
+    {
+      "borough": "Sefton",
+      "rows": 3259,
+      "residential_input": 13203,
+      "direct": 12294,
+      "unassigned": 20,
+      "unassigned_groups": 4,
+      "unmatched_name_or_area": 874,
+      "unmapped_postcode": 15,
+      "reference_rows": 3,
+      "reference_reported_sales": 8,
+      "published_row_count_sum_not_independent": 12302,
+      "reference_kinds": {
+        "alternate-spelling": 3
+      },
+      "all_legacy_rows_exact": true
+    }
+  ],
+  "legacy_assets": {
+    "Liverpool": {
+      "sha256": "f9b29651eb0226cbd7e9553576d0933818e5b8d696ef81c5d0959bcb2fe57b25",
+      "baselineSha256": "5d2b2d5accf2aac7c6d13e07ebf8bee9da31aef30130e99726ca2c22ad849cb5",
+      "references": 8,
+      "unassigned": 6
+    },
+    "Sefton": {
+      "sha256": "794b4b7b8ac251f4bf0c178115531d04e0a013eb7c32435fb7fbe3f2a9b640b0",
+      "baselineSha256": "d21011788c9a7a7b342952c59aa8b99d81182124fdc3beabb7fb2743f8e9407e",
+      "references": 3,
+      "unassigned": 4
+    }
+  },
+  "assets": {
+    "Liverpool": {
+      "sha256": "4e7ad22809f23aea923b785397a0adef8d79d4bd591f2f17b96d9e23c0485271",
+      "baselineSha256": "4d9cd7a42d49c50edcf9f0433d123ee9c173853d941a05a2f7242acc345064af",
+      "unassigned": 6,
+      "removed_reference_rows": [
+        [
+          130,
+          132,
+          "alternate-spelling"
+        ],
+        [
+          2587,
+          2586,
+          "same-name"
+        ],
+        [
+          2588,
+          2586,
+          "same-name"
+        ],
+        [
+          3340,
+          3339,
+          "same-name"
+        ],
+        [
+          4529,
+          4884,
+          "alternate-spelling"
+        ],
+        [
+          4530,
+          4884,
+          "alternate-spelling"
+        ],
+        [
+          4740,
+          4741,
+          "same-name"
+        ],
+        [
+          5248,
+          5247,
+          "same-name"
+        ]
+      ],
+      "shared_cohorts": [
+        [
+          14,
+          [
+            3339,
+            3340
+          ],
+          [
+            1,
+            350000,
+            null,
+            1,
+            false,
+            0
+          ]
+        ],
+        [
+          96,
+          [
+            130,
+            132
+          ],
+          [
+            1,
+            310000,
+            null,
+            1,
+            false,
+            0
+          ]
+        ],
+        [
+          132,
+          [
+            2586,
+            2587,
+            2588
+          ],
+          [
+            6,
+            141000,
+            null,
+            4,
+            false,
+            0
+          ]
+        ],
+        [
+          243,
+          [
+            275,
+            276
+          ],
+          [
+            2,
+            122375,
+            null,
+            2,
+            false,
+            0
+          ]
+        ],
+        [
+          272,
+          [
+            2459,
+            2460
+          ],
+          [
+            1,
+            132000,
+            null,
+            1,
+            false,
+            0
+          ]
+        ],
+        [
+          283,
+          [
+            938,
+            939
+          ],
+          [
+            4,
+            99000,
+            null,
+            3,
+            true,
+            0
+          ]
+        ]
+      ]
+    },
+    "Sefton": {
+      "sha256": "b647ed424e793f83d8810e018ccd4d68a4b390cddc14550a1f7cc53192a7d0b6",
+      "baselineSha256": "af033f1773ccc1ecc1e3a8b756bc643dd2b526f49df80a998e06a75a08bf0459",
+      "unassigned": 4,
+      "removed_reference_rows": [
+        [
+          841,
+          840,
+          "alternate-spelling"
+        ],
+        [
+          2484,
+          2716,
+          "alternate-spelling"
+        ],
+        [
+          2730,
+          2729,
+          "alternate-spelling"
+        ]
+      ],
+      "shared_cohorts": [
+        [
+          23,
+          [
+            2729,
+            2730
+          ],
+          [
+            9,
+            410000,
+            null,
+            9,
+            false,
+            0
+          ]
+        ],
+        [
+          84,
+          [
+            589,
+            590
+          ],
+          [
+            1,
+            172000,
+            null,
+            1,
+            false,
+            0
+          ]
+        ],
+        [
+          103,
+          [
+            2740,
+            2741
+          ],
+          [
+            1,
+            675000,
+            null,
+            1,
+            false,
+            0
+          ]
+        ],
+        [
+          169,
+          [
+            840,
+            841
+          ],
+          [
+            9,
+            244000,
+            null,
+            9,
+            false,
+            0
+          ]
+        ]
+      ]
+    }
+  }
+}

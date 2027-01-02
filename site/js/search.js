@@ -61,9 +61,98 @@ async function loadStreets(place) {
   }));
 }
 // Area codes survive reordering of the street index. Never guess between overlapping groups.
+function streetCandidates(a, street, section) {
+  return a.at.streets.filter((s) => s.n === street && s.areas.includes(a) && (!section || s.section === section));
+}
 function streetGroup(a, street, section) {
-  const matches = a.at.streets.filter((s) => s.n === street && s.areas.includes(a) && (!section || s.section === section));
+  const matches = streetCandidates(a, street, section);
   return matches.length === 1 ? matches[0] : null;
+}
+
+// Shared sale cohorts are separate from independently matched street records. Bind the
+// positional asset to its exact sale/index snapshot, and hash only once per loaded borough.
+const sharedStreetCache = new WeakMap();
+function verifiedSharedStreetSales(place, rows) {
+  const cached = sharedStreetCache.get(place);
+  if (cached?.rows === rows) return cached.promise;
+  const promise = (async () => {
+    try {
+      let timer;
+      const source = await Promise.race([
+        OL.load(`${place.path}streetshared`),
+        new Promise((done) => {
+          timer = setTimeout(() => done(null), 6000);
+        }),
+      ]).finally(() => clearTimeout(timer));
+      if (
+        !source ||
+        source.schemaVersion !== 1 ||
+        source.publication !== (place.facts.salesPublication ?? null) ||
+        source.period !== WHEN.sales ||
+        !crypto.subtle ||
+        !Array.isArray(source.unassigned)
+      )
+        return null;
+      const index = OL.store[`${place.path}search`].streets;
+      const values = [place.core.areas.map((a) => a.c), index, rows.map((r) => [r[0], r[1], ...r.slice(3)])];
+      const digest = Array.from(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(values)))),
+        (v) => v.toString(16).padStart(2, "0"),
+      ).join("");
+      if (digest !== source.baselineSha256) return null;
+      const unique = new Set();
+      for (const [area, candidates, row] of source.unassigned) {
+        if (
+          !Number.isInteger(area) ||
+          !place.core.areas[area] ||
+          !Array.isArray(candidates) ||
+          candidates.length < 2 ||
+          new Set(candidates).size !== candidates.length ||
+          candidates.some((i) => !Number.isInteger(i) || !index[i]?.[1].includes(area)) ||
+          !Array.isArray(row) ||
+          row.length !== 6 ||
+          !Number.isInteger(row[0]) ||
+          row[0] <= 0 ||
+          !Number.isFinite(row[1]) ||
+          row[1] <= 0 ||
+          row[2] !== null ||
+          !Number.isInteger(row[3]) ||
+          row[3] < 0 ||
+          row[3] > row[0] ||
+          typeof row[4] !== "boolean" ||
+          !Number.isInteger(row[5]) ||
+          row[5] < 0 ||
+          row[5] > 2
+        )
+          return null;
+        const key = `${area}:${[...candidates].sort((a, b) => a - b).join(",")}`;
+        if (unique.has(key)) return null;
+        unique.add(key);
+      }
+      return { cohorts: source.unassigned, sales: values[2] };
+    } catch {
+      return null;
+    }
+  })();
+  sharedStreetCache.set(place, { rows, promise });
+  promise.then((value) => {
+    if (!value && sharedStreetCache.get(place)?.promise === promise) sharedStreetCache.delete(place);
+  });
+  return promise;
+}
+async function sharedStreetSales(place, rows, candidates) {
+  const verified = await verifiedSharedStreetSales(place, rows);
+  if (!verified) return null;
+  const ids = new Set(candidates.map((s) => s.row));
+  const shared = verified.cohorts.filter(([, group]) => group.some((i) => ids.has(i)));
+  for (const [, group] of shared) group.forEach((i) => ids.add(i));
+  return [...ids].every(
+    (i) =>
+      Array.isArray(rows[i]) &&
+      JSON.stringify([rows[i][0], rows[i][1], ...rows[i].slice(3)]) === JSON.stringify(verified.sales[i]),
+  )
+    ? shared
+    : null;
 }
 function streetUrl(a, street, section) {
   const url = areaUrl(a, street);
