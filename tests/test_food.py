@@ -106,6 +106,35 @@ def test_food_search_on_disk_and_online(visit, base):
     expect(rows).to_have_count(20)
 
 
+def test_broad_search_includes_ward_and_business_matches(visit):
+    page = visit("#/food", width=390)
+    query = page.get_by_role("searchbox")
+    query.fill("Brownlow Hill")
+    ward = next(i for i, w in enumerate(core["wards"]) if w["n"] == "Brownlow Hill")
+    ward_ids = {s[3] for s in places if s[6] == ward}
+    street_ids = {s[3] for s in places if s[7] == "Brownlow Hill"}
+    assert ward_ids - street_ids
+    # The full count includes all matching public names, addresses and ward labels.
+    expected = page.evaluate("""() => {
+      const normal = s => plain(s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+      const term = normal('Brownlow Hill');
+      return OL.load(borough.path + 'food').then(data => data.places.filter(s =>
+        [s[0], s[7] || '', core.wards[s[6]]?.n || '', (s[8] || []).join(' '), String(s[3])]
+          .some(part => normal(part).includes(term))).length);
+    }""")
+    assert expected >= len(ward_ids | street_ids)
+    expect(page.locator(".matches [role=status]")).to_contain_text(f"of {expected} businesses")
+    query.fill("Bold Street")
+    page.get_by_role("combobox", name="Order").select_option("name")
+    while page.locator(".morefood").is_visible():
+        page.locator(".morefood").click()
+    rows = page.locator(".food tbody tr")
+    assert any(
+        "Bold Street Coffee" in row and "Bold Street" not in location
+        for row, location in zip(rows.all_text_contents(), rows.locator("td:first-of-type").all_text_contents())
+    )
+
+
 def test_street_and_area_are_distinct(visit):
     page = visit(width=390)
     look_up(page, "Smithdown Road")
@@ -655,3 +684,18 @@ def test_public_business_can_be_found_by_fhrs_identifier(visit, prefix, ident, p
     query.fill(" ".join(x for x in row[8] if x))
     expect(target).to_be_visible()
     assert postcode not in page.url and str(ident) not in page.url
+
+
+def test_sefton_broad_search_preserves_explicit_street_scope(visit):
+    directory = data("sefton/food")
+    street_ids = {s[3] for s in directory["places"] if s[7] == "Northway"}
+    school = next(s for s in directory["places"] if s[3] == 68045)
+    assert school[0] == "Northway Primary School" and school[7] == "Dodds Lane"
+    assert school[3] not in street_ids
+    page = visit("#/sefton/food", width=390)
+    page.get_by_role("searchbox").fill("Northway")
+    expect(page.locator(".food tbody tr:has(a[href$='/68045'])")).to_be_visible()
+    page = visit("#/sefton/food?street=Northway", width=390)
+    ids = {int(a.get_attribute("href").rsplit("/", 1)[1]) for a in page.locator(".food tbody th a").all()}
+    assert ids == street_ids
+    expect(page.locator(".food tbody tr:has(a[href$='/68045'])")).to_have_count(0)
