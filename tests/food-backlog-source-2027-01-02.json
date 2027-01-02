@@ -1,0 +1,90 @@
+{
+  "Birmingham": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS402en-GB.xml",
+    "sha256": "e81a7468fd0fa5b0b3500100cf70fb99b60f8e46b58cd691a2d067a46116f9f8",
+    "date": "2027-01-02",
+    "count": 10148,
+    "waiting": 1326,
+    "exempt": 212
+  },
+  "Bristol": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS855en-GB.xml",
+    "sha256": "5de9a98ac17347a9f9bbab4b5b6a20b02272e3e223679a4c366479fec3b9a926",
+    "date": "2027-01-02",
+    "count": 4483,
+    "waiting": 579,
+    "exempt": 163
+  },
+  "Knowsley": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS412en-GB.xml",
+    "sha256": "9f1f838cf985282a1738743ca9b31334a525157c43ddf25d5c1327feddfe4255",
+    "date": "2026-12-30",
+    "count": 840,
+    "waiting": 110,
+    "exempt": 21
+  },
+  "Leeds": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS413en-GB.xml",
+    "sha256": "bb932c45e6ccc17532a4cc252541ae5311cceae6c7e923e653369d0c12e6dbf9",
+    "date": "2027-01-01",
+    "count": 7725,
+    "waiting": 1967,
+    "exempt": 200
+  },
+  "Liverpool": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS414en-GB.xml",
+    "sha256": "eec27e39d909bd04eb194bf2b7f762bbdd7bd67bb61dd35c8009263fddbe3669",
+    "date": "2027-01-02",
+    "count": 4557,
+    "waiting": 1236,
+    "exempt": 8
+  },
+  "Manchester": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS415en-GB.xml",
+    "sha256": "85ab662e5d474b0db04daa5a96e85802e20b1f8b98df56dd0f80071b9b5c332e",
+    "date": "2026-12-25",
+    "count": 6523,
+    "waiting": 1276,
+    "exempt": 85
+  },
+  "Newcastle Upon Tyne": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS416en-GB.xml",
+    "sha256": "55197bc92a31a42f2f9c5d4fe804db5ac5ae809c4bd6c7b2b0f36cc5a3ffb76e",
+    "date": "2027-01-01",
+    "count": 2764,
+    "waiting": 165,
+    "exempt": 33
+  },
+  "Nottingham City": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS899en-GB.xml",
+    "sha256": "3cb5c400a30483ca681df368682434b455499445ff130cbbe60b34d6fc649aa9",
+    "date": "2027-01-01",
+    "count": 3091,
+    "waiting": 287,
+    "exempt": 128
+  },
+  "Sefton": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS424en-GB.xml",
+    "sha256": "ed49d5142ec2ec209735638dd769f7a23ad86f86459a4415e1e582d98dca6815",
+    "date": "2027-01-01",
+    "count": 2402,
+    "waiting": 109,
+    "exempt": 148
+  },
+  "Sheffield": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS425en-GB.xml",
+    "sha256": "a605786f89b77999d8d1ea4b7699877a8e7cb62f8a5a167d37540ffed5e6fac5",
+    "date": "2027-01-02",
+    "count": 5314,
+    "waiting": 559,
+    "exempt": 255
+  },
+  "Wirral": {
+    "url": "https://ratings.food.gov.uk/OpenDataFiles/FHRS435en-GB.xml",
+    "sha256": "e9327e748d046845920b74d94c7392e7a136ce0102ae4a429b907d70a2d7ddd4",
+    "date": "2027-01-02",
+    "count": 2299,
+    "waiting": 11,
+    "exempt": 91
+  }
+}

@@ -202,7 +202,7 @@ def test_food_build_counts_the_published_directory(tmp_path, monkeypatch, boroug
 
     for place in pipeline_facts.PLACES.values():
         (tmp_path / f"food_{place.name}.xml").write_text(body(place.name))
-    (tmp_path / "food_cities.json").write_text(json.dumps({"Example": [1, 4]}))
+    (tmp_path / "food_cities.json").write_text(json.dumps({"Example": [1, 4, 1, "2026-02-01"]}))
     monkeypatch.setattr(pipeline_facts, "RAW", tmp_path)
     monkeypatch.setattr(pipeline_facts, "HERE", pipeline_facts.PLACES[borough])
     monkeypatch.setattr(pipeline_facts.build, "postcode_points", lambda: {"L11AA": (1, 2)})
@@ -507,7 +507,7 @@ def test_food_audited_source_snapshot():
         assert digest(directory["locations"]) == expected["locations"]
         assert digest(directory["postcodeLocations"]) == expected["postcodeLocations"]
         city = {key: values["city"][key] for key in expected["cityFields"]}
-        city["unrated"] = dict(city["unrated"])
+        del city["unrated"]
         assert digest(city) == expected["city"]
         assert digest([{key: row[key] for key in ("food", "take", "shops")} for row in values["areas"]]) == expected["areas"]
         assert digest([{key: row[key] for key in ("food", "take")} for row in values["wards"]]) == expected["wards"]
@@ -655,3 +655,34 @@ def test_public_business_can_be_found_by_fhrs_identifier(visit, prefix, ident, p
     query.fill(" ".join(x for x in row[8] if x))
     expect(target).to_be_visible()
     assert postcode not in page.url and str(ident) not in page.url
+
+
+def test_food_backlog_exact_ranking_and_published_source():
+    source = json.loads((ROOT / "tests/food-backlog-source-2027-01-02.json").read_text())
+    original = {name: [v["waiting"], v["count"], v["exempt"], v["date"]] for name, v in source.items()}
+    ranked = pipeline_facts.food_backlog(original)
+    names = [row[0] for row in ranked]
+    assert names.index("Knowsley") < names.index("Birmingham") < names.index("Bristol")
+    historical = pipeline_facts.food_backlog(
+        {
+            "Birmingham": [1342, 10148, 0, "2026-12-31"],
+            "Knowsley": [110, 840, 0, "2026-12-31"],
+            "Bristol": [579, 4483, 0, "2026-12-31"],
+        }
+    )
+    assert [row[0] for row in historical] == ["Birmingham", "Knowsley", "Bristol"]
+    assert original["Wirral"] == [11, 2299, 91, "2027-01-02"]
+    assert pipeline_facts.food_backlog({"Zulu": [1, 3, 0, "2026-01-01"], "Alpha": [2, 6, 0, "2026-01-01"]})[0][0] == "Alpha"
+    for prefix in ("", "sefton/"):
+        assert data(prefix + "facts")["city"]["unrated"] == ranked
+
+
+def test_food_backlog_browser_shows_denominators_and_small_shares(visit):
+    page = visit("#/?show=take", width=390)
+    section = page.get_by_role("heading", name="Food businesses not rated yet").locator("..")
+    expect(section.locator("li")).to_have_count(11)
+    expect(section).to_contain_text("Wirral")
+    expect(section).to_contain_text("0.5%")
+    expect(section).to_contain_text("11 of 2,299 businesses")
+    expect(section).to_contain_text("0.5% of 2,208 excluding exempt")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

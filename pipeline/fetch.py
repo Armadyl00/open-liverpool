@@ -746,13 +746,19 @@ def food(path, audit=None):
         count = body.count(b"<EstablishmentDetail>")
         if not count or header.findtext("ReturnCode") != "Success" or int(header.findtext("ItemCount")) != count:
             raise ValueError(f"Incomplete food hygiene file for {name}")
-        unrated[name] = [len(re.findall(rb"<RatingValue>Awaiting ?Inspection", body)), count]
+        unrated[name] = [
+            len(re.findall(rb"<RatingValue>Awaiting ?Inspection", body)),
+            count,
+            body.count(b"<RatingValue>Exempt</RatingValue>"),
+            header.findtext("ExtractDate"),
+        ]
         sources[name] = {
             "url": url,
             "sha256": hashlib.sha256(body).hexdigest(),
             "date": header.findtext("ExtractDate"),
             "count": count,
             "waiting": unrated[name][0],
+            "exempt": unrated[name][2],
         }
         if name in NAMES:
             made, _ = ratings.records(body, name)

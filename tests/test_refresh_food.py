@@ -64,10 +64,15 @@ def test_staging_failure_leaves_no_snapshot(tmp_path, monkeypatch):
     raw.mkdir()
     for name in refresh_food.INPUTS:
         (raw / name).write_text("fixture")
-    body = "<root><EstablishmentDetail><RatingValue>AwaitingInspection</RatingValue></EstablishmentDetail></root>"
+    body = (
+        "<root><Header><ExtractDate>2026-01-01</ExtractDate></Header>"
+        "<EstablishmentDetail><RatingValue>AwaitingInspection</RatingValue></EstablishmentDetail></root>"
+    )
     for name in ("Liverpool", "Sefton"):
         (raw / f"food_{name}.xml").write_text(body)
-    (raw / "food_cities.json").write_text(json.dumps({name: [1, 1] for name in refresh_food.fetch.FOOD_COMPARED}))
+    (raw / "food_cities.json").write_text(
+        json.dumps({name: [1, 1, 0, "2026-01-01"] for name in refresh_food.fetch.FOOD_COMPARED})
+    )
     monkeypatch.setattr(refresh_food.fetch, "validate_source", lambda _: None)
     output = tmp_path / "snapshot"
     calls = []
