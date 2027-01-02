@@ -764,3 +764,8 @@ dialog .actions { margin-top: 16px; }
   .census-table .grid th:first-child { width: 34%; }
   .census-table .grid td, .census-table .grid th { padding-right: 4px; }
 }
+.deprivation-domains { margin-top: 20px; }
+.deprivation-domains .grid { width: 100%; table-layout: fixed; }
+.deprivation-domains .grid th:first-child { width: 54%; }
+.deprivation-domains .grid td, .deprivation-domains .grid th { overflow-wrap: anywhere; vertical-align: top; }
+.deprivation-domains .grid small { color: var(--mute); }

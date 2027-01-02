@@ -208,6 +208,7 @@ function area(code, params) {
       <p class="src">${key === "schools" ? "Ofsted" : source(key)}${then === null ? "" : ", Census 2011"}</p>`;
     if (key === "flood") showFloodCoverage($(".detail .flood-coverage"), a.at, ([, area]) => area === a);
     if (key === "gps") bindGpAppointments($(".detail"), lists.gps, a.at);
+    if (key === "decile") showDeprivationDomains($(".deprivation-domains"), a, i);
     bindTrends($(".detail"));
     if (!areaOnly) roadAreas($(".parts"), a, street, key, section);
     compareLink.href = $(".with").href = compareUrl(
@@ -533,7 +534,8 @@ const DETAILS = {
     <p>${deprivationDescription(get(a, "decile"))}. This covers the neighbourhood outlined on the map. Nearby streets can fall into different neighbourhoods, even within the same ward.</p>
     <p class="cap">National rank ${number(facts.rank[i])} of ${number(facts.ranked)}. Rank 1 is most deprived.</p>
     <p><b>${borough.name}’s areas at each level</b></p>
-    ${deprivationChart(get(a, "decile"))}`,
+    ${deprivationChart(get(a, "decile"))}
+    <section class="deprivation-domains" aria-live="polite"><h3>What makes up the deprivation ranking?</h3><div class="domain-table">Loading the seven domains…</div></section>`,
 };
 
 function localIndicators(a, part) {
@@ -554,4 +556,48 @@ function localIndicators(a, part) {
  <p>Average monthly rent <b>${money(all)}</b></p>
  <p>1 bedroom <b>${money(one)}</b> · 2 bedrooms <b>${money(two)}</b> · 3 bedrooms <b>${money(three)}</b> · 4 or more <b>${money(four)}</b></p>
  <p class="cap">ONS, November 2026. New and existing tenancies across the borough.</p></section>`;
+}
+
+// Use the same official neighbourhood identity for the domain table, regardless of the street name.
+async function showDeprivationDomains(section, area, i) {
+  const box = $(".domain-table", section);
+  try {
+    const data = await OL.load(area.at.path + "deprivation-domains");
+    if (!section.isConnected) return;
+    const row = data.areas[area.c];
+    if (
+      !row ||
+      data.year !== 2025 ||
+      data.ranked !== facts.ranked ||
+      row.overall[0] !== facts.rank[i] ||
+      row.overall[1] !== get(area, "decile")
+    ) {
+      throw new Error("Deprivation edition mismatch");
+    }
+    const names = [
+      "Income",
+      "Employment",
+      "Education, skills and training",
+      "Health and disability",
+      "Crime",
+      "Barriers to housing and services",
+      "Living environment",
+    ];
+    if (row.domains.length !== names.length) throw new Error("Incomplete deprivation domains");
+    box.innerHTML = `<p class="cap">Seven separate national rankings for the same neighbourhood. Decile 1 is the most deprived 10%.</p>
+      ${grid(
+        ["Domain", "Rank", "Decile"],
+        row.domains.map(([rank, decile, rate], n) => [
+          names[n] +
+            (rate === undefined
+              ? ""
+              : `<small>${(rate / 10).toFixed(1)}% ${n === 0 ? "of residents" : "of working-age people"} affected</small>`),
+          number(rank),
+          decile,
+        ]),
+      )}
+      <p class="src"><a href="https://www.gov.uk/government/statistics/english-indices-of-deprivation-2025">English indices of deprivation 2025</a> · File 7</p>`;
+  } catch {
+    if (section.isConnected) box.textContent = "Domain rankings unavailable.";
+  }
 }

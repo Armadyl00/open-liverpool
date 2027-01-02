@@ -1,39 +1,26 @@
 {
   "changes": {
     "liverpool": {
-      "facts.gps": {
-        "changed": [
-          "city"
-        ],
-        "sha256": "cf8a237d48100849e70a8721fbb2586a19d82fc6b143954e5da94b314a6326ee"
-      },
-      "gpappointments.asset": {
+      "deprivationDomains": {
         "added": [
           "city"
         ],
-        "sha256": "bfc0f61ca1c83b1fd01fddb5e8bb26f04dcb20cd4072ec1413dd62f51a6a5b8a"
+        "sha256": "00d9ec516961af824e99952ead6dd1d83d729cb0e32844b95124755922831efd"
       }
     },
     "sefton": {
-      "facts.gps": {
-        "changed": [
-          "city"
-        ],
-        "sha256": "35458ad8f49796e1ba1e002417fec26fec5745654c5c4dbc18e8376656d82cd2"
-      },
-      "gpappointments.asset": {
+      "deprivationDomains": {
         "added": [
           "city"
         ],
-        "sha256": "e212115ff77cb332fde54956043fcb196c52d0674a5f1654a1025642f3ed3536"
+        "sha256": "edec2f48deb255dfb689155e0a96642d22cb53d33cb3aaa186cf48ed1566facb"
       }
     }
   },
-  "sha256": "79e6471f37c4730251340037d8d569978eaebd81099f6818e34a2b377885470c",
-  "source": "https://files.digital.nhs.uk/E5/1B793E/GPAD_Annex1_Practice_Level_Breakdown_Summary_October_2026.xlsx; NHS England October 2026 Appointments in General Practice Annex 1 Tables 1/2a/2d/2e, exact ODS identity reconstructed from official November workforce and December patient ZIPs independently (see tests/gp-appointments-source-audit.json).",
+  "sha256": "b1b716aa2e476449f987b9de3e08255b4794eabfd270626de5de18b2f5eff3ef",
+  "source": "https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv",
   "tests": [
-    "tests/test_gp_appointments_source.py::test_gp_appointment_source_snapshot",
-    "tests/test_gp_appointments.py::test_gp_snapshot"
+    "tests/test_deprivation_domains.py::test_domain_source_snapshot"
   ],
-  "vintage": "Appointments October 2026 (26 November publication); workforce 30 November 2026 and patients 1 December 2026. All existing figures and geography unchanged; only stable ODS codes added to the 123 practice rows. Separate assets contain published appointment counts."
+  "vintage": "English indices of deprivation 2025, corrected File 7, 17 November 2025; exact official 2021 LSOA code, rank and decile for all 493 local neighbourhoods. Only new standalone domain assets; all old overall deprivation figures and other data unchanged."
 }
