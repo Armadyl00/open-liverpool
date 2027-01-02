@@ -31,7 +31,7 @@ CI runs browser-independent checks once and splits browser tests across Chromium
 
 ### Reviewing generated figures
 
-For changes to either borough’s core, facts, food directory/location data, street sale figures, search mappings, GP appointment, neighbourhood indicator data or scheduled bus assets, run
+For changes to either borough’s core, facts, food directory/location data, street sale figures, search mappings, GP appointment assets, neighbourhood indicators or other published source assets (including bus, deprivation domains, EPC, school attendance, fly-tipping, shared street cohorts, HPI and Winter Fuel Payment), run
 `python tests/snapshot.py origin/main --report`. Review the affected metrics and
 geographical codes against the source. The digest covers both old and new values.
 Investigate unexpected differences before recording the reviewed report as
@@ -48,7 +48,7 @@ the food directory, locations, street food counts and street sales (matched
 transactions, median price, standard-sale count and flat/address flags). Street
 sale records are tied to the row, name and area codes they describe. The GP appointment
 asset is bound by its exact bytes, and neighbourhood indicators by area code,
-school URN and borough-level fields. The separate bus summary and postcode assets are bound by exact bytes and a pinned source verification test. It does not
+school URN and borough-level fields. The separate bus summary and postcode assets are bound by exact bytes and a pinned source verification test. Shared and borough-level source assets are bound by their content, including source metadata and published rows. It does not
 establish the validity of the source or replace a rebuild.
 
 Area, ward and postcode positions are foreign keys. Keep their order stable.

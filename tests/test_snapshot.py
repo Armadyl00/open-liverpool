@@ -251,6 +251,23 @@ def test_compare_checks_search_only_changes_in_both_boroughs(tmp_path, monkeypat
     write("", "fly-tipping", fly_tipping)
     assert compare("HEAD")["liverpool"]["flyTipping"]["sha256"] != changed["liverpool"]["flyTipping"]["sha256"]
     (tmp_path / "site/data/fly-tipping.js").unlink()
+
+    winter_fuel = {
+        "boroughs": {"Liverpool": {"recipients": [73285]}, "Sefton": {"recipients": [62714]}},
+        "sources": [{"winter": "2025-26"}],
+    }
+    write("", "winter-fuel", winter_fuel)
+    report = compare("HEAD")
+    assert set(report) == {"liverpool"} and set(report["liverpool"]) == {"winterFuel"}
+    assert report["liverpool"]["winterFuel"]["added"] == ["city"]
+    winter_fuel["boroughs"]["Sefton"]["recipients"][0] = 62715
+    write("", "winter-fuel", winter_fuel)
+    changed = compare("HEAD")
+    assert changed["liverpool"]["winterFuel"]["sha256"] != report["liverpool"]["winterFuel"]["sha256"]
+    winter_fuel["sources"][0]["winter"] = "2026-27"
+    write("", "winter-fuel", winter_fuel)
+    assert compare("HEAD")["liverpool"]["winterFuel"]["sha256"] != changed["liverpool"]["winterFuel"]["sha256"]
+    (tmp_path / "site/data/winter-fuel.js").unlink()
     assert compare("HEAD") == {}
     # No core change; Liverpool changes an area, Sefton changes just the ward override.
     write("", "search", {"postcodes": "P:1 Q:1:1", "streets": search["streets"]})

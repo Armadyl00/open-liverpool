@@ -51,7 +51,7 @@ function front() {
             ? `<li><a href="${foodUrl()}"><span>Food hygiene ratings</span> <b>${number(facts.city.foodBusinesses)} <small>businesses</small></b></a></li>`
             : ""),
       )
-      .join("")}</ul>${name === "Local" ? flyTippingDetails() : ""}</section>`;
+      .join("")}</ul>${name === "Local" ? flyTippingDetails() : ""}${name === "People" ? winterFuelDetails() : ""}</section>`;
   header("front");
   main.innerHTML = `<div class="front"><div class="ask">${boroughs()}<h1 tabindex="-1">Look up a street in Liverpool or Sefton</h1>
       <p class="lead">Find sold prices and food hygiene ratings on your street. Explore crime, housing, schools and the people who live in the surrounding area.</p>
@@ -62,6 +62,7 @@ function front() {
       <h2>Or choose an area of ${borough.name}</h2><ul class="everywhere">${everywhere()}</ul></div>`;
   addSearch($(".front .slot"), { pick: openResult });
   bindFlyTipping($(".fly-tipping"), borough);
+  bindWinterFuel($(".winter-fuel"), borough);
   main.querySelectorAll(".try button").forEach((b) =>
     b.addEventListener("click", async () => {
       const mine = turn;
@@ -113,6 +114,54 @@ function bindFlyTipping(details, place) {
               rows.map(([count, , rate], i) => [years[i].replace("-", "/"), number(count), (rate / 10).toFixed(1)]),
             )}<p class="src"><a href="${esc(source.url)}">Defra · ${day(source.publicationDate)}</a>. <a href="${sectionUrl("sources", "", place)}">Sources and definitions</a></p>`
           : "<p>Figures unavailable.</p>";
+      },
+      () => {
+        if (!target.isConnected) return;
+        delete details.dataset.loaded;
+        target.textContent = "Figures unavailable. Close and reopen to retry.";
+      },
+    );
+  });
+}
+
+// Borough-only seasonal benefit statistics, not a measure of household fuel poverty.
+function winterFuelDetails() {
+  return '<details class="more winter-fuel"><summary>Winter Fuel Payments</summary><p class="cap">Borough-wide figures</p><div class="wide"></div></details>';
+}
+
+function bindWinterFuel(details, place) {
+  details.addEventListener("toggle", () => {
+    if (!details.open || details.dataset.loaded) return;
+    details.dataset.loaded = "1";
+    const target = $(".wide", details);
+    target.textContent = "Loading figures…";
+    OL.load("winter-fuel").then(
+      ({ boroughs, winters, latestWinter, amounts, sources, publicationUrl, eligibilityUrl }) => {
+        if (!target.isConnected) return;
+        const values = boroughs[place.name];
+        if (!values) {
+          target.textContent = "Figures unavailable.";
+          return;
+        }
+        const year = (winter) => winter.replace("-", "/");
+        const latest = winters.indexOf(latestWinter);
+        const release = sources.find((s) => s.winter === latestWinter);
+        target.innerHTML = `<p>All of ${esc(place.name)} · winter ${esc(year(latestWinter))}</p>
+          <p><strong>${number(values.recipients[latest])}</strong> people received a payment.</p>
+          <p><strong>${number(values.beneficiaries[latest])}</strong> beneficiaries, including recipients and their eligible partners.</p>
+          ${grid(
+            ["Winter", "Recipients"],
+            winters.map((winter, i) => [esc(year(winter)), number(values.recipients[i])]),
+          )}
+          <p class="cap">Eligibility narrowed in 2024/25 and widened in 2025/26. The figures show payments made before any tax recovery, not the number of people in fuel poverty.</p>
+          <details class="more"><summary>Payments by amount, ${esc(year(latestWinter))}</summary>
+            ${grid(
+              ["Payment", "Recipients"],
+              amounts.map((amount, i) => [money(amount), number(values.latestPaymentCounts[i])]),
+            )}
+            <p class="cap">Published amount categories may not add to the published total.</p></details>
+          <p class="src"><a href="${esc(publicationUrl)}">DWP · ${day(release.publication)}</a>. <a href="${sectionUrl("sources", "", place)}">Sources and definitions</a>.</p>
+          <p><a href="${esc(eligibilityUrl)}" referrerpolicy="no-referrer">Check Winter Fuel Payment eligibility</a></p>`;
       },
       () => {
         if (!target.isConnected) return;

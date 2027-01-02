@@ -141,6 +141,10 @@ function sources() {
     <p>Patients per GP divides registered patients by full-time GP posts of 37.5 hours a week. It leaves out GPs in training and most short-term locums, and doesn’t count nurses, pharmacists or other staff. Some people registered here live outside ${borough.region} or have moved away. A surgery gets its own figure only if it reported hours for all its GPs and they add up to at least one full-time post. The ${borough.name} and England figures include every surgery that reported a GP. Surgeries are shown at their main address. Where an official name includes a doctor’s name, we use the building’s name. The figures say nothing about waiting times or the quality of care.</p>
     <p>October 2026 recorded appointments come from NHS England Annex 1, Tables 1, 2a, 2d and 2e, matched by each practice's ODS code. Booking intervals are not waits from the first request and do not measure live availability or care quality. Clinically urgent means General Consultation Acute; non-urgent means General Consultation Routine and Care Home Visit. Unknown timing remains in each denominator, as in the NHS release; where a category has no records we show a dash. These records cover all staff, not just GPs, and reflect differences in booking, patient preferences, urgency and recording practices. Workforce and patient figures above are from November and December 2026 respectively.</p>
     </details>
+    <details class="more"><summary>Winter Fuel Payments</summary>
+    <p>DWP Winter Fuel Payment tables show the number of people receiving a payment and, for 2024/25 and 2025/26, the number of beneficiaries including eligible partners. These overlap; do not add them together. In winter 2024/25 eligibility was limited to recipients of qualifying means-tested benefits; in winter 2025/26 most pensioners were eligible again. The latest qualifying week was 15–21 September 2025; data extracted in July 2026 and published <span data-winter-fuel-date>on the release date</span>. The figures exclude people who opted out before payment and do not include any HMRC recovery from people with income over £35,000. Published payment bands are counts of recipients and may not sum to the separately published total due to disclosure control. They are not estimates of net benefit retained, poverty, or current winter payments.</p>
+    <p>These figures cover the whole borough, using local authority definitions in the official tables. The 2023/24 source uses 2011 Census output areas with May 2023 postcode lookup; 2024/25 and 2025/26 use 2021 output areas and April 2023 council boundaries. No ward or street estimates are shown. The 2024/25 publication reported beneficiary shares of residents aged 66 and over; this measure was discontinued in 2025/26, so we do not compare across winters on that basis.</p>
+    </details>
     <details class="more"><summary>Fuel poverty</summary>
     <p>Fuel poverty figures are estimates. The government advises against reading much into small differences between small areas.</p>
     </details>
@@ -219,6 +223,8 @@ function sources() {
     <tr><td>Bank branches, yearly count</td><td>${link("https://www.nomisweb.co.uk/datasets/idbrlu", "UK Business Counts, Office for National Statistics")}</td><td>March 2012 to ${bankYear()[0]}</td></tr>
     <tr><td>Betting shops</td><td>${link("https://www.gamblingcommission.gov.uk/public-register/premises", "Gambling Commission, register of gambling premises")}</td><td>${WHEN.bettingMonth}</td></tr>
     <tr><td>Fly-tipping recorded by council</td><td>${link("https://www.gov.uk/government/statistics/fly-tipping-statistics-for-england/fly-tipping-statistics-for-england-2024-to-2025", "Defra local authority fly-tipping figures")}</td><td>April 2019 to March 2025</td></tr>
+
+    <tr><td>Winter Fuel Payments</td><td>${link("https://www.gov.uk/government/collections/winter-fuel-payment-statistics", "DWP Winter Fuel Payment statistics")}</td><td data-winter-fuel-period>Loading…</td></tr>
     <tr><td>Storm overflows</td><td>${link("https://www.data.gov.uk/dataset/19f6064d-7356-466f-844e-d20ea10ae9fd/event-duration-monitoring-storm-overflows-annual-returns", "Environment Agency, Event Duration Monitoring annual return")}</td><td>2025</td></tr>
     <tr><td>Train stations</td><td>${link("https://dataportal.orr.gov.uk/statistics/usage/estimates-of-station-usage", "Office of Rail and Road, Estimates of station usage")}</td><td>April 2025 to March 2026</td></tr>
     <tr><td>Council tax bands and when homes were built</td><td>${link("https://www.gov.uk/government/statistics/council-tax-stock-of-properties-2026", "Council Tax: stock of properties, Valuation Office Agency")}</td><td>March 2026</td></tr>
@@ -245,6 +251,21 @@ function sources() {
     <p class="cap">The area CSV includes household counts from the 27 March 2011 Census (ONS KS404EW for cars and KS402EW for tenure). Blank 2011 cells mark split boundaries.</p>
     <p class="cap">The ward file leaves out figures that are only published for small areas.</p>
     <h2>Privacy</h2><p>Searches happen on your device. Postcodes aren’t sent anywhere or added to links. Opening a result loads the page or map for that area or street, so the web host can see which one you opened. If you open or refresh a link to a topic, filter or comparison, it can see that link too. There are no cookies or adverts. The public site is hosted by Cloudflare, which ${link("https://www.cloudflare.com/privacypolicy/", "handles visitors’ IP addresses")} to deliver and protect it. ${link("https://www.cloudflare.com/web-analytics/", "Cloudflare Web Analytics")} counts visits and page speed without cookies.</p></div>`;
+  const fuelDate = $("[data-winter-fuel-date]");
+  const fuelPeriod = $("[data-winter-fuel-period]");
+  OL.load("winter-fuel").then(
+    ({ winters, latestWinter, sources }) => {
+      if (!fuelDate.isConnected) return;
+      const published = day(sources.find((source) => source.winter === latestWinter).publication);
+      fuelDate.textContent = published;
+      fuelPeriod.textContent = `Winter ${winters[0].replace("-", "/")} to winter ${latestWinter.replace("-", "/")}; latest publication ${published}`;
+    },
+    () => {
+      if (!fuelDate.isConnected) return;
+      fuelDate.textContent = "the official release date";
+      fuelPeriod.textContent = "Unavailable";
+    },
+  );
   const credits = $(".notices");
   const embedded = $("#licences");
   if (embedded) {

@@ -79,3 +79,5 @@ Bundled software: [Leaflet](site/vendor/leaflet-LICENSE.txt) (BSD 2-Clause) and 
 **MHCLG energy performance of new and existing dwellings, annual (2026)** ([LT1 and LT2](https://www.gov.uk/government/statistical-data-sets/live-tables-on-energy-performance-of-new-and-existing-dwellings-in-england-and-wales-annual)). Source: Ministry of Housing, Communities and Local Government, © Crown copyright 2026, Open Government Licence v3.0. The site uses published aggregates only.
 
 **[Defra fly-tipping statistics for England, 2024/25](https://www.gov.uk/government/statistics/fly-tipping-statistics-for-england/fly-tipping-statistics-for-england-2024-to-2025)** (council-recorded incidents, published rates and population figures). © Crown copyright 2026, Open Government Licence v3.0.
+
+**[DWP Winter Fuel Payment statistics](https://www.gov.uk/government/collections/winter-fuel-payment-statistics)** (published recipient, beneficiary and payment amount counts, winters 2023/24–2025/26). © Crown copyright, Open Government Licence v3.0.
