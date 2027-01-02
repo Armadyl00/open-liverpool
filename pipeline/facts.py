@@ -715,16 +715,6 @@ def on_street(city):
         sold = len(prices[i]) + len(others[i])
         flats, addresses = street_sale_flags(used)
         city.on_street.append([sold, middle, food[i], len(prices[i]), flats, addresses])
-    # Carry sales across two spellings of the same road, without copying unrelated food links.
-    original = [r[:] for r in city.on_street]
-    for i, (name, areas) in enumerate(city.streets):
-        if original[i][0]:
-            continue
-        aliases = [j for j, other in loose[loose_key(name)] if set(areas) & set(other) and original[j][0]]
-        if len(aliases) == 1:
-            source = original[aliases[0]]
-            city.on_street[i][:2] = source[:2]
-            city.on_street[i][3:] = source[3:]
 
 
 RESULTS = {

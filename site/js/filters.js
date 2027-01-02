@@ -19,6 +19,24 @@ const LIMITS = {
     label: "Maximum typical train station distance (m)",
     format: (v) => `${number(v)} m`,
   },
+  maxprimary: {
+    measure: "primary",
+    heading: "Typical primary school distance",
+    label: "Maximum typical primary school distance (m)",
+    format: (v) => `${number(v)} m`,
+  },
+  maxsecondary: {
+    measure: "secondary",
+    heading: "Typical secondary school distance",
+    label: "Maximum typical secondary school distance (m)",
+    format: (v) => `${number(v)} m`,
+  },
+  maxcrime: {
+    measure: "crimeRate",
+    heading: "Crimes per 1,000 residents",
+    label: `Maximum crimes per 1,000 residents (${WHEN.crimes})`,
+    format: number,
+  },
   mingiga: {
     measure: "giga",
     heading: "Gigabit coverage",

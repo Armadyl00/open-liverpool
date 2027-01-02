@@ -42,6 +42,7 @@ function compareUrl(pair, key, propertyType = "all") {
   pair.forEach((s, k) => s && !s.areaOnly && q.set("ab"[k], s.street));
   pair.forEach((s, k) => {
     if (s?.areaOnly && s.areaExplicit !== false) q.set("area" + k, "1");
+    if (s?.section && !s.areaOnly) q.set("section" + k, s.section);
     if (s?.numberIgnored) q.set("streetOnly" + k, "1");
   });
   if (key !== "nocar") q.set("show", key);
@@ -70,6 +71,7 @@ function compare(codes, params) {
         code: known?.code,
         near: known?.near?.market && known.near, // the nearest of each kind of place to this postcode
         ward: known ? known.codeWard : a.ward,
+        section: params.get("section" + k),
         numberIgnored: params.has("streetOnly" + k),
         street: streetIn(a, params.get("ab"[k])),
       }
@@ -86,6 +88,7 @@ function compare(codes, params) {
     pair[1] &&
     pair[0].a === pair[1].a &&
     pair[0].street === pair[1].street &&
+    (pair[0].areaOnly || pair[0].section === pair[1].section) &&
     pair[0].areaOnly === pair[1].areaOnly &&
     pair[0].code === pair[1].code;
   if (duplicate) {
@@ -111,7 +114,7 @@ function compare(codes, params) {
   const side = (s, k) =>
     `<section style="--c:${colours[k]}"><div class="slot"></div>${
       s
-        ? `<h2><a href="${s.areaOnly ? areaUrl(s.a) + "?areaOnly=1" : areaUrl(s.a, s.street)}">${esc(names[k])}</a></h2><p class="mute">${esc(areaName(s.a))} · ${esc(s.ward.n)} ward, ${s.a.at.name}</p>
+        ? `<h2><a href="${s.areaOnly ? areaUrl(s.a) + "?areaOnly=1" : esc(streetUrl(s.a, s.street, s.section))}">${esc(names[k])}</a></h2><p class="mute">${esc(areaName(s.a))} · ${esc(s.ward.n)} ward, ${s.a.at.name}</p>
          ${s.numberIgnored ? "<p>Only the street matched. Try a full postcode for a more precise area.</p>" : ""}
          ${phone ? "" : mapOf(s, k)}`
         : pair[1 - k]
@@ -136,6 +139,7 @@ function compare(codes, params) {
           swap(k, {
             a: r.a,
             street: r.street || r.a.n,
+            section: r.section,
             areaOnly: !!r.code,
             numberIgnored: r.numberIgnored,
           }),
@@ -185,7 +189,8 @@ function compare(codes, params) {
     $(".result").innerHTML =
       '<p role="status">You selected the same place twice. Choose another street, postcode or section.</p>';
     const first = pair[0];
-    if (!first.areaOnly) showParts(partsAt(0), first.a, first.street, (a) => swap(1, { a, street: first.street }));
+    if (!first.areaOnly)
+      showParts(partsAt(0), first.a, first.street, first.section, (a, section) => swap(1, { a, street: first.street, section }));
   }
   if (!both) {
     // An incomplete comparison still keeps a valid price selection for the next search.
@@ -279,7 +284,11 @@ function compare(codes, params) {
     if (key === "flood")
       pair.forEach((s, k) => showFloodCoverage($(".flood-coverage", $(".charts").children[k]), s.a.at, ([, a]) => a === s.a));
     history.replaceState(history.state, "", compareUrl(pair, key, propertyType));
-    pair.forEach((s, k) => !s.areaOnly && showParts(partsAt(k), s.a, s.street, (x) => swap(k, { a: x, street: s.street })));
+    pair.forEach(
+      (s, k) =>
+        !s.areaOnly &&
+        showParts(partsAt(k), s.a, s.street, s.section, (x, section) => swap(k, { a: x, street: s.street, section })),
+    );
   }
   $("#show").addEventListener("change", (e) => {
     key = e.target.value;
@@ -301,7 +310,7 @@ function compare(codes, params) {
 }
 
 // The street sample covers its whole matched length, not only the selected area.
-function comparisonStreetPrice(el, { a, street }, propertyType = "all") {
+function comparisonStreetPrice(el, { a, street, section }, propertyType = "all") {
   const mine = turn;
   const whole = propertyType === "all" ? "Whole street" : "Whole street (all types)";
   const unavailable = () => {
@@ -309,7 +318,7 @@ function comparisonStreetPrice(el, { a, street }, propertyType = "all") {
   };
   Promise.all([loadStreets(a.at), OL.load(`${a.at.path}onstreet`)]).then(([_, rows]) => {
     if (mine !== turn || !el.isConnected) return;
-    const match = a.at.streets.find((s) => s.n === street && s.areas.includes(a));
+    const match = streetGroup(a, street, section);
     const row = match && rows?.[match.row];
     if (!Array.isArray(row) || !Number.isInteger(row[0])) return unavailable();
     const [sales, price, , standard, flats, addresses] = row;
