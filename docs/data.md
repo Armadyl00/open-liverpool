@@ -128,3 +128,7 @@ python pipeline/pack_bus_assets.py bus-final.json raw site/data site/data
 ```
 
 The mandatory static audit compares the released snapshot to the independently recounted source receipt and every published postcode's ward/area membership, coverage counts and distances. The exact source-derived aggregate is not duplicated in the repository. Source counts are for regular scheduled boarding opportunities (not live arrivals), and daytime is 07:00–19:00. Postcode distance is rounded up to an integer metre for exact threshold classification, while the place median uses the unrounded distances. Distance is shown in metres (kilometres above 1 km), so a stop just outside 400 metres is not rounded into the coverage threshold. The summary loads only when Local opens; only the appropriate borough shard loads when an exact postcode is known. The optional single-file offline bundle includes all assets.
+
+### Borough fly-tipping history
+
+Download the official Defra [local authority workbook](https://assets.publishing.service.gov.uk/media/699dbf7e3e672177d0bc75b0/Flytipping_incidents_and_actions_taken__reported_by_LAs_in_England__2012-13_to_2024-25v2.ods) as `raw/fly-tipping.ods`; run `.venv/bin/python pipeline/fly_tipping.py`. The standalone asset uses the six post-methodology-change years 2019/20–2024/25, published borough totals, denominators and rates. It does not change the existing data or source refresh schedule.
