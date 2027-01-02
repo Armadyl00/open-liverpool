@@ -112,6 +112,35 @@ def test_save_public_places_and_compare_without_postcode(browser, web, server, r
         context.close()
 
 
+@pytest.mark.parametrize("route", ["web", "hash"])
+@pytest.mark.parametrize("via_sources", [False, True])
+def test_open_saved_area_discards_same_tab_postcode(browser, web, server, route, via_sources):
+    context = browser.new_context()
+    page = context.new_page()
+    try:
+        page.goto(web if route == "web" else server + "#/")
+        field = page.get_by_role("combobox", name="Street or postcode")
+        field.fill("L1 8JQ")
+        field.press("Enter")
+        expect(page.locator(".title")).to_contain_text("L1 8JQ")
+        page.get_by_role("button", name="Save area").click()
+        record = saved(page)
+        assert record == [{"kind": "area", "code": "E01033756", "borough": "liverpool", "name": "Salthouse Quay"}]
+        if via_sources:
+            page.get_by_role("link", name="Sources", exact=True).click()
+            expect(page.get_by_role("link", name="Sources", exact=True)).to_have_attribute("aria-current", "page")
+
+        open_saved(page).get_by_role("link", name="Salthouse Quay area, Liverpool").click()
+        expect(page.get_by_role("dialog", name="Saved places")).to_have_count(0)
+        expect(page.locator("h1")).to_have_text("Salthouse Quay area")
+        expect(page.locator(".title")).not_to_contain_text("L1 8JQ")
+        expect(page.get_by_role("combobox", name="Street or postcode")).to_have_value("")
+        assert "areaOnly=1" in page.url
+        assert saved(page) == record
+    finally:
+        context.close()
+
+
 def test_saved_places_storage_unavailable(browser, server):
     context = browser.new_context()
     context.add_init_script("Object.defineProperty(window, 'localStorage', {get() {throw new Error('blocked')}})")

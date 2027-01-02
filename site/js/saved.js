@@ -164,7 +164,12 @@ function openSavedPlaces() {
       link.href = savedUrl(p);
       link.textContent = name;
       link.addEventListener("click", (e) => {
-        if (ordinaryClick(e)) d.close();
+        if (!ordinaryClick(e)) return;
+        e.preventDefault();
+        d.close();
+        // Opening a saved public place must not restore a previous precise postcode search.
+        note = null;
+        go(savedUrl(p));
       });
       const remove = document.createElement("button");
       remove.className = "saved-remove";
