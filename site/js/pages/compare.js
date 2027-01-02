@@ -88,6 +88,7 @@ function compare(codes, params) {
     pair[1] &&
     pair[0].a === pair[1].a &&
     pair[0].street === pair[1].street &&
+    (pair[0].areaOnly || pair[0].section === pair[1].section) &&
     pair[0].areaOnly === pair[1].areaOnly &&
     pair[0].code === pair[1].code;
   if (duplicate) {

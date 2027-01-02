@@ -1372,3 +1372,19 @@ def test_front_neighbourhood_finder(visit):
     page = visit(width=390)
     page.get_by_text("Find neighbourhoods", exact=True).click()
     expect(page.locator(".limits-finder")).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_compare_distinct_manor_way_sections_in_same_area(visit, width):
+    page = visit("#/compare/-/-?show=price", width=width)
+    for slot, parts in enumerate(["3 parts", "2 parts"]):
+        page.get_by_role("combobox").nth(slot).fill("Manor Way")
+        page.get_by_role("option").filter(has_text=parts).first.click()
+    expect(page.locator(".pair h2 a")).to_have_count(2)
+    page.reload()
+    prices = page.locator(".street-price")
+    expect(prices.nth(0)).to_contain_text("£285,750")
+    expect(prices.nth(1)).to_contain_text("No sales matched")
+    page.get_by_role("combobox").nth(1).fill("Manor Way ")
+    page.get_by_role("option").filter(has_text="3 parts").first.click()
+    expect(page.locator(".pair h2 a")).to_have_count(1)
