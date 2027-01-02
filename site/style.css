@@ -719,6 +719,8 @@ dialog .actions { margin-top: 16px; }
 .clear { border: 0; background: none; padding: 6px 2px; text-decoration: underline; text-underline-offset: 3px; }
 .matches { margin-bottom: 34px; }
 .matches .btn { margin-top: 14px; }
+.match-scroll-note { display: none; }
+.match-figures { max-width: 100%; }
 @media (max-width: 1000px) {
   .choices { grid-template-columns: minmax(0, 1fr); }
   .limit-fields { grid-template-columns: minmax(0, 1fr); }
@@ -728,8 +730,8 @@ dialog .actions { margin-top: 16px; }
   /* The count stays in view while choosing, as the map is further down. */
   .finder:has(details[open]) .chosen { position: sticky; bottom: 0; z-index: 600; flex-basis: 100%; background: #fff; border-top: 1px solid var(--line); padding: 9px 0; }
   .finder:has(details[open]) .seemap { display: block; margin-left: auto; padding: 7px 14px; }
-  .matches :is(th, td):nth-child(n + 3) { display: none; } /* the choices above already give these */
-  .threshold-matches :is(th, td):nth-child(n + 3) { display: table-cell; }
+  .match-scroll-note { display: block; }
+  .match-figures.contextual .grid { min-width: calc(var(--match-columns) * 8rem); }
 }
 
 /* ---------- the key above a borough's map, and the card a tap opens on phones ---------- */
