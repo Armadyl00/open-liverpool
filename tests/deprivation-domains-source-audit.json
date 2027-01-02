@@ -1,0 +1,18 @@
+{
+  "source": {
+    "url": "https://assets.publishing.service.gov.uk/media/691ded56d140bbbaa59a2a7d/File_7_IoD2025_All_Ranks_Scores_Deciles_Population_Denominators.csv",
+    "sha256": "b1b716aa2e476449f987b9de3e08255b4794eabfd270626de5de18b2f5eff3ef",
+    "edition": "2025-11-17",
+    "national_areas": 33755
+  },
+  "boroughs": {
+    "Liverpool": {
+      "count": 302,
+      "rows_sha256": "8c8f1d9330f5faf21caa05b67556ec0f62d419483fd5e2c5ba7a634f927a0c82"
+    },
+    "Sefton": {
+      "count": 191,
+      "rows_sha256": "c462315825502785d594ce6f98cb2206659367e5102ef9e179cc0e8d3f0c1c74"
+    }
+  }
+}

@@ -211,6 +211,18 @@ def test_compare_checks_search_only_changes_in_both_boroughs(tmp_path, monkeypat
         check=True,
     )
     assert compare("HEAD") == {}
+    # New separately loaded official assets must trigger the same release gate.
+    domains = {"year": 2025, "areas": {"A": {"overall": [100, 1], "domains": [[200, 1]]}}}
+    write("", "deprivation-domains", domains)
+    report = compare("HEAD")
+    assert set(report["liverpool"]) == {"deprivationDomains"}
+    assert report["liverpool"]["deprivationDomains"]["added"] == ["city"]
+    domains["areas"]["A"]["domains"][0][0] = 201
+    write("", "deprivation-domains", domains)
+    changed = compare("HEAD")
+    assert changed["liverpool"]["deprivationDomains"]["sha256"] != report["liverpool"]["deprivationDomains"]["sha256"]
+    (tmp_path / "site/data/deprivation-domains.js").unlink()
+    assert compare("HEAD") == {}
     # No core change; Liverpool changes an area, Sefton changes just the ward override.
     write("", "search", {"postcodes": "P:1 Q:1:1", "streets": search["streets"]})
     write("sefton/", "search", {"postcodes": "P:0 Q:1", "streets": search["streets"]})

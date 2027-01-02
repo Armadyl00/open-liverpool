@@ -158,12 +158,21 @@ def indicator_metrics(indicators):
     return result
 
 
+def optional_asset(value, name):
+    """Bind the entire standalone asset, including source metadata and all rows."""
+    return {} if value is None else {(name, "city"): copy.deepcopy(value)}
+
+
 def compare(base):
     changes = {}
     for prefix in ("", "sefton/"):
 
-        def read(name, revision, prefix=prefix):
+        def read(name, revision, prefix=prefix, *, optional=False):
             path = Path(f"site/data/{prefix}{name}.js")
+            if optional:
+                exists = subprocess.check_output(["git", "ls-tree", revision, "--", str(path)]) if revision else path.exists()
+                if not exists:
+                    return None
             text = subprocess.check_output(["git", "show", f"{revision}:{path}"]).decode() if revision else path.read_text()
             return json.loads(text[text.index(",") + 1 : text.rindex(")")])
 
@@ -202,6 +211,9 @@ def compare(base):
             return indicator_metrics(read("indicators", revision)) if exists else {}
 
         diff.update(differences(indicators(base), indicators(None)))
+        # Standalone official source assets must trigger the same release gate.
+        domains = (optional_asset(read("deprivation-domains", rev, optional=True), "deprivationDomains") for rev in (base, None))
+        diff.update(differences(*domains))
         if diff:
             changes[prefix.rstrip("/") or "liverpool"] = diff
     return changes
