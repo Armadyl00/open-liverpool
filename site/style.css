@@ -159,6 +159,13 @@ footer .w { padding: 16px 0 22px; }
 .bar { display: flex; align-items: center; min-height: 21px; font-size: 0.91rem; min-width: 0; }
 .bar b { white-space: nowrap; }
 .bar i { height: 12px; min-width: 2px; margin-right: 7px; flex: none; }
+/* The track is always 0–100%, separate from the value label. */
+.bar.percent-bar { display: grid; grid-template-columns: minmax(0, 1fr) 6.5em; gap: 0 7px; }
+.percent-track { height: 12px; background: var(--line); }
+.percent-track i { display: block; height: 100%; min-width: 0; margin: 0; }
+.percent-scale { display: flex; justify-content: space-between; color: var(--mute); font-size: 0.8rem; }
+.diff .bar.percent-bar { padding-right: 0; }
+
 .pricebar { display: grid; grid-template-columns: 108px 1fr auto; align-items: center; padding: 5px 0; }
 .pricebar.lifebar { grid-template-columns: 108px minmax(0, 1fr); }
 .lifebar > span { min-width: 0; overflow-wrap: anywhere; }
