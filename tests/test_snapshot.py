@@ -366,3 +366,67 @@ def test_indicator_snapshot_binds_areas_schools_and_rents():
     assert changes["indicators.schools"]["changed"] == ["104516", "104517"]
     assert differences({}, old)["indicators.schools"]["added"] == ["104516", "104517"]
     assert differences(old, {})["indicators.schools"]["removed"] == ["104516", "104517"]
+
+
+def test_bus_asset_digest_add_change_remove(tmp_path, monkeypatch):
+    import hashlib
+    import subprocess
+
+    from snapshot import bus_asset_metrics
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "site/data/sefton").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q"], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "--allow-empty",
+            "-qm",
+            "fixture",
+        ],
+        check=True,
+    )
+    assert bus_asset_metrics("", "HEAD") == bus_asset_metrics("sefton/", "HEAD") == {}
+    assert bus_asset_metrics("", None) == bus_asset_metrics("sefton/", None) == {}
+    assets = {
+        "bus-summary": b'OL.data("bus-summary",{});\n',
+        "bus-postcodes": b'OL.data("bus-postcodes",{});\n',
+        "sefton/bus-postcodes": b'OL.data("sefton/bus-postcodes",{});\n',
+    }
+    for name, raw in assets.items():
+        (tmp_path / "site/data" / (name + ".js")).write_bytes(raw)
+    local = bus_asset_metrics("", None)
+    sefton = bus_asset_metrics("sefton/", None)
+    assert local == {("bus.asset", n): hashlib.sha256(assets[n]).hexdigest() for n in ("bus-summary", "bus-postcodes")}
+    assert sefton == {("bus.asset", "sefton/bus-postcodes"): hashlib.sha256(assets["sefton/bus-postcodes"]).hexdigest()}
+    assert differences(bus_asset_metrics("", "HEAD"), local)["bus.asset"]["added"] == ["bus-postcodes", "bus-summary"]
+    subprocess.run(["git", "add", "site/data"], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "bus fixture",
+        ],
+        check=True,
+    )
+    assert bus_asset_metrics("", "HEAD") == local and bus_asset_metrics("sefton/", "HEAD") == sefton
+    (tmp_path / "site/data/bus-summary.js").write_bytes(assets["bus-summary"] + b" ")
+    (tmp_path / "site/data/sefton/bus-postcodes.js").unlink()
+    assert differences(bus_asset_metrics("", "HEAD"), bus_asset_metrics("", None))["bus.asset"]["changed"] == ["bus-summary"]
+    assert differences(bus_asset_metrics("sefton/", "HEAD"), bus_asset_metrics("sefton/", None))["bus.asset"]["removed"] == [
+        "sefton/bus-postcodes"
+    ]

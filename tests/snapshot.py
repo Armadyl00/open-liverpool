@@ -163,6 +163,26 @@ def optional_asset(value, name):
     return {} if value is None else {(name, "city"): copy.deepcopy(value)}
 
 
+def read_asset_bytes(path, revision, *, optional=False):
+    """Read an exact asset from either the historical tree or working checkout."""
+    if optional:
+        exists = subprocess.check_output(["git", "ls-tree", revision, "--", str(path)]) if revision else path.exists()
+        if not exists:
+            return None
+    return subprocess.check_output(["git", "show", f"{revision}:{path}"]) if revision else path.read_bytes()
+
+
+def bus_asset_metrics(prefix, revision):
+    """Bind each optional, pinned bus asset to its exact bytes; absent before introduction is valid."""
+    names = ["bus-summary", "bus-postcodes"] if not prefix else [prefix + "bus-postcodes"]
+    result = {}
+    for name in names:
+        raw = read_asset_bytes(Path("site/data") / (name + ".js"), revision, optional=True)
+        if raw is not None:
+            result["bus.asset", name] = hashlib.sha256(raw).hexdigest()
+    return result
+
+
 def compare(base):
     changes = {}
     for prefix in ("", "sefton/"):
@@ -214,6 +234,8 @@ def compare(base):
         # Standalone official source assets must trigger the same release gate.
         domains = (optional_asset(read("deprivation-domains", rev, optional=True), "deprivationDomains") for rev in (base, None))
         diff.update(differences(*domains))
+
+        diff.update(differences(bus_asset_metrics(prefix, base), bus_asset_metrics(prefix, None)))
         if diff:
             changes[prefix.rstrip("/") or "liverpool"] = diff
     return changes
