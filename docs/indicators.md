@@ -17,7 +17,7 @@ The script verifies the exact source bytes before writing. Live timetable and st
 
 ## Measures
 
-- ONS private rents use Table 1 for November 2026, including existing tenancies. Purchase and rental affordability use separate income definitions from the year ending March 2025. The wider neighbourhood uses the 2021 MSOA code, mean equivalised disposable household income after housing costs and 95% limits for the year ending March 2023.
+- ONS private rents use Table 1 for November 2026, including existing tenancies. See the separate affordability release for income and price ratios.
 - DfE results match current school URNs exactly. The 2025/26 figures use revised KS2 combined expected standard, provisional KS4 mean Attainment 8 for all pupils, and the autumn and spring overall absence percentage. Missing or suppressed values are omitted. No predecessor results are transferred.
 - Defra 2025 background grids use the 1 km National Grid cell containing each Code-Point Open postcode centre. The area mean weights each postcode equally. These are model estimates, separate from roadside monitors.
 - Bus Open Data Service North West feed 20270101_045843 uses route type 3, calendar dates and exceptions on 5, 9 and 10 January 2027. Count distinct scheduled trips with regular pickup at active Merseyside NaPTAN BCT or BCS stops within 400 metres of each postcode centre. Take the median across the area's postcodes. Nearby stops outside Merseyside are excluded. A route can run in both directions and the totals do not measure reliability or walking routes.

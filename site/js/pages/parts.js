@@ -150,6 +150,60 @@ const CHARTS_OF = {
   },
 };
 
+// Keep the weekly Housing Benefit and rent-sample comparison optional and distinct from monthly UC.
+function lhaRentEvidence(ids, ratePeriod) {
+  const details = document.createElement("details");
+  details.className = "more lha-rent-evidence";
+  details.innerHTML = '<summary>How rent limits compare with local rents</summary><div class="lha-rent-tables"></div>';
+  const panel = $(".lha-rent-tables", details);
+  let loading = false;
+  details.addEventListener("toggle", () => {
+    if (!details.open || loading) return;
+    loading = true;
+    panel.innerHTML = '<p class="cap">Loading local rent evidence…</p>';
+    OL.load("lha-rents").then(
+      (data) => {
+        if (!details.isConnected) return;
+        if (data.ratePeriod !== ratePeriod) {
+          panel.innerHTML = "<p>Weekly rent comparison unavailable for this rate period.</p>";
+          return;
+        }
+        const pounds = (value) => (value / 100).toLocaleString("en-GB", { style: "currency", currency: "GBP" });
+        const labels = ["Shared accommodation", "1 bedroom", "2 bedrooms", "3 bedrooms", "4 bedrooms"];
+        const markets = ids.map((id) => {
+          const market = data.markets[id];
+          if (!market) return "<p>Weekly rent comparison unavailable for this rental market area.</p>";
+          const rows = labels.map((label, i) => {
+            const band = market.bands[i];
+            if (
+              !band?.sampleCount ||
+              band.p30WeeklyRentPence == null ||
+              band.weeklyHousingBenefitPence == null ||
+              band.atOrBelow == null
+            )
+              return [label, "Unavailable", "Unavailable"];
+            const gap = band.p30WeeklyRentPence - band.weeklyHousingBenefitPence;
+            const difference = gap ? `${pounds(Math.abs(gap))} ${gap > 0 ? "above" : "below"} limit` : "Same as limit";
+            return [
+              label,
+              `<b>${pounds(band.p30WeeklyRentPence)}</b> rent<br>${pounds(band.weeklyHousingBenefitPence)} LHA<small>${difference}</small>`,
+              `<b>${tenth((100 * band.atOrBelow) / band.sampleCount)}</b><small>${number(band.atOrBelow)} of ${number(band.sampleCount)} rents</small>`,
+            ];
+          });
+          return `<h3>${esc(market.name)}</h3>${grid(["Accommodation", "Weekly rent / HB LHA", "Rents within limit"], rows)}`;
+        });
+        panel.innerHTML = `<p>30th-percentile net rent in the sample collected ${data.rentPeriod}, compared with weekly Housing Benefit LHA for ${data.ratePeriod}. This is separate from the monthly Universal Credit table above.</p>
+          ${markets.join("")}<p class="cap">These are recorded rents, not currently available listings. The four-bedroom sample covers four-bedroom homes; the LHA limit is also used where more bedrooms are needed.</p>`;
+      },
+      () => {
+        if (details.isConnected) panel.innerHTML = "<p>Weekly rent comparison unavailable.</p>";
+        loading = false;
+      },
+    );
+  });
+  return details;
+}
+
 // Rate bands follow the official rental market boundary, not a borough average.
 function lhaSection(place, postcode = null) {
   const section = document.createElement("section");
@@ -183,9 +237,70 @@ function lhaSection(place, postcode = null) {
         `<p>${scope}Monthly Universal Credit rates for ${data.period}.</p>` +
         grid(["Accommodation", ...showIds.map((id) => esc(data.rates[id].name))], rows) +
         `<p class="cap">For eligible private renters; these are rent limits, not market rents or payment estimates. ${official}.</p>`;
+      section.append(lhaRentEvidence(showIds, data.period));
     },
     () => {
       if (section.isConnected) section.innerHTML = heading + "<p>Rates unavailable. " + official + ".</p>";
+    },
+  );
+  return section;
+}
+
+// Income is for the existing wider neighbourhood, while affordability ratios are borough-wide ONS estimates.
+function affordabilitySection(place, msoa = null) {
+  const section = document.createElement("section");
+  section.className = "housing-affordability";
+  const heading = msoa ? "<h2>Household income and housing affordability</h2>" : "<h2>Housing affordability</h2>";
+  const sourcesLink = `<a href="${sectionUrl("sources", "", place)}">Source: Office for National Statistics</a>.`;
+  section.innerHTML = heading + '<p class="cap">Loading figures…</p>';
+  OL.load("affordability").then(
+    (data) => {
+      if (!section.isConnected) return;
+      const ratio = data.boroughs[place.name];
+      const purchasePeriod = data.source.purchase.period;
+      const rentalPeriod = data.source.rental.period;
+      const samePeriod = purchasePeriod === rentalPeriod;
+      const wider = msoa && data.income[msoa[0]];
+      const labels = [
+        "Total household income before deductions",
+        "Disposable household income",
+        "Disposable income before housing costs (equivalised)",
+        "Disposable income after housing costs (equivalised)",
+      ];
+      const income =
+        wider && wider.name === msoa[1]
+          ? `<h3>Wider neighbourhood: ${esc(wider.name)} (${esc(msoa[0])})</h3>
+            <p class="cap">${esc(data.source.income.period)} · Middle Layer Super Output Area</p>
+            <p>Mean annual disposable household income after housing costs: <strong>${money(wider.measures[3][0])}</strong> (adjusted for household size).</p>
+            <details class="more"><summary>All household income estimates and confidence intervals</summary><div class="wide">${grid(
+              ["Annual household income", "Mean", "95% confidence interval"],
+              wider.measures.map(([n, l, u], i) => [labels[i], money(n), `${money(l)}–${money(u)}`]),
+            )}</div></details>`
+          : msoa
+            ? "<p>Wider neighbourhood income estimate unavailable.</p>"
+            : "";
+      section.innerHTML =
+        heading +
+        income +
+        (ratio
+          ? `<h3>Housing affordability across ${esc(place.name)}</h3><p class="cap">${samePeriod ? esc(purchasePeriod) + " · " : ""}Borough-wide estimates</p>
+            ${grid(
+              ["Measure", "Ratio"],
+              [
+                [
+                  `Median sold price / median disposable household income before housing costs (equivalised)${samePeriod ? "" : ` (${esc(purchasePeriod)})`}`,
+                  `${(ratio.purchaseHundredths / 100).toFixed(2)}×`,
+                ],
+                [
+                  `Mean private rent / median gross income of private-renting households${samePeriod ? "" : ` (${esc(rentalPeriod)})`}`,
+                  `${(ratio.rentTenthsPercent / 10).toFixed(1)}%`,
+                ],
+              ],
+            )}<p class="src">${sourcesLink}</p>`
+          : `<p>Borough affordability figures unavailable.</p><p class="src">${sourcesLink}</p>`);
+    },
+    () => {
+      if (section.isConnected) section.innerHTML = heading + `<p>Figures unavailable. ${sourcesLink}</p>`;
     },
   );
   return section;

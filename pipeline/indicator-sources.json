@@ -3,18 +3,6 @@
     "url": "https://www.ons.gov.uk/file?uri=/economy/inflationandpriceindices/datasets/priceindexofprivaterentsukmonthlypricestatistics/16december2026/priceindexofprivaterentsukmonthlypricestatistics.xlsx",
     "sha256": "5eeaa376ed19835f0d40bf3d5cdf83e408b165befdfdf2b8ec7d6101e766328f"
   },
-  "datasetfinal.xlsx": {
-    "url": "https://www.ons.gov.uk/file?uri=/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/smallareaincomeestimatesformiddlelayersuperoutputareasenglandandwales/financialyearending2023/datasetfinal.xlsx",
-    "sha256": "9f17da5c218d2edd336106e1f219e0f7f25e82373afa8be5d0dc7622e18c7ab7"
-  },
-  "housingpurchaseaffordabilitylocalauthorityew2025.xlsx": {
-    "url": "https://www.ons.gov.uk/file?uri=/peoplepopulationandcommunity/housing/datasets/housingpurchaseaffordabilitylocalauthorityareasenglandandwales/2025/housingpurchaseaffordabilitylocalauthorityew2025.xlsx",
-    "sha256": "3abc6f99e7a72af80ccfce79c975d48727e4fd6d8a17568a4931cfa05e5c687b"
-  },
-  "privaterentalaffordability2025.xlsx": {
-    "url": "https://www.ons.gov.uk/file?uri=/peoplepopulationandcommunity/housing/datasets/privaterentalaffordabilityengland/2025/privaterentalaffordability2025.xlsx",
-    "sha256": "e6a1e358ba7a035272969f90d47369645650a7a566726a78ef112564d358a938"
-  },
   "ks2.zip": {
     "url": "https://content.explore-education-statistics.service.gov.uk/api/releases/7d598ae0-d1bc-4f04-95a1-00497dc4f237/files/2da7c15d-d87d-4734-969f-c990b00e4304",
     "sha256": "7d0ad42112b63d63f5b4e81aeb2e94b33fe31dafaa19b00bde79449e26a6b47e"

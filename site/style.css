@@ -96,6 +96,7 @@ footer .w { padding: 16px 0 22px; }
   position: absolute; z-index: 1200; top: calc(100% + 4px); left: -1px; right: -1px;
   background: #fff; border: 1px solid var(--ink); list-style: none; padding: 0; font-size: 1rem;
 }
+.find ul { max-height: min(50vh, 24rem); overflow-y: auto; }
 .find .none { padding: 10px 12px; }
 .find li { padding: 9px 12px; cursor: pointer; border-top: 1px solid #e6e9e8; }
 .find li:first-child { border: 0; }
@@ -163,6 +164,9 @@ th { font-weight: 600; }
 .grid thead th { font-size: 0.91rem; border: 0; }
 .grid tbody th { font-weight: 400; }
 .grid tbody th small { display: block; }
+.lha-rent-evidence .grid { width: 100%; max-width: 680px; table-layout: fixed; }
+.lha-rent-evidence .grid :is(th, td) { overflow-wrap: anywhere; vertical-align: top; }
+.lha-rent-evidence .grid small { display: block; color: var(--mute); }
 .ofsted { margin: 10px 0 16px; padding: 0; list-style: none; max-width: 900px; }
 .ofsted li { padding: 12px 0; border-top: 1px solid var(--line); }
 .ofsted h3, .ofsted p { margin: 0; font-size: 1rem; line-height: 1.45; }

@@ -35,14 +35,8 @@ def sheet(pattern, title):
 
 def housing():
     rent = next(r for r in sheet("priceindex*.xlsx", "Table 1") if r[1] == city and str(r[0]).startswith("2026-11-"))
-    purchase = next(r[-1] for r in sheet("housingpurchase*.xlsx", "1") if r[2] == city)
-    share = next(r[-1] for r in sheet("privaterental*.xlsx", "Table 4") if r[0] == city)
-    incomes = {r[0]: [r[6], r[8], r[7]] for r in sheet("datasetfinal.xlsx", "Net income after housing costs") if r[2] == city}
     return {
         "rent": [rent[i] for i in (7, 11, 15, 19, 23)],
-        "purchase": purchase,
-        "share": round(share * 100, 1),
-        "income": incomes,
     }
 
 
@@ -150,7 +144,6 @@ def main():
     print(
         HERE.name,
         result["rent"],
-        len(result["income"]),
         [sum(k in s for s in result["schools"].values()) for k in ("ks2", "ks4", "absence")],
         flush=True,
     )
