@@ -296,9 +296,16 @@ function addSearch(el, { pick, wards = true, value = "", label = "Street or post
   };
   const mark = () => {
     [...list.children].forEach((li, i) => li.setAttribute("aria-selected", i === at));
-    if (at >= 0) input.setAttribute("aria-activedescendant", list.children[at].id);
+    if (at >= 0) {
+      input.setAttribute("aria-activedescendant", list.children[at].id);
+      list.children[at].scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   };
   async function suggest() {
+    // Editing the query cancels the old option, even if its ID is reused by the new list.
+    at = -1;
+    input.removeAttribute("aria-activedescendant");
+    mark();
     const text = input.value;
     try {
       await loadSearch();

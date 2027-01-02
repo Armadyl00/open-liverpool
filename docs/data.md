@@ -55,6 +55,14 @@ The Homes pages use the separate `site/data/lha.js` asset. For a manual annual r
 
 The builder requires every indexed postcode to have the same district and ward in Code-Point Open and exactly one BRMA polygon. It stores the official monthly UC amounts (pence) by BRMA, the BRMAs represented by postcodes in each published area/ward, and exact postcode assignments for mixed areas only, with source checksums. It does not edit any existing statistical snapshot. Do not substitute council-level means or Housing Benefit weekly conversions. On a new rate year, update the source URLs and period in `pipeline/lha.py` and Sources, and review the independent source receipt and tests. Rerun after any postcode geography rebuild.
 
+For the optional weekly comparison, download the [VOA LHA tables workbook](https://www.gov.uk/government/publications/local-housing-allowance-lha-rates-applicable-from-april-2026-to-march-2027) to `raw/lha-hb-tables.xlsx` and the [official Shadow List of Rents](https://www.gov.uk/government/publications/shadow-list-of-rents-april-2026-collated-1st-october-2024-30th-september-2025) to `raw/lha-shadow-rents.csv`. Run `.venv/bin/python pipeline/lha_rent_evidence.py` after the monthly LHA asset. This only writes `site/data/lha-rents.js`, validating that every raw sample category reproduces the published 30th percentile and counting rents at or below the weekly Housing Benefit rate. It does not calculate UC payments or alter the monthly UC asset. On a new release, update the workbook/CSV URLs and dates, independently recount, and run `.venv/bin/python -m pytest tests/test_lha_rent_evidence.py`.
+
+## Household income and housing affordability
+
+Download the 2025 [purchase affordability workbook](https://www.ons.gov.uk/peoplepopulationandcommunity/housing/datasets/housingpurchaseaffordabilitylocalauthorityareasenglandandwales), 2025 [private rental affordability workbook](https://www.ons.gov.uk/peoplepopulationandcommunity/housing/datasets/privaterentalaffordabilityengland) and FYE 2023 [MSOA income workbook](https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/smallareaincomeestimatesformiddlelayersuperoutputareasenglandandwales) as `raw/affordability-purchase.xlsx`, `raw/affordability-rental.xlsx` and `raw/affordability-income.xlsx`.
+
+Run `.venv/bin/python pipeline/affordability.py` and `.venv/bin/python -m pytest tests/test_affordability.py`. The separate asset records source periods, publication dates and checksums, validates exact MSOA identities against the existing geography, and contains the two local authority ratios and four MSOA estimates with confidence intervals. Refresh each source independently, updating the relevant period, validation receipt and display labels; do not produce LSOA or street income estimates or ratios from inconsistent sources.
+
 ## Keep it up to date
 
 ```sh
@@ -94,3 +102,9 @@ Then run the tests. If a fixed total fails, recount it from the source before ch
 - **Speeches:** run `pipeline/hansard.py`. It writes new speeches that name one of our places to `raw/mentions_to_check.csv`. Read each one, delete those about something else and add the rest to `pipeline/mentions.csv`. Then move the last date in `CHECKED` in `council.py`.
 
 Then run `fetch.py` and `council.py`.
+
+### Housing stock and GP releases
+
+The read-only update check compares the publication links and SHA-256 of both VOA archives and both NHS archives with the reviewed releases in `pipeline/releases.py`. A changed archive needs review even when the reporting date is unchanged. Check [VOA tables 1.1 and 4.1](https://www.gov.uk/government/statistics/council-tax-stock-of-properties-2026), the [patient extract](https://digital.nhs.uk/data-and-information/publications/statistical/patients-registered-at-a-gp-practice/december-2026) and [practice-level workforce file](https://digital.nhs.uk/data-and-information/publications/statistical/general-and-personal-medical-services/30-november-2026) separately.
+
+Keep the previous raw files and manifest together. In a private copy, move aside only the affected ZIP or joined `gps.csv`. Legacy GP receipts lack the two input hashes and require a fresh join. Review the dated members, patient extract dates, practice counts and intersection before updating URLs, digests, periods, coverage and public source labels. Refetch and compare the resulting figures before accepting the replacement. Discard the copy on failure.

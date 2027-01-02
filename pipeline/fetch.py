@@ -20,6 +20,7 @@ import osmium
 import output_areas as geography
 import periods
 import ratings
+import releases
 import requests
 import school_register as gias
 from build import energy_area, energy_sheet, positive_energy, regional_bill, table
@@ -625,21 +626,46 @@ def shops(path):
 def gps(path):
     """Patients and full-time-equivalent GPs, without trainees, at every practice in England."""
 
-    def table(url, name):
-        z = zipfile.ZipFile(io.BytesIO(get(url).content))
-        file = next(n for n in z.namelist() if n.endswith(name))
-        yield from csv.DictReader(io.TextIOWrapper(z.open(file), "utf-8-sig"))
+    inputs = {}
 
-    staff = {x["PRAC_CODE"]: x for x in table(GPS, "Practice Level - Detailed.csv")}
+    def practices(name, url, key):
+        data = get(url).content
+        releases.verify(name, data)
+        records = {}
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            file = releases.member(archive, name)
+            with io.TextIOWrapper(archive.open(file), "utf-8-sig") as source:
+                for row in csv.DictReader(source):
+                    code = row[key]
+                    if not code.strip() or code in records:
+                        raise ValueError(f"Invalid or duplicate {name} practice code")
+                    if name == "patients" and row["EXTRACT_DATE"] != str(releases.NHS[name]):
+                        raise ValueError("Unexpected patient extract date")
+                    records[code] = row
+        inputs[name] = {
+            "url": url,
+            "period": str(releases.NHS[name]),
+            "member": file,
+            "sha256": releases.SHA256[name],
+            "practices": len(records),
+        }
+        return records
+
+    staff = practices("workforce", GPS, "PRAC_CODE")
+    patients = practices("patients", PATIENTS, "CODE")
+    matched = len(staff.keys() & patients.keys())
+    if (len(patients), len(staff), matched) != releases.COVERAGE:
+        raise ValueError("Unexpected NHS practice coverage")
     save(
         path,
         ["code", "name", "postcode", "patients", "gps", "source"],
         (
             [x["CODE"], s["PRAC_NAME"], x["POSTCODE"], x["NUMBER_OF_PATIENTS"], s["TOTAL_GP_EXTG_FTE"], s["GP_SOURCE"]]
-            for x in table(PATIENTS, ".csv")
+            for x in patients.values()
             if (s := staff.get(x["CODE"]))
         ),
     )
+    return {"inputs": inputs, "matched": matched}
 
 
 def sheet_rows(file, sheet):
@@ -1000,13 +1026,14 @@ def validate_archive(path):
                     rows = csv.DictReader(io.TextIOWrapper(f, "utf-8-sig"))
                     if not next(rows, {}).get("geography code"):
                         raise ValueError(f"missing {level} geography codes")
+        elif name in releases.TABLES:
+            releases.member(archive, name)
+            releases.verify(name, path.read_bytes())
         elif name == "codepo.zip":
             if any(f"Data/CSV/{code}.csv" not in files for place in PLACES.values() for code in place.postcodes):
                 raise ValueError("incomplete postcode coverage")
         else:
             expected = {
-                "bands.zip": r"CTSOP1_1_.*[.]csv",
-                "built.zip": r"CTSOP4_1_.*[.]csv",
                 "overflows.zip": r"EDM .*all water and sewerage companies[.]xlsx",
                 "buildings_SJ.zip": r"SJ_Building[.]shp",
                 "buildings_SD.zip": r"SD_Building[.]shp",
@@ -1155,6 +1182,18 @@ def verify_cache(path, log):
     if path.name.startswith(("electricity_", "gas_")) and path.name in SOURCES and entry.get("url"):
         if entry["url"] != SOURCES[path.name][0]:
             raise ValueError(f"{path.name}: source URL changed. Move the old file aside and refetch.")
+    if path.name in releases.TABLES:
+        if entry.get("url") != SOURCES[path.name][0] or entry.get("sha256") != releases.SHA256[path.name]:
+            raise ValueError(f"{path.name}: unexpected VOA release")
+    if path.name == "gps.csv":
+        for name, url in (("patients", PATIENTS), ("workforce", GPS)):
+            receipt = entry.get("inputs", {}).get(name, {})
+            if (receipt.get("url"), receipt.get("period"), receipt.get("sha256")) != (
+                url,
+                str(releases.NHS[name]),
+                releases.SHA256[name],
+            ):
+                raise ValueError(f"gps.csv: missing or stale {name} receipt, preserve and refetch")
     if any(entry.get(k) != v for k, v in fingerprint(path).items()):
         raise ValueError(f"{path.name}: checksum or size differs from manifest. Restore or refetch the file.")
 
@@ -1177,6 +1216,8 @@ def save_manifest(log):
 
 
 def validation_version(name):
+    if name in releases.TABLES:
+        return f"voa-{releases.STOCK}"
     # Recheck older workbook, Census archive and historical CSV validation receipts once.
     if name == "life_expectancy.xlsx" or name in ("electricity_bills.xlsx", "gas_bills.xlsx"):
         return 3
@@ -1187,10 +1228,14 @@ def validation_version(name):
     return 2 if name in CENSUS_HISTORY or name.endswith(".xlsx") or (name.startswith("ts") and name.endswith(".zip")) else 1
 
 
-def record(path, url, log, annual_sources=None):
+def record(path, url, log, annual_sources=None, *, practice_sources=None):
     entry = {"url": url, "fetched": str(datetime.date.today()), **fingerprint(path)}
     if annual_sources is not None:
         entry["annual_sources"] = annual_sources
+    if practice_sources is not None:
+        entry.update(practice_sources)
+    if path.name in releases.TABLES:
+        entry["period"] = str(releases.STOCK)
     if path.name in SOURCES:
         entry["validated"] = validation_version(path.name)
     log[path.name] = entry
@@ -1228,6 +1273,8 @@ def main():
             # Process in source order so the boundary lookup exists before workbook checks.
             if path.exists() and log[name].get("validated") != validation_version(name):
                 validate_source(path)
+                if name in releases.TABLES:
+                    log[name]["period"] = str(releases.STOCK)
                 log[name]["validated"] = validation_version(name)
                 save_manifest(log)
             if not path.exists():
@@ -1254,14 +1301,16 @@ def main():
                 cached = {r["code"] for r in csv.DictReader(f)}
             missing_wards = any(p["WD26CD"] not in cached for p in shapes("wards.json"))
         if refresh or missing_food or missing_wards or not path.exists() or local_only or (make is crime and old_crime(path)):
-            annual_sources = None
+            annual_sources = practice_sources = None
             if make is food:
                 log.update(food(path))
             else:
                 result = make(path)
                 if make is sales:
                     annual_sources = result
-            record(path, url, log, annual_sources)
+                elif make is gps:
+                    practice_sources = result
+            record(path, url, log, annual_sources, practice_sources=practice_sources)
         print(f"{name:22} {path.stat().st_size:>11,}")
 
 
