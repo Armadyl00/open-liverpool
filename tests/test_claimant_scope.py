@@ -50,7 +50,13 @@ def test_claimant_scope_and_trend(visit, prefix, width):  # noqa: F811
     ward_facts = data(prefix + "facts")["wards"][0]
     page = visit(f"#/{prefix}ward/{ward}?show=claims", width=width)
     expect(page.locator(".sentence")).to_contain_text(f"{ward_facts['claimants']:,} people were claiming")
-    expect(page.locator(".sentence")).to_contain_text(f"The claimant rate was {ward_facts['claims']:.1f}%")
+    expect(page.locator(".sentence")).to_contain_text(f"{ward_facts['claims']:.1f}% ·")
+    expect(page.locator(".sentence")).to_contain_text(f"{city['claims']:.1f}%")
+    expect(page.locator(".sentence")).to_contain_text("Not the unemployment rate")
+    expect(page.locator(".sentence")).not_to_contain_text("The count covers all claimant ages")
+    expect(page.locator(".sentence").get_by_role("link", name="Sources and definitions")).to_have_attribute(
+        "href", f"#/{prefix}sources"
+    )
     expect(page.get_by_role("columnheader", name="Benefit claimants (%)")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 

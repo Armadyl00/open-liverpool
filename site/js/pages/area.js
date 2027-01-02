@@ -549,7 +549,7 @@ const DETAILS = {
   bets: (_, { ward }) =>
     `<h2>${ward.x.bets || "No"} betting shop${ward.x.bets === 1 ? "" : "s"} on the register in ${esc(ward.n)}</h2>${WARD_TABLES.bets(ward)}`,
   schools: (_, { schools, ward }) => `${schoolMeals(schools, ward.n)}${ofsted(schools)}`,
-  gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}${gpAppointments(gps)}`,
+  gps: (a, { gps }) => `<h2>GP surgeries</h2>${gpTable(gps)}${gpAppointments(gps, true)}`,
   decile: (a, { i }) => `<h2>${deprivationLevel(get(a, "decile"))} deprivation</h2>
     <p>${deprivationDescription(get(a, "decile"))}. This covers the neighbourhood outlined on the map. Nearby streets can fall into different neighbourhoods, even within the same ward.</p>
     <p class="cap">National rank ${number(facts.rank[i])} of ${number(facts.ranked)}. Rank 1 is most deprived.</p>
@@ -582,9 +582,14 @@ function localIndicators(a, part) {
   }
   const [all, one, two, three, four] = data.rent;
   return `<section class="indicators"><h2>Private rents in ${esc(a.at.name)}</h2>
- <p>Average monthly rent <b>${money(all)}</b></p>
- <p>1 bedroom <b>${money(one)}</b> · 2 bedrooms <b>${money(two)}</b> · 3 bedrooms <b>${money(three)}</b> · 4 or more <b>${money(four)}</b></p>
- <p class="cap">ONS, November 2026. New and existing tenancies across the borough.</p></section>`;
+ ${localStats([
+   ["Average monthly rent", money(all)],
+   ["1 bedroom", money(one)],
+   ["2 bedrooms", money(two)],
+   ["3 bedrooms", money(three)],
+   ["4 bedrooms or more", money(four)],
+ ])}
+ <p class="cap">ONS, November 2026. New and existing tenancies.</p></section>`;
 }
 
 // Use the same official neighbourhood identity for the domain table, regardless of the street name.

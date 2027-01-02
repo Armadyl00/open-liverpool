@@ -100,15 +100,49 @@ def test_gp_appointment_browser(browser, server, prefix, code, name, total, widt
 
 
 @pytest.mark.parametrize("prefix,code", [("", "N82053"), ("sefton/", "N84012")])
-def test_gp_appointment_area(visit, prefix, code):  # noqa: F811
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_gp_appointment_area(visit, prefix, code, width):  # noqa: F811
     f = data(prefix + "facts")
     i = next(g["i"] for g in f["gps"] if g["ods"] == code)
     area = data(prefix + "core")["areas"][i]["c"]
-    page = visit(f"#/{prefix}area/{area}?show=gps", width=390)
+    page = visit(f"#/{prefix}area/{area}?show=gps", width=width)
     box = page.locator(".gp-appointments")
     expect(box).to_have_count(1)
     box.locator("summary").click()
-    expect(box.locator("tbody")).to_contain_text(code)
+    table = box.locator(".gp-local-table")
+    row = table.locator("tbody tr").filter(has_text=code)
+    expect(row).to_have_count(1)
+    record = data(prefix + "gpappointments")["practices"][code]
+
+    def share(part, all_count):
+        return f"{100 * part / all_count:.1f}% ({part:,} / {all_count:,})" if all_count else "—"
+
+    readings = [
+        f"{sum(record['all']):,}",
+        share(record["all"][0], sum(record["all"])),
+        share(record["urgent"][0], sum(record["urgent"])),
+        share(sum(record["nonurgent"][:3]), sum(record["nonurgent"])),
+        share(sum(record["nonurgent"][:4]), sum(record["nonurgent"])),
+    ]
+    # All detailed cohorts and official practice codes remain present in the same accessible table.
+    expect(row.locator(".gp-reading")).to_have_text(readings)
+    labels = row.locator(".gp-mobile-label")
+    expect(labels).to_have_text(
+        [
+            "Recorded appointments",
+            "Booked same day",
+            "Urgent: same day",
+            "Non-urgent: within 7 days",
+            "Non-urgent: within 14 days",
+        ]
+    )
+    expect(labels.first).to_have_attribute("aria-hidden", "true")
+    if width < 760:
+        expect(labels.first).to_be_visible()
+        region = box.get_by_role("region", name="Recorded appointment statistics")
+        assert region.evaluate("el => el.scrollWidth <= el.clientWidth")
+    else:
+        expect(labels.first).to_be_hidden()
     expect(box).to_contain_text("not live availability")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 

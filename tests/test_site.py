@@ -651,13 +651,40 @@ def test_ward_lists_split_areas(visit, topic):
     expect(page.locator(".rank small", has_text="partly in this ward")).to_have_count(sum(partly for _, partly in areas))
     if topic == "old":
         share = f"{facts['wards'][i]['old']:.1f}"
-        expect(page.locator(".sentence")).to_contain_text(f"An estimated {share}% of homes of known age in this ward")
+        expect(page.locator(".sentence")).to_contain_text(f"An estimated {share}% of homes with a recorded age")
+        expect(page.locator(".sentence")).not_to_contain_text("allocated by household share")
+        estimate = page.locator(".estimate-details")
+        expect(estimate.locator(".cap")).not_to_be_visible()
+        estimate.locator("summary").click()
+        expect(estimate).to_contain_text("allocated by household share")
+        expect(estimate).to_contain_text("known age and")
+        expect(estimate.get_by_role("link", name="Sources and definitions")).to_be_visible()
         row = page.locator(".figures").get_by_role("row", name="Homes built before 1900")
         expect(row.locator("td").first).to_have_text(f"{share}%")
     if topic == "fires":
         fires = [facts["areas"][a]["fires"] for a, _ in areas]
         expect(page.locator(".sentence")).to_contain_text(f"{min(fires)} to {max(fires)} in each area")
         expect(page.locator(".figures").get_by_role("row", name="Outdoor fires")).to_contain_text(f"{min(fires)} to {max(fires)}")
+
+
+def test_suppressed_ward_age_estimate_keeps_source_details(visit):
+    page = visit("#/ward/E05015290?show=old", width=320)
+    expect(page.locator("h1")).to_have_text("Clubmoor East")
+    expect(page.locator(".sentence")).to_have_text("The pre-1900 share is suppressed.")
+    row = page.locator(".figures").get_by_role("row", name="Homes built before 1900")
+    expect(row.locator("td").first).to_have_text("Suppressed")
+    detail = page.locator(".estimate-details")
+    summary = detail.locator("summary")
+    expect(detail.locator(".cap")).not_to_be_visible()
+    summary.press("Enter")
+    expect(summary).to_be_focused()
+    expect(detail).to_have_attribute("open", "")
+    expect(detail.locator(".cap")).to_contain_text("about 2,637 known age and suppressed unknown age")
+    expect(detail.locator(".cap")).to_contain_text("Suppressed counts are excluded")
+    expect(detail.get_by_role("link", name="Sources and definitions")).to_have_attribute("href", "#/sources")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    summary.press("Space")
+    expect(detail.locator(".cap")).not_to_be_visible()
 
 
 def test_ward_with_one_small_area_has_no_range(visit):

@@ -27,7 +27,7 @@ function ward(code, params) {
     <div class="w">${likeToLive(w.about, `The outline is the council ward. The areas listed below can cross its boundary.`)}</div>
     ${partTabs()}
     <div id="part" role="tabpanel" tabindex="-1" class="w"><div class="charted"></div><div class="figures"></div><div class="extra"></div></div>
-    <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><div class="inside"></div></section>
+    <div class="w"><section><h2 class="sub"></h2><p class="sentence"></p><details class="estimate-details" hidden><summary>Estimate details</summary><p class="cap"></p><p class="src"><a href="${sectionUrl("sources")}">Sources and definitions</a></p></details><div class="inside"></div></section>
       <p><a href="${sectionUrl("census", "left=" + w.c + "&right=" + borough.name)}">Compare ${esc(w.n)} with another ward or council area</a></p><div class="council"></div>
       <section><p class="cap">Health and more: the council’s <a href="${borough.profiles}">ward profiles</a>.</p></section></div>`;
 
@@ -83,13 +83,10 @@ function ward(code, params) {
     if (AREA_ONLY.includes(key)) return rangeSentence(w, key);
     if (key === "old") {
       const c = w.x.ageCoverage;
-      const estimate =
-        w.x.old === null
-          ? "The pre-1900 share is suppressed."
-          : `An estimated ${show(key, w.x.old)} of homes of known age in this ward were built before 1900, compared with ${show(key, cityGet(key))} across ${borough.name}.`;
-      const unknown = c.unknownSuppressed && !c.unknown ? "suppressed" : number(Math.round(c.unknown));
-      const missing = c.pre1900Suppressed && w.x.old !== null ? " Some pre-1900 counts are suppressed." : "";
-      return `${estimate} Estimated from published counts allocated by household share: about ${number(Math.round(c.known))} known age and ${unknown} unknown age.${c.suppressed || c.unknownSuppressed ? " Suppressed counts are excluded." : ""}${missing}`;
+      const missing = c.suppressed || c.unknownSuppressed ? " Some age counts are suppressed." : "";
+      return w.x.old === null
+        ? "The pre-1900 share is suppressed."
+        : `An estimated ${show(key, w.x.old)} of homes with a recorded age were built before 1900. ${borough.name}: ${show(key, cityGet(key))}.${missing}`;
     }
     const v = show(key, get(w, key));
     const city = show(key, cityGet(key));
@@ -103,7 +100,7 @@ function ward(code, params) {
       btl: `${v} of homes sold were bought by landlords or companies, or were repossessed, compared with ${city} across ${borough.name}.`,
       giga: `${v} of homes could get gigabit broadband, compared with ${city} across ${borough.name}.`,
       flood: `${number(w.x.flood)} addresses are at medium or high risk of flooding. That is ${v} per postcode with data, compared with ${city} across ${borough.name}. ${MEASURES.flood.explain}`,
-      claims: `${number(w.x.claimants)} people were claiming in ${WHEN.claims}. The claimant rate was ${show("claims", w.x.claims)}, compared with ${show("claims", facts.city.claims)} across ${borough.name}. ${MEASURES.claims.explain}`,
+      claims: `${show("claims", w.x.claims)} · ${number(w.x.claimants)} people were claiming in ${WHEN.claims}. ${borough.name}: ${show("claims", facts.city.claims)}. Not the unemployment rate.`,
       crime: `Police closed ${v} of crimes recorded from ${WHEN.outcomes} without identifying a suspect, compared with ${city} across ${borough.name}.`,
       stops: `${v} of the ${city} stop and searches in ${borough.name} in a year.${w.x.stops === null ? "" : ` ${w.x.stops}% ended with no further action, compared with ${facts.city.stops}% across ${borough.name}.`}`,
       take: `${v} of ${borough.name}’s ${city} takeaways.`,
@@ -147,6 +144,17 @@ function ward(code, params) {
     $(".legend").innerHTML = legend(key);
     const description = $(".sentence");
     description.textContent = sentence();
+    const estimate = $(".estimate-details");
+    const note = wardEstimateDetails(w, key);
+    estimate.hidden = !note;
+    estimate.open = false;
+    $(".cap", estimate).textContent = note || "";
+    if (key === "claims") {
+      const link = document.createElement("a");
+      link.href = sectionUrl("sources");
+      link.textContent = "Sources and definitions";
+      description.append(" ", link, ".");
+    }
     if (key === "flood") {
       const coverage = document.createElement("span");
       description.append(" ", coverage);
@@ -211,15 +219,26 @@ const areaCount = (w) => `${w.x.areas.length} small area${w.x.areas.length === 1
 const wardFuelRate = (w) => (w.x.fuelEstimate ? Math.round((100 * w.x.fuelEstimate.poor) / w.x.fuelEstimate.households) : null);
 const wardFuelSplit = (w) =>
   w.x.fuelEstimate ? Math.round((100 * w.x.fuelEstimate.splitHouseholds) / w.x.fuelEstimate.households) : null;
-function rangeSentence(w, key) {
-  const range = rangeOf(w, key);
+function wardEstimateDetails(w, key) {
+  if (key === "old") {
+    const c = w.x.ageCoverage;
+    const unknown = c.unknownSuppressed && !c.unknown ? "suppressed" : number(Math.round(c.unknown));
+    const missing = c.pre1900Suppressed && w.x.old !== null ? " Some pre-1900 counts are suppressed." : "";
+    return `Estimated from published counts allocated by household share: about ${number(Math.round(c.known))} known age and ${unknown} unknown age.${c.suppressed || c.unknownSuppressed ? " Suppressed counts are excluded." : ""}${missing}`;
+  }
   if (key === "fuel" && w.x.fuelEstimate) {
     const split = wardFuelSplit(w);
     const coverage = w.x.fuelEstimate.splitHouseholds
       ? `About ${split}% of the estimated household count comes from small areas assigned to more than one ward.`
       : "No contributing small area is split between wards in the ONS lookup.";
-    return `About ${wardFuelRate(w)}% of households in this ward were estimated to be in fuel poverty in 2024, compared with ${show(key, cityGet(key))} across ${borough.name}. This is an OpenLiverpool ward estimate, not official ward data. The published small-area counts are allocated using 2021 Census household shares, assuming similar fuel poverty rates and household growth within each split area. ${coverage} Published small-area range: ${range}.`;
+    return `This is an OpenLiverpool ward estimate, not official ward data. The published small-area counts are allocated using 2021 Census household shares, assuming similar fuel poverty rates and household growth within each split area. ${coverage}`;
   }
+  return null;
+}
+function rangeSentence(w, key) {
+  const range = rangeOf(w, key);
+  if (key === "fuel" && w.x.fuelEstimate)
+    return `About ${wardFuelRate(w)}% of households in fuel poverty (OpenLiverpool ward estimate, 2024). ${borough.name}: ${show(key, cityGet(key))}. Small-area range: ${range}.`;
   if (key === "decile") {
     const subject =
       w.x.areas.length === 1 ? "The neighbourhood with homes in this ward has" : "Neighbourhoods with homes in this ward have";

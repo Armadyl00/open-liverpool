@@ -175,18 +175,27 @@ def test_raw_sources_reproduce_every_generated_estimate(prefix, borough, monkeyp
 def test_ward_fuel_headline_is_weighted_and_keeps_source_range(visit, code, percent, split, borough):
     page = visit(f"#/{borough}ward/{code}?show=fuel", width=390)
     sentence = page.locator(".sentence")
-    expect(sentence).to_contain_text(f"About {percent}% of households in this ward")
-    expect(sentence).to_contain_text("not official ward data")
-    expect(sentence).to_contain_text("2021 Census household shares")
+    expect(sentence).to_contain_text(f"About {percent}% of households in fuel poverty")
+    expect(sentence).to_contain_text("OpenLiverpool ward estimate, 2024")
+    expect(sentence).not_to_contain_text("2021 Census household shares")
+    detail = page.locator(".estimate-details")
+    expect(detail.locator(".cap")).not_to_be_visible()
+    detail.locator("summary").click()
+    expect(detail.locator(".cap")).to_be_visible()
+    expect(detail).to_contain_text("not official ward data")
+    expect(detail).to_contain_text("2021 Census household shares")
+    expect(detail.get_by_role("link", name="Sources and definitions")).to_be_visible()
     if split:
-        expect(sentence).to_contain_text(
+        expect(detail).to_contain_text(
             f"About {split}% of the estimated household count comes from small areas assigned to more than one ward"
         )
     else:
-        expect(sentence).to_contain_text("No contributing small area is split")
-    expect(sentence).to_contain_text("Published small-area range:")
+        expect(detail).to_contain_text("No contributing small area is split")
+    expect(sentence).to_contain_text("Small-area range:")
     table = page.locator(".figures").get_by_role("row", name="Homes in fuel poverty")
     expect(table).to_contain_text("Ward estimate, 2024")
     expect(table).to_contain_text(f"About {percent}%")
     expect(table).to_contain_text("Small-area range:")
+    page.locator("#show").select_option("tax")
+    expect(detail).not_to_be_visible()
     assert page.locator(".rank li").count() > 0
