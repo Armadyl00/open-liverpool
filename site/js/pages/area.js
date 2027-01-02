@@ -169,6 +169,7 @@ function area(code, params) {
       .map(row)
       .join("");
     $(".extra").innerHTML = part === "local" ? localFood(a, street) : part === "homes" ? homeChecks(a.at) : "";
+    if (part === "local" || part === "homes") $(".extra").insertAdjacentHTML("beforeend", localIndicators(a, part));
     if (part === "homes") $(".extra").append(lhaSection(a, postcode), affordabilitySection(a.at, a.x.life.m));
     main.querySelectorAll(".sheet tr[data-key]").forEach((r) => r.addEventListener("click", () => open(r.dataset.key)));
   }
@@ -513,3 +514,23 @@ const DETAILS = {
     <p><b>${borough.name}’s areas at each level</b></p>
     ${deprivationChart(get(a, "decile"))}`,
 };
+
+function localIndicators(a, part) {
+  const data = a.at.indicators;
+  if (!data) return '<p class="cap">Additional local figures unavailable.</p>';
+  if (part === "local") {
+    const values = data.areas[a.c];
+    if (!values) return "";
+    const [no2, pm, tue, sat, sun] = values;
+    return `<section class="indicators"><h2>Bus trips within 400 m</h2>
+ <p>Tuesday 5 Jan <b>${tue}</b> · Saturday 9 Jan <b>${sat}</b> · Sunday 10 Jan <b>${sun}</b></p>
+ <p class="cap">January 2027 timetable. Median daily trips across postcode centres, counting each trip once within 400 m in a straight line. Includes both directions at Merseyside stops. Actual services may vary.</p>
+ <h2>Air quality</h2><p>Nitrogen dioxide <b>${no2} µg/m³</b> · Fine particles (PM₂.₅) <b>${pm} µg/m³</b></p>
+ <p class="cap">Defra 2025 modelled annual background concentrations. Average of 1 km grid values at postcode centres. Roadside levels can differ.</p></section>`;
+  }
+  const [all, one, two, three, four] = data.rent;
+  return `<section class="indicators"><h2>Private rents in ${esc(a.at.name)}</h2>
+ <p>Average monthly rent <b>${money(all)}</b></p>
+ <p>1 bedroom <b>${money(one)}</b> · 2 bedrooms <b>${money(two)}</b> · 3 bedrooms <b>${money(three)}</b> · 4 or more <b>${money(four)}</b></p>
+ <p class="cap">ONS, November 2026. New and existing tenancies across the borough.</p></section>`;
+}

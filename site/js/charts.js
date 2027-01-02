@@ -259,6 +259,11 @@ function ofstedEntry(s) {
     : ["No result listed"];
   if (o?.c) lines.unshift(`<b>${o.c}</b>`);
   if (o && !o.same) lines.push("From before the school became an academy or changed trust");
+  const result = borough.indicators?.schools[s.urn];
+  if (result?.ks2 != null)
+    lines.push(`Year 6 meeting the expected standard in reading, writing and maths, 2025/26: ${result.ks2}%`);
+  if (result?.ks4 != null) lines.push(`Average Attainment 8 score, 2025/26 (provisional): ${result.ks4}`);
+  if (result?.absence != null) lines.push(`Sessions missed, autumn and spring 2025/26: ${result.absence}%`);
   return `<li><h3><a href="https://reports.ofsted.gov.uk/provider/21/${s.urn}">${esc(s.n)}</a></h3>
     <p class="mute">${s.k}${o ? `, inspected ${day(o.d)}` : ""}</p>${lines.map((line) => `<p>${line}</p>`).join("")}</li>`;
 }
