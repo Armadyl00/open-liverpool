@@ -48,10 +48,11 @@ def test_raw_affordability_rebuild():
 @pytest.mark.parametrize(
     "route,area,amount,interval,purchase,rent",
     [
-        ("area/E01006552", "Liverpool 039", "£20,188", "£17,475–£23,323", "4.73×", "23.3%"),
-        ("area/E01006539", "Liverpool 047", "£41,070", "£35,868–£47,025", "4.73×", "23.3%"),
-        ("sefton/area/E01006967", "Sefton 037", "£21,242", "£18,443–£24,465", "6.89×", "27.7%"),
-        ("sefton/area/E01006991", "Sefton 015", "£39,456", "£34,595–£45,000", "6.89×", "27.7%"),
+        ("area/E01006552", "Toxteth Park", "£20,188", "£17,475–£23,323", "4.73×", "23.3%"),
+        ("area/E01006539", "Calderstones", "£41,070", "£35,868–£47,025", "4.73×", "23.3%"),
+        ("area/E01006609", "Walton Hall", "£23,159", "£20,217–£26,529", "4.73×", "23.3%"),
+        ("sefton/area/E01006967", "Bootle South", "£21,242", "£18,443–£24,465", "6.89×", "27.7%"),
+        ("sefton/area/E01006991", "Formby South West", "£39,456", "£34,595–£45,000", "6.89×", "27.7%"),
     ],
 )
 @pytest.mark.parametrize("width", [320, 1280])
@@ -59,13 +60,13 @@ def test_wider_income_and_borough_ratios(visit, route, area, amount, interval, p
     page = visit(f"#/{route}", width=width)
     page.get_by_role("tab", name="Homes").click()
     section = page.locator(".housing-affordability")
-    expect(section.get_by_role("heading", name=f"Wider neighbourhood: {area}", exact=False)).to_be_visible()
+    expect(section.get_by_role("heading", name=f"Wider neighbourhood: {area}", exact=True)).to_be_visible()
     expect(section.get_by_text("Mean annual disposable household income after housing costs", exact=False)).to_contain_text(
         amount
     )
     expect(section.get_by_text(purchase, exact=True)).to_be_visible()
     expect(section.get_by_text(rent, exact=True)).to_be_visible()
-    expect(section.get_by_text("2022/23 · Middle Layer Super Output Area")).to_be_visible()
+    expect(section.get_by_text("2022/23", exact=True)).to_be_visible()
     expect(section.get_by_text("2024/25 · Borough-wide estimates")).to_be_visible()
     section.get_by_text("All household income estimates and confidence intervals").click()
     expect(section.get_by_text(interval, exact=True)).to_be_visible()

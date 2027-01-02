@@ -651,12 +651,19 @@ def test_a_postcodes_ward_survives_a_refresh_without_reaching_the_address(web, p
 def test_census_search_and_shared_links(web, web_dir, page):
     url = "https://example.org/liverpool/census/"
     assert (web_dir / "sitemap.xml").read_text().count(f"<loc>{url}</loc>") == 1
+    heading = "Compare Liverpool and Sefton council areas and wards | Census 2001–2021"
+    for path in ("index.html", "sefton/index.html"):
+        assert "Compare council areas and wards" in (web_dir / path).read_text()
     for path in ("census/", "sefton/census/"):
         html = (web_dir / path / "index.html").read_text()
         assert f'rel="canonical" href="{url}"' in html
         assert f'property="og:url" content="{url}"' in html
-        assert "Compare households and general health" in html.split("<main")[-1]
+        assert f"<title>{heading} | Open Liverpool</title>" in html
+        assert heading in html.split("<main")[-1]
+        assert "Compare households and general health across Liverpool and Sefton council areas and wards" in html
+        assert "housing and car ownership changed in each council area" in html
     page.goto(web + "compare/?view=census&left=Sefton&right=Liverpool")
+    expect(page).to_have_title(f"{heading} | Open Liverpool")
     first = page.locator(".census-pickers select").first
     expect(first).to_have_value("Sefton")
     first.select_option("E05015288")

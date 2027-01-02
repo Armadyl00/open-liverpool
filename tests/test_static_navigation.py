@@ -62,7 +62,7 @@ def test_static_home_tool_links_work_without_javascript(browser, web, prefix, bo
     try:
         for label, path in [
             ("Compare two streets", "compare/"),
-            ("Compare wards and boroughs", "census/"),
+            ("Compare council areas and wards", "census/"),
             (f"Food hygiene ratings in {borough}", prefix + "food/"),
         ]:
             page.goto(web + prefix)
