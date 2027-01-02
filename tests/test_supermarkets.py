@@ -149,6 +149,8 @@ def test_an_area_and_a_ward(visit):
     a, x = core["areas"][i], facts["areas"][i]
     page = visit(f"#/area/{a['c']}?show=market")
     expect(page.locator(".detail h2")).to_have_text(f"Typically {said(x['market'])} to the nearest supermarket")
+    expect(page.locator(".detail")).to_contain_text("each postcode’s nearest")
+    expect(page.locator(".detail .grid thead th").last).to_have_text("Median to this site")
     expect(page.locator(".detail .grid tbody tr")).to_have_count(5)
     w = core["wards"][a["w"]]
     page = visit(f"#/ward/{w['c']}?show=market")
