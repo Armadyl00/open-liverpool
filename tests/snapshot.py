@@ -183,6 +183,15 @@ def bus_asset_metrics(prefix, revision):
     return result
 
 
+def attendance_metrics(data):
+    if data is None:
+        return {}
+    return {
+        **{("attendance.schools", urn): copy.deepcopy(row) for urn, row in data["schools"].items()},
+        **{(f"attendance.{key}", "city"): copy.deepcopy(value) for key, value in data.items() if key != "schools"},
+    }
+
+
 def compare(base):
     changes = {}
     for prefix in ("", "sefton/"):
@@ -245,6 +254,13 @@ def compare(base):
 
         if not prefix:
             diff.update(differences(epc(base), epc(None)))
+
+        def attendance(revision, prefix=prefix):
+            path = f"site/data/{prefix}attendance.js"
+            exists = bool(subprocess.check_output(["git", "ls-tree", revision, "--", path])) if revision else Path(path).exists()
+            return attendance_metrics(read("attendance", revision)) if exists else {}
+
+        diff.update(differences(attendance(base), attendance(None)))
         if diff:
             changes[prefix.rstrip("/") or "liverpool"] = diff
     return changes

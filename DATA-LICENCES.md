@@ -24,6 +24,8 @@ The MIT licence covers the code only. If you reuse the data in `site/data/`, kee
 
 **[data.police.uk](https://data.police.uk/data/)** (crimes and their results, and stop and searches, Merseyside Police) and **Get Information about Schools**, [January 2026 school census](https://explore-education-statistics.service.gov.uk/find-statistics/school-pupils-and-their-characteristics/2025-26) and [May 2025 school capacity](https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/d99443e1-1258-4894-b705-5bfb51751a37) (Department for Education). Open Government Licence v3.0.
 
+**[School-level pupil absence](https://explore-education-statistics.service.gov.uk/data-catalogue/data-set/b01feede-e832-43ce-a806-8e70ec0a9d0a)** (Department for Education, autumn and spring terms 2025/26, published 15 October 2026). Open Government Licence v3.0.
+
 **Ofsted, management information on state-funded schools** (latest inspections). © Crown copyright 2026. Open Government Licence v3.0.
 
 **Connected Nations 2026** (Ofcom, fixed broadband coverage, July 2026). Published under the Open Government Licence. Ofcom's figures are based on Ordnance Survey AddressBase Premium; only totals for small areas are used here.
