@@ -43,8 +43,10 @@ function food(params) {
       },
       () => {
         if (mine !== turn) return;
-        box.innerHTML = '<p role="alert" class="pad">The ratings couldn’t load. <button class="btn plain">Try again</button></p>';
+        box.innerHTML =
+          '<p role="alert" class="pad">The ratings couldn’t load. <button class="btn plain">Try again</button> or <button class="btn plain">Reload the page</button>.</p>';
         $("button", box).onclick = load;
+        box.querySelectorAll("button")[1].onclick = () => location.reload();
       },
     );
   }

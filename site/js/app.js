@@ -171,6 +171,23 @@ async function ready(place) {
     OL.load(place.path + "indicators").catch(() => null),
   ]);
   if (place.core) return; // two pages asked for it at once
+  const valid = (rows, code) =>
+    Array.isArray(rows) &&
+    rows.length > 0 &&
+    rows.every((row) => code.test(row.c)) &&
+    new Set(rows.map((row) => row.c)).size === rows.length;
+  const aligned = (rows, extras) =>
+    Array.isArray(extras) && rows.length === extras.length && extras.every((row) => row && typeof row === "object");
+  if (
+    !valid(core.areas, /^E010\d{5}$/) ||
+    !valid(core.wards, /^E050\d{5}$/) ||
+    !aligned(core.areas, facts.areas) ||
+    !aligned(core.wards, facts.wards) ||
+    !aligned(core.wards, about.wards) ||
+    core.areas.some((a) => !Number.isInteger(a.w) || !core.wards[a.w])
+  ) {
+    throw new Error("Data tables do not match the geography.");
+  }
   core.areas.forEach((a, i) => Object.assign(a, { x: facts.areas[i], ward: core.wards[a.w], at: place }));
   core.wards.forEach((w, i) => Object.assign(w, { x: facts.wards[i], about: about.wards[i], at: place }));
   about.names.forEach((name) => Object.assign(name, { c: slug(name.n), at: place }));
@@ -290,7 +307,14 @@ function draw(page, codes, query) {
   scrollTo(0, history.state?.y || 0);
   if (started) $("h1", main).focus({ preventScroll: true });
   started = true;
+  OL.releaseReady();
 }
+const releaseLink = document.querySelector("#release-status a");
+if (releaseLink)
+  releaseLink.addEventListener("click", (e) => {
+    e.preventDefault();
+    location.reload();
+  });
 $("#contact-link").href = sectionUrl("contact", "", PLACES.liverpool);
 // A hash-mode comparison can have two history entries with exactly the same URL.
 // Popstate covers those entries; avoid drawing twice when a hash also changes.
@@ -337,7 +361,8 @@ addEventListener("resize", () => {
 
 function failed(e) {
   console.error(e);
-  main.innerHTML = `<p class="w pad">The data couldn’t load. Check your connection and reload the page.</p>`;
+  main.innerHTML = `<p role="alert" class="w pad">The data couldn’t load. Check your connection and <button class="btn plain">Reload the page</button>.</p>`;
+  $("button", main).onclick = () => location.reload();
 }
 async function start() {
   // Map labels are drawn on a canvas, so wait a moment for the font.

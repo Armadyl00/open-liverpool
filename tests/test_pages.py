@@ -66,11 +66,14 @@ def test_generated_scripts_defer_in_the_original_order(web_dir):
     scripts = re.findall(r'<script src="([^"]+)"></script>', source)
     assert scripts and all(path.startswith(("js/", "vendor/")) for path in scripts)
     site = "https://example.org/liverpool/"
+    (release,) = (web_dir / "releases").iterdir()
     for page in web_dir.rglob("*.html"):
         html = page.read_text(encoding="utf-8")
         deferred = re.findall(r'<script defer src="([^"]+)"></script>', html)
         base = urljoin(site, page.relative_to(web_dir).as_posix())
-        assert [urljoin(base, path) for path in deferred] == [urljoin(site, path) for path in scripts], page
+        assert [urljoin(base, path) for path in deferred] == [
+            urljoin(site, f"releases/{release.name}/{path}") for path in scripts
+        ], page
 
 
 def test_every_place_has_its_own_page(web_dir):
@@ -436,7 +439,7 @@ def test_static_council_tax_estimates_round_to_pounds(web_dir, prefix):
 def test_release_carries_licences_and_no_source_downloads(web, web_dir, page):
     assert (web_dir / ".nojekyll").is_file()
     assert {p.name for p in web_dir.iterdir() if p.is_dir()} == {
-        *("area", "ward", "place", "food", "sources", "contact", "compare", "census", "sefton", "js", "data", "vendor")
+        *("area", "ward", "place", "food", "sources", "contact", "compare", "census", "sefton", "releases")
     }
     assert not any(p.suffix in {".csv", ".py", ".zip", ".env"} for p in web_dir.rglob("*"))
     page.goto(web + "sources/")
