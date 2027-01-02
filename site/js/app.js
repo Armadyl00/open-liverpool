@@ -6,7 +6,8 @@ let turn = 0; // counts page changes, so late answers for an old page can be dro
 function header(on, value) {
   const link = (name, text) => `<a href="${sectionUrl(name)}"${on === name ? ' aria-current="page"' : ""}>${text}</a>`;
   $("#top").innerHTML = `<a class="logo" href="${HOME}" aria-label="Open Liverpool">${LOGO}<span>Open<br>Liverpool</span></a>
-    <div class="slot"></div><nav>${link("compare", "Compare")}${link("sources", "Sources")}</nav>`;
+    <div class="slot"></div><nav>${link("compare", "Compare")}${link("sources", "Sources")}<button type="button" class="saved-open" aria-label="Saved places">Saved</button></nav>`;
+  $(".saved-open").addEventListener("click", openSavedPlaces);
   if (value !== undefined) addSearch($("#top .slot"), { pick: openResult, value });
 }
 function addMap(el, view, options) {
@@ -191,6 +192,7 @@ const areaIn = (code) => EVERYWHERE.flatMap((place) => place.core?.areas || []).
 let started = false;
 async function route() {
   if (started && location.hash === "#main") return;
+  $("dialog.saved-places")?.close();
   const mine = ++turn;
   // A new route may wait for an uncached postcode. The old comparison controls
   // would still act on the previous pair and could discard the new selection.

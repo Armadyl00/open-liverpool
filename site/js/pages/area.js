@@ -101,6 +101,7 @@ function area(code, params) {
         ${wardOf(a) !== w ? `<p class="postcode-note">This area also crosses into <a href="${wardUrl(wardOf(a))}">${esc(wardOf(a).n)} ward</a>. Ward figures below use your postcode.</p>` : ""}
         ${params.has("streetOnly") ? '<p class="postcode-note">We matched the street only. Enter a full postcode to find your part of the street.</p>' : ""}
         ${unavailable ? `<p class="postcode-note">${MEASURES[requested].name} is unavailable for this area.</p>` : ""}
+        <p class="save-action"><button type="button" class="save-place" aria-pressed="false">Save ${areaOnly ? "area" : "street"}</button><span class="saved-status" role="status"></span></p>
         <div class="summary area-summary"><strong class="scope">Area on the map</strong>
         <p>${summary(a)}</p><p class="src">Census 2021 · Sales ${WHEN.salesShort}</p></div>
         <div class="summary deprivation-summary" hidden><strong class="scope">Area on the map</strong>
@@ -122,6 +123,24 @@ function area(code, params) {
     <div class="w"><p class="actions"><a class="btn with">Compare with another street</a>
         <button class="btn plain shot">Make a picture</button><button class="btn plain copy">Copy link</button></p>
       <details class="more nextdoor"></details><details class="more streets names" hidden></details></div>`;
+  const saveButton = $(".save-place");
+  if (areaOnly) savePlaceButton(saveButton, a, "area");
+  else {
+    // Never save an unresolved section as a particular published street.
+    saveButton.disabled = true;
+    const bindSave = () => {
+      if (!saveButton.isConnected) return;
+      const group = a.at.streets && streetGroup(a, street, section);
+      if (group) {
+        savePlaceButton(saveButton, a, "street", street, group.section, group.section && streetSectionDetail(a, group));
+      } else {
+        saveButton.textContent = "Save area";
+        savePlaceButton(saveButton, a, "area");
+      }
+      saveButton.disabled = false;
+    };
+    loadStreets(a.at).then(bindSave, bindSave);
+  }
   locator($(".where"), a);
   copyButton($(".copy"));
   showStreets($(".streets"), a);

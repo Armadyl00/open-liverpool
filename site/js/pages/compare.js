@@ -379,14 +379,26 @@ const nearScope = (s) => (s.near ? `from ${spaced(s.code)}` : "typical for this 
 const comparedFor = (pair) => COMPARED.filter((k) => k !== "flood" || !pair[0] || !pair[1] || pair[0].a.at === pair[1].a.at);
 
 // Two parts of one long street need telling apart.
-const streetLabel = ({ a, street, code, areaOnly }, pair) =>
-  code
+const streetLabel = ({ a, street, code, areaOnly, section }, pair) => {
+  if (
+    !code &&
+    !areaOnly &&
+    section &&
+    pair.every((s) => s && !s.areaOnly && s.a === a && s.street === street && s.section) &&
+    pair[0].section !== pair[1].section &&
+    a.at.streets
+  ) {
+    const group = streetGroup(a, street, section);
+    if (group) return `${street} · ${streetSectionDetail(a, group)}`;
+  }
+  return code
     ? spaced(code)
     : areaOnly
       ? areaName(a)
       : pair[0]?.street === pair[1]?.street && pair[0].a !== pair[1].a
         ? `${street}, ${areaName(a)}`
         : `${street} area`;
+};
 
 // A descriptive gap relative to the population standard deviation of valid small-area figures.
 // A missing value or no usable variation cannot be ranked; the row can still show its figures.
