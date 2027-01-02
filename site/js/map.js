@@ -21,10 +21,14 @@ const OL = (() => {
       waiting[name] = [{ done, fail }];
       const s = document.createElement("script");
       s.src = `${base}${folder}${name}.js`;
-      s.onerror = () => {
+      const failed = () => {
         s.remove();
         (waiting[name] || []).forEach((w) => w.fail(new Error(`Could not load ${name}`)));
         delete waiting[name];
+      };
+      s.onerror = failed;
+      s.onload = () => {
+        if (waiting[name]) failed();
       };
       document.head.append(s);
     });
